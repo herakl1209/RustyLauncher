@@ -3,7 +3,6 @@
 use iced::widget::svg;
 use iced::Color;
 use serde::{Serialize, Deserialize};
-use crate::themes::Themes;
 
 // these are grayscale btw
 pub const FERRIS: &str = include_str!("./ferry/ferris.svg");
@@ -51,20 +50,12 @@ pub fn darken(c: Color, amount: f32) -> Color {
     }
 }
 
-pub fn fade(c: Color, alpha: f32) -> Color {
-    Color { a: c.a * alpha, ..c }
-}
-
-pub fn themed_svg(raw: &str, primary: Color, secondary: Color, dark: bool) -> svg::Handle {
-    let real_primary;
-    let real_secondary;
-    if dark {
-        real_primary = darken(primary, 0.2);
-        real_secondary = fade(secondary, 0.4);
+pub fn themed_svg(raw: &str, primary: Color, dark: bool) -> svg::Handle {
+    let (real_primary, real_secondary) = if dark {
+        (darken(primary, 0.3), darken(primary, 0.6))
     } else {
-        real_primary = lighten(primary, 0.2);
-        real_secondary = fade(secondary, 0.2);
-    }
+        (primary, lighten(primary, 0.2))
+    };
 
     let recolored = raw
         .replace("#000000", &to_hex(real_primary))

@@ -11,7 +11,7 @@ use iced::widget::{
     Space, button, center, column, container, pick_list, rich_text, row, scrollable, span, svg,
     text, text_input,
 };
-use iced::{Element, Fill, Font, Task, Theme, font, never};
+use iced::{Color, Element, Fill, Font, Task, Theme, font, never};
 use std::path::PathBuf;
 
 fn main() -> iced::Result {
@@ -26,6 +26,7 @@ struct App {
     data_path: PathBuf,
     globals: GlobalSettings,
     real_settings: crate::settings::Settings,
+    temporary_settings: TemporarySettings
 }
 
 impl Drop for App {
@@ -44,7 +45,8 @@ enum Message {
     VeryWeirdMessage(ResponseType),
     IconSwitch(SillyIcon),
     SettingsPageSwitch(SettingsPage),
-    JavaMemChange(String, JavaRam)
+    JavaMemChange(String, JavaRam),
+    JavaMemSubmit(JavaRam)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -63,6 +65,13 @@ enum Menu {
 struct GlobalSettings {
     selected_instance: String,
     path_to_instance: String,
+}
+
+// Temporary settings are settings that are used BEFORE actually submitting them to the real settings. Sadly, we have to do this
+// because Iced 14.0 currently does not have a on_focus_lost function or anything like that on text_input.
+struct TemporarySettings {
+    java_min_mb: String,
+    java_max_mb: String
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -93,6 +102,9 @@ impl App {
         // create settings
         let settings = crate::settings::Settings::load(real_path.as_path());
 
+        let java_min_mb_ref = settings.java_min_mb.to_string();
+        let java_max_mb_ref = settings.java_max_mb.to_string();
+
         Self {
             menu: Menu::InstanceMenu,
             data_path: real_path,
@@ -100,6 +112,7 @@ impl App {
                 selected_instance: "None".to_string(),
                 path_to_instance: "None".to_string(),
             },
+            temporary_settings: TemporarySettings {java_min_mb: java_min_mb_ref, java_max_mb: java_max_mb_ref},
             real_settings: settings,
         }
     }
@@ -135,18 +148,26 @@ impl App {
                 Task::none()
             },
             Message::JavaMemChange(mb, min_or_max) => {
-                if let Ok(val) = mb.parse::<u32>() {
-                    match min_or_max {
-                        JavaRam::Min => self.real_settings.java_min_mb = val,
-                        JavaRam::Max => self.real_settings.java_max_mb = val,
-                    }           
-                }
-                
-                let min_mb = self.real_settings.java_min_mb;
-                let max_mb = self.real_settings.java_max_mb;
-                let outputter = format!("java min mb: {min_mb}; java max mb: {max_mb}");
+                match min_or_max {
+                    JavaRam::Min => self.temporary_settings.java_min_mb = mb,
+                    JavaRam::Max => self.temporary_settings.java_max_mb = mb,
+                }    
 
-                println!("{}", outputter);
+                Task::none()
+            },
+            Message::JavaMemSubmit(min_or_max) => {
+                match min_or_max {
+                    JavaRam::Min => {
+                        if let Ok(val) = self.temporary_settings.java_min_mb.parse::<u32>() {
+                            self.real_settings.java_min_mb = val;
+                        }
+                    }
+                    JavaRam::Max => {
+                        if let Ok(val) = self.temporary_settings.java_max_mb.parse::<u32>() {
+                            self.real_settings.java_max_mb = val;
+                        }
+                    }
+                }
                 Task::none()
             },
             _ => {
@@ -169,13 +190,15 @@ impl App {
         }
     }
 
+    // MAIN
+
     fn view(&self) -> Element<Message> {
         let nav = container(
             row![
                 button("Profiles").on_press(Message::MenuSwitch(MenuInstances::Instance)),
                 button("Settings").on_press(Message::MenuSwitch(MenuInstances::Mod)),
                 Space::new().width(Fill),
-                button("Accounts").on_press(Message::MenuSwitch(MenuInstances::Accounts))
+                button("Accounts & Skins").on_press(Message::MenuSwitch(MenuInstances::Accounts))
             ]
             .spacing(10)
             .padding(10),
@@ -200,6 +223,58 @@ impl App {
         };
 
         column!(nav, content).height(Fill).into()
+    }
+
+    // global sidebar function, accepts an element to put into the container, like a column
+
+    fn view_sidebar<'a>(&self, element: Element<'a, Message>) -> Element<'a, Message> {
+        container(
+            element
+        )
+        .style(|theme: &Theme| {
+            let bg: Color = theme.palette().background;
+
+            container::Style {
+                background: Some(iced::Background::Color(iced::Color::from_rgb(
+                    bg.r *0.8,
+                    bg.g * 0.8,
+                    bg.b * 0.8
+                ))),
+                ..Default::default()
+            }
+        })
+        .height(Fill)
+        .padding(10)
+        .width(150)
+        .into()
+    }
+
+    fn create_sidebar_button(&self, human_readable_text: &str, message: impl Into<Option<Message>>) -> Element<Message> {
+        button(text(human_readable_text.to_string()).center().width(Fill))
+            .width(Fill)
+            .on_press_maybe(message.into())
+            .into()
+    }
+
+    fn create_text_input(&self, text_above: &str, placeholder_text: &str, value: &str,
+        saved_value: &str, on_input: impl Fn(String) -> Message + 'static,
+        on_submit: impl Into<Option<Message>>) -> Element<Message>
+    {
+        let status = if value == saved_value {
+            "Applied!"
+        } else {
+            "Press Enter to apply"
+        };
+
+        column![
+            text(text_above.to_string()),
+            text_input(placeholder_text, value)
+                .on_input(on_input)
+                .on_submit_maybe(on_submit.into()),
+            text(status).size(12)
+        ]
+        .padding(8)
+        .into()
     }
 
     // INSTANCE MENU
@@ -230,28 +305,12 @@ impl App {
 
     fn view_instance_menu_sidebar(&self) -> Element<Message> {
         // sidebar
-        container(
-            column![
-                button(text("+ Add profile").center().width(Fill)).width(Fill),
-                self.get_silly_icon()
-            ]
-            .spacing(8),
-        )
-        .style(|theme: &Theme| {
-            let bg = theme.palette().background;
-            container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgb(
-                    bg.r * 0.8,
-                    bg.g * 0.8,
-                    bg.b * 0.8,
-                ))),
-                ..Default::default()
-            }
-        })
-        .height(Fill)
-        .padding(10)
-        .width(150)
-        .into()
+        self.view_sidebar(column![
+            self.create_sidebar_button("+ Add profile", None),
+            self.get_silly_icon()
+        ]
+        .spacing(8)
+        .into()).into()
     }
 
     // MOD MENU
@@ -281,8 +340,7 @@ impl App {
                     weight: font::Weight::Semibold,
                     ..Font::default()
                 })]
-                .on_link_click(never)
-                .size(15),
+                .on_link_click(never),
                 // THEMER
                 pick_list(
                     ALL_THEMES,
@@ -295,8 +353,7 @@ impl App {
                     weight: font::Weight::Semibold,
                     ..Font::default()
                 })]
-                .on_link_click(never)
-                .size(30),
+                .on_link_click(never),
                 pick_list(
                     ALL_SILLY_ICONS,
                     Some(self.real_settings.icon),
@@ -318,16 +375,27 @@ impl App {
             })]
             .on_link_click(never)
             .size(30),
-            rich_text![span("RAM limits").font(Font {
+            rich_text![span("Allocated RAM").font(Font {
                 weight: font::Weight::Semibold,
                 ..Font::default()
             })]
-            .on_link_click(never)
-            .size(15),
-            text_input("Min RAM (MB)", &self.real_settings.java_min_mb.to_string())
-                .on_input(|s| Message::JavaMemChange(s, JavaRam::Min)),
-            text_input("Max RAM (MB)", &self.real_settings.java_max_mb.to_string())
-                .on_input(|s| Message::JavaMemChange(s, JavaRam::Max))
+            .on_link_click(never),
+            self.create_text_input(
+                "Min RAM (MB)",
+                "Enter min RAM...",
+                &self.temporary_settings.java_min_mb.to_string(),
+                &self.real_settings.java_min_mb.to_string(),
+                |s| Message::JavaMemChange(s, JavaRam::Min),
+                Message::JavaMemSubmit(JavaRam::Min)
+            ),
+            self.create_text_input(
+                "Max RAM (MB)",
+                "Enter max RAM...",
+                &self.temporary_settings.java_max_mb.to_string(),
+                &self.real_settings.java_max_mb.to_string(),
+                |s| Message::JavaMemChange(s, JavaRam::Max),
+                Message::JavaMemSubmit(JavaRam::Max)
+            )
         ]
         .padding(20)
         .spacing(10))
@@ -337,33 +405,14 @@ impl App {
     fn view_mod_menu_sidebar(&self) -> Element<Message> {
         // this sidebar will essentially just be a navigation row for the settings, including theming, jvm, etc
 
-        container(
-            column![
-                button(text("Theming").center().width(Fill))
-                    .on_press(Message::SettingsPageSwitch(SettingsPage::Theming))
-                    .width(Fill),
-                button(text("Java").center().width(Fill))
-                    .on_press(Message::SettingsPageSwitch(SettingsPage::Java))
-                    .width(Fill),
-                self.get_silly_icon()
-            ]
-            .spacing(8),
-        )
-        .style(|theme: &Theme| {
-            let bg = theme.palette().background;
-            container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgb(
-                    bg.r * 0.8,
-                    bg.g * 0.8,
-                    bg.b * 0.8,
-                ))),
-                ..Default::default()
-            }
-        })
-        .height(Fill)
-        .padding(10)
-        .width(150)
-        .into()
+        self.view_sidebar(column![
+            self.create_sidebar_button("Theming", Message::SettingsPageSwitch(SettingsPage::Theming)),
+            self.create_sidebar_button("Java", Message::SettingsPageSwitch(SettingsPage::Java)),
+            self.get_silly_icon()
+        ]
+        .spacing(8)
+        .into())
+            .into()
     }
 
     fn view_account_menu(&self) -> Element<Message> {
@@ -371,6 +420,18 @@ impl App {
             .on_press(Message::WeirdMessage)
             .padding(20)
             .into()
+    }
+
+    fn view_account_menu_sidebar(&self) -> Element<Message> {
+        self.view_sidebar(
+            column![
+                self.create_sidebar_button("Accounts", None),
+                self.create_sidebar_button("Skins", None),
+                self.get_silly_icon()
+            ]
+            .spacing(8)
+            .into()
+        ).into()
     }
 
     // MISC
@@ -385,7 +446,6 @@ impl App {
 
         svg::Svg::new(themed_svg(
             chooser,
-            palette.background,
             palette.primary,
             dark,
         ))
