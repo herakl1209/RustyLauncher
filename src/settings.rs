@@ -3,13 +3,15 @@ use std::path::{Path};
 use uuid::Uuid;
 use iced::widget::combo_box;
 
+use crate::account::Account;
 use crate::themes::Themes;
 use crate::ferris::SillyIcon;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     pub client_token: String,
-    pub active_account: Option<String>,
+    pub active_account: Option<Account>,
+    pub accounts: Vec<Account>,
     pub theme: Themes,
     pub icon: SillyIcon,
     pub java_path: Option<String>,
@@ -23,6 +25,7 @@ impl Default for Settings {
         Self {
             client_token: Uuid::new_v4().to_string(),
             active_account: None,
+            accounts: Vec::new(),
             theme: Themes::Light,
             icon: SillyIcon::Ferris,
             java_path: None,

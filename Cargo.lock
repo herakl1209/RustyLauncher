@@ -6,6 +6,7 @@ version = 4
 name = "RustyLauncher"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "dirs",
  "dotenvy",
  "iced",

@@ -128,14 +128,16 @@ impl App {
                 self.real_settings.theme = theme;
                 Task::none()
             }
-            Message::WeirdMessage => Task::perform(async { authorization_flow() }, |result| {
+            Message::WeirdMessage => Task::perform(async { authorization_flow().await }, |result| {
                 Message::VeryWeirdMessage(result)
             }),
             Message::VeryWeirdMessage(response) => {
                 match response {
-                    ResponseType::Success => println!("oh cool, our authorization flow worked"),
+                    ResponseType::Success(_account) => println!("oh cool, our authorization flow worked"),
                     ResponseType::OAuthFailed => println!("our oauth failed : ("),
                     ResponseType::PingFailed => println!("pnig failed : ("),
+                    ResponseType::EnvyFailure(_) => println!("envy failure"),
+                    ResponseType::InfoFetchFail => println!("info fetch failure")
                 };
                 Task::none()
             }
@@ -168,10 +170,6 @@ impl App {
                         }
                     }
                 }
-                Task::none()
-            },
-            _ => {
-                println!("Unhandled message: {:?}", message);
                 Task::none()
             }
         }
@@ -322,7 +320,6 @@ impl App {
             SettingsPage::Theming => self.view_mod_menu_theming(),
             SettingsPage::Java => self.view_mod_menu_java(),
         };
-
         row!(self.view_mod_menu_sidebar(), el).height(Fill).into()
     }
 
@@ -440,8 +437,7 @@ impl App {
         let palette = self.theme().palette();
         let (chooser, dark) = match self.real_settings.icon {
             SillyIcon::Ferris => (FERRIS, false),
-            SillyIcon::Corro => (CORRO, true),
-            _ => (CORRO, true),
+            SillyIcon::Corro => (CORRO, true)
         };
 
         svg::Svg::new(themed_svg(
