@@ -4,7 +4,7 @@ mod ping;
 mod settings;
 mod themes;
 
-use crate::account::{ResponseType, authorization_flow};
+use crate::account::{ResponseType, authorization_flow, Account, Skin};
 use crate::ferris::*;
 use crate::themes::*;
 use iced::widget::{
@@ -128,16 +128,20 @@ impl App {
                 self.real_settings.theme = theme;
                 Task::none()
             }
-            Message::WeirdMessage => Task::perform(async { authorization_flow().await }, |result| {
+            Message::WeirdMessage => Task::perform(async { authorization_flow() }, |result| {
                 Message::VeryWeirdMessage(result)
             }),
             Message::VeryWeirdMessage(response) => {
                 match response {
-                    ResponseType::Success(_account) => println!("oh cool, our authorization flow worked"),
+                    ResponseType::Success(account) => {
+                        self.real_settings.active_account = account.clone().into();
+                        self.real_settings.accounts.push(account);
+                    },
                     ResponseType::OAuthFailed => println!("our oauth failed : ("),
                     ResponseType::PingFailed => println!("pnig failed : ("),
                     ResponseType::EnvyFailure(_) => println!("envy failure"),
-                    ResponseType::InfoFetchFail => println!("info fetch failure")
+                    ResponseType::InfoFetchFail => println!("info fetch failure"),
+                    ResponseType::InternalFailure => println!("what"),
                 };
                 Task::none()
             }
@@ -413,10 +417,27 @@ impl App {
     }
 
     fn view_account_menu(&self) -> Element<Message> {
-        button("Click. ME.")
+        column![
+            button("Click. ME.")
             .on_press(Message::WeirdMessage)
-            .padding(20)
-            .into()
+            .padding(20),
+            self.view_accounts()
+        ].into()
+    }
+
+    fn view_accounts(&self) -> Element<Message> {
+        let mut columnious = column![].spacing(10);
+
+        for account in self.real_settings.accounts.clone() {
+            columnious = columnious.push(
+                row![
+                    text(account.username)
+                ]
+                .spacing(10)
+            )
+        }
+
+        columnious.into()
     }
 
     fn view_account_menu_sidebar(&self) -> Element<Message> {

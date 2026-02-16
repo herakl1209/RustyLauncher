@@ -8,6 +8,7 @@ use crate::themes::Themes;
 use crate::ferris::SillyIcon;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub client_token: String,
     pub active_account: Option<Account>,
