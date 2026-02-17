@@ -7,7 +7,7 @@ use serde::{Serialize, Deserialize};
 // these are grayscale btw
 pub const FERRIS: &str = include_str!("./ferry/ferris.svg");
 pub const CORRO: &str = include_str!("./ferry/corro.svg");
-pub const FERRIS_THINK: &str = include_str!("./ferry/ferris_think.svg");
+pub const FERRIS_THINK: &str = include_str!("./ferry/ferristhink.svg");
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 pub enum SillyIcon {

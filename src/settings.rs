@@ -11,7 +11,7 @@ use crate::ferris::SillyIcon;
 #[serde(default)]
 pub struct Settings {
     pub client_token: String,
-    pub active_account: Option<Account>,
+    pub active_account: Option<String>,
     pub accounts: Vec<Account>,
     pub theme: Themes,
     pub icon: SillyIcon,
@@ -63,6 +63,16 @@ impl Settings {
         let settings_path = data_path.join("settings.json");
         let json = serde_json::to_string_pretty(&self).unwrap();
         std::fs::write(settings_path, json).expect("Failed to write to settings.json");
+    }
+
+    pub fn get_active_account(&self) -> Option<&Account> {
+        let uuid = self.active_account.as_ref()?;
+        self.accounts.iter().find(|acc| &acc.uuid == uuid)
+    }
+
+    pub fn get_active_account_mut(&mut self) -> Option<&mut Account> {
+        let uuid = self.active_account.as_ref()?.clone();
+        self.accounts.iter_mut().find(|acc| acc.uuid == uuid)
     }
 }
 

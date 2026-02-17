@@ -8,11 +8,12 @@ use crate::account::{ResponseType, authorization_flow, Account, Skin};
 use crate::ferris::*;
 use crate::themes::*;
 use iced::widget::{
-    Space, button, center, column, container, pick_list, rich_text, row, scrollable, span, svg,
-    text, text_input,
+    Space, button, center, checkbox, column, container, pick_list, rich_text, row, scrollable, span, svg, text, text_input, tooltip
 };
-use iced::{Color, Element, Fill, Font, Task, Theme, font, never};
+use iced::{Alignment, Color, Element, Fill, Font, Task, Theme, font, never};
 use std::path::PathBuf;
+use std::collections::HashMap;
+use std::cell::RefCell;
 
 fn main() -> iced::Result {
     iced::application(App::default, App::update, App::view)
@@ -26,7 +27,9 @@ struct App {
     data_path: PathBuf,
     globals: GlobalSettings,
     real_settings: crate::settings::Settings,
-    temporary_settings: TemporarySettings
+    temporary_settings: TemporarySettings,
+    cached_timestamps: RefCell<HashMap<u64, String>>,
+    startup_finished: bool
 }
 
 impl Drop for App {
@@ -41,12 +44,15 @@ impl Drop for App {
 enum Message {
     MenuSwitch(MenuInstances),
     ThemeSwitch(Themes),
-    WeirdMessage,
-    VeryWeirdMessage(ResponseType),
+    ElyByStart,
+    ElyByEnd(ResponseType),
     IconSwitch(SillyIcon),
     SettingsPageSwitch(SettingsPage),
     JavaMemChange(String, JavaRam),
-    JavaMemSubmit(JavaRam)
+    JavaMemSubmit(JavaRam),
+    Dummy,
+    UpdateAllSkins,
+    SkinUpdated(String, Skin),  // (uuid, skin)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -114,10 +120,21 @@ impl App {
             },
             temporary_settings: TemporarySettings {java_min_mb: java_min_mb_ref, java_max_mb: java_max_mb_ref},
             real_settings: settings,
+            cached_timestamps: RefCell::new(HashMap::new()),
+            startup_finished: false
         }
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        // Trigger skin updates on first update cycle
+        if !self.startup_finished {
+            self.startup_finished = true;
+            return Task::batch(vec![
+                self.update(message),  // Process the current message
+                Task::done(Message::UpdateAllSkins),  // Queue skin updates
+            ]);
+        }
+
         match message {
             // Menu switch
             Message::MenuSwitch(instances) => {
@@ -128,13 +145,13 @@ impl App {
                 self.real_settings.theme = theme;
                 Task::none()
             }
-            Message::WeirdMessage => Task::perform(async { authorization_flow() }, |result| {
-                Message::VeryWeirdMessage(result)
+            Message::ElyByStart => Task::perform(async { authorization_flow() }, |result| {
+                Message::ElyByEnd(result)
             }),
-            Message::VeryWeirdMessage(response) => {
+            Message::ElyByEnd(response) => {
                 match response {
                     ResponseType::Success(account) => {
-                        self.real_settings.active_account = account.clone().into();
+                        self.real_settings.active_account = account.uuid.clone().into();
                         self.real_settings.accounts.push(account);
                     },
                     ResponseType::OAuthFailed => println!("our oauth failed : ("),
@@ -175,6 +192,48 @@ impl App {
                     }
                 }
                 Task::none()
+            },
+            Message::Dummy => {
+                println!("dummy message...");
+                Task::none()
+            },
+            Message::UpdateAllSkins => {
+                // Clone account data before async
+                let accounts: Vec<_> = self.real_settings.accounts
+                    .iter()
+                    .map(|acc| (acc.uuid.clone(), acc.username.clone()))
+                    .collect();
+
+                // Spawn tasks for each account
+                let tasks: Vec<_> = accounts.into_iter()
+                    .map(|(uuid, username)| {
+                        Task::perform(
+                            async move {
+                                let requester = reqwest::blocking::Client::new();
+                                let mut skin = Skin::default();
+                                let result = skin.update(&username, &requester);
+
+                                println!("Skin update for {}: {:?}", username, result);
+
+                                (uuid, skin)
+                            },
+                            |(uuid, skin)| Message::SkinUpdated(uuid, skin)
+                        )
+                    })
+                    .collect();
+
+                Task::batch(tasks)
+            }
+            Message::SkinUpdated(uuid, skin) => {
+                // Find the account and update its skin
+                if let Some(account) = self.real_settings.accounts
+                    .iter_mut()
+                    .find(|acc| acc.uuid == uuid)
+                {
+                    account.skin = skin;
+                    println!("Updated skin for account: {}", account.username);
+                }
+                Task::none()
             }
         }
     }
@@ -200,7 +259,7 @@ impl App {
                 button("Profiles").on_press(Message::MenuSwitch(MenuInstances::Instance)),
                 button("Settings").on_press(Message::MenuSwitch(MenuInstances::Mod)),
                 Space::new().width(Fill),
-                button("Accounts & Skins").on_press(Message::MenuSwitch(MenuInstances::Accounts))
+                button("Accounts").on_press(Message::MenuSwitch(MenuInstances::Accounts))
             ]
             .spacing(10)
             .padding(10),
@@ -417,12 +476,104 @@ impl App {
     }
 
     fn view_account_menu(&self) -> Element<Message> {
-        column![
-            button("Click. ME.")
-            .on_press(Message::WeirdMessage)
-            .padding(20),
-            self.view_accounts()
-        ].into()
+        row![
+            self.view_account_menu_sidebar(),
+            scrollable(
+                self.view_accounts()
+            )
+        ]
+        .into()
+    }
+
+    fn create_account_row(&self, account: Account) -> Element<Message> {
+        let palette = self.theme().palette();
+
+        let head_widget: Element<Message> = if !account.skin.head.is_empty() {
+            if let Some(handle) = self.base64_to_image_handle(&account.skin.head) {
+                iced::widget::Image::new(handle).width(64).height(64).into()
+            } else {
+                svg::Svg::new(themed_svg(
+                    FERRIS_THINK,
+                    palette.primary,
+                    false
+                ))
+                .width(64)
+                .height(64)
+                .into()
+            }
+        } else {
+            svg::Svg::new(themed_svg(
+                FERRIS_THINK,
+                palette.primary,
+                false
+            ))
+            .width(64)
+            .height(64)
+            .into()
+        };
+
+        let username = account.username;
+        let registered_at = account.registered_at;
+        let id = account.id.to_string();
+        let uuid = account.uuid.to_string();
+
+        let registered_at_real = self.convert_timestamp(registered_at);
+
+        let hint = tooltip(
+            button("?").on_press(Message::Dummy),
+            container(
+                text(format!("ID: {id}\nRegistered at: {registered_at_real}"))
+            )
+            .style(|theme: &Theme| {
+                let palette = theme.palette();
+                container::Style {
+                    background: Some(iced::Background::Color(Color::from_rgb(
+                        palette.background.r*0.9,
+                        palette.background.g*0.9,
+                        palette.background.b*0.9
+                    ))),
+                    border: iced::Border {
+                        color: palette.primary,
+                        width: 1.0,
+                        radius: 6.0.into(),
+                    },
+                    text_color: Some(palette.text),
+                    ..Default::default()
+                }
+            }),
+            tooltip::Position::Bottom
+        );
+
+        container(
+            row![
+                head_widget,
+                rich_text![
+                    span(format!("{username} ({uuid})")).font(Font {
+                        weight: font::Weight::Bold,
+                        ..Font::default()
+                    })
+                ]
+                .on_link_click(never),
+                hint
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center)
+            .width(Fill)
+        )
+        .style(|theme: &Theme| {
+            let bg: Color = theme.palette().background;
+
+            container::Style {
+                background: Some(iced::Background::Color(iced::Color::from_rgb(
+                    bg.r *0.8,
+                    bg.g * 0.8,
+                    bg.b * 0.8
+                ))),
+                ..Default::default()
+            }
+        })
+        .width(Fill)
+        .into()
     }
 
     fn view_accounts(&self) -> Element<Message> {
@@ -430,10 +581,7 @@ impl App {
 
         for account in self.real_settings.accounts.clone() {
             columnious = columnious.push(
-                row![
-                    text(account.username)
-                ]
-                .spacing(10)
+                self.create_account_row(account)
             )
         }
 
@@ -443,8 +591,8 @@ impl App {
     fn view_account_menu_sidebar(&self) -> Element<Message> {
         self.view_sidebar(
             column![
-                self.create_sidebar_button("Accounts", None),
-                self.create_sidebar_button("Skins", None),
+                self.create_sidebar_button("Add Ely.by account", Message::ElyByStart),
+                self.create_sidebar_button("Add offline", None),
                 self.get_silly_icon()
             ]
             .spacing(8)
@@ -469,6 +617,40 @@ impl App {
         .width(Fill)
         .height(100)
         .into()
+    }
+
+    fn base64_to_image_handle(&self, base64_string: &str) -> Option<iced::widget::image::Handle> {
+        use base64::{Engine, engine::general_purpose};
+
+        let bytes = general_purpose::STANDARD.decode(base64_string).ok()?;
+
+        let img = image::load_from_memory(&bytes).ok()?;
+        let rgba = img.to_rgba8();
+        let (width,height) = rgba.dimensions();
+
+        Some(iced::widget::image::Handle::from_rgba(
+            width,
+            height,
+            rgba.into_raw()
+        ))
+    }
+
+    fn convert_timestamp(&self, timestamp: u64) -> String {
+        if let Some(cached) = self.cached_timestamps.borrow().get(&timestamp) {
+            return cached.clone();
+        }
+
+        use chrono::{Local, TimeZone};
+
+        let formatted = Local
+            .timestamp_opt(timestamp as i64, 0)
+            .single()
+            .map(|dt| dt.format("%d-%m-%Y %H:%M:%S").to_string())
+            .unwrap_or_else(|| "Unknown".to_string());
+
+        self.cached_timestamps.borrow_mut().insert(timestamp, formatted.clone());
+
+        formatted
     }
 
     fn theme(&self) -> Theme {

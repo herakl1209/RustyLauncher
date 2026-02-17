@@ -160,47 +160,6 @@ pub fn start_receiver(addr: String) -> String {
     real_code
 }
 
-// fn fetch_skin(client: &reqwest::blocking::Client, nickname: &str) -> SkinResponseType {
-//     let skin_addresses = client
-//         .get(format!("https://skinsystem.ely.by/textures/{nickname}"))
-//         .send().unwrap();
-
-//     let status_code = skin_addresses.status();
-
-//     if status_code.as_u16() == 204 {
-//         // ely by not found failure code, as seen in docs.ely.by
-//         return SkinResponseType::TexturesNotFound
-//     }
-
-//     let textures: serde_json::Value = skin_addresses.json().unwrap();
-
-//     // We need the skin field
-//     if textures["SKIN"].is_null() {
-//         // This means the user doesn't have a skin?
-//         return SkinResponseType::SkinNotFound
-//     }
-
-//     // There is also a cape field for ely.by, but it's really pointless since:
-//     // this is a skin function
-//     // and capes aren't really implemented into ely.by, they're in the code maybe but no one can actually put them on
-
-//     // In the SKIN return, if the skin is slim, it has metadata.
-//     let skin_data: &serde_json::Value = &textures["SKIN"];
-//     let slim = skin_data["metadata"]["model"].as_str() == Some("slim");
-
-//     // Now that we know the slim and have the skin_data, let's use the Url field to fetch the texture
-//     let skin_url = skin_data["url"].as_str().unwrap().to_string();
-
-//     let bytes = client
-//         .get(skin_url)
-//         .send().unwrap()
-//         .bytes().unwrap();
-
-//     let cached_skin = general_purpose::STANDARD.encode(&bytes);
-
-//     SkinResponseType::Success(Skin { skin: cached_skin, slim })
-// }
-
 pub fn authorization_flow() -> ResponseType {
     let Ok(client_id) = std::env::var("ELYBY_CLIENT_ID") else {
         return ResponseType::EnvyFailure("ELYBY_CLIENT_ID".to_string());
@@ -277,9 +236,9 @@ pub fn authorization_flow() -> ResponseType {
 
     let mut my_client = Account {
         token: body,
-        registered_at: user_info_json["registeredAt"].as_u64().unwrap(),
-        id: user_info_json["id"].as_u64().unwrap() as u32,
-        uuid: user_info_json["uuid"].to_string(),
+        registered_at: user_info_json["registeredAt"].as_u64().unwrap_or(0),
+        id: user_info_json["id"].as_u64().unwrap_or(0) as u32,
+        uuid: user_info_json["uuid"].as_str().unwrap_or("").to_string(),
         username: username.to_string(),
         skin: Skin::default()
     };
