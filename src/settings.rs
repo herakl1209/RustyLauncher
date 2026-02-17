@@ -18,7 +18,8 @@ pub struct Settings {
     pub java_path: Option<String>,
     pub java_args: Option<String>,
     pub java_max_mb: u32,
-    pub java_min_mb: u32
+    pub java_min_mb: u32,
+    pub java_advanced_controls: bool
 }
 
 impl Default for Settings {
@@ -32,7 +33,8 @@ impl Default for Settings {
             java_path: None,
             java_args: None,
             java_max_mb: 2048,
-            java_min_mb: 512
+            java_min_mb: 512,
+            java_advanced_controls: false
         }
     }
 }
@@ -73,6 +75,13 @@ impl Settings {
     pub fn get_active_account_mut(&mut self) -> Option<&mut Account> {
         let uuid = self.active_account.as_ref()?.clone();
         self.accounts.iter_mut().find(|acc| acc.uuid == uuid)
+    }
+
+    pub fn fix_jvm_ram(&mut self) {
+        if !self.java_advanced_controls {
+            self.java_min_mb = self.java_min_mb.max(512);
+            self.java_max_mb = self.java_max_mb.min(16384);
+        }
     }
 }
 

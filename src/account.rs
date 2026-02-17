@@ -4,9 +4,9 @@ use crate::ping::*;
 use base64::{Engine, engine::general_purpose};
 use url::Url;
 use std::collections::HashMap;
+use std::sync::LazyLock;
 use serde::{Serialize, Deserialize};
 use image::{imageops};
-use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub enum ResponseType {
@@ -121,30 +121,33 @@ pub struct Account {
 const SUCCESS_HTML: &str = include_str!("./html/success.html");
 const FAIL_HTML: &str = include_str!("./html/fail.html");
 
-// please don't mind the terrible skin code
-const CLASSIC_SKINS: HashMap<&str, &str> = HashMap::from([
-    ("alex", include_str!("./skins/wide/alex.png")),
-    ("ari", include_str!("./skins/wide/ari.png")),
-    ("efe", include_str!("./skins/wide/efe.png")),
-    ("kai", include_str!("./skins/wide/kai.png")),
-    ("makena", include_str!("./skins/wide/makena.png")),
-    ("noor", include_str!("./skins/wide/noor.png")),
-    ("steve", include_str!("./skins/wide/steve.png")),
-    ("sunny", include_str!("./skins/wide/sunny.png")),
-    ("zuri", include_str!("./skins/wide/zuri.png"))
-]);
+static CLASSIC_SKINS: LazyLock<HashMap<&str, &[u8]>> = LazyLock::new(|| {
+    HashMap::from([
+        ("alex", include_bytes!("./skins/wide/alex.png").as_slice()),
+        ("ari", include_bytes!("./skins/wide/ari.png").as_slice()),
+        ("efe", include_bytes!("./skins/wide/efe.png").as_slice()),
+        ("kai", include_bytes!("./skins/wide/kai.png").as_slice()),
+        ("makena", include_bytes!("./skins/wide/makena.png").as_slice()),
+        ("noor", include_bytes!("./skins/wide/noor.png").as_slice()),
+        ("steve", include_bytes!("./skins/wide/steve.png").as_slice()),
+        ("sunny", include_bytes!("./skins/wide/sunny.png").as_slice()),
+        ("zuri", include_bytes!("./skins/wide/zuri.png").as_slice()),
+    ])
+});
 
-const SLIM_SKINS: HashMap<&str, &str> = HashMap::from([
-    ("alex", include_str!("./skins/slim/alex.png")),
-    ("ari", include_str!("./skins/slim/ari.png")),
-    ("efe", include_str!("./skins/slim/efe.png")),
-    ("kai", include_str!("./skins/slim/kai.png")),
-    ("makena", include_str!("./skins/slim/makena.png")),
-    ("noor", include_str!("./skins/slim/noor.png")),
-    ("steve", include_str!("./skins/slim/steve.png")),
-    ("sunny", include_str!("./skins/slim/sunny.png")),
-    ("zuri", include_str!("./skins/slim/zuri.png"))
-]);
+static SLIM_SKINS: LazyLock<HashMap<&str, &[u8]>> = LazyLock::new(|| {
+    HashMap::from([
+        ("alex", include_bytes!("./skins/slim/alex.png").as_slice()),
+        ("ari", include_bytes!("./skins/slim/ari.png").as_slice()),
+        ("efe", include_bytes!("./skins/slim/efe.png").as_slice()),
+        ("kai", include_bytes!("./skins/slim/kai.png").as_slice()),
+        ("makena", include_bytes!("./skins/slim/makena.png").as_slice()),
+        ("noor", include_bytes!("./skins/slim/noor.png").as_slice()),
+        ("steve", include_bytes!("./skins/slim/steve.png").as_slice()),
+        ("sunny", include_bytes!("./skins/slim/sunny.png").as_slice()),
+        ("zuri", include_bytes!("./skins/slim/zuri.png").as_slice()),
+    ])
+});
 
 pub fn start_receiver(addr: String) -> String {
     let server = tiny_http::Server::http(addr).unwrap();
@@ -278,6 +281,6 @@ pub fn authorization_flow() -> ResponseType {
     ResponseType::Success(my_client)
 }
 
-pub fn generate_offline_account(username: String) -> Account {
-
+pub fn generate_offline_account(username: &str, skin: &str, slim: bool) {
+    todo!()
 }

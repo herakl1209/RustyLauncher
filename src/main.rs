@@ -8,9 +8,10 @@ use crate::account::{ResponseType, authorization_flow, Account, Skin};
 use crate::ferris::*;
 use crate::themes::*;
 use iced::widget::{
-    Space, button, center, checkbox, column, container, pick_list, rich_text, row, scrollable, span, svg, text, text_input, tooltip
+    Space, button, center, checkbox, column, container, pick_list, rich_text, row, scrollable, slider, span, svg, text, tooltip, text_input
 };
 use iced::{Alignment, Color, Element, Fill, Font, Task, Theme, font, never};
+use iced_aw::{helpers::card};
 use std::path::PathBuf;
 use std::collections::HashMap;
 use std::cell::RefCell;
@@ -22,14 +23,16 @@ fn main() -> iced::Result {
         .run()
 }
 
+
+
 struct App {
     menu: Menu,
     data_path: PathBuf,
     globals: GlobalSettings,
     real_settings: crate::settings::Settings,
-    temporary_settings: TemporarySettings,
     cached_timestamps: RefCell<HashMap<u64, String>>,
-    startup_finished: bool
+    startup_finished: bool,
+    offline_popup: OfflinePopup
 }
 
 impl Drop for App {
@@ -48,11 +51,16 @@ enum Message {
     ElyByEnd(ResponseType),
     IconSwitch(SillyIcon),
     SettingsPageSwitch(SettingsPage),
-    JavaMemChange(String, JavaRam),
-    JavaMemSubmit(JavaRam),
+    JavaMemChange(u32, JavaRam),
+    JavaFix,
     Dummy,
     UpdateAllSkins,
-    SkinUpdated(String, Skin),  // (uuid, skin)
+    SkinUpdated(String, Skin),
+    OfflinePopupOpen,
+    OfflineUsername(String),
+    OfflineSkin(String),
+    OfflineSlim(bool),
+    OfflinePopupClose(bool)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -73,11 +81,11 @@ struct GlobalSettings {
     path_to_instance: String,
 }
 
-// Temporary settings are settings that are used BEFORE actually submitting them to the real settings. Sadly, we have to do this
-// because Iced 14.0 currently does not have a on_focus_lost function or anything like that on text_input.
-struct TemporarySettings {
-    java_min_mb: String,
-    java_max_mb: String
+struct OfflinePopup {
+    open: bool,
+    username: String,
+    skin: String,
+    slim: bool
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -108,9 +116,6 @@ impl App {
         // create settings
         let settings = crate::settings::Settings::load(real_path.as_path());
 
-        let java_min_mb_ref = settings.java_min_mb.to_string();
-        let java_max_mb_ref = settings.java_max_mb.to_string();
-
         Self {
             menu: Menu::InstanceMenu,
             data_path: real_path,
@@ -118,10 +123,10 @@ impl App {
                 selected_instance: "None".to_string(),
                 path_to_instance: "None".to_string(),
             },
-            temporary_settings: TemporarySettings {java_min_mb: java_min_mb_ref, java_max_mb: java_max_mb_ref},
             real_settings: settings,
             cached_timestamps: RefCell::new(HashMap::new()),
-            startup_finished: false
+            startup_finished: false,
+            offline_popup: OfflinePopup { open: false, username: "".to_string(), skin: "Steve".to_string(), slim: false }
         }
     }
 
@@ -172,25 +177,26 @@ impl App {
             },
             Message::JavaMemChange(mb, min_or_max) => {
                 match min_or_max {
-                    JavaRam::Min => self.temporary_settings.java_min_mb = mb,
-                    JavaRam::Max => self.temporary_settings.java_max_mb = mb,
-                }    
-
-                Task::none()
-            },
-            Message::JavaMemSubmit(min_or_max) => {
-                match min_or_max {
                     JavaRam::Min => {
-                        if let Ok(val) = self.temporary_settings.java_min_mb.parse::<u32>() {
-                            self.real_settings.java_min_mb = val;
+                        if mb > self.real_settings.java_max_mb {
+                            println!("cant go higher than the max mb...")
+                        } else {
+                            self.real_settings.java_min_mb = mb;
                         }
-                    }
+                    },
                     JavaRam::Max => {
-                        if let Ok(val) = self.temporary_settings.java_max_mb.parse::<u32>() {
-                            self.real_settings.java_max_mb = val;
+                        if mb < self.real_settings.java_min_mb {
+                            println!("cant go less than the min mb...")
+                        } else {
+                            self.real_settings.java_max_mb = mb;
                         }
                     }
                 }
+                Task::none()
+            },
+            Message::JavaFix => {
+                self.real_settings.java_advanced_controls = !self.real_settings.java_advanced_controls;
+                self.real_settings.fix_jvm_ram();
                 Task::none()
             },
             Message::Dummy => {
@@ -233,6 +239,42 @@ impl App {
                     account.skin = skin;
                     println!("Updated skin for account: {}", account.username);
                 }
+                Task::none()
+            },
+            Message::OfflinePopupOpen => {
+                self.offline_popup.open = true;
+                Task::none()
+            },
+            Message::OfflineUsername(nickname) => {
+                self.offline_popup.username = nickname;
+                Task::none()
+            },
+            Message::OfflineSkin(skin) => {
+                self.offline_popup.skin = skin;
+                Task::none()
+            },
+            Message::OfflineSlim(thing) => {
+                self.offline_popup.slim = thing;
+                Task::none()
+            },
+            Message::OfflinePopupClose(thing) => {
+                self.offline_popup.open = false;
+
+                if thing == true {
+                    let skin = self.offline_popup.skin.clone();
+                    let username = self.offline_popup.username.clone();
+                    let slim = self.offline_popup.slim;
+                    if !skin.is_empty() && !username.is_empty() {
+                        self.offline_popup.open = false;
+                        let outputter = format!("skin: {skin}; username: {username}; slim: {slim}");
+                        println!("{}", outputter);
+                        self.offline_popup.skin = "".to_string();
+                        self.offline_popup.username = "".to_string();
+                        self.offline_popup.slim = false;
+                    }
+                } else {
+                    self.offline_popup.open = false;
+                };
                 Task::none()
             }
         }
@@ -315,27 +357,6 @@ impl App {
             .width(Fill)
             .on_press_maybe(message.into())
             .into()
-    }
-
-    fn create_text_input(&self, text_above: &str, placeholder_text: &str, value: &str,
-        saved_value: &str, on_input: impl Fn(String) -> Message + 'static,
-        on_submit: impl Into<Option<Message>>) -> Element<Message>
-    {
-        let status = if value == saved_value {
-            "Applied!"
-        } else {
-            "Press Enter to apply"
-        };
-
-        column![
-            text(text_above.to_string()),
-            text_input(placeholder_text, value)
-                .on_input(on_input)
-                .on_submit_maybe(on_submit.into()),
-            text(status).size(12)
-        ]
-        .padding(8)
-        .into()
     }
 
     // INSTANCE MENU
@@ -428,6 +449,14 @@ impl App {
     }
 
     fn view_mod_menu_java(&self) -> Element<Message> {
+        let min = self.real_settings.java_min_mb;
+        let max = self.real_settings.java_max_mb;
+
+        let (limits, step) = match self.real_settings.java_advanced_controls {
+            true => (256..=65536, 256u32),
+            false => (512..=16384, 512u32)
+        };
+
         scrollable(column![
             rich_text![span("JAVA").font(Font {
                 weight: font::Weight::Black,
@@ -440,22 +469,19 @@ impl App {
                 ..Font::default()
             })]
             .on_link_click(never),
-            self.create_text_input(
-                "Min RAM (MB)",
-                "Enter min RAM...",
-                &self.temporary_settings.java_min_mb.to_string(),
-                &self.real_settings.java_min_mb.to_string(),
-                |s| Message::JavaMemChange(s, JavaRam::Min),
-                Message::JavaMemSubmit(JavaRam::Min)
-            ),
-            self.create_text_input(
-                "Max RAM (MB)",
-                "Enter max RAM...",
-                &self.temporary_settings.java_max_mb.to_string(),
-                &self.real_settings.java_max_mb.to_string(),
-                |s| Message::JavaMemChange(s, JavaRam::Max),
-                Message::JavaMemSubmit(JavaRam::Max)
-            )
+            column![
+                text(format!("Min RAM: {} MB", min)),
+                slider(limits.clone(), min, |v| Message::JavaMemChange(v, JavaRam::Min)).step(step),
+            ].padding(8).spacing(4),
+            column![
+                text(format!("Max RAM: {} MB", max)),
+                slider(limits, max, |v| Message::JavaMemChange(v, JavaRam::Max)).step(step),
+            ].padding(8).spacing(4),
+            row![
+                text("Advanced"),
+                checkbox(self.real_settings.java_advanced_controls)
+                .on_toggle(|_| Message::JavaFix)
+            ].padding(8).spacing(4)
         ]
         .padding(20)
         .spacing(10))
@@ -476,13 +502,22 @@ impl App {
     }
 
     fn view_account_menu(&self) -> Element<Message> {
-        row![
+        let base = row![
             self.view_account_menu_sidebar(),
             scrollable(
                 self.view_accounts()
             )
-        ]
-        .into()
+        ];
+
+        if self.offline_popup.open {
+            iced::widget::stack![
+                base,
+                center(self.view_offline_popup())
+            ]
+            .into()
+        } else {
+            base.into()
+        }
     }
 
     fn create_account_row(&self, account: Account) -> Element<Message> {
@@ -592,12 +627,52 @@ impl App {
         self.view_sidebar(
             column![
                 self.create_sidebar_button("Add Ely.by account", Message::ElyByStart),
-                self.create_sidebar_button("Add offline", None),
+                self.create_sidebar_button("Add offline", Message::OfflinePopupOpen),
                 self.get_silly_icon()
             ]
             .spacing(8)
             .into()
         ).into()
+    }
+
+    fn view_offline_popup(&self) -> Element<Message> {
+        let skin = self.offline_popup.skin.to_string();
+        card(
+            text("Create an offline account"),
+            column![
+                row![
+                    text("Username"),
+                    text_input("Enter your username here...", &self.offline_popup.username)
+                        .on_input(|s| Message::OfflineUsername(s))
+                ].spacing(10),
+                text(format!("Skin: {skin}")),
+                row![
+                    button("Steve").on_press(Message::OfflineSkin("Steve".to_string())),
+                    button("Alex").on_press(Message::OfflineSkin("Alex".to_string())),
+                    button("Ari").on_press(Message::OfflineSkin("Ari".to_string())),
+                    button("Efe").on_press(Message::OfflineSkin("Efe".to_string())),
+                    button("Kai").on_press(Message::OfflineSkin("Kai".to_string())),
+                    button("Makena").on_press(Message::OfflineSkin("Makena".to_string())),
+                    button("Noor").on_press(Message::OfflineSkin("Noor".to_string())),
+                    button("Sunny").on_press(Message::OfflineSkin("Sunny".to_string())),
+                    button("Zuri").on_press(Message::OfflineSkin("Zuri".to_string()))
+                ]
+                .spacing(3),
+                row![
+                    text("Slim"),
+                    checkbox(self.offline_popup.slim).on_toggle(|s| Message::OfflineSlim(s))
+                ]
+                .spacing(5),
+                row![
+                    button("OK").on_press(Message::OfflinePopupClose(true)),
+                    button("Cancel").on_press(Message::OfflinePopupClose(false))
+                ]
+                .spacing(5)
+            ]
+            .spacing(10),
+        )
+        .width(550)
+        .into()
     }
 
     // MISC
