@@ -5,7 +5,8 @@ use base64::{Engine, engine::general_purpose};
 use url::Url;
 use std::collections::HashMap;
 use serde::{Serialize, Deserialize};
-use image::{DynamicImage, GenericImageView, ImageBuffer, Rgba, imageops};
+use image::{imageops};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub enum ResponseType {
@@ -119,6 +120,31 @@ pub struct Account {
 
 const SUCCESS_HTML: &str = include_str!("./html/success.html");
 const FAIL_HTML: &str = include_str!("./html/fail.html");
+
+// please don't mind the terrible skin code
+const CLASSIC_SKINS: HashMap<&str, &str> = HashMap::from([
+    ("alex", include_str!("./skins/wide/alex.png")),
+    ("ari", include_str!("./skins/wide/ari.png")),
+    ("efe", include_str!("./skins/wide/efe.png")),
+    ("kai", include_str!("./skins/wide/kai.png")),
+    ("makena", include_str!("./skins/wide/makena.png")),
+    ("noor", include_str!("./skins/wide/noor.png")),
+    ("steve", include_str!("./skins/wide/steve.png")),
+    ("sunny", include_str!("./skins/wide/sunny.png")),
+    ("zuri", include_str!("./skins/wide/zuri.png"))
+]);
+
+const SLIM_SKINS: HashMap<&str, &str> = HashMap::from([
+    ("alex", include_str!("./skins/slim/alex.png")),
+    ("ari", include_str!("./skins/slim/ari.png")),
+    ("efe", include_str!("./skins/slim/efe.png")),
+    ("kai", include_str!("./skins/slim/kai.png")),
+    ("makena", include_str!("./skins/slim/makena.png")),
+    ("noor", include_str!("./skins/slim/noor.png")),
+    ("steve", include_str!("./skins/slim/steve.png")),
+    ("sunny", include_str!("./skins/slim/sunny.png")),
+    ("zuri", include_str!("./skins/slim/zuri.png"))
+]);
 
 pub fn start_receiver(addr: String) -> String {
     let server = tiny_http::Server::http(addr).unwrap();
@@ -250,4 +276,8 @@ pub fn authorization_flow() -> ResponseType {
     };
 
     ResponseType::Success(my_client)
+}
+
+pub fn generate_offline_account(username: String) -> Account {
+
 }
