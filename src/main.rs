@@ -4,7 +4,7 @@ mod ping;
 mod settings;
 mod themes;
 
-use crate::account::{ResponseType, authorization_flow, Account, Skin};
+use crate::account::{ResponseType, authorization_flow, Account, Skin, generate_offline_account};
 use crate::ferris::*;
 use crate::themes::*;
 use iced::widget::{
@@ -28,7 +28,6 @@ fn main() -> iced::Result {
 struct App {
     menu: Menu,
     data_path: PathBuf,
-    globals: GlobalSettings,
     real_settings: crate::settings::Settings,
     cached_timestamps: RefCell<HashMap<u64, String>>,
     startup_finished: bool,
@@ -71,14 +70,9 @@ enum MenuInstances {
 }
 
 enum Menu {
-    ModMenu { page: SettingsPage },
+    SettingsMenu { page: SettingsPage },
     InstanceMenu,
     AccountMenu,
-}
-
-struct GlobalSettings {
-    selected_instance: String,
-    path_to_instance: String,
 }
 
 struct OfflinePopup {
@@ -119,10 +113,6 @@ impl App {
         Self {
             menu: Menu::InstanceMenu,
             data_path: real_path,
-            globals: GlobalSettings {
-                selected_instance: "None".to_string(),
-                path_to_instance: "None".to_string(),
-            },
             real_settings: settings,
             cached_timestamps: RefCell::new(HashMap::new()),
             startup_finished: false,
@@ -156,8 +146,8 @@ impl App {
             Message::ElyByEnd(response) => {
                 match response {
                     ResponseType::Success(account) => {
+                        self.real_settings.accounts.push(account.clone());
                         self.real_settings.active_account = account.uuid.clone().into();
-                        self.real_settings.accounts.push(account);
                     },
                     ResponseType::OAuthFailed => println!("our oauth failed : ("),
                     ResponseType::PingFailed => println!("pnig failed : ("),
@@ -172,7 +162,7 @@ impl App {
                 Task::none()
             }
             Message::SettingsPageSwitch(switcheroo) => {
-                self.menu = Menu::ModMenu { page: switcheroo };
+                self.menu = Menu::SettingsMenu { page: switcheroo };
                 Task::none()
             },
             Message::JavaMemChange(mb, min_or_max) => {
@@ -207,6 +197,7 @@ impl App {
                 // Clone account data before async
                 let accounts: Vec<_> = self.real_settings.accounts
                     .iter()
+                    .filter(|acc| !acc.offline)
                     .map(|acc| (acc.uuid.clone(), acc.username.clone()))
                     .collect();
 
@@ -268,7 +259,13 @@ impl App {
                         self.offline_popup.open = false;
                         let outputter = format!("skin: {skin}; username: {username}; slim: {slim}");
                         println!("{}", outputter);
-                        self.offline_popup.skin = "".to_string();
+
+                        let generated_account = generate_offline_account(&username, &skin.to_lowercase(), slim);
+
+                        self.real_settings.accounts.push(generated_account.clone());
+                        self.real_settings.active_account = generated_account.uuid.clone().into();
+
+                        self.offline_popup.skin = "Steve".to_string();
                         self.offline_popup.username = "".to_string();
                         self.offline_popup.slim = false;
                     }
@@ -285,7 +282,7 @@ impl App {
         match target {
             MenuInstances::Instance => self.menu = Menu::InstanceMenu,
             MenuInstances::Mod => {
-                self.menu = Menu::ModMenu {
+                self.menu = Menu::SettingsMenu {
                     page: SettingsPage::Theming,
                 }
             }
@@ -321,7 +318,7 @@ impl App {
 
         let content = match &self.menu {
             Menu::InstanceMenu => self.view_instance_menu(),
-            Menu::ModMenu { page } => self.view_mod_menu(*page),
+            Menu::SettingsMenu { page } => self.view_mod_menu(*page),
             Menu::AccountMenu => self.view_account_menu(),
         };
 
@@ -389,6 +386,7 @@ impl App {
         // sidebar
         self.view_sidebar(column![
             self.create_sidebar_button("+ Add profile", None),
+            self.spacer(),
             self.get_silly_icon()
         ]
         .spacing(8)
@@ -494,6 +492,7 @@ impl App {
         self.view_sidebar(column![
             self.create_sidebar_button("Theming", Message::SettingsPageSwitch(SettingsPage::Theming)),
             self.create_sidebar_button("Java", Message::SettingsPageSwitch(SettingsPage::Java)),
+            self.spacer(),
             self.get_silly_icon()
         ]
         .spacing(8)
@@ -628,6 +627,7 @@ impl App {
             column![
                 self.create_sidebar_button("Add Ely.by account", Message::ElyByStart),
                 self.create_sidebar_button("Add offline", Message::OfflinePopupOpen),
+                self.spacer(),
                 self.get_silly_icon()
             ]
             .spacing(8)
@@ -708,6 +708,11 @@ impl App {
             height,
             rgba.into_raw()
         ))
+    }
+
+    fn spacer(&self) -> Element<Message> {
+        // literally just a spacer helper, lol
+        return Space::new().height(Fill).into()
     }
 
     fn convert_timestamp(&self, timestamp: u64) -> String {

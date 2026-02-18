@@ -1,7 +1,6 @@
 use serde::{Serialize, Deserialize};
 use std::path::{Path};
 use uuid::Uuid;
-use iced::widget::combo_box;
 
 use crate::account::Account;
 use crate::themes::Themes;

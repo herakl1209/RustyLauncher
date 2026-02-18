@@ -25,7 +25,8 @@ pub enum SkinResponseType {
     SkinNotFound
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default)]
 pub struct AccessToken {
     pub access_token: String,
     pub token_type: String
@@ -106,9 +107,34 @@ impl Skin {
 
         self.head = general_purpose::STANDARD.encode(&buf);
     }
+
+    pub fn update_offline(&mut self, skin: &str, slim: bool) -> SkinResponseType {
+        let borrowing_from = match slim {
+            true => CLASSIC_SKINS.clone(),
+            false => SLIM_SKINS.clone()
+        };
+
+        let found_skin = borrowing_from.get(skin);
+        match found_skin {
+            Some(s) => {
+                let encoded = general_purpose::STANDARD.encode(s);
+
+                self.skin = encoded;
+                self.slim = slim;
+
+                self.extract_head();
+
+                return SkinResponseType::Success
+            },
+            None => {
+                return SkinResponseType::SkinNotFound
+            }
+        }
+    }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default)]
 pub struct Account {
     pub token: AccessToken,
     pub registered_at: u64,
@@ -116,6 +142,7 @@ pub struct Account {
     pub uuid: String,
     pub username: String,
     pub skin: Skin,
+    pub offline: bool
 }
 
 const SUCCESS_HTML: &str = include_str!("./html/success.html");
@@ -269,7 +296,8 @@ pub fn authorization_flow() -> ResponseType {
         id: user_info_json["id"].as_u64().unwrap_or(0) as u32,
         uuid: user_info_json["uuid"].as_str().unwrap_or("").to_string(),
         username: username.to_string(),
-        skin: Skin::default()
+        skin: Skin::default(),
+        offline: false
     };
 
     match my_client.skin.update(&my_client.username, &requester) {
@@ -281,6 +309,31 @@ pub fn authorization_flow() -> ResponseType {
     ResponseType::Success(my_client)
 }
 
-pub fn generate_offline_account(username: &str, skin: &str, slim: bool) {
-    todo!()
+pub fn generate_offline_account(username: &str, skin: &str, slim: bool) -> Account {
+    use chrono::{Utc};
+    use uuid::{Uuid};
+
+    let generated_uuid = Uuid::new_v3(
+        &Uuid::NAMESPACE_DNS,
+        format!("OfflinePlayer:{}", username).as_bytes()
+    );
+
+    let current_time = Utc::now().timestamp();
+    let mut my_client = Account {
+        token: AccessToken { access_token: "0".to_string(), token_type:"".to_string() },
+        registered_at: current_time as u64,
+        id: 0,
+        uuid: generated_uuid.to_string(),
+        username: username.to_string(),
+        skin: Skin::default(),
+        offline: true
+    };
+
+    match my_client.skin.update_offline(skin, slim) {
+        SkinResponseType::Success => println!("Successfully updated offline skin!"),
+        SkinResponseType::SkinNotFound => println!("Failed to update offline skin; not found"),
+        SkinResponseType::TexturesNotFound => println!("Failed to update offline skin; unexpected error?")
+    };
+
+    my_client
 }
