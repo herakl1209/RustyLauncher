@@ -66,16 +66,6 @@ impl Settings {
         std::fs::write(settings_path, json).expect("Failed to write to settings.json");
     }
 
-    pub fn get_active_account(&self) -> Option<&Account> {
-        let uuid = self.active_account.as_ref()?;
-        self.accounts.iter().find(|acc| &acc.uuid == uuid)
-    }
-
-    pub fn get_active_account_mut(&mut self) -> Option<&mut Account> {
-        let uuid = self.active_account.as_ref()?.clone();
-        self.accounts.iter_mut().find(|acc| acc.uuid == uuid)
-    }
-
     pub fn fix_jvm_ram(&mut self) {
         if !self.java_advanced_controls {
             self.java_min_mb = self.java_min_mb.max(512);

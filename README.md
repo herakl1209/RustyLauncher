@@ -1,0 +1,1 @@
+**RustyLauncher** - a launcher made in Rust using the Iced toolkit, designed to be easy to use for regular users while still exposing more advanced features to power users. The launcher currently supports *ely.by* and *offline* accounts.

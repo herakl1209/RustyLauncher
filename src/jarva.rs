@@ -3,12 +3,52 @@ use std::path::PathBuf;
 pub struct JavaInstall {
     pub home: PathBuf,
     pub java_bin: PathBuf,
+    pub version: String,
+    pub major: u32,
 }
 
 impl std::fmt::Display for JavaInstall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.home.display())
+        write!(f, "Java {} ({})", self.major, self.home.display())
     }
+}
+
+fn detect_version(java_bin: &PathBuf) -> (String, u32) {
+    let output = std::process::Command::new(java_bin)
+        .arg("-version")
+        .output();
+
+    let stderr = match output {
+        Ok(o) => String::from_utf8_lossy(&o.stderr).to_string(),
+        Err(_) => return ("Unknown".to_string(), 0),
+    };
+
+    // Java -version outputs to stderr, format is like:
+    // openjdk version "17.0.2" 2022-01-18
+    // or: java version "1.8.0_351"
+    let version_str = stderr.lines()
+        .next()
+        .and_then(|line| {
+            line.split('"').nth(1)
+        })
+        .unwrap_or("Unknown")
+        .to_string();
+
+    // Parse major version:
+    // "1.8.0_351" → 8  (legacy format)
+    // "17.0.2"    → 17 (modern format)
+    let major = if version_str.starts_with("1.") {
+        version_str.split('.').nth(1)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0)
+    } else {
+        version_str.split('.')
+            .next()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0)
+    };
+
+    (version_str, major)
 }
 
 pub fn find_all_javas() -> Vec<JavaInstall> {
@@ -20,6 +60,19 @@ pub fn find_all_javas() -> Vec<JavaInstall> {
     }
 
     results
+}
+
+/// Returns a HashMap of major version → JavaInstall (first found wins)
+pub fn find_javas_by_version() -> std::collections::HashMap<u32, JavaInstall> {
+    let mut map = std::collections::HashMap::new();
+
+    for install in find_all_javas() {
+        if install.major > 0 {
+            map.entry(install.major).or_insert(install);
+        }
+    }
+
+    map
 }
 
 fn java_binary_name() -> &'static str {
@@ -44,9 +97,12 @@ fn scan_dir(dir: &PathBuf, results: &mut Vec<JavaInstall>, seen: &mut std::colle
             if bin.exists() {
                 let canonical = bin.canonicalize().unwrap_or(bin.clone());
                 if seen.insert(canonical) {
+                    let (version, major) = detect_version(&bin);
                     results.push(JavaInstall {
                         home: candidate,
                         java_bin: bin,
+                        version,
+                        major,
                     });
                 }
                 break;

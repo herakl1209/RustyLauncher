@@ -15,7 +15,8 @@ pub enum ResponseType {
     OAuthFailed,
     EnvyFailure(String),
     InfoFetchFail,
-    InternalFailure
+    InternalFailure,
+    EdgeCaseFailure
 }
 
 #[derive(Debug, Clone)]
@@ -41,24 +42,24 @@ pub struct Skin {
 }
 
 impl Skin {
-    pub fn update(&mut self, username: &str, client: &reqwest::blocking::Client) -> SkinResponseType {
+    pub fn update(&mut self, username: &str, client: &reqwest::blocking::Client) -> Result<SkinResponseType, Box<dyn std::error::Error + Send + Sync>> {
         let skin_addresses = client
         .get(format!("https://skinsystem.ely.by/textures/{username}"))
-        .send().unwrap();
+        .send()?;
 
         let status_code = skin_addresses.status();
 
         if status_code.as_u16() == 204 {
             // ely by not found failure code, as seen in docs.ely.by
-            return SkinResponseType::TexturesNotFound
+            return Ok(SkinResponseType::TexturesNotFound)
         }
 
-        let textures: serde_json::Value = skin_addresses.json().unwrap();
+        let textures: serde_json::Value = skin_addresses.json()?;
 
         // We need the skin field
         if textures["SKIN"].is_null() {
             // This means the user doesn't have a skin?
-            return SkinResponseType::SkinNotFound
+            return Ok(SkinResponseType::SkinNotFound)
         }
 
         // In the SKIN return, if the skin is slim, it has metadata.
@@ -68,19 +69,20 @@ impl Skin {
         // Now that we know the slim and have the skin_data, let's use the Url field to fetch the texture
         let skin_url = skin_data["url"].as_str().unwrap().to_string();
 
-        let bytes = client
+        let fetched_skin = client
             .get(skin_url)
-            .send().unwrap()
-            .bytes().unwrap();
+            .send()?;
 
-        let cached_skin = general_purpose::STANDARD.encode(&bytes);
+        let fetched_skin_bytes = fetched_skin.bytes()?;
+
+        let cached_skin = general_purpose::STANDARD.encode(&fetched_skin_bytes);
 
         self.skin = cached_skin;
         self.slim = slim;
 
         self.extract_head();
 
-        SkinResponseType::Success
+        Ok(SkinResponseType::Success)
     }
 
     fn extract_head(&mut self) {
@@ -110,8 +112,8 @@ impl Skin {
 
     pub fn update_offline(&mut self, skin: &str, slim: bool) -> SkinResponseType {
         let borrowing_from = match slim {
-            true => CLASSIC_SKINS.clone(),
-            false => SLIM_SKINS.clone()
+            true => SLIM_SKINS.clone(),
+            false => CLASSIC_SKINS.clone()
         };
 
         let found_skin = borrowing_from.get(skin);
@@ -176,13 +178,17 @@ static SLIM_SKINS: LazyLock<HashMap<&str, &[u8]>> = LazyLock::new(|| {
     ])
 });
 
-pub fn start_receiver(addr: String) -> String {
-    let server = tiny_http::Server::http(addr).unwrap();
+pub const SKIN_LIST: &[&str] = &[
+    "Alex", "Ari", "Efe", "Kai", "Makena", "Noor", "Steve", "Sunny", "Zuri"
+];
+
+pub fn start_receiver(addr: String) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
+    let server = tiny_http::Server::http(addr)?;
     println!("Server listening on port 59381...");
-    let request = server.recv().unwrap();
+    let request = server.recv()?;
 
     let url_str = format!("http://localhost{}", request.url());
-    let parsed_url = Url::parse(&url_str).unwrap();
+    let parsed_url = Url::parse(&url_str)?;
 
     let code = parsed_url.query_pairs()
         .find(|(k, _)| k == "code")
@@ -206,47 +212,48 @@ pub fn start_receiver(addr: String) -> String {
             )
         }
     };
-
     let sender = tiny_http::Response::from_string(content)
-        .with_status_code(status_code)
-        .with_header(tiny_http::Header::from_bytes(&b"Content-Type"[..], &b"text/html"[..]).unwrap());
+        .with_header(tiny_http::Header::from_bytes(&b"Content-Type"[..], &b"text/html"[..]).unwrap())
+        .with_status_code(status_code);
 
-    request.respond(sender).unwrap();
+    request.respond(sender)?;
 
-    real_code
+    Ok(real_code)
 }
 
-pub fn authorization_flow() -> ResponseType {
-    let Ok(client_id) = std::env::var("ELYBY_CLIENT_ID") else {
-        return ResponseType::EnvyFailure("ELYBY_CLIENT_ID".to_string());
+fn internal_authorization_flow() -> Result<ResponseType, Box<dyn std::error::Error + Send + Sync>> {
+    let client_id = match std::env::var("ELYBY_CLIENT_ID") {
+        Ok(val) => val,
+        Err(_) => return Ok(ResponseType::EnvyFailure("ELYBY_CLIENT_ID".to_string()))
     };
 
-    let Ok(client_secret) = std::env::var("ELYBY_CLIENT_SECRET") else {
-        return ResponseType::EnvyFailure("ELYBY_CLIENT_SECRET".to_string());
+    let client_secret = match std::env::var("ELYBY_CLIENT_SECRET") {
+        Ok(val) => val,
+        Err(_) => return Ok(ResponseType::EnvyFailure("ELYBY_CLIENT_SECRET".to_string()))
     };
 
-    let Ok(redirect_uri) = std::env::var("ELYBY_REDIRECT_URI") else {
-        return ResponseType::EnvyFailure("ELYBY_REDIRECT_URI".to_string())
+    let redirect_uri = match std::env::var("ELYBY_REDIRECT_URI") {
+        Ok(val) => val,
+        Err(_) => return Ok(ResponseType::EnvyFailure("ELYBY_REDIRECT_URI".to_string()))
     };
 
-    let Ok(tinyhttp_uri) = std::env::var("TINYHTTP_URI") else {
-        return ResponseType::EnvyFailure("TINYHTTP_URI".to_string())
+    let tinyhttp_uri = match std::env::var("TINYHTTP_URI") {
+        Ok(val) => val,
+        Err(_) => return Ok(ResponseType::EnvyFailure("TINYHTTP_URI".to_string()))
     };
 
     // ping check ely.by
-    if !ping_ely() {return ResponseType::PingFailed}
+    if !ping_ely() {return Ok(ResponseType::PingFailed)}
 
     println!("Ely.by responds...");
 
     // Now that we made sure ely.by is up, let's construct the link and open the browser.
     let link = format!("https://account.ely.by/oauth2/v1?client_id={client_id}&redirect_uri={redirect_uri}&response_type=code&scope=minecraft_server_session+account_info");
 
-    open::that(link).ok();
+    open::that(link)?;
 
     println!("Starting receiver...");
-    let code_received = start_receiver(tinyhttp_uri);
-
-    if code_received == "" {return ResponseType::OAuthFailed}
+    let code_received = start_receiver(tinyhttp_uri)?;
 
     // Now we need to get an access key
     let mut params = HashMap::new();
@@ -261,13 +268,13 @@ pub fn authorization_flow() -> ResponseType {
     let poster = requester
         .post("https://account.ely.by/api/oauth2/v1/token")
         .form(&params)
-        .send().unwrap();
+        .send()?;
 
     let poster_status = poster.status();
     if !poster_status.is_success() {
         println!("POST to exchange auth to token failed...");
         println!("{}", poster.text().unwrap());
-        return ResponseType::InternalFailure;
+        return Ok(ResponseType::InternalFailure)
     }
 
     let body: AccessToken = poster.json().unwrap();
@@ -276,16 +283,16 @@ pub fn authorization_flow() -> ResponseType {
     let user_info = requester
         .get("https://account.ely.by/api/account/v1/info")
         .bearer_auth(&body.access_token)
-        .send().unwrap();
+        .send()?;
 
     let user_info_status = user_info.status();
 
     if !user_info_status.is_success() {
         println!("Failed to fetch user information...");
-        return ResponseType::InfoFetchFail;
+        return Ok(ResponseType::InfoFetchFail);
     }
 
-    let user_info_json: serde_json::Value = user_info.json().unwrap();
+    let user_info_json: serde_json::Value = user_info.json()?;
 
     // let's fetch the skin
     let username = user_info_json["username"].as_str().unwrap_or("");
@@ -301,12 +308,28 @@ pub fn authorization_flow() -> ResponseType {
     };
 
     match my_client.skin.update(&my_client.username, &requester) {
-        SkinResponseType::Success => println!("Skin fetched successfully!"),
-        SkinResponseType::TexturesNotFound => println!("Textures not found. Skin struct empty"),
-        SkinResponseType::SkinNotFound => println!("Skin not found. Skin struct empty")
+        Ok(val) => match val {
+            SkinResponseType::Success => println!("Skin fetched successfully!"),
+            SkinResponseType::TexturesNotFound => println!("Textures not found. Skin struct empty"),
+            SkinResponseType::SkinNotFound => println!("Skin not found. Skin struct empty")
+        },
+        Err(e) => println!("Failed to update skin with error: {:?}", e)
     };
 
-    ResponseType::Success(my_client)
+    Ok(ResponseType::Success(my_client))
+}
+
+// this is basically just a wrapper for internal_authorization_flow, so we can return a normal responsetype and not a whole error
+pub fn authorization_flow() -> ResponseType {
+    let response = match internal_authorization_flow() {
+        Ok(val) => val,
+        Err(e) => {
+            eprintln!("CRITICAL ERROR in AUTH Flow: {:?}", e);
+            ResponseType::EdgeCaseFailure
+        }
+    };
+
+    response
 }
 
 pub fn generate_offline_account(username: &str, skin: &str, slim: bool) -> Account {
