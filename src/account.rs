@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 use serde::{Serialize, Deserialize};
 use image::{imageops};
+use std::io::Read;
 
 #[derive(Debug, Clone)]
 pub enum ResponseType {
@@ -15,7 +16,7 @@ pub enum ResponseType {
     OAuthFailed,
     EnvyFailure(String),
     InfoFetchFail,
-    InternalFailure,
+    TokenFailure,
     EdgeCaseFailure
 }
 
@@ -42,19 +43,16 @@ pub struct Skin {
 }
 
 impl Skin {
-    pub fn update(&mut self, username: &str, client: &reqwest::blocking::Client) -> Result<SkinResponseType, Box<dyn std::error::Error + Send + Sync>> {
-        let skin_addresses = client
-        .get(format!("https://skinsystem.ely.by/textures/{username}"))
-        .send()?;
+    pub fn update(&mut self, username: &str) -> Result<SkinResponseType, Box<dyn std::error::Error + Send + Sync>> {
+        let mut skin_addresses = ureq::get(&format!("https://skinsystem.ely.by/textures/{username}"))
+            .call()?;
 
-        let status_code = skin_addresses.status();
-
-        if status_code.as_u16() == 204 {
+        if skin_addresses.status().as_u16() == 204 {
             // ely by not found failure code, as seen in docs.ely.by
             return Ok(SkinResponseType::TexturesNotFound)
         }
 
-        let textures: serde_json::Value = skin_addresses.json()?;
+        let textures: serde_json::Value = skin_addresses.body_mut().read_json()?;
 
         // We need the skin field
         if textures["SKIN"].is_null() {
@@ -67,28 +65,30 @@ impl Skin {
         let slim = skin_data["metadata"]["model"].as_str() == Some("slim");
 
         // Now that we know the slim and have the skin_data, let's use the Url field to fetch the texture
-        let skin_url = skin_data["url"].as_str().unwrap().to_string();
+        let skin_url = skin_data["url"].as_str()
+            .ok_or("skin data missing 'url' field")?
+            .to_string();
 
-        let fetched_skin = client
-            .get(skin_url)
-            .send()?;
+        let mut fetched_skin = ureq::get(skin_url)
+            .call()?;
 
-        let fetched_skin_bytes = fetched_skin.bytes()?;
+        let mut fetched_skin_bytes = Vec::new();
+        fetched_skin.body_mut().as_reader().read_to_end(&mut fetched_skin_bytes)?;
 
         let cached_skin = general_purpose::STANDARD.encode(&fetched_skin_bytes);
 
         self.skin = cached_skin;
         self.slim = slim;
 
-        self.extract_head();
+        self.extract_head()?;
 
         Ok(SkinResponseType::Success)
     }
 
-    fn extract_head(&mut self) {
-        let skin_bytes = general_purpose::STANDARD.decode(self.skin.clone()).unwrap();
+    fn extract_head(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let skin_bytes = general_purpose::STANDARD.decode(self.skin.clone())?;
 
-        let skin_image = image::load_from_memory(&skin_bytes).unwrap();
+        let skin_image = image::load_from_memory(&skin_bytes)?;
 
         let face = skin_image.crop_imm(8, 8, 8, 8);
 
@@ -105,9 +105,10 @@ impl Skin {
         );
 
         let mut buf = Vec::new();
-        head.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png).unwrap();
+        head.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)?;
 
         self.head = general_purpose::STANDARD.encode(&buf);
+        Ok(())
     }
 
     pub fn update_offline(&mut self, skin: &str, slim: bool) -> SkinResponseType {
@@ -124,7 +125,10 @@ impl Skin {
                 self.skin = encoded;
                 self.slim = slim;
 
-                self.extract_head();
+                if let Err(e) = self.extract_head() {
+                    log::error!("Failed to extract head from skin: {e}");
+                    return SkinResponseType::SkinNotFound
+                }
 
                 return SkinResponseType::Success
             },
@@ -184,7 +188,7 @@ pub const SKIN_LIST: &[&str] = &[
 
 pub fn start_receiver(addr: String) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
     let server = tiny_http::Server::http(addr)?;
-    println!("Server listening on port 59381...");
+    log::debug!("Server listening on port 59381...");
     let request = server.recv()?;
 
     let url_str = format!("http://localhost{}", request.url());
@@ -205,7 +209,7 @@ pub fn start_receiver(addr: String) -> Result<String, Box<dyn std::error::Error 
             )
         },
         _ => {
-            println!("Received an invalid code.");
+            log::warn!("Received an invalid code.");
             (
                 FAIL_HTML.to_string(),
                 tiny_http::StatusCode(400)
@@ -221,7 +225,7 @@ pub fn start_receiver(addr: String) -> Result<String, Box<dyn std::error::Error 
     Ok(real_code)
 }
 
-fn internal_authorization_flow() -> Result<ResponseType, Box<dyn std::error::Error + Send + Sync>> {
+pub fn internal_ely_v2() -> Result<ResponseType, Box<dyn std::error::Error + Send + Sync>> {
     let client_id = match std::env::var("ELYBY_CLIENT_ID") {
         Ok(val) => val,
         Err(_) => return Ok(ResponseType::EnvyFailure("ELYBY_CLIENT_ID".to_string()))
@@ -242,89 +246,76 @@ fn internal_authorization_flow() -> Result<ResponseType, Box<dyn std::error::Err
         Err(_) => return Ok(ResponseType::EnvyFailure("TINYHTTP_URI".to_string()))
     };
 
-    // ping check ely.by
     if !ping_ely() {return Ok(ResponseType::PingFailed)}
 
-    println!("Ely.by responds...");
+    log::debug!("Ely.by responds...");
 
-    // Now that we made sure ely.by is up, let's construct the link and open the browser.
     let link = format!("https://account.ely.by/oauth2/v1?client_id={client_id}&redirect_uri={redirect_uri}&response_type=code&scope=minecraft_server_session+account_info");
 
     open::that(link)?;
 
-    println!("Starting receiver...");
     let code_received = start_receiver(tinyhttp_uri)?;
 
-    // Now we need to get an access key
-    let mut params = HashMap::new();
-    params.insert("client_id", client_id);
-    params.insert("client_secret", client_secret);
-    params.insert("redirect_uri", redirect_uri);
-    params.insert("grant_type", "authorization_code".to_string());
-    params.insert("code", code_received);
-
-    let requester = reqwest::blocking::Client::new();
-
-    let poster = requester
-        .post("https://account.ely.by/api/oauth2/v1/token")
-        .form(&params)
-        .send()?;
-
-    let poster_status = poster.status();
-    if !poster_status.is_success() {
-        println!("POST to exchange auth to token failed...");
-        println!("{}", poster.text().unwrap());
-        return Ok(ResponseType::InternalFailure)
+    if code_received.is_empty() {
+        return Ok(ResponseType::OAuthFailed)
     }
 
-    let body: AccessToken = poster.json().unwrap();
+    let mut token_post = ureq::post("https://account.ely.by/api/oauth2/v1/token")
+        .send_form([
+            ("client_id", client_id.as_str()),
+            ("client_secret", client_secret.as_str()),
+            ("redirect_uri", redirect_uri.as_str()),
+            ("grant_type", "authorization_code"),
+            ("code", code_received.as_str())
+        ])?;
 
-    // Let's fetch the user information to construct the Account struct and give it back
-    let user_info = requester
-        .get("https://account.ely.by/api/account/v1/info")
-        .bearer_auth(&body.access_token)
-        .send()?;
+    if !token_post.status().is_success() {
+        return Ok(ResponseType::TokenFailure)
+    };
 
-    let user_info_status = user_info.status();
+    let token_json: AccessToken = token_post.body_mut().read_json()?;
+    let token = token_json.access_token;
 
-    if !user_info_status.is_success() {
-        println!("Failed to fetch user information...");
-        return Ok(ResponseType::InfoFetchFail);
+    let mut user_info_post = ureq::post("https://account.ely.by/api/account/v1/info")
+        .header("Authorization", &format!("Bearer {token}"))
+        .send_empty()?;
+
+    if !user_info_post.status().is_success() {
+        return Ok(ResponseType::InfoFetchFail)
     }
 
-    let user_info_json: serde_json::Value = user_info.json()?;
+    let user_info_json: serde_json::Value = user_info_post.body_mut().read_json()?;
 
-    // let's fetch the skin
-    let username = user_info_json["username"].as_str().unwrap_or("");
+    let username = user_info_json["username"].as_str().unwrap_or("").to_string();
 
     let mut my_client = Account {
-        token: body,
+        token: AccessToken { access_token: token, token_type: "Bearer".to_string() },
         registered_at: user_info_json["registeredAt"].as_u64().unwrap_or(0),
         id: user_info_json["id"].as_u64().unwrap_or(0) as u32,
         uuid: user_info_json["uuid"].as_str().unwrap_or("").to_string(),
-        username: username.to_string(),
+        username: username.clone(),
         skin: Skin::default(),
         offline: false
     };
 
-    match my_client.skin.update(&my_client.username, &requester) {
+    match my_client.skin.update(&username) {
         Ok(val) => match val {
-            SkinResponseType::Success => println!("Skin fetched successfully!"),
-            SkinResponseType::TexturesNotFound => println!("Textures not found. Skin struct empty"),
-            SkinResponseType::SkinNotFound => println!("Skin not found. Skin struct empty")
+            SkinResponseType::Success => log::debug!("Skin updated successfully for {}", username),
+            SkinResponseType::SkinNotFound => log::warn!("Skin not found for {}", username),
+            SkinResponseType::TexturesNotFound => log::warn!("Textures not found for {}", username)
         },
-        Err(e) => println!("Failed to update skin with error: {:?}", e)
+        Err(e) => log::error!("Error in updating skin: {:?}", e)
     };
 
     Ok(ResponseType::Success(my_client))
 }
 
 // this is basically just a wrapper for internal_authorization_flow, so we can return a normal responsetype and not a whole error
-pub fn authorization_flow() -> ResponseType {
-    let response = match internal_authorization_flow() {
+pub fn ely_oauth() -> ResponseType {
+    let response = match internal_ely_v2() {
         Ok(val) => val,
         Err(e) => {
-            eprintln!("CRITICAL ERROR in AUTH Flow: {:?}", e);
+            log::error!("CRITICAL ERROR in AUTH Flow: {:?}", e);
             ResponseType::EdgeCaseFailure
         }
     };
@@ -353,9 +344,9 @@ pub fn generate_offline_account(username: &str, skin: &str, slim: bool) -> Accou
     };
 
     match my_client.skin.update_offline(skin, slim) {
-        SkinResponseType::Success => println!("Successfully updated offline skin!"),
-        SkinResponseType::SkinNotFound => println!("Failed to update offline skin; not found"),
-        SkinResponseType::TexturesNotFound => println!("Failed to update offline skin; unexpected error?")
+        SkinResponseType::Success => log::debug!("Successfully updated offline skin!"),
+        SkinResponseType::SkinNotFound => log::warn!("Failed to update offline skin; not found"),
+        SkinResponseType::TexturesNotFound => log::warn!("Failed to update offline skin; unexpected error?")
     };
 
     my_client

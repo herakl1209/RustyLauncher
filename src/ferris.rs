@@ -15,15 +15,19 @@ pub enum SillyIcon {
     Corro
 }
 
+impl SillyIcon {
+    pub fn all() -> [SillyIcon; 2] {
+        [
+            SillyIcon::Ferris, SillyIcon::Corro
+        ]
+    }
+}
+
 impl std::fmt::Display for SillyIcon {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self)
     }
 }
-
-pub const ALL_SILLY_ICONS: [SillyIcon; 2] = [
-    SillyIcon::Ferris, SillyIcon::Corro
-];
 
 pub fn to_hex(c: Color) -> String {
     format!("#{:02X}{:02X}{:02X}",

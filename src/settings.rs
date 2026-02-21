@@ -1,18 +1,21 @@
 use serde::{Serialize, Deserialize};
 use std::path::{Path};
 use uuid::Uuid;
+use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
+use aes_gcm::aead::Aead;
+use sha2::{Sha256, Digest};
+use rand::Rng;
+
+use iced::Theme;
 
 use crate::account::Account;
-use crate::themes::Themes;
 use crate::ferris::SillyIcon;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub client_token: String,
-    pub active_account: Option<String>,
-    pub accounts: Vec<Account>,
-    pub theme: Themes,
+    pub theme: String,
     pub icon: SillyIcon,
     pub java_path: Option<String>,
     pub java_args: Option<String>,
@@ -25,9 +28,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             client_token: Uuid::new_v4().to_string(),
-            active_account: None,
-            accounts: Vec::new(),
-            theme: Themes::Light,
+            theme: "Light".to_string(),
             icon: SillyIcon::Ferris,
             java_path: None,
             java_args: None,
@@ -63,7 +64,16 @@ impl Settings {
     pub fn save(&self, data_path: &Path) {
         let settings_path = data_path.join("settings.json");
         let json = serde_json::to_string_pretty(&self).unwrap();
+     
         std::fs::write(settings_path, json).expect("Failed to write to settings.json");
+    }
+
+    pub fn resolve_theme(&self) -> Theme {
+        Theme::ALL
+            .iter()
+            .find(|t| t.to_string() == self.theme)
+            .cloned()
+            .unwrap_or(Theme::Light)
     }
 
     pub fn fix_jvm_ram(&mut self) {
@@ -71,6 +81,41 @@ impl Settings {
             self.java_min_mb = self.java_min_mb.max(512);
             self.java_max_mb = self.java_max_mb.min(16384);
         }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+pub struct AccountStore {
+    pub accounts: Vec<Account>,
+    pub active_account: Option<String>
+}
+
+impl AccountStore {
+    pub fn load(data_path: &Path) -> Self {
+        let account_key= std::env::var("ENCRYPTION_KEY").unwrap_or("".to_string());
+        let dat_path = data_path.join("accounts.dat");
+
+        if dat_path.exists() {
+            if let Ok(data) = std::fs::read(&dat_path) {
+                if let Some(json) = decrypt(&data, &account_key) {
+                    if let Ok(store) = serde_json::from_str::<AccountStore>(&json) {
+                        return store;
+                    }
+                }
+            }
+
+            let _ = std::fs::rename(&dat_path, data_path.join("accounts.dat.bak"));
+        }
+
+        AccountStore::default()
+    }
+
+    pub fn save(&self, data_path: &Path) {
+        let account_key= std::env::var("ENCRYPTION_KEY").unwrap_or("".to_string());
+        let dat_path = data_path.join("accounts.dat");
+        let json = serde_json::to_string(&self).unwrap();
+        let encrypted = encrypt(&json, &account_key);
+        std::fs::write(dat_path, encrypted).expect("Failed to write accounts.dat");
     }
 }
 
@@ -128,4 +173,31 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<RealInstance> {
     }
 
     instances
+}
+
+fn derive_key(secret: &str) -> Aes256Gcm {
+    let hash: [u8; 32] = Sha256::digest(secret.as_bytes()).into();
+    Aes256Gcm::new(&hash.into())
+}
+
+fn encrypt(json: &str, secret: &str) -> Vec<u8> {
+    let cipher = derive_key(secret);
+
+    let mut nonce_bytes = [0u8; 12];
+    rand::rng().fill_bytes(&mut nonce_bytes);
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let cipher_text = cipher.encrypt(nonce, json.as_bytes()).unwrap();
+
+    [nonce_bytes.as_slice(), &cipher_text].concat()
+}
+
+fn decrypt(data: &[u8], secret: &str) -> Option<String> {
+    if data.len() < 12 { return None; }
+
+    let cipher = derive_key(secret);
+    let nonce = Nonce::from_slice(&data[..12]);
+    let plaintext = cipher.decrypt(nonce, &data[12..]).ok()?;
+
+    String::from_utf8(plaintext).ok()
 }
