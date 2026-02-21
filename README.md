@@ -8,7 +8,7 @@ To compile the launcher yourself, you need to create a *.env* file in the root f
 *  **TINYHTTP_URI** - the URI tiny_http will spin up the local server on for the OAuth.
 *  **ENCRYPTION_KEY** - the encryption key for the accounts.dat file  
 
-For more info on applications and ely.by itself, visit their docs: **https://docs.ely.by/**
+For more info on applications and ely.by itself, visit their docs: **https://docs.ely.by/**  
 Currently, to register a new application, go on **https://account.ely.by/dev/applications/**. Choose a *web* type application.  
 
 You can also see debug info by using `RUST_LOG=RustyLauncher=debug cargo run`
