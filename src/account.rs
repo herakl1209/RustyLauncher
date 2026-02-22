@@ -17,7 +17,7 @@ pub enum ResponseType {
     EnvyFailure(String),
     InfoFetchFail,
     TokenFailure,
-    EdgeCaseFailure
+    EdgeCaseFailure,
 }
 
 #[derive(Debug, Clone)]
