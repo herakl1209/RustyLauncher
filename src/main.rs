@@ -1,29 +1,63 @@
 mod account;
 mod ferris;
 mod jarva;
+mod menus;
+mod misc;
 mod ping;
 mod settings;
-mod menus;
 
-use crate::account::{ely_oauth, generate_offline_account, ResponseType, Skin, SKIN_LIST};
-use crate::ferris::{themed_svg, FERRIS, CORRO, SillyIcon};
-use crate::jarva::{find_javas_by_version};
-use crate::settings::{Settings, AccountStore};
-use iced::widget::{
-    Space, button, checkbox, column, container, row,
-     svg, text, text_input
-};
+use crate::account::{ResponseType, SKIN_LIST, Skin, ely_oauth, generate_offline_account};
+use crate::ferris::{CORRO, FERRIS, SillyIcon, themed_svg};
+use crate::jarva::{JavaInstall, find_javas_by_version};
+use crate::settings::{AccountStore, Settings};
+use crate::misc::utilities::{themed_container};
+use crate::misc::java_manager::JavaManager;
 use iced::time;
-use iced::{Color, Element, Fill, Task, Theme, Subscription};
+use iced::widget::{Space, button, checkbox, column, container, row, stack, svg, text, text_input, center};
+use iced::{Color, Element, Fill, Subscription, Task, Theme};
 use iced_aw::helpers::card;
-use iced_toasts::{ToastContainer, ToastId, ToastLevel, toast, toast_container};
+use iced_toasts::{Toast, ToastContainer, ToastId, ToastLevel, toast, toast_container};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, BTreeMap};
 use std::path::PathBuf;
+use std::usize;
+use native_dialog::{MessageLevel, DialogBuilder};
+
+// best function ever
+fn crash(message: &str) -> ! {
+    DialogBuilder::message()
+        .set_level(MessageLevel::Error)
+        .set_title("RustyLauncher")
+        .set_text(&message)
+        .alert()
+        .show()
+        .unwrap();
+    std::process::exit(1);
+}
 
 fn main() -> iced::Result {
     env_logger::init();
-    iced::application(App::default, App::update, App::view)
+    dotenvy::dotenv().ok();
+
+    // handle ENCRYPTION_KEY
+    if std::env::var("ENCRYPTION_KEY").unwrap_or_default().is_empty() {
+        crash("ENCRYPTION_KEY variable is empty.\nContact the developers.")
+    }
+
+    // handle directories
+    let data_dir = match dirs::data_dir() {
+        Some(d) => d.join("RustyLauncher"),
+        None => crash("Could not determine your system data directory."),
+    };
+
+    for path in [&data_dir, &data_dir.join("instances")] {
+        if let Err(e) = std::fs::create_dir_all(path) {
+            crash(&format!("Failed to create directory:\n{}\n\nError: {}", path.display(), e));
+        }
+    }
+
+   let data_dir_arc = std::sync::Arc::new(data_dir);
+    iced::application(move || App::new((*data_dir_arc).clone()), App::update, App::view)
         .title("RustyLauncher")
         .theme(App::theme)
         .subscription(App::subscription)
@@ -35,9 +69,12 @@ pub(crate) struct App<'a> {
     data_path: PathBuf,
     real_settings: Settings,
     cached_timestamps: RefCell<HashMap<u64, String>>,
+    cached_javas: BTreeMap<u32, JavaInstall>,
     offline_popup: OfflinePopup,
+    java_popup: JavaManager,
     account_store: AccountStore,
     toasts: ToastContainer<'a, Message>,
+    toast_count: usize,
 }
 
 impl Drop for App<'_> {
@@ -68,6 +105,7 @@ pub(crate) enum Message {
     SettingsPageSwitch(SettingsPage),
     JavaMemChange(u32, JavaRam),
     JavaFix,
+    JavaPopupOpen,
     Dummy,
     UpdateAllSkins,
     SkinUpdated(String, Skin),
@@ -112,10 +150,7 @@ impl OfflinePopup {
             self.message
                 .push_str("\nUsername cannot be longer than 16 characters!");
             return true;
-        } else if !username
-            .chars()
-            .all(|c| c.is_alphanumeric() || c == '_')
-        {
+        } else if !username.chars().all(|c| c.is_alphanumeric() || c == '_') {
             self.message
                 .push_str("\nUsername can only contain letters, numbers, and underscores!");
             return true;
@@ -143,42 +178,34 @@ enum JavaRam {
 }
 
 impl App<'_> {
-    fn default() -> Self {
-        dotenvy::dotenv().ok(); // initialize .env
-
-        // Make a user data directory...
-        let data_dir = dirs::data_dir().unwrap();
-
-        let real_path = data_dir.join("RustyLauncher");
-        std::fs::create_dir_all(&real_path).unwrap(); // create the directory at the path!
-
-        let instance_path = real_path.join("instances");
-        std::fs::create_dir_all(&instance_path).unwrap(); // create the instances directory if it doesn't exist
-
+    fn new(data_dir: PathBuf) -> Self {
         // create settings
-        let settings = Settings::load(real_path.as_path());
-        let account_store = AccountStore::load(real_path.as_path());
-
-        let javas = find_javas_by_version();
-
-        for (version, java) in javas.iter() {
-            println!("{}", version);
-        }
+        let settings = Settings::load(&data_dir.as_path());
+        let account_store = AccountStore::load(&data_dir.as_path());
 
         Self {
             menu: Menu::InstanceMenu,
-            data_path: real_path,
+            data_path: data_dir,
             real_settings: settings,
             cached_timestamps: RefCell::new(HashMap::new()),
+            cached_javas: find_javas_by_version(),
             offline_popup: OfflinePopup::default(),
+            java_popup: JavaManager::default(),
             account_store: account_store,
             toasts: toast_container(Message::DismissToast),
+            toast_count: 0,
+        }
+    }
+
+    fn push_toast(&mut self, t: Toast<Message>) {
+        if self.toast_count < 5 {
+            self.toast_count += 1;
+            self.toasts.push(t);
         }
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        time::every(std::time::Duration::from_secs(300))
-            .map(|_| Message::UpdateAllSkins)
+        time::every(std::time::Duration::from_secs(300)).map(|_| Message::UpdateAllSkins)
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -189,12 +216,12 @@ impl App<'_> {
                 Task::none()
             }
             Message::ThemeSwitch(theme) => {
-                self.real_settings.theme = theme.to_string();
+                self.real_settings.theming.theme = theme.to_string();
                 Task::none()
             }
-            Message::ElyByStart => Task::perform(async { ely_oauth() }, |result| {
-                Message::ElyByEnd(result)
-            }),
+            Message::ElyByStart => {
+                Task::perform(async { ely_oauth() }, |result| Message::ElyByEnd(result))
+            }
             Message::ElyByEnd(response) => {
                 match response {
                     ResponseType::Success(account) => {
@@ -202,33 +229,33 @@ impl App<'_> {
                         self.account_store.active_account = account.uuid.clone().into();
 
                         self.account_store.save(&self.data_path);
-                        self.toasts.push(
+                        self.push_toast(
                             toast("Successfully added account!").title("Account manager").level(ToastLevel::Success)
                         )
                     }
-                    ResponseType::OAuthFailed => self.toasts.push(
+                    ResponseType::OAuthFailed => self.push_toast(
                         toast("Failed to add account; OAuth failure").title("Account manager").level(ToastLevel::Error)
                     ),
-                    ResponseType::PingFailed => self.toasts.push(
+                    ResponseType::PingFailed => self.push_toast(
                         toast("Failed to add account; Ely.by fails to respond. Check your internet connection and try again.").title("Account manager").level(ToastLevel::Error)
                     ),
-                    ResponseType::EnvyFailure(err) => self.toasts.push(
+                    ResponseType::EnvyFailure(err) => self.push_toast(
                         toast(format!("Failed to add account; Env variable failure: {err}. Please contact the developers to resolve this issue.").as_str()).title("Account manager").level(ToastLevel::Error)
                     ),
-                    ResponseType::InfoFetchFail => self.toasts.push(
+                    ResponseType::InfoFetchFail => self.push_toast(
                         toast("Failed to add account; Failed to fetch user info from OAuth").title("Account manager").level(ToastLevel::Error)
                     ),
-                    ResponseType::TokenFailure => self.toasts.push(
+                    ResponseType::TokenFailure => self.push_toast(
                         toast("Failed to add account; Exchange auth key for access key failed.").title("Account manager").level(ToastLevel::Error)
                     ),
-                    ResponseType::EdgeCaseFailure => self.toasts.push(
+                    ResponseType::EdgeCaseFailure => self.push_toast(
                         toast("Failed to add account; An internal error has occured. Please contact the developers to resolve this issue.").title("Account manager").level(ToastLevel::Error)
                     )
                 };
                 Task::none()
             }
             Message::IconSwitch(icon) => {
-                self.real_settings.icon = icon;
+                self.real_settings.theming.icon = icon;
                 Task::none()
             }
             Message::SettingsPageSwitch(switcheroo) => {
@@ -238,22 +265,26 @@ impl App<'_> {
             Message::JavaMemChange(mb, min_or_max) => {
                 match min_or_max {
                     JavaRam::Min => {
-                        if mb > self.real_settings.java_max_mb {
-                            self.toasts.push(
-                                toast("Cannot go higher than maximum MB!").title("Java settings").level(ToastLevel::Warning)
+                        if mb > self.real_settings.java.max_mb {
+                            self.push_toast(
+                                toast("Cannot go higher than maximum MB!")
+                                    .title("Java settings")
+                                    .level(ToastLevel::Warning),
                             )
                         } else {
-                            self.real_settings.java_min_mb = mb;
+                            self.real_settings.java.min_mb = mb;
                             self.real_settings.save(&self.data_path);
                         }
                     }
                     JavaRam::Max => {
-                        if mb < self.real_settings.java_min_mb {
-                            self.toasts.push(
-                                toast("Cannot go lower than minimum MB!").title("Java settings").level(ToastLevel::Warning)
+                        if mb < self.real_settings.java.min_mb {
+                            self.push_toast(
+                                toast("Cannot go lower than minimum MB!")
+                                    .title("Java settings")
+                                    .level(ToastLevel::Warning),
                             )
                         } else {
-                            self.real_settings.java_max_mb = mb;
+                            self.real_settings.java.max_mb = mb;
                             self.real_settings.save(&self.data_path);
                         }
                     }
@@ -261,15 +292,17 @@ impl App<'_> {
                 Task::none()
             }
             Message::JavaFix => {
-                self.real_settings.java_advanced_controls =
-                    !self.real_settings.java_advanced_controls;
+                self.real_settings.java.advanced = !self.real_settings.java.advanced;
                 self.real_settings.fix_jvm_ram();
                 self.real_settings.save(&self.data_path);
                 Task::none()
-            }
-            Message::Dummy => {
+            },
+            Message::JavaPopupOpen => {
+                self.cached_javas = find_javas_by_version();
+                self.java_popup.open = !self.java_popup.open;
                 Task::none()
             }
+            Message::Dummy => Task::none(),
             Message::UpdateAllSkins => {
                 // Clone account data before async
                 let accounts: Vec<_> = self
@@ -312,7 +345,7 @@ impl App<'_> {
                     log::debug!("Updated skin for account: {}", account.username);
                 }
                 Task::none()
-            },
+            }
             Message::OfflinePopup(msg) => {
                 match msg {
                     OfflinePopupMessage::Open => self.offline_popup.open = true,
@@ -323,7 +356,7 @@ impl App<'_> {
                         if !thing {
                             // user pressed Cancel
                             self.offline_popup = OfflinePopup::default();
-                            return Task::none()
+                            return Task::none();
                         }
 
                         let skin = self.offline_popup.skin.clone();
@@ -341,12 +374,15 @@ impl App<'_> {
                                 generate_offline_account(&username, &skin.to_lowercase(), slim);
 
                             self.account_store.accounts.push(generated_account.clone());
-                            self.account_store.active_account = generated_account.uuid.clone().into();
+                            self.account_store.active_account =
+                                generated_account.uuid.clone().into();
 
                             self.account_store.save(&self.data_path);
 
-                            self.toasts.push(
-                                toast("Successfully added offline account!").title("Account manager").level(ToastLevel::Success)
+                            self.push_toast(
+                                toast("Successfully added offline account!")
+                                    .title("Account manager")
+                                    .level(ToastLevel::Success),
                             );
 
                             // reset values back to their defaults
@@ -358,6 +394,7 @@ impl App<'_> {
             }
             Message::DismissToast(id) => {
                 self.toasts.dismiss(id);
+                self.toast_count = self.toast_count.saturating_sub(1);
                 Task::none()
             }
         }
@@ -390,17 +427,7 @@ impl App<'_> {
             .padding(10),
         )
         .width(Fill)
-        .style(|theme: &Theme| {
-            let bg = theme.palette().background;
-            container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgb(
-                    bg.r * 0.8,
-                    bg.g * 0.8,
-                    bg.b * 0.8,
-                ))),
-                ..Default::default()
-            }
-        });
+        .style(themed_container(0.8, false));
 
         let content = match &self.menu {
             Menu::InstanceMenu => self.view_instance_menu(),
@@ -412,39 +439,6 @@ impl App<'_> {
         self.toasts.view(main)
     }
 
-    // global sidebar function, accepts an element to put into the container, like a column
-
-    fn view_sidebar<'a>(&self, element: Element<'a, Message>) -> Element<'a, Message> {
-        container(element)
-            .style(|theme: &Theme| {
-                let bg: Color = theme.palette().background;
-
-                container::Style {
-                    background: Some(iced::Background::Color(iced::Color::from_rgb(
-                        bg.r * 0.8,
-                        bg.g * 0.8,
-                        bg.b * 0.8,
-                    ))),
-                    ..Default::default()
-                }
-            })
-            .height(Fill)
-            .padding(10)
-            .width(150)
-            .into()
-    }
-
-    fn create_sidebar_button(
-        &self,
-        human_readable_text: &str,
-        message: impl Into<Option<Message>>,
-    ) -> Element<'_, Message> {
-        button(text(human_readable_text.to_string()).center().width(Fill))
-            .width(Fill)
-            .on_press_maybe(message.into())
-            .into()
-    }
-
     fn view_offline_popup(&self) -> Element<'_, Message> {
         let skin = self.offline_popup.skin.to_string();
 
@@ -452,7 +446,9 @@ impl App<'_> {
             .iter()
             .map(|name| {
                 button(*name)
-                    .on_press(Message::OfflinePopup(OfflinePopupMessage::Skin(name.to_string())))
+                    .on_press(Message::OfflinePopup(OfflinePopupMessage::Skin(
+                        name.to_string(),
+                    )))
                     .into()
             })
             .collect::<Vec<Element<Message>>>())
@@ -487,63 +483,6 @@ impl App<'_> {
         )
         .width(550)
         .into()
-    }
-
-    // MISC
-
-    fn get_silly_icon(&self) -> Element<'_, Message> {
-        let palette = self.theme().palette();
-        let (chooser, dark) = match self.real_settings.icon {
-            SillyIcon::Ferris => (FERRIS, false),
-            SillyIcon::Corro => (CORRO, true),
-        };
-
-        svg::Svg::new(themed_svg(chooser, palette.primary, dark))
-            .width(Fill)
-            .height(100)
-            .into()
-    }
-
-    fn base64_to_image_handle(&self, base64_string: &str) -> Option<iced::widget::image::Handle> {
-        use base64::{Engine, engine::general_purpose};
-
-        let bytes = general_purpose::STANDARD.decode(base64_string).ok()?;
-
-        let img = image::load_from_memory(&bytes).ok()?;
-        let rgba = img.to_rgba8();
-        let (width, height) = rgba.dimensions();
-
-        Some(iced::widget::image::Handle::from_rgba(
-            width,
-            height,
-            rgba.into_raw(),
-        ))
-    }
-
-    fn spacer(&self) -> Element<'_, Message> {
-        // literally just a spacer helper, lol
-        Space::new().height(Fill).into()
-    }
-
-    fn convert_timestamp(&self, timestamp: &u64) -> String {
-        if let Some(cached) = self.cached_timestamps.borrow().get(&timestamp) {
-            return cached.clone();
-        }
-
-        use chrono::{Local, TimeZone};
-
-        let formatted = Local
-            .timestamp_opt(*timestamp as i64, 0)
-            .single()
-            .map(|dt| dt.format("%d-%m-%Y %H:%M:%S").to_string())
-            .unwrap_or_else(
-                || "Unknown".to_string());
-
-        self.cached_timestamps
-            .borrow_mut()
-            .insert(*timestamp, formatted.clone());
-
-        formatted
     }
 
     fn theme(&self) -> Theme {

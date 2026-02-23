@@ -14,45 +14,67 @@ use crate::ferris::SillyIcon;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub client_token: String,
+    pub theming: ThemingSettings,
+    pub java: JavaSettings
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemingSettings {
     pub theme: String,
-    pub icon: SillyIcon,
-    pub java_path: Option<String>,
-    pub java_args: Option<String>,
-    pub java_max_mb: u32,
-    pub java_min_mb: u32,
-    pub java_advanced_controls: bool
+    pub icon: SillyIcon
+}
+
+impl Default for ThemingSettings {
+    fn default() -> Self {
+        Self {
+            theme: "Light".to_string(),
+            icon: SillyIcon::Ferris
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct JavaSettings {
+    pub min_mb: u32,
+    pub max_mb: u32,
+    pub advanced: bool
+}
+
+impl Default for JavaSettings {
+    fn default() -> Self {
+        Self {
+            min_mb: 512,
+            max_mb: 4096,
+            advanced: false
+        }
+    }
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            client_token: Uuid::new_v4().to_string(),
-            theme: "Light".to_string(),
-            icon: SillyIcon::Ferris,
-            java_path: None,
-            java_args: None,
-            java_max_mb: 2048,
-            java_min_mb: 512,
-            java_advanced_controls: false
+            theming: ThemingSettings::default(),
+            java: JavaSettings::default()
         }
     }
 }
 
 impl Settings {
     pub fn load(data_path: &Path) -> Self {
-        let settings_path = data_path.join("settings.json");
+        let settings_path = data_path.join("settings.toml");
 
         if settings_path.exists() {
-            let json = std::fs::read_to_string(settings_path.clone()).ok();
+            let toml_str = std::fs::read_to_string(settings_path.clone()).ok();
 
-            if let Some(json) = json {
-                if let Ok(settings) = serde_json::from_str::<Settings>(&json) {
+            if let Some(toml_str) = toml_str {
+                if let Ok(settings) = toml::from_str::<Settings>(&toml_str) {
                     return settings;
                 }
             }
 
-            let backup = data_path.join("settings.json.bak");
+            let backup = data_path.join("settings.toml.bak");
             let _ = std::fs::rename(&settings_path, backup);
         }
 
@@ -62,24 +84,23 @@ impl Settings {
     }
 
     pub fn save(&self, data_path: &Path) {
-        let settings_path = data_path.join("settings.json");
-        let json = serde_json::to_string_pretty(&self).unwrap();
-     
-        std::fs::write(settings_path, json).expect("Failed to write to settings.json");
+        let settings_path = data_path.join("settings.toml");
+        let toml_str = toml::to_string_pretty(&self).unwrap();
+        std::fs::write(settings_path, toml_str).expect("Failed to write to settings.toml");
     }
 
     pub fn resolve_theme(&self) -> Theme {
         Theme::ALL
             .iter()
-            .find(|t| t.to_string() == self.theme)
+            .find(|t| t.to_string() == self.theming.theme)
             .cloned()
             .unwrap_or(Theme::Light)
     }
 
     pub fn fix_jvm_ram(&mut self) {
-        if !self.java_advanced_controls {
-            self.java_min_mb = self.java_min_mb.max(512);
-            self.java_max_mb = self.java_max_mb.min(16384);
+        if !self.java.advanced {
+            self.java.min_mb = self.java.min_mb.max(512);
+            self.java.max_mb = self.java.max_mb.min(16384);
         }
     }
 }

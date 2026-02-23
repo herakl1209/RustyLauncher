@@ -1,10 +1,12 @@
 use std::path::PathBuf;
+use std::collections::BTreeMap;
 
 pub struct JavaInstall {
     pub home: PathBuf,
     pub java_bin: PathBuf,
     pub version: String,
     pub major: u32,
+    pub vendor: String
 }
 
 impl std::fmt::Display for JavaInstall {
@@ -13,14 +15,44 @@ impl std::fmt::Display for JavaInstall {
     }
 }
 
-fn detect_version(java_bin: &PathBuf) -> (String, u32) {
+fn detect_vendor(stderr: &str) -> String {
+    let runtime_line = stderr.lines().nth(1).unwrap_or("");
+
+    let vendors = [
+        ("Temurin", "Eclipse Temurin"),
+        ("Corretto", "Amazon Corretto"),
+        ("Zulu", "Azul Zulu"),
+        ("GraalVM", "GraalVM"),
+        ("Liberica", "BellSoft Liberica"),
+        ("Microsoft", "Microsoft"),
+        ("SapMachine", "SAP Machine"),
+        ("Red_Hat", "Red Hat"),
+        ("Red Hat", "Red Hat"),
+        ("Semeru", "IBM Semeru"),
+        ("Java(TM) SE Runtime", "Oracle")
+    ];
+
+    for (keyword, name) in vendors {
+        if runtime_line.contains(keyword) {
+            return name.to_string();
+        }
+    }
+
+    if runtime_line.contains("OpenJDK") {
+        return "OpenJDK".to_string();
+    }
+
+    "Unknown".to_string()
+}
+
+fn detect_version(java_bin: &PathBuf) -> (String, u32, String) {
     let output = std::process::Command::new(java_bin)
         .arg("-version")
         .output();
 
     let stderr = match output {
         Ok(o) => String::from_utf8_lossy(&o.stderr).to_string(),
-        Err(_) => return ("Unknown".to_string(), 0),
+        Err(_) => return ("Unknown".to_string(), 0, "Unknown".to_string()),
     };
 
     // Java -version outputs to stderr, format is like:
@@ -48,7 +80,9 @@ fn detect_version(java_bin: &PathBuf) -> (String, u32) {
             .unwrap_or(0)
     };
 
-    (version_str, major)
+    let vendor = detect_vendor(&stderr);
+
+    (version_str, major, vendor)
 }
 
 pub fn find_all_javas() -> Vec<JavaInstall> {
@@ -63,8 +97,8 @@ pub fn find_all_javas() -> Vec<JavaInstall> {
 }
 
 /// Returns a HashMap of major version → JavaInstall (first found wins)
-pub fn find_javas_by_version() -> std::collections::HashMap<u32, JavaInstall> {
-    let mut map = std::collections::HashMap::new();
+pub fn find_javas_by_version() -> BTreeMap<u32, JavaInstall> {
+    let mut map = BTreeMap::new();
 
     for install in find_all_javas() {
         if install.major > 0 {
@@ -97,12 +131,13 @@ fn scan_dir(dir: &PathBuf, results: &mut Vec<JavaInstall>, seen: &mut std::colle
             if bin.exists() {
                 let canonical = bin.canonicalize().unwrap_or(bin.clone());
                 if seen.insert(canonical) {
-                    let (version, major) = detect_version(&bin);
+                    let (version, major, vendor) = detect_version(&bin);
                     results.push(JavaInstall {
                         home: candidate,
                         java_bin: bin,
                         version,
                         major,
+                        vendor
                     });
                 }
                 break;

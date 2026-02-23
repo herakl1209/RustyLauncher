@@ -1,10 +1,11 @@
 use crate::account::Account;
 use crate::ferris::{FERRIS_THINK, themed_svg};
 use crate::{App, Message, OfflinePopupMessage};
+use crate::misc::utilities::{themed_container};
 use iced::widget::{
-    Theme, button, center, column, container, rich_text, row, scrollable, span, svg, text, tooltip,
+    button, center, column, container, rich_text, row, scrollable, span, svg, text, tooltip,
 };
-use iced::{Alignment, Color, Element, Fill, Font, font, never};
+use iced::{Alignment, Element, Fill, Font, font, never};
 
 impl App<'_> {
     pub(crate) fn view_account_menu(&self) -> Element<'_, Message> {
@@ -50,24 +51,8 @@ impl App<'_> {
             container(text(format!(
                 "ID: {id}\nRegistered at: {registered_at_real}"
             )))
-            .style(|theme: &Theme| {
-                let palette = theme.palette();
-                container::Style {
-                    background: Some(iced::Background::Color(Color::from_rgb(
-                        palette.background.r * 0.9,
-                        palette.background.g * 0.9,
-                        palette.background.b * 0.9,
-                    ))),
-                    border: iced::Border {
-                        color: palette.primary,
-                        width: 1.0,
-                        radius: 6.0.into(),
-                    },
-                    text_color: Some(palette.text),
-                    ..Default::default()
-                }
-            }),
-            tooltip::Position::Bottom,
+            .style(themed_container(0.9, true)),
+            tooltip::Position::FollowCursor,
         );
 
         container(
@@ -84,24 +69,13 @@ impl App<'_> {
             .align_y(Alignment::Center)
             .width(Fill),
         )
-        .style(|theme: &Theme| {
-            let bg: Color = theme.palette().background;
-
-            container::Style {
-                background: Some(iced::Background::Color(iced::Color::from_rgb(
-                    bg.r * 0.8,
-                    bg.g * 0.8,
-                    bg.b * 0.8,
-                ))),
-                ..Default::default()
-            }
-        })
+        .style(themed_container(0.8, true))
         .width(Fill)
         .into()
     }
 
     pub(crate) fn view_accounts(&self) -> Element<'_, Message> {
-        let mut columnious = column![].spacing(10);
+        let mut columnious = column![].spacing(20);
 
         for account in &self.account_store.accounts {
             columnious = columnious.push(self.create_account_row(&account))
