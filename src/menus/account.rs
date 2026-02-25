@@ -60,6 +60,7 @@ impl App<'_> {
                 head_widget,
                 rich_text![span(format!("{username} ({uuid})")).font(Font {
                     weight: font::Weight::Bold,
+                    family: font::Family::Monospace,
                     ..Font::default()
                 })]
                 .on_link_click(never),
@@ -85,17 +86,27 @@ impl App<'_> {
     }
 
     pub(crate) fn view_account_menu_sidebar(&self) -> Element<'_, Message> {
+        let mut content = column![
+            self.create_sidebar_button(
+                "Add offline",
+                Message::OfflinePopup(OfflinePopupMessage::Open)
+            )
+        ].spacing(8);
+
+        match std::env::var("ELYBY_ENABLED") {
+            Ok(val) => match val.as_str() {
+                "TRUE" => content = content.push(self.create_sidebar_button("Add Ely.by account", Message::ElyByStart)),
+                _ => {}
+            },
+            Err(_) => {}
+        }
+
+        content = content
+            .push(self.spacer())
+            .push(self.get_silly_icon());
+
         self.view_sidebar(
-            column![
-                self.create_sidebar_button("Add Ely.by account", Message::ElyByStart),
-                self.create_sidebar_button(
-                    "Add offline",
-                    Message::OfflinePopup(OfflinePopupMessage::Open)
-                ),
-                self.spacer(),
-                self.get_silly_icon()
-            ]
-            .spacing(8)
+            content
             .into(),
         )
         .into()

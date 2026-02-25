@@ -140,62 +140,6 @@ impl AccountStore {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct InstanceSettings {
-    pub name: String,
-    pub game_version: String,
-    pub loader: Option<String>,
-    pub loader_version: Option<String>,
-    pub java_ram_mb: Option<u32>,
-    pub java_path: Option<String>
-}
-
-#[derive(Debug, Clone)]
-pub struct RealInstance {
-    pub settings: InstanceSettings,
-    pub path: std::path::PathBuf
-}
-
-pub fn scan_instances(instances_dir: &Path) -> Vec<RealInstance> {
-    let mut instances = Vec::new();
-
-    let entries = match std::fs::read_dir(instances_dir) {
-        Ok(e) => e,
-        Err(_) => return instances
-    };
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-
-        if !path.is_dir() {
-            continue;
-        }
-
-        let config_path = path.join("instance.json");
-
-        if !config_path.exists() {
-            continue;
-        }
-
-        let json = match std::fs::read_to_string(config_path) {
-            Ok(j) => j,
-            Err(_) => continue
-        };
-
-        let settings: InstanceSettings = match serde_json::from_str(&json) {
-            Ok(c) => c,
-            Err(_) => continue
-        };
-
-        instances.push(RealInstance {
-            settings,
-            path
-        });
-    }
-
-    instances
-}
-
 fn derive_key(secret: &str) -> Aes256Gcm {
     let hash: [u8; 32] = Sha256::digest(secret.as_bytes()).into();
     Aes256Gcm::new(&hash.into())

@@ -5,16 +5,17 @@ mod menus;
 mod misc;
 mod ping;
 mod settings;
+mod instances;
 
 use crate::account::{ResponseType, SKIN_LIST, Skin, ely_oauth, generate_offline_account};
-use crate::ferris::{CORRO, FERRIS, SillyIcon, themed_svg};
+use crate::ferris::SillyIcon;
 use crate::jarva::{JavaInstall, find_javas_by_version};
 use crate::settings::{AccountStore, Settings};
 use crate::misc::utilities::{themed_container};
 use crate::misc::java_manager::JavaManager;
 use iced::time;
-use iced::widget::{Space, button, checkbox, column, container, row, stack, svg, text, text_input, center};
-use iced::{Color, Element, Fill, Subscription, Task, Theme};
+use iced::widget::{Space, button, checkbox, column, container, row, text, text_input};
+use iced::{Element, Fill, Subscription, Task, Theme};
 use iced_aw::helpers::card;
 use iced_toasts::{Toast, ToastContainer, ToastId, ToastLevel, toast, toast_container};
 use std::cell::RefCell;
@@ -23,15 +24,16 @@ use std::path::PathBuf;
 use std::usize;
 use native_dialog::{MessageLevel, DialogBuilder};
 
+const RELEASE_NAME: &str = "Rogue Rustacean"; 
+
 // best function ever
-fn crash(message: &str) -> ! {
-    DialogBuilder::message()
+pub(crate) fn crash(message: &str) -> ! {
+    let _ = DialogBuilder::message()
         .set_level(MessageLevel::Error)
         .set_title("RustyLauncher")
         .set_text(&message)
         .alert()
-        .show()
-        .unwrap();
+        .show();
     std::process::exit(1);
 }
 
@@ -111,6 +113,7 @@ pub(crate) enum Message {
     SkinUpdated(String, Skin),
     OfflinePopup(OfflinePopupMessage),
     DismissToast(ToastId),
+    LinkClicked(String)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -169,6 +172,7 @@ impl OfflinePopup {
 pub(crate) enum SettingsPage {
     Theming,
     Java,
+    About
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -395,6 +399,13 @@ impl App<'_> {
             Message::DismissToast(id) => {
                 self.toasts.dismiss(id);
                 self.toast_count = self.toast_count.saturating_sub(1);
+                Task::none()
+            },
+            Message::LinkClicked(uri) => {
+                match open::that(uri) {
+                    Ok(_) => {},
+                    Err(err) => log::error!("Failed to open link {:?}", err)
+                };
                 Task::none()
             }
         }

@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 use std::collections::BTreeMap;
+use serde::{Serialize, Deserialize};
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JavaInstall {
     pub home: PathBuf,
     pub java_bin: PathBuf,

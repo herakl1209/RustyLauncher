@@ -1,6 +1,7 @@
 // Account struct and API handler
 
 use crate::ping::*;
+use crate::crash;
 use base64::{Engine, engine::general_purpose};
 use url::Url;
 use std::collections::HashMap;
@@ -42,9 +43,16 @@ pub struct Skin {
     pub head: String
 }
 
+mod elyby {
+    pub const SKIN_SYSTEM: &str = "https://skinsystem.ely.by/textures/";
+    pub const OAUTH: &str = "https://account.ely.by/oauth2/v1";
+    pub const EXCHANGE_POINT: &str = "https://account.ely.by/api/oauth2/v1/token";
+    pub const ACCOUNT_INFO: &str = "https://account.ely.by/api/account/v1/info";
+}
+
 impl Skin {
-    pub fn update(&mut self, username: &str) -> Result<SkinResponseType, Box<dyn std::error::Error + Send + Sync>> {
-        let mut skin_addresses = ureq::get(&format!("https://skinsystem.ely.by/textures/{username}"))
+    pub fn update(&mut self, username: &str) -> anyhow::Result<SkinResponseType> {
+        let mut skin_addresses = ureq::get(&format!("{}{username}", elyby::SKIN_SYSTEM))
             .call()?;
 
         if skin_addresses.status().as_u16() == 204 {
@@ -66,7 +74,7 @@ impl Skin {
 
         // Now that we know the slim and have the skin_data, let's use the Url field to fetch the texture
         let skin_url = skin_data["url"].as_str()
-            .ok_or("skin data missing 'url' field")?
+            .ok_or_else(|| anyhow::anyhow!("skin data missing 'url' field"))?
             .to_string();
 
         let mut fetched_skin = ureq::get(skin_url)
@@ -85,7 +93,7 @@ impl Skin {
         Ok(SkinResponseType::Success)
     }
 
-    fn extract_head(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    fn extract_head(&mut self) -> anyhow::Result<()> {
         let skin_bytes = general_purpose::STANDARD.decode(self.skin.clone())?;
 
         let skin_image = image::load_from_memory(&skin_bytes)?;
@@ -186,8 +194,8 @@ pub const SKIN_LIST: &[&str] = &[
     "Alex", "Ari", "Efe", "Kai", "Makena", "Noor", "Steve", "Sunny", "Zuri"
 ];
 
-pub fn start_receiver(addr: String) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    let server = tiny_http::Server::http(addr)?;
+pub fn start_receiver(addr: String) -> anyhow::Result<Option<String>> {
+    let server = tiny_http::Server::http(addr).map_err(|e| anyhow::anyhow!(e))?;
     log::debug!("Server listening on port 59381...");
     let request = server.recv()?;
 
@@ -198,11 +206,11 @@ pub fn start_receiver(addr: String) -> Result<String, Box<dyn std::error::Error 
         .find(|(k, _)| k == "code")
         .map(|(_, v)| v.into_owned());
 
-    let mut real_code = "".to_string();
+    let mut real_code = None;
 
     let (content, status_code) = match code {
         Some(c) if !c.is_empty() => {
-            real_code=c.clone();
+            real_code = Some(c.clone());
             (
                 SUCCESS_HTML.to_string(),
                 tiny_http::StatusCode(200)
@@ -225,7 +233,22 @@ pub fn start_receiver(addr: String) -> Result<String, Box<dyn std::error::Error 
     Ok(real_code)
 }
 
-pub fn internal_ely_v2() -> Result<ResponseType, Box<dyn std::error::Error + Send + Sync>> {
+pub fn internal_ely_v2() -> anyhow::Result<ResponseType> {
+    // Check if ely.by is enabled...
+    match std::env::var("ELYBY_ENABLED") {
+        Ok(val) => match val.as_str() {
+            "TRUE" => log::debug!("Ely.by is enabled!"),
+            _ => {
+                log::error!("Tried to call internal_ely_v2() while ELYBY_ENABLED wasn't set to TRUE!");
+                crash("Something's broken. Internal_ely_v2() was called while ELYBY_ENABLED wasn't set to TRUE.")
+            }
+        },
+        Err(_) => {
+            log::error!("ELYBY_ENABLED environment variable is not set!");
+            crash("Ely.by enabled env variable is not set!")
+        }
+    };
+
     let client_id = match std::env::var("ELYBY_CLIENT_ID") {
         Ok(val) => val,
         Err(_) => return Ok(ResponseType::EnvyFailure("ELYBY_CLIENT_ID".to_string()))
@@ -250,23 +273,23 @@ pub fn internal_ely_v2() -> Result<ResponseType, Box<dyn std::error::Error + Sen
 
     log::debug!("Ely.by responds...");
 
-    let link = format!("https://account.ely.by/oauth2/v1?client_id={client_id}&redirect_uri={redirect_uri}&response_type=code&scope=minecraft_server_session+account_info");
+    let link = format!("{}?client_id={client_id}&redirect_uri={redirect_uri}&response_type=code&scope=minecraft_server_session+account_info", elyby::OAUTH);
 
     open::that(link)?;
 
     let code_received = start_receiver(tinyhttp_uri)?;
 
-    if code_received.is_empty() {
+    let Some(code_received) = code_received else {
         return Ok(ResponseType::OAuthFailed)
-    }
+    };
 
-    let mut token_post = ureq::post("https://account.ely.by/api/oauth2/v1/token")
+    let mut token_post = ureq::post(elyby::EXCHANGE_POINT)
         .send_form([
-            ("client_id", client_id.as_str()),
-            ("client_secret", client_secret.as_str()),
-            ("redirect_uri", redirect_uri.as_str()),
+            ("client_id", &*client_id),
+            ("client_secret", &*client_secret),
+            ("redirect_uri", &*redirect_uri),
             ("grant_type", "authorization_code"),
-            ("code", code_received.as_str())
+            ("code", &*code_received)
         ])?;
 
     if !token_post.status().is_success() {
@@ -276,7 +299,7 @@ pub fn internal_ely_v2() -> Result<ResponseType, Box<dyn std::error::Error + Sen
     let token_json: AccessToken = token_post.body_mut().read_json()?;
     let token = token_json.access_token;
 
-    let mut user_info_post = ureq::post("https://account.ely.by/api/account/v1/info")
+    let mut user_info_post = ureq::post(elyby::ACCOUNT_INFO)
         .header("Authorization", &format!("Bearer {token}"))
         .send_empty()?;
 

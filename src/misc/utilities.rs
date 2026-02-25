@@ -1,9 +1,12 @@
-use iced::{Theme, Element, Fill, Color};
-use iced::widget::{container, button, text, Space, svg};
+use crate::ferris::{CORRO, FERRIS, SillyIcon, themed_svg};
 use crate::{App, Message};
-use crate::ferris::{SillyIcon, themed_svg, FERRIS, CORRO};
+use iced::widget::{Space, button, container, svg, text};
+use iced::{Color, Element, Fill, Font, Theme, font};
 
-pub(crate) fn themed_container(multiplier: f32, border: bool) -> impl Fn(&Theme) -> container::Style {
+pub(crate) fn themed_container(
+    multiplier: f32,
+    border: bool,
+) -> impl Fn(&Theme) -> container::Style {
     move |theme: &Theme| {
         let palette = theme.palette();
         container::Style {
@@ -25,6 +28,51 @@ pub(crate) fn themed_container(multiplier: f32, border: bool) -> impl Fn(&Theme)
             ..Default::default()
         }
     }
+}
+
+// helper utilities for consistency and cleaner code
+pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
+    text(title.to_string())
+        .font(Font {
+            family: font::Family::SansSerif,
+            weight: font::Weight::Black,
+            ..Font::default()
+        })
+        .size(32.0)
+        .into()
+}
+
+pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
+    text(title.to_string())
+        .font(Font {
+            family: font::Family::SansSerif,
+            weight: font::Weight::Black,
+            ..Font::default()
+        })
+        .size(size)
+        .into()
+}
+
+pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
+    text(title.to_string())
+        .font(Font {
+            family: font::Family::SansSerif,
+            weight: font::Weight::Semibold,
+            ..Font::default()
+        })
+        .size(16.0)
+        .into()
+}
+
+pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
+    text(title.to_string())
+        .font(Font {
+            family: font::Family::SansSerif,
+            weight: font::Weight::Semibold,
+            ..Font::default()
+        })
+        .size(size)
+        .into()
 }
 
 impl App<'_> {
@@ -61,7 +109,10 @@ impl App<'_> {
             .into()
     }
 
-    pub(crate) fn base64_to_image_handle(&self, base64_string: &str) -> Option<iced::widget::image::Handle> {
+    pub(crate) fn base64_to_image_handle(
+        &self,
+        base64_string: &str,
+    ) -> Option<iced::widget::image::Handle> {
         use base64::{Engine, engine::general_purpose};
 
         let bytes = general_purpose::STANDARD.decode(base64_string).ok()?;
