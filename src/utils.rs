@@ -124,7 +124,7 @@ impl App<'_> {
     }
 
     pub(crate) fn try_save_settings(&mut self) {
-        match self.real_settings.save(&self.data_path) {
+        match self.settings.save(&self.data_path) {
             Ok(_) => {}
             Err(e) => self.toasts.push(
                 toast(&format!("Failed to save to settings.toml, error: {e}"))
@@ -166,7 +166,7 @@ impl App<'_> {
     }
 
     pub(crate) fn get_silly_icon(&self) -> Element<'_, Message> {
-        let chooser = match self.real_settings.theming.icon {
+        let chooser = match self.settings.theming.icon {
             SillyIcon::Ferris => FERRIS,
             SillyIcon::Corro => CORRO,
         };

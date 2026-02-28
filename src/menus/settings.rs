@@ -1,9 +1,9 @@
 use crate::ferris::SillyIcon;
 use crate::icons::{COFFEE, INFO, PALETTE};
 use crate::utils::{page_title, sub_title, sub_title_sized};
-use crate::{App, JavaRam, Message, RELEASE_NAME, SettingsPage};
+use crate::{App, JavaMsg, JavaRam, Message, RELEASE_NAME, SettingsPage};
 use iced::widget::{
-    button, center, checkbox, column, pick_list, rich_text, row, scrollable, slider, span, stack,
+    button, center, column, pick_list, rich_text, row, scrollable, slider, span, stack,
 };
 use iced::{Element, Fill, Font, Theme, font, never};
 
@@ -28,7 +28,7 @@ impl App<'_> {
                 // THEMER
                 pick_list(
                     Theme::ALL,
-                    Some(self.real_settings.resolve_theme()),
+                    Some(self.settings.resolve_theme()),
                     Message::ThemeSwitch
                 )
                 .placeholder("Select your favourite theme..."),
@@ -36,7 +36,7 @@ impl App<'_> {
                 sub_title_sized("Rustacean", 18.0),
                 pick_list(
                     SillyIcon::all(),
-                    Some(self.real_settings.theming.icon),
+                    Some(self.settings.theming.icon),
                     Message::IconSwitch
                 )
                 .placeholder("Select your favourite Rustacean...")
@@ -48,13 +48,10 @@ impl App<'_> {
     }
 
     fn view_mod_menu_java(&self) -> Element<'_, Message> {
-        let min = self.real_settings.java.min_mb;
-        let max = self.real_settings.java.max_mb;
+        let min = self.settings.java.min_mb;
+        let max = self.settings.java.max_mb;
 
-        let (limits, step) = match self.real_settings.java.advanced {
-            true => (256..=65536, 256u32),
-            false => (512..=16384, 512u32),
-        };
+        let (limits, step) = (512..=16384, 512u32);
 
         let content = scrollable(
             column![
@@ -62,23 +59,21 @@ impl App<'_> {
                 sub_title_sized("RAM limits", 18.0),
                 column![
                     sub_title(format!("Min RAM: {} MB", min)),
-                    slider(limits.clone(), min, |v| Message::JavaMemChange(
+                    slider(limits.clone(), min, |v| Message::Java(JavaMsg::MemChange(
                         v,
                         JavaRam::Min
-                    ))
+                    )))
                     .step(step),
                 ]
                 .padding(8)
                 .spacing(4),
                 column![
                     sub_title(format!("Max RAM: {} MB", max)),
-                    slider(limits, max, |v| Message::JavaMemChange(v, JavaRam::Max)).step(step),
-                ]
-                .padding(8)
-                .spacing(4),
-                row![
-                    sub_title("Advanced"),
-                    checkbox(self.real_settings.java.advanced).on_toggle(|_| Message::JavaFix)
+                    slider(limits.clone(), max, |v| Message::Java(JavaMsg::MemChange(
+                        v,
+                        JavaRam::Max
+                    )))
+                    .step(step),
                 ]
                 .padding(8)
                 .spacing(4),

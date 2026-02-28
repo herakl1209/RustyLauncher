@@ -41,7 +41,6 @@ impl Default for ThemingSettings {
 pub struct JavaSettings {
     pub min_mb: u32,
     pub max_mb: u32,
-    pub advanced: bool,
 }
 
 impl Default for JavaSettings {
@@ -49,7 +48,6 @@ impl Default for JavaSettings {
         Self {
             min_mb: 512,
             max_mb: 4096,
-            advanced: false,
         }
     }
 }
@@ -88,13 +86,6 @@ impl Settings {
             .find(|t| t.to_string() == self.theming.theme)
             .cloned()
             .unwrap_or(Theme::Light)
-    }
-
-    pub fn fix_jvm_ram(&mut self) {
-        if !self.java.advanced {
-            self.java.min_mb = self.java.min_mb.max(512);
-            self.java.max_mb = self.java.max_mb.min(16384);
-        }
     }
 }
 

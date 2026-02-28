@@ -124,8 +124,8 @@ impl Skin {
 
     pub fn update_offline(&mut self, skin: &str, slim: bool) -> SkinResponseType {
         let borrowing_from = match slim {
-            true => SLIM_SKINS.clone(),
-            false => CLASSIC_SKINS.clone(),
+            true => &SLIM_SKINS,
+            false => &CLASSIC_SKINS,
         };
 
         let found_skin = borrowing_from.get(skin);

@@ -93,7 +93,7 @@ fn main() -> iced::Result {
 pub(crate) struct App<'a> {
     menu: Menu,
     data_path: PathBuf,
-    real_settings: Settings,
+    settings: Settings,
     cached_timestamps: RefCell<HashMap<u64, String>>,
     cached_javas: BTreeMap<u32, JavaInstall>,
     offline_popup: OfflinePopup,
@@ -114,7 +114,7 @@ impl Drop for App<'_> {
             Err(e) => tracing::error!("Failed to save accounts on exit, error: {:?}", e),
         }
 
-        match self.real_settings.save(&self.data_path) {
+        match self.settings.save(&self.data_path) {
             Ok(_) => {}
             Err(e) => tracing::error!("Failed to save settings on exit, error: {:?}", e),
         }
@@ -145,6 +145,11 @@ pub(crate) enum ElyPopupMessage {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) enum JavaMsg {
+    MemChange(u32, JavaRam),
+}
+
+#[derive(Debug, Clone)]
 pub(crate) enum Message {
     MenuSwitch(MenuInstances),
     ThemeSwitch(Theme),
@@ -152,9 +157,8 @@ pub(crate) enum Message {
     ElyPopup(ElyPopupMessage),
     IconSwitch(SillyIcon),
     SettingsPageSwitch(SettingsPage),
-    JavaMemChange(u32, JavaRam),
-    JavaFix,
     JavaPopupOpen,
+    Java(JavaMsg),
     Dummy,
     UpdateAllSkins,
     SkinUpdated(String, Skin),
@@ -255,7 +259,7 @@ impl App<'_> {
         Self {
             menu: Menu::InstanceMenu,
             data_path: data_dir,
-            real_settings: settings,
+            settings: settings,
             cached_timestamps: RefCell::new(HashMap::new()),
             cached_javas: find_javas_by_version(),
             offline_popup: OfflinePopup::default(),
@@ -289,7 +293,7 @@ impl App<'_> {
                 Task::none()
             }
             Message::ThemeSwitch(theme) => {
-                self.real_settings.theming.theme = theme.to_string();
+                self.settings.theming.theme = theme.to_string();
                 Task::none()
             }
             Message::ElyPopup(msg) => match msg {
@@ -361,56 +365,55 @@ impl App<'_> {
                         );
                         Task::none()
                     }
-                    _ => {
-                        tracing::error!("oh well...");
+                    ElyResponseType::ExchangeFail => {
+                        self.toasts.push(
+                            toast("Failed to add Ely.by account; Key exchange failed. If your internet connection is stable, contact the developers to fix this.").level(ToastLevel::Error).title("Account manager")
+                        );
+                        Task::none()
+                    }
+                    ElyResponseType::InfoFail => {
+                        self.toasts.push(
+                            toast("Failed to add Ely.by account; Failed to fetch account info. If your internet connection is stable, contact the developers to fix this issue").level(ToastLevel::Error).title("Account manager")
+                        );
+                        Task::none()
+                    }
+                    ElyResponseType::InternalFail(err) => {
+                        self.toasts.push(
+                            toast(&format!("Failed to add Ely.by account; Internal error: {err}. Contact the developers to fix this issue.")).level(ToastLevel::Error).title("Account manager")
+                        );
+                        Task::none()
+                    }
+                    ElyResponseType::Cancel => {
+                        self.push_toast(
+                            toast("Ely.by login cancelled.")
+                                .level(ToastLevel::Info)
+                                .title("Account manager"),
+                        );
                         Task::none()
                     }
                 },
             },
             Message::IconSwitch(icon) => {
-                self.real_settings.theming.icon = icon;
+                self.settings.theming.icon = icon;
                 Task::none()
             }
             Message::SettingsPageSwitch(switcheroo) => {
                 self.menu = Menu::SettingsMenu { page: switcheroo };
                 Task::none()
             }
-            Message::JavaMemChange(mb, min_or_max) => {
-                match min_or_max {
-                    JavaRam::Min => {
-                        if mb > self.real_settings.java.max_mb {
-                            self.push_toast(
-                                toast("Cannot go higher than maximum MB!")
-                                    .title("Java settings")
-                                    .level(ToastLevel::Warning),
-                            )
-                        } else {
-                            self.real_settings.java.min_mb = mb;
-                            self.try_save_settings();
+            Message::Java(msg) => match msg {
+                JavaMsg::MemChange(new, value) => {
+                    match value {
+                        JavaRam::Min => {
+                            self.settings.java.min_mb = new.clamp(512, self.settings.java.max_mb)
+                        }
+                        JavaRam::Max => {
+                            self.settings.java.max_mb = new.clamp(self.settings.java.min_mb, 16384)
                         }
                     }
-                    JavaRam::Max => {
-                        if mb < self.real_settings.java.min_mb {
-                            self.push_toast(
-                                toast("Cannot go lower than minimum MB!")
-                                    .title("Java settings")
-                                    .level(ToastLevel::Warning),
-                            )
-                        } else {
-                            self.real_settings.java.max_mb = mb;
-                            self.try_save_settings();
-                        }
-                    }
+                    Task::none()
                 }
-                Task::none()
-            }
-            Message::JavaFix => {
-                // REMOVE THIS SOON PLS
-                self.real_settings.java.advanced = !self.real_settings.java.advanced;
-                self.real_settings.fix_jvm_ram(); // just don't...
-                self.try_save_settings();
-                Task::none()
-            }
+            },
             Message::JavaPopupOpen => {
                 self.cached_javas = find_javas_by_version();
                 self.java_popup.open = !self.java_popup.open;
@@ -649,6 +652,6 @@ impl App<'_> {
     }
 
     fn theme(&self) -> Theme {
-        self.real_settings.resolve_theme()
+        self.settings.resolve_theme()
     }
 }

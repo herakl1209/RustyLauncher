@@ -40,10 +40,11 @@ impl InstanceMetadata {
         None
     }
 
-    pub fn save(&self, path: &Path) {
+    pub fn save(&self, path: &Path) -> anyhow::Result<()> {
         let instance_meta_path = path.join("instance.json");
-        let json = serde_json::to_string(&self).unwrap();
-        std::fs::write(instance_meta_path, json).expect("Failed to write to instance.json");
+        let json = serde_json::to_string(&self)?;
+        std::fs::write(instance_meta_path, json)?;
+        Ok(())
     }
 }
 
@@ -58,8 +59,7 @@ impl InstanceSettings {
         Self {
             java_settings: JavaSettings {
                 min_mb: 512,
-                max_mb: 2048,
-                advanced: false,
+                max_mb: 4096,
             },
             java_install: None,
         }
