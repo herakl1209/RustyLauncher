@@ -1,6 +1,6 @@
 [![Made with Iced](https://iced.rs/badge.svg)](https://iced.rs)
 
-#### RustyLauncher
+# RustyLauncher
 
 An extremely *lightweight* Minecraft launcher made in **Rust** using the **Iced** toolkit, designed to be easy to use for *regular users* while still being friendly to *power users*.
 
@@ -17,9 +17,9 @@ ELYBY_CLIENT_ID can be an empty string if ELYBY_ENABLED is set to false. But if 
 
 ## Debug
 To see logs:  
-*Linux* - `~/.local/share/RustyLauncher/rustylauncher.log`  
-*Windows* - `C:\Users\<User>\AppData\Roaming\RustyLauncher\rustylauncher.log`  
-*MacOS* - `~/Library/Application Support/RustyLauncher/rustylauncher.log`  
+*Linux* - `~/.local/share/RustyLauncher/logs/rustylauncher.log`
+*Windows* - `C:\Users\<User>\AppData\Roaming\RustyLauncher\logs\rustylauncher.log`
+*MacOS* - `~/Library/Application Support/RustyLauncher/logs/rustylauncher.log`  
 To see logs at runtime:  
 `RUST_LOG=RustyLauncher=debug your_executable_path_here`  
 

@@ -54,15 +54,11 @@ fn main() -> iced::Result {
         None => crash("Could not determine your system data directory."),
     };
 
-    let file_appender = rolling::daily(&data_dir, "rustylauncher.log");
-
-    tracing_subscriber::registry()
-        .with(EnvFilter::from_default_env())
-        .with(fmt::layer())
-        .with(fmt::layer().with_writer(file_appender))
-        .init();
-
-    for path in [&data_dir, &data_dir.join("instances")] {
+    for path in [
+        &data_dir,
+        &data_dir.join("instances"),
+        &data_dir.join("logs"),
+    ] {
         if let Err(e) = std::fs::create_dir_all(path) {
             crash(&format!(
                 "Failed to create directory:\n{}\n\nError: {}",
@@ -71,6 +67,16 @@ fn main() -> iced::Result {
             ));
         }
     }
+
+    let log_filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("RustyLauncher=info"));
+    let file_appender = rolling::daily(data_dir.join("logs"), "rustylauncher.log");
+
+    tracing_subscriber::registry()
+        .with(log_filter)
+        .with(fmt::layer())
+        .with(fmt::layer().with_writer(file_appender))
+        .init();
 
     let data_dir_arc = Arc::new(data_dir);
     iced::application(
