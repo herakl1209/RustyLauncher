@@ -1,30 +1,40 @@
 mod account;
 mod ferris;
+mod icons;
+mod instances;
+mod io;
 mod jarva;
 mod menus;
 mod misc;
 mod ping;
 mod settings;
-mod instances;
+mod utils;
 
-use crate::account::{ResponseType, SKIN_LIST, Skin, ely_oauth, generate_offline_account};
+use crate::account::{
+    CodeResponseType, ElyResponseType, SKIN_LIST, Skin, generate_offline_account,
+};
 use crate::ferris::SillyIcon;
+use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_javas_by_version};
-use crate::settings::{AccountStore, Settings};
-use crate::misc::utilities::{themed_container};
 use crate::misc::java_manager::JavaManager;
+use crate::settings::{AccountStore, Settings};
+use crate::utils::{themed_button, themed_container};
 use iced::time;
-use iced::widget::{Space, button, checkbox, column, container, row, text, text_input};
-use iced::{Element, Fill, Subscription, Task, Theme};
+use iced::widget::{Space, button, checkbox, column, container, row, svg, text, text_input};
+use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
 use iced_aw::helpers::card;
-use iced_toasts::{Toast, ToastContainer, ToastId, ToastLevel, toast, toast_container};
+use iced_toasts::{ToastContainer, ToastId, ToastLevel, toast, toast_container};
+use native_dialog::{DialogBuilder, MessageLevel};
 use std::cell::RefCell;
-use std::collections::{HashMap, BTreeMap};
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::usize;
-use native_dialog::{MessageLevel, DialogBuilder};
+use tracing_appender::rolling;
+use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
-const RELEASE_NAME: &str = "Rogue Rustacean"; 
+const RELEASE_NAME: &str = "Rogue Rustacean";
 
 // best function ever
 pub(crate) fn crash(message: &str) -> ! {
@@ -38,32 +48,40 @@ pub(crate) fn crash(message: &str) -> ! {
 }
 
 fn main() -> iced::Result {
-    env_logger::init();
-    dotenvy::dotenv().ok();
-
-    // handle ENCRYPTION_KEY
-    if std::env::var("ENCRYPTION_KEY").unwrap_or_default().is_empty() {
-        crash("ENCRYPTION_KEY variable is empty.\nContact the developers.")
-    }
-
     // handle directories
     let data_dir = match dirs::data_dir() {
         Some(d) => d.join("RustyLauncher"),
         None => crash("Could not determine your system data directory."),
     };
 
+    let file_appender = rolling::daily(&data_dir, "rustylauncher.log");
+
+    tracing_subscriber::registry()
+        .with(EnvFilter::from_default_env())
+        .with(fmt::layer())
+        .with(fmt::layer().with_writer(file_appender))
+        .init();
+
     for path in [&data_dir, &data_dir.join("instances")] {
         if let Err(e) = std::fs::create_dir_all(path) {
-            crash(&format!("Failed to create directory:\n{}\n\nError: {}", path.display(), e));
+            crash(&format!(
+                "Failed to create directory:\n{}\n\nError: {}",
+                path.display(),
+                e
+            ));
         }
     }
 
-   let data_dir_arc = std::sync::Arc::new(data_dir);
-    iced::application(move || App::new((*data_dir_arc).clone()), App::update, App::view)
-        .title("RustyLauncher")
-        .theme(App::theme)
-        .subscription(App::subscription)
-        .run()
+    let data_dir_arc = Arc::new(data_dir);
+    iced::application(
+        move || App::new((*data_dir_arc).clone()),
+        App::update,
+        App::view,
+    )
+    .title("RustyLauncher")
+    .theme(App::theme)
+    .subscription(App::subscription)
+    .run()
 }
 
 pub(crate) struct App<'a> {
@@ -73,17 +91,28 @@ pub(crate) struct App<'a> {
     cached_timestamps: RefCell<HashMap<u64, String>>,
     cached_javas: BTreeMap<u32, JavaInstall>,
     offline_popup: OfflinePopup,
+    ely_popup: ElyPopup,
     java_popup: JavaManager,
     account_store: AccountStore,
     toasts: ToastContainer<'a, Message>,
     toast_count: usize,
+    startup_errors: Vec<String>,
 }
 
 impl Drop for App<'_> {
     fn drop(&mut self) {
         // we save on mutation, but just in case, save on exit...
-        self.real_settings.save(&self.data_path);
-        self.account_store.save(&self.data_path);
+        // also, since the app is closing toasts are most likely gonna be invisible. So we print instead
+        match self.account_store.save(&self.data_path) {
+            Ok(_) => {}
+            Err(e) => tracing::error!("Failed to save accounts on exit, error: {:?}", e),
+        }
+
+        match self.real_settings.save(&self.data_path) {
+            Ok(_) => {}
+            Err(e) => tracing::error!("Failed to save settings on exit, error: {:?}", e),
+        }
+
         println!("Goodbye!");
     }
 }
@@ -98,11 +127,23 @@ pub(crate) enum OfflinePopupMessage {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) enum ElyMessage {
+    PollEnd(ElyResponseType),
+    CodeStart,
+    CodeEnd(CodeResponseType),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum ElyPopupMessage {
+    Cancel,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) enum Message {
     MenuSwitch(MenuInstances),
     ThemeSwitch(Theme),
-    ElyByStart,
-    ElyByEnd(ResponseType),
+    Ely(ElyMessage),
+    ElyPopup(ElyPopupMessage),
     IconSwitch(SillyIcon),
     SettingsPageSwitch(SettingsPage),
     JavaMemChange(u32, JavaRam),
@@ -113,7 +154,8 @@ pub(crate) enum Message {
     SkinUpdated(String, Skin),
     OfflinePopup(OfflinePopupMessage),
     DismissToast(ToastId),
-    LinkClicked(String)
+    LinkClicked(String),
+    ClipboardCopy(String),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -140,7 +182,7 @@ struct OfflinePopup {
 
 impl OfflinePopup {
     fn check_errors(&mut self, username: &str, skin: &str) -> bool {
-        self.message = "".to_string();
+        self.message = String::new();
 
         if username.trim().is_empty() {
             self.message.push_str("\nUsername cannot be empty!");
@@ -168,11 +210,18 @@ impl OfflinePopup {
     }
 }
 
+#[derive(Default)]
+struct ElyPopup {
+    open: bool,
+    user_code: String,
+    cancel: Arc<AtomicBool>,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum SettingsPage {
     Theming,
     Java,
-    About
+    About,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -184,8 +233,18 @@ enum JavaRam {
 impl App<'_> {
     fn new(data_dir: PathBuf) -> Self {
         // create settings
-        let settings = Settings::load(&data_dir.as_path());
-        let account_store = AccountStore::load(&data_dir.as_path());
+        let (settings, settings_load_response) = Settings::load(&data_dir.as_path());
+        let (account_store, account_load_response) = AccountStore::load(&data_dir.as_path());
+
+        let mut errors = Vec::new();
+
+        if let Some(err) = match_load_response(settings_load_response, "settings.toml") {
+            errors.push(err);
+        }
+
+        if let Some(account_err) = match_load_response(account_load_response, "accounts.dat") {
+            errors.push(account_err);
+        }
 
         Self {
             menu: Menu::InstanceMenu,
@@ -194,17 +253,12 @@ impl App<'_> {
             cached_timestamps: RefCell::new(HashMap::new()),
             cached_javas: find_javas_by_version(),
             offline_popup: OfflinePopup::default(),
+            ely_popup: ElyPopup::default(),
             java_popup: JavaManager::default(),
             account_store: account_store,
             toasts: toast_container(Message::DismissToast),
             toast_count: 0,
-        }
-    }
-
-    fn push_toast(&mut self, t: Toast<Message>) {
-        if self.toast_count < 5 {
-            self.toast_count += 1;
-            self.toasts.push(t);
+            startup_errors: errors,
         }
     }
 
@@ -213,6 +267,15 @@ impl App<'_> {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        // Clean startup errors...
+        if !self.startup_errors.is_empty() {
+            for err in self.startup_errors.drain(..) {
+                self.toasts
+                    .push(toast(&err).title("RustyLauncher").level(ToastLevel::Error));
+                // we're using self.toasts.push, because we need to 100% show all errors no matter what
+            }
+        }
+
         match message {
             // Menu switch
             Message::MenuSwitch(instances) => {
@@ -223,41 +286,81 @@ impl App<'_> {
                 self.real_settings.theming.theme = theme.to_string();
                 Task::none()
             }
-            Message::ElyByStart => {
-                Task::perform(async { ely_oauth() }, |result| Message::ElyByEnd(result))
-            }
-            Message::ElyByEnd(response) => {
-                match response {
-                    ResponseType::Success(account) => {
-                        self.account_store.accounts.push(account.clone());
-                        self.account_store.active_account = account.uuid.clone().into();
+            Message::ElyPopup(msg) => match msg {
+                ElyPopupMessage::Cancel => {
+                    self.ely_popup.cancel.store(true, Ordering::Relaxed);
+                    self.ely_popup.open = false;
+                    self.ely_popup.user_code = String::new();
+                    Task::none()
+                }
+            },
+            Message::Ely(msg) => match msg {
+                ElyMessage::CodeStart => {
+                    Task::perform(async { account::ely_code_fetch() }, |result| {
+                        Message::Ely(ElyMessage::CodeEnd(
+                            result.unwrap_or(CodeResponseType::CodeFail),
+                        ))
+                    })
+                }
+                ElyMessage::CodeEnd(response) => match response {
+                    CodeResponseType::Success(json) => {
+                        let device_code = json["device_code"].as_str().unwrap_or("").to_string();
+                        let user_code = json["user_code"]
+                            .as_str()
+                            .unwrap_or("an error has occured...")
+                            .to_string();
 
-                        self.account_store.save(&self.data_path);
-                        self.push_toast(
-                            toast("Successfully added account!").title("Account manager").level(ToastLevel::Success)
+                        // open popup
+                        self.ely_popup.open = true;
+                        self.offline_popup = OfflinePopup::default();
+                        self.ely_popup.user_code = user_code;
+                        self.ely_popup.cancel.store(false, Ordering::Relaxed);
+
+                        let cancel = self.ely_popup.cancel.clone();
+
+                        Task::perform(
+                            async move { account::ely_oauth(&device_code, cancel) },
+                            |result| Message::Ely(ElyMessage::PollEnd(result)),
                         )
                     }
-                    ResponseType::OAuthFailed => self.push_toast(
-                        toast("Failed to add account; OAuth failure").title("Account manager").level(ToastLevel::Error)
-                    ),
-                    ResponseType::PingFailed => self.push_toast(
-                        toast("Failed to add account; Ely.by fails to respond. Check your internet connection and try again.").title("Account manager").level(ToastLevel::Error)
-                    ),
-                    ResponseType::EnvyFailure(err) => self.push_toast(
-                        toast(format!("Failed to add account; Env variable failure: {err}. Please contact the developers to resolve this issue.").as_str()).title("Account manager").level(ToastLevel::Error)
-                    ),
-                    ResponseType::InfoFetchFail => self.push_toast(
-                        toast("Failed to add account; Failed to fetch user info from OAuth").title("Account manager").level(ToastLevel::Error)
-                    ),
-                    ResponseType::TokenFailure => self.push_toast(
-                        toast("Failed to add account; Exchange auth key for access key failed.").title("Account manager").level(ToastLevel::Error)
-                    ),
-                    ResponseType::EdgeCaseFailure => self.push_toast(
-                        toast("Failed to add account; An internal error has occured. Please contact the developers to resolve this issue.").title("Account manager").level(ToastLevel::Error)
-                    )
-                };
-                Task::none()
-            }
+                    CodeResponseType::CodeFail => {
+                        self.toasts.push(
+                            toast("Ely.by OAuth failed: Failed to fetch device code")
+                                .level(ToastLevel::Error)
+                                .title("Account manager"),
+                        );
+                        Task::none()
+                    }
+                    CodeResponseType::PingFail => {
+                        self.toasts.push(
+                            toast("Ely.by OAuth failed: Failed to reach Ely.by; check your internet connection")
+                                .level(ToastLevel::Error)
+                                .title("Account Manager")
+                        );
+                        Task::none()
+                    }
+                },
+                ElyMessage::PollEnd(response) => match response {
+                    ElyResponseType::Success(client) => {
+                        self.account_store.accounts.push(client.clone());
+                        self.account_store.active_account = client.uuid.clone().into();
+                        self.try_save_accounts();
+
+                        self.ely_popup.open = false;
+
+                        self.push_toast(
+                            toast("Successfully added Ely.by account!")
+                                .level(ToastLevel::Success)
+                                .title("Account manager"),
+                        );
+                        Task::none()
+                    }
+                    _ => {
+                        tracing::error!("oh well...");
+                        Task::none()
+                    }
+                },
+            },
             Message::IconSwitch(icon) => {
                 self.real_settings.theming.icon = icon;
                 Task::none()
@@ -277,7 +380,7 @@ impl App<'_> {
                             )
                         } else {
                             self.real_settings.java.min_mb = mb;
-                            self.real_settings.save(&self.data_path);
+                            self.try_save_settings();
                         }
                     }
                     JavaRam::Max => {
@@ -289,18 +392,19 @@ impl App<'_> {
                             )
                         } else {
                             self.real_settings.java.max_mb = mb;
-                            self.real_settings.save(&self.data_path);
+                            self.try_save_settings();
                         }
                     }
                 }
                 Task::none()
             }
             Message::JavaFix => {
+                // REMOVE THIS SOON PLS
                 self.real_settings.java.advanced = !self.real_settings.java.advanced;
-                self.real_settings.fix_jvm_ram();
-                self.real_settings.save(&self.data_path);
+                self.real_settings.fix_jvm_ram(); // just don't...
+                self.try_save_settings();
                 Task::none()
-            },
+            }
             Message::JavaPopupOpen => {
                 self.cached_javas = find_javas_by_version();
                 self.java_popup.open = !self.java_popup.open;
@@ -326,7 +430,7 @@ impl App<'_> {
                                 let mut skin = Skin::default();
                                 let result = skin.update(&username);
 
-                                log::debug!("Skin update for {}: {:?}", username, result);
+                                tracing::debug!("Skin update for {}: {:?}", username, result);
 
                                 (uuid, skin)
                             },
@@ -346,13 +450,21 @@ impl App<'_> {
                     .find(|acc| acc.uuid == uuid)
                 {
                     account.skin = skin;
-                    log::debug!("Updated skin for account: {}", account.username);
+                    tracing::debug!("Updated skin for account: {}", account.username);
                 }
                 Task::none()
             }
             Message::OfflinePopup(msg) => {
                 match msg {
-                    OfflinePopupMessage::Open => self.offline_popup.open = true,
+                    OfflinePopupMessage::Open => {
+                        self.offline_popup.open = true;
+
+                        if self.ely_popup.open {
+                            self.ely_popup.open = false;
+                            self.ely_popup.cancel.store(true, Ordering::Relaxed);
+                            self.ely_popup.user_code = String::new();
+                        }
+                    }
                     OfflinePopupMessage::Slim(thing) => self.offline_popup.slim = thing,
                     OfflinePopupMessage::Skin(skin) => self.offline_popup.skin = skin,
                     OfflinePopupMessage::Username(nick) => self.offline_popup.username = nick,
@@ -381,7 +493,7 @@ impl App<'_> {
                             self.account_store.active_account =
                                 generated_account.uuid.clone().into();
 
-                            self.account_store.save(&self.data_path);
+                            self.try_save_accounts();
 
                             self.push_toast(
                                 toast("Successfully added offline account!")
@@ -400,14 +512,15 @@ impl App<'_> {
                 self.toasts.dismiss(id);
                 self.toast_count = self.toast_count.saturating_sub(1);
                 Task::none()
-            },
+            }
             Message::LinkClicked(uri) => {
                 match open::that(uri) {
-                    Ok(_) => {},
-                    Err(err) => log::error!("Failed to open link {:?}", err)
+                    Ok(_) => {}
+                    Err(err) => tracing::error!("Failed to open link {:?}", err),
                 };
                 Task::none()
             }
+            Message::ClipboardCopy(text) => clipboard::write(text),
         }
     }
 
@@ -429,16 +542,49 @@ impl App<'_> {
     fn view(&self) -> Element<'_, Message> {
         let nav = container(
             row![
-                button("Profiles").on_press(Message::MenuSwitch(MenuInstances::Instance)),
-                button("Settings").on_press(Message::MenuSwitch(MenuInstances::Settings)),
+                button(
+                    row![
+                        svg::Svg::new(self.theme_svg(crate::icons::INSTANCES))
+                            .width(16)
+                            .height(16),
+                        text("Instances")
+                    ]
+                    .spacing(5)
+                    .align_y(iced::Center)
+                )
+                .on_press(Message::MenuSwitch(MenuInstances::Instance))
+                .style(themed_button(false, 6.0)),
+                button(
+                    row![
+                        svg::Svg::new(self.theme_svg(crate::icons::SETTINGS))
+                            .width(16)
+                            .height(16),
+                        text("Settings")
+                    ]
+                    .spacing(5)
+                    .align_y(iced::Center)
+                )
+                .on_press(Message::MenuSwitch(MenuInstances::Settings))
+                .style(themed_button(false, 6.0)),
                 Space::new().width(Fill),
-                button("Accounts").on_press(Message::MenuSwitch(MenuInstances::Accounts))
+                button(
+                    row![
+                        svg::Svg::new(self.theme_svg(crate::icons::USER))
+                            .width(16)
+                            .height(16),
+                        text("Accounts")
+                    ]
+                    .spacing(5)
+                    .align_y(iced::Center)
+                )
+                .on_press(Message::MenuSwitch(MenuInstances::Accounts))
+                .style(themed_button(false, 6.0)),
             ]
             .spacing(10)
             .padding(10),
         )
         .width(Fill)
-        .style(themed_container(0.8, false));
+        .style(themed_container(false, 0.0));
 
         let content = match &self.menu {
             Menu::InstanceMenu => self.view_instance_menu(),

@@ -1,36 +1,66 @@
-use crate::ferris::{CORRO, FERRIS, SillyIcon, themed_svg};
-use crate::{App, Message};
-use iced::widget::{Space, button, container, svg, text};
-use iced::{Color, Element, Fill, Font, Theme, font};
+// UI utilities...
 
-pub(crate) fn themed_container(
-    multiplier: f32,
-    border: bool,
-) -> impl Fn(&Theme) -> container::Style {
+use crate::ferris::{CORRO, FERRIS, SillyIcon};
+use crate::{App, Message};
+use iced::widget::{Space, button, container, row, svg, text};
+use iced::{Border, Color, Element, Fill, Font, Theme, font};
+use iced_toasts::{Toast, ToastLevel, toast};
+
+pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> container::Style {
     move |theme: &Theme| {
-        let palette = theme.palette();
+        let palette = theme.extended_palette();
+        let bg = palette.background.weakest.color;
+
         container::Style {
-            background: Some(iced::Background::Color(Color::from_rgb(
-                palette.background.r * multiplier,
-                palette.background.g * multiplier,
-                palette.background.b * multiplier,
-            ))),
-            border: iced::Border {
+            background: Some(iced::Background::Color(bg)),
+            border: Border {
                 color: if border {
-                    palette.primary
+                    palette.background.strongest.color
                 } else {
                     Color::TRANSPARENT
                 },
-                width: if border { 1.0 } else { 0.0 },
-                radius: 6.0.into(),
+                width: if border { 2.0 } else { 0.0 },
+                radius: radius.into(),
             },
-            text_color: Some(palette.text),
+            text_color: Some(palette.background.weak.text),
             ..Default::default()
         }
     }
 }
 
-// helper utilities for consistency and cleaner code
+pub(crate) fn themed_button(
+    border: bool,
+    radius: f32,
+) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |theme: &Theme, status: button::Status| {
+        let palette = theme.extended_palette();
+
+        let bg = match status {
+            button::Status::Active => palette.primary.base.color,
+            button::Status::Disabled => palette.primary.weak.color,
+            button::Status::Pressed => palette.primary.base.color,
+            button::Status::Hovered => palette.primary.strong.color,
+        };
+
+        button::Style {
+            background: Some(iced::Background::Color(bg)),
+            text_color: palette.background.base.color,
+            border: iced::Border {
+                width: if border { 1.0 } else { 0.0 },
+                color: if border {
+                    palette.primary.strong.color
+                } else {
+                    Color::TRANSPARENT
+                },
+                radius: radius.into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+}
+
+// helper utilities for text
 pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
     text(title.to_string())
         .font(Font {
@@ -75,35 +105,73 @@ pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'stati
         .into()
 }
 
+// App utils
 impl App<'_> {
     pub(crate) fn view_sidebar<'a>(&self, element: Element<'a, Message>) -> Element<'a, Message> {
         container(element)
-            .style(themed_container(0.8, false))
+            .style(themed_container(false, 0.0))
             .height(Fill)
             .padding(10)
             .width(150)
             .into()
     }
 
+    pub(crate) fn push_toast(&mut self, t: Toast<Message>) {
+        if self.toast_count < 5 {
+            self.toast_count += 1;
+            self.toasts.push(t);
+        }
+    }
+
+    pub(crate) fn try_save_settings(&mut self) {
+        match self.real_settings.save(&self.data_path) {
+            Ok(_) => {}
+            Err(e) => self.toasts.push(
+                toast(&format!("Failed to save to settings.toml, error: {e}"))
+                    .title("RustyLauncher")
+                    .level(ToastLevel::Error),
+            ),
+        }
+    }
+
+    pub(crate) fn try_save_accounts(&mut self) {
+        match self.account_store.save(&self.data_path) {
+            Ok(_) => {}
+            Err(e) => self.toasts.push(
+                toast(&format!("Failed to save to accounts.dat, error: {e}"))
+                    .title("RustyLauncher")
+                    .level(ToastLevel::Error),
+            ),
+        }
+    }
+
     pub(crate) fn create_sidebar_button(
         &self,
         human_readable_text: &str,
+        icon: &str,
         message: impl Into<Option<Message>>,
     ) -> Element<'_, Message> {
-        button(text(human_readable_text.to_string()).center().width(Fill))
-            .width(Fill)
-            .on_press_maybe(message.into())
-            .into()
+        button(
+            row![
+                svg::Svg::new(self.theme_svg(icon)).width(16).height(16),
+                text(human_readable_text.to_string()).width(Fill).center(),
+                Space::new().width(16)
+            ]
+            .align_y(iced::Center),
+        )
+        .width(Fill)
+        .on_press_maybe(message.into())
+        .style(themed_button(false, 6.0))
+        .into()
     }
 
     pub(crate) fn get_silly_icon(&self) -> Element<'_, Message> {
-        let palette = self.theme().palette();
-        let (chooser, dark) = match self.real_settings.theming.icon {
-            SillyIcon::Ferris => (FERRIS, false),
-            SillyIcon::Corro => (CORRO, true),
+        let chooser = match self.real_settings.theming.icon {
+            SillyIcon::Ferris => FERRIS,
+            SillyIcon::Corro => CORRO,
         };
 
-        svg::Svg::new(themed_svg(chooser, palette.primary, dark))
+        svg::Svg::new(self.theme_svg(chooser))
             .width(Fill)
             .height(100)
             .into()

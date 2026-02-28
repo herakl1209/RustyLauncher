@@ -1,7 +1,7 @@
+use crate::jarva::JavaInstall;
+use crate::settings::JavaSettings;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use crate::settings::{JavaSettings};
-use crate::jarva::{JavaInstall};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Loader {
@@ -9,7 +9,7 @@ pub enum Loader {
     Fabric,
     Quilt,
     NeoForge,
-    Forge
+    Forge,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,7 +22,7 @@ impl InstanceMetadata {
     pub fn default() -> Self {
         Self {
             version: "1.0".to_string(),
-            loader: Loader::Vanilla
+            loader: Loader::Vanilla,
         }
     }
 
@@ -59,16 +59,15 @@ impl InstanceSettings {
             java_settings: JavaSettings {
                 min_mb: 512,
                 max_mb: 2048,
-                advanced: false
+                advanced: false,
             },
-            java_install: None
+            java_install: None,
         }
     }
 
-
     pub fn load(path: &Path) -> Self {
         let instance_settings_path = path.join("settings.toml");
-        
+
         if instance_settings_path.exists() {
             let toml_str = std::fs::read_to_string(instance_settings_path.clone()).ok();
 
@@ -83,14 +82,21 @@ impl InstanceSettings {
         }
 
         let instance_settings = InstanceSettings::default();
-        instance_settings.save(path);
+
+        match instance_settings.save(path) {
+            Ok(_) => tracing::debug!("Successfully saved default instance settings!"),
+            Err(e) => tracing::error!("Failed to save default instance settings, error: {:?}", e),
+        }
+
         instance_settings
     }
 
-    pub fn save(&self, path: &Path) {
+    pub fn save(&self, path: &Path) -> anyhow::Result<()> {
         let instance_settings_path = path.join("settings.toml");
-        let toml_str = toml::to_string_pretty(&self).unwrap();
-        std::fs::write(instance_settings_path, toml_str).expect("Failed to write to settings path");
+        let toml_str = toml::to_string_pretty(&self)?;
+        std::fs::write(instance_settings_path, toml_str)?;
+
+        Ok(())
     }
 }
 
@@ -98,7 +104,7 @@ impl InstanceSettings {
 pub struct Instance {
     pub metadata: InstanceMetadata,
     pub settings: InstanceSettings,
-    pub path: PathBuf
+    pub path: PathBuf,
 }
 
 pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
@@ -106,7 +112,7 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
 
     let entries = match std::fs::read_dir(instances_dir) {
         Ok(e) => e,
-        Err(_) => return instances
+        Err(_) => return instances,
     };
 
     for entry in entries.flatten() {
@@ -125,7 +131,7 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
         instances.push(Instance {
             metadata: metadata,
             settings: InstanceSettings::load(&path),
-            path: path
+            path: path,
         });
     }
 
@@ -134,6 +140,4 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
 
 pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) {
     // A whole bunch of crashes are expected if your system is full :D
-
-    todo!()
 }

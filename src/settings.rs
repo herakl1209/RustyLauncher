@@ -1,10 +1,10 @@
-use serde::{Serialize, Deserialize};
-use std::path::{Path};
-use uuid::Uuid;
-use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
+use crate::io::{get_or_create_encryption_key, load_toml, save_toml};
 use aes_gcm::aead::Aead;
-use sha2::{Sha256, Digest};
+use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
+use base64::Engine;
 use rand::Rng;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 use iced::Theme;
 
@@ -15,31 +15,33 @@ use crate::ferris::SillyIcon;
 #[serde(default)]
 pub struct Settings {
     pub theming: ThemingSettings,
-    pub java: JavaSettings
+    pub java: JavaSettings,
 }
 
+// Theming
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ThemingSettings {
     pub theme: String,
-    pub icon: SillyIcon
+    pub icon: SillyIcon,
 }
 
 impl Default for ThemingSettings {
     fn default() -> Self {
         Self {
             theme: "Light".to_string(),
-            icon: SillyIcon::Ferris
+            icon: SillyIcon::Ferris,
         }
     }
 }
 
+// Java
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct JavaSettings {
     pub min_mb: u32,
     pub max_mb: u32,
-    pub advanced: bool
+    pub advanced: bool,
 }
 
 impl Default for JavaSettings {
@@ -47,7 +49,7 @@ impl Default for JavaSettings {
         Self {
             min_mb: 512,
             max_mb: 4096,
-            advanced: false
+            advanced: false,
         }
     }
 }
@@ -56,37 +58,28 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theming: ThemingSettings::default(),
-            java: JavaSettings::default()
+            java: JavaSettings::default(),
         }
     }
 }
 
+// the response for loading Settings, AccountStore
+pub enum LoadResponse {
+    Success,
+    FileDoesNotExist,
+    FailedToReadFile,
+    FailedToDecrypt,
+    FailedToConvert,
+}
+
+// Loading and saving Settings. Before, this had code but now this has been replaced by the functions from misc/utilities.rs
 impl Settings {
-    pub fn load(data_path: &Path) -> Self {
-        let settings_path = data_path.join("settings.toml");
-
-        if settings_path.exists() {
-            let toml_str = std::fs::read_to_string(settings_path.clone()).ok();
-
-            if let Some(toml_str) = toml_str {
-                if let Ok(settings) = toml::from_str::<Settings>(&toml_str) {
-                    return settings;
-                }
-            }
-
-            let backup = data_path.join("settings.toml.bak");
-            let _ = std::fs::rename(&settings_path, backup);
-        }
-
-        let settings = Settings::default();
-        settings.save(data_path);
-        settings
+    pub fn load(data_path: &Path) -> (Self, LoadResponse) {
+        load_toml::<Settings>(data_path, "settings.toml")
     }
 
-    pub fn save(&self, data_path: &Path) {
-        let settings_path = data_path.join("settings.toml");
-        let toml_str = toml::to_string_pretty(&self).unwrap();
-        std::fs::write(settings_path, toml_str).expect("Failed to write to settings.toml");
+    pub fn save(&self, data_path: &Path) -> anyhow::Result<()> {
+        save_toml(&self, data_path, "settings.toml")
     }
 
     pub fn resolve_theme(&self) -> Theme {
@@ -108,41 +101,53 @@ impl Settings {
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct AccountStore {
     pub accounts: Vec<Account>,
-    pub active_account: Option<String>
+    pub active_account: Option<String>,
 }
 
+// Still keep manual code in AccountStore but make it handle errors better...
 impl AccountStore {
-    pub fn load(data_path: &Path) -> Self {
-        let account_key= std::env::var("ENCRYPTION_KEY").unwrap_or("".to_string());
+    pub fn load(data_path: &Path) -> (Self, LoadResponse) {
+        let account_key = get_or_create_encryption_key();
+
         let dat_path = data_path.join("accounts.dat");
 
-        if dat_path.exists() {
-            if let Ok(data) = std::fs::read(&dat_path) {
-                if let Some(json) = decrypt(&data, &account_key) {
-                    if let Ok(store) = serde_json::from_str::<AccountStore>(&json) {
-                        return store;
-                    }
-                }
-            }
-
-            let _ = std::fs::rename(&dat_path, data_path.join("accounts.dat.bak"));
+        if !dat_path.exists() {
+            return (AccountStore::default(), LoadResponse::FileDoesNotExist);
         }
 
-        AccountStore::default()
+        let Ok(data) = std::fs::read(&dat_path) else {
+            return (AccountStore::default(), LoadResponse::FailedToReadFile);
+        };
+
+        let Some(json) = decrypt(&data, &account_key) else {
+            return (AccountStore::default(), LoadResponse::FailedToDecrypt);
+        };
+
+        let Ok(store) = serde_json::from_str::<AccountStore>(&json) else {
+            return (AccountStore::default(), LoadResponse::FailedToConvert);
+        };
+
+        (store, LoadResponse::Success)
     }
 
-    pub fn save(&self, data_path: &Path) {
-        let account_key= std::env::var("ENCRYPTION_KEY").unwrap_or("".to_string());
+    pub fn save(&self, data_path: &Path) -> anyhow::Result<()> {
+        let account_key = get_or_create_encryption_key();
+
         let dat_path = data_path.join("accounts.dat");
-        let json = serde_json::to_string(&self).unwrap();
+
+        let json = serde_json::to_string(&self)?;
         let encrypted = encrypt(&json, &account_key);
-        std::fs::write(dat_path, encrypted).expect("Failed to write accounts.dat");
+        std::fs::write(dat_path, encrypted)?;
+
+        Ok(())
     }
 }
 
 fn derive_key(secret: &str) -> Aes256Gcm {
-    let hash: [u8; 32] = Sha256::digest(secret.as_bytes()).into();
-    Aes256Gcm::new(&hash.into())
+    let key_bytes = base64::engine::general_purpose::STANDARD
+        .decode(secret)
+        .expect("Invalid base64 encryption key");
+    Aes256Gcm::new(key_bytes[..32].into())
 }
 
 fn encrypt(json: &str, secret: &str) -> Vec<u8> {
@@ -158,7 +163,9 @@ fn encrypt(json: &str, secret: &str) -> Vec<u8> {
 }
 
 fn decrypt(data: &[u8], secret: &str) -> Option<String> {
-    if data.len() < 12 { return None; }
+    if data.len() < 12 {
+        return None;
+    }
 
     let cipher = derive_key(secret);
     let nonce = Nonce::from_slice(&data[..12]);

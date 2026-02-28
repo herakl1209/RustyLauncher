@@ -1,5 +1,6 @@
 use crate::ferris::SillyIcon;
-use crate::misc::utilities::{page_title, sub_title, sub_title_sized};
+use crate::icons::{COFFEE, INFO, PALETTE};
+use crate::utils::{page_title, sub_title, sub_title_sized};
 use crate::{App, JavaRam, Message, RELEASE_NAME, SettingsPage};
 use iced::widget::{
     button, center, checkbox, column, pick_list, rich_text, row, scrollable, slider, span, stack,
@@ -131,11 +132,17 @@ impl App<'_> {
             column![
                 self.create_sidebar_button(
                     "Theming",
+                    PALETTE,
                     Message::SettingsPageSwitch(SettingsPage::Theming)
                 ),
-                self.create_sidebar_button("Java", Message::SettingsPageSwitch(SettingsPage::Java)),
+                self.create_sidebar_button(
+                    "Java",
+                    COFFEE,
+                    Message::SettingsPageSwitch(SettingsPage::Java)
+                ),
                 self.create_sidebar_button(
                     "About",
+                    INFO,
                     Message::SettingsPageSwitch(SettingsPage::About)
                 ),
                 self.spacer(),
