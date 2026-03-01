@@ -4,7 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-aes-gcm = "0.10.3"
 base64 = "0.22.1"
 chrono = "0.4.43"
 dirs = "6.0.0"
@@ -22,7 +21,6 @@ iced_toasts = { git = "https://github.com/Gomango999/iced-toasts", branch = "mai
 toml = "1.0.3"
 native-dialog = "0.9.6"
 anyhow = "1.0.102"
-keyring = { version = "3.6.3", features = ["linux-native", "windows-native", "apple-native"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
 tracing-appender = "0.2.4"

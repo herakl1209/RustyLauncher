@@ -1,4 +1,4 @@
-use crate::jarva::{JavaInstall, find_javas_by_version};
+use crate::jarva::JavaInstall;
 use crate::settings::JavaSettings;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -168,7 +168,6 @@ pub fn initialize_required_dirs(data_path: &Path) -> anyhow::Result<()> {
 pub enum CreateResponse {
     Success(PathBuf),
     AlreadyExists,
-    FailedToCreate,
 }
 
 // create the folder for the instance
