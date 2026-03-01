@@ -128,7 +128,10 @@ impl Skin {
             false => &CLASSIC_SKINS,
         };
 
-        let found_skin = borrowing_from.get(skin);
+        let found_skin = borrowing_from
+            .iter()
+            .find(|(name, _)| *name == skin)
+            .map(|(_, data)| *data);
         match found_skin {
             Some(s) => {
                 let encoded = general_purpose::STANDARD.encode(s);
@@ -163,39 +166,35 @@ pub struct Account {
 const SUCCESS_HTML: &str = include_str!("./html/success.html");
 const FAIL_HTML: &str = include_str!("./html/fail.html");
 
-static CLASSIC_SKINS: LazyLock<HashMap<&str, &[u8]>> = LazyLock::new(|| {
-    HashMap::from([
-        ("alex", include_bytes!("./skins/wide/alex.png").as_slice()),
-        ("ari", include_bytes!("./skins/wide/ari.png").as_slice()),
-        ("efe", include_bytes!("./skins/wide/efe.png").as_slice()),
-        ("kai", include_bytes!("./skins/wide/kai.png").as_slice()),
-        (
-            "makena",
-            include_bytes!("./skins/wide/makena.png").as_slice(),
-        ),
-        ("noor", include_bytes!("./skins/wide/noor.png").as_slice()),
-        ("steve", include_bytes!("./skins/wide/steve.png").as_slice()),
-        ("sunny", include_bytes!("./skins/wide/sunny.png").as_slice()),
-        ("zuri", include_bytes!("./skins/wide/zuri.png").as_slice()),
-    ])
-});
+const CLASSIC_SKINS: &[(&str, &[u8])] = &[
+    ("alex", include_bytes!("./skins/wide/alex.png").as_slice()),
+    ("ari", include_bytes!("./skins/wide/ari.png").as_slice()),
+    ("efe", include_bytes!("./skins/wide/efe.png").as_slice()),
+    ("kai", include_bytes!("./skins/wide/kai.png").as_slice()),
+    (
+        "makena",
+        include_bytes!("./skins/wide/makena.png").as_slice(),
+    ),
+    ("noor", include_bytes!("./skins/wide/noor.png").as_slice()),
+    ("steve", include_bytes!("./skins/wide/steve.png").as_slice()),
+    ("sunny", include_bytes!("./skins/wide/sunny.png").as_slice()),
+    ("zuri", include_bytes!("./skins/wide/zuri.png").as_slice()),
+];
 
-static SLIM_SKINS: LazyLock<HashMap<&str, &[u8]>> = LazyLock::new(|| {
-    HashMap::from([
-        ("alex", include_bytes!("./skins/slim/alex.png").as_slice()),
-        ("ari", include_bytes!("./skins/slim/ari.png").as_slice()),
-        ("efe", include_bytes!("./skins/slim/efe.png").as_slice()),
-        ("kai", include_bytes!("./skins/slim/kai.png").as_slice()),
-        (
-            "makena",
-            include_bytes!("./skins/slim/makena.png").as_slice(),
-        ),
-        ("noor", include_bytes!("./skins/slim/noor.png").as_slice()),
-        ("steve", include_bytes!("./skins/slim/steve.png").as_slice()),
-        ("sunny", include_bytes!("./skins/slim/sunny.png").as_slice()),
-        ("zuri", include_bytes!("./skins/slim/zuri.png").as_slice()),
-    ])
-});
+const SLIM_SKINS: &[(&str, &[u8])] = &[
+    ("alex", include_bytes!("./skins/slim/alex.png").as_slice()),
+    ("ari", include_bytes!("./skins/slim/ari.png").as_slice()),
+    ("efe", include_bytes!("./skins/slim/efe.png").as_slice()),
+    ("kai", include_bytes!("./skins/slim/kai.png").as_slice()),
+    (
+        "makena",
+        include_bytes!("./skins/slim/makena.png").as_slice(),
+    ),
+    ("noor", include_bytes!("./skins/slim/noor.png").as_slice()),
+    ("steve", include_bytes!("./skins/slim/steve.png").as_slice()),
+    ("sunny", include_bytes!("./skins/slim/sunny.png").as_slice()),
+    ("zuri", include_bytes!("./skins/slim/zuri.png").as_slice()),
+];
 
 pub const SKIN_LIST: &[&str] = &[
     "Alex", "Ari", "Efe", "Kai", "Makena", "Noor", "Steve", "Sunny", "Zuri",

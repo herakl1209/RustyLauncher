@@ -46,9 +46,9 @@ pub(crate) fn themed_button(
             background: Some(iced::Background::Color(bg)),
             text_color: palette.background.base.color,
             border: iced::Border {
-                width: if border { 1.0 } else { 0.0 },
+                width: if border { 2.0 } else { 0.0 },
                 color: if border {
-                    palette.primary.strong.color
+                    palette.background.strongest.color
                 } else {
                     Color::TRANSPARENT
                 },

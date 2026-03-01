@@ -41,7 +41,7 @@ impl App<'_> {
                 )
                 .placeholder("Select your favourite Rustacean...")
             ]
-            .padding(20)
+            .padding(10)
             .spacing(10),
         )
         .into()
@@ -79,7 +79,7 @@ impl App<'_> {
                 .spacing(4),
                 button("Choose JVM").on_press(Message::JavaPopupOpen)
             ]
-            .padding(20)
+            .padding(10)
             .spacing(10),
         );
 

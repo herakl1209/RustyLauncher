@@ -1,4 +1,3 @@
-use crate::crash;
 use crate::settings::LoadResponse;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -85,36 +84,9 @@ pub(crate) fn match_load_response(response: LoadResponse, filename: &str) -> Opt
         LoadResponse::FailedToDecrypt => {
             Some(format!("Internal error: Failed to decrypt {filename}!"))
         }
-        LoadResponse::FileDoesNotExist => {
-            Some(format!("Internal error: File {filename} does not exist!"))
-        }
+        LoadResponse::FileDoesNotExist => None,
         LoadResponse::FailedToReadFile => {
             Some(format!("Internal error: Failed to read {filename}!"))
         }
-    }
-}
-
-pub fn get_or_create_encryption_key() -> String {
-    let entry = keyring::Entry::new("RustyLauncher", "accounts")
-        .unwrap_or_else(|e| crash(&format!("Failed to access keyring: {e}")));
-
-    // Try to retrieve existing key
-    match entry.get_password() {
-        Ok(key) => key,
-        Err(keyring::Error::NoEntry) => {
-            use base64::Engine;
-            use rand::Rng;
-
-            let mut key = [0u8; 32];
-            rand::rng().fill_bytes(&mut key);
-            let key_string = base64::engine::general_purpose::STANDARD.encode(key);
-
-            entry
-                .set_password(&key_string)
-                .unwrap_or_else(|e| crash(&format!("Failed to store key in keyring: {e}")));
-
-            key_string.to_string()
-        }
-        Err(e) => crash(&format!("Failed to read encryption key from keyring: {e}")),
     }
 }

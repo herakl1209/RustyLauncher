@@ -1,4 +1,4 @@
-use crate::io::{get_or_create_encryption_key, load_toml, save_toml};
+use crate::io::{load_json, load_toml, save_json, save_toml};
 use aes_gcm::aead::Aead;
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
 use base64::Engine;
@@ -95,72 +95,14 @@ pub struct AccountStore {
     pub active_account: Option<String>,
 }
 
-// Still keep manual code in AccountStore but make it handle errors better...
+// sadly we have to store unencrypted, any other solutions just don't work, you can't truly protect something
+// clientside
 impl AccountStore {
     pub fn load(data_path: &Path) -> (Self, LoadResponse) {
-        let account_key = get_or_create_encryption_key();
-
-        let dat_path = data_path.join("accounts.dat");
-
-        if !dat_path.exists() {
-            return (AccountStore::default(), LoadResponse::FileDoesNotExist);
-        }
-
-        let Ok(data) = std::fs::read(&dat_path) else {
-            return (AccountStore::default(), LoadResponse::FailedToReadFile);
-        };
-
-        let Some(json) = decrypt(&data, &account_key) else {
-            return (AccountStore::default(), LoadResponse::FailedToDecrypt);
-        };
-
-        let Ok(store) = serde_json::from_str::<AccountStore>(&json) else {
-            return (AccountStore::default(), LoadResponse::FailedToConvert);
-        };
-
-        (store, LoadResponse::Success)
+        load_json::<AccountStore>(data_path, "accounts.json")
     }
 
     pub fn save(&self, data_path: &Path) -> anyhow::Result<()> {
-        let account_key = get_or_create_encryption_key();
-
-        let dat_path = data_path.join("accounts.dat");
-
-        let json = serde_json::to_string(&self)?;
-        let encrypted = encrypt(&json, &account_key);
-        std::fs::write(dat_path, encrypted)?;
-
-        Ok(())
+        save_json(&self, data_path, "accounts.json")
     }
-}
-
-fn derive_key(secret: &str) -> Aes256Gcm {
-    let key_bytes = base64::engine::general_purpose::STANDARD
-        .decode(secret)
-        .expect("Invalid base64 encryption key");
-    Aes256Gcm::new(key_bytes[..32].into())
-}
-
-fn encrypt(json: &str, secret: &str) -> Vec<u8> {
-    let cipher = derive_key(secret);
-
-    let mut nonce_bytes = [0u8; 12];
-    rand::rng().fill_bytes(&mut nonce_bytes);
-    let nonce = Nonce::from_slice(&nonce_bytes);
-
-    let cipher_text = cipher.encrypt(nonce, json.as_bytes()).unwrap();
-
-    [nonce_bytes.as_slice(), &cipher_text].concat()
-}
-
-fn decrypt(data: &[u8], secret: &str) -> Option<String> {
-    if data.len() < 12 {
-        return None;
-    }
-
-    let cipher = derive_key(secret);
-    let nonce = Nonce::from_slice(&data[..12]);
-    let plaintext = cipher.decrypt(nonce, &data[12..]).ok()?;
-
-    String::from_utf8(plaintext).ok()
 }

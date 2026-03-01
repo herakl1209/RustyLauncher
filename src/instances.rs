@@ -1,9 +1,9 @@
-use crate::jarva::JavaInstall;
+use crate::jarva::{JavaInstall, find_javas_by_version};
 use crate::settings::JavaSettings;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Loader {
     Vanilla,
     Fabric,
@@ -12,16 +12,28 @@ pub enum Loader {
     Forge,
 }
 
+impl std::fmt::Display for Loader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Loader::Vanilla => write!(f, "Vanilla"),
+            Loader::Fabric => write!(f, "Fabric"),
+            Loader::Quilt => write!(f, "Quilt"),
+            Loader::NeoForge => write!(f, "NeoForge"),
+            Loader::Forge => write!(f, "Forge"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstanceMetadata {
-    version: String,
-    loader: Loader,
+    pub version: String,
+    pub loader: Loader,
 }
 
 impl InstanceMetadata {
     pub fn default() -> Self {
         Self {
-            version: "1.0".to_string(),
+            version: String::new(),
             loader: Loader::Vanilla,
         }
     }
@@ -138,6 +150,49 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
     instances
 }
 
-pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) {
-    // A whole bunch of crashes are expected if your system is full :D
+pub fn initialize_required_dirs(data_path: &Path) -> anyhow::Result<()> {
+    for path in [
+        &data_path.join("java"),
+        &data_path.join("libraries"),
+        &data_path.join("assets"),
+        &data_path.join("instances"),
+        &data_path.join("rusty_logs"),
+    ] {
+        std::fs::create_dir_all(path)?;
+    }
+
+    Ok(())
+}
+
+#[derive(Debug, Clone)]
+pub enum CreateResponse {
+    Success(PathBuf),
+    AlreadyExists,
+    FailedToCreate,
+}
+
+// create the folder for the instance
+pub fn create_instance(
+    instances_dir: &Path,
+    metadata: InstanceMetadata,
+    name: &str,
+) -> anyhow::Result<CreateResponse> {
+    let real_dir = instances_dir.join(name);
+
+    if real_dir.exists() {
+        return Ok(CreateResponse::AlreadyExists);
+    }
+
+    std::fs::create_dir(&real_dir)?;
+
+    // metadata and settings
+    metadata.save(&real_dir)?;
+
+    let settings = InstanceSettings::default();
+    settings.save(&real_dir)?;
+
+    let minceraft_dir = real_dir.join(".minecraft");
+    std::fs::create_dir(minceraft_dir)?;
+
+    Ok(CreateResponse::Success(real_dir))
 }

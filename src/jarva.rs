@@ -1,6 +1,6 @@
-use std::path::PathBuf;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use serde::{Serialize, Deserialize};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JavaInstall {
@@ -8,7 +8,7 @@ pub struct JavaInstall {
     pub java_bin: PathBuf,
     pub version: String,
     pub major: u32,
-    pub vendor: String
+    pub vendor: String,
 }
 
 impl std::fmt::Display for JavaInstall {
@@ -31,7 +31,7 @@ fn detect_vendor(stderr: &str) -> String {
         ("Red_Hat", "Red Hat"),
         ("Red Hat", "Red Hat"),
         ("Semeru", "IBM Semeru"),
-        ("Java(TM) SE Runtime", "Oracle")
+        ("Java(TM) SE Runtime", "Oracle"),
     ];
 
     for (keyword, name) in vendors {
@@ -60,11 +60,10 @@ fn detect_version(java_bin: &PathBuf) -> (String, u32, String) {
     // Java -version outputs to stderr, format is like:
     // openjdk version "17.0.2" 2022-01-18
     // or: java version "1.8.0_351"
-    let version_str = stderr.lines()
+    let version_str = stderr
+        .lines()
         .next()
-        .and_then(|line| {
-            line.split('"').nth(1)
-        })
+        .and_then(|line| line.split('"').nth(1))
         .unwrap_or("Unknown")
         .to_string();
 
@@ -72,11 +71,14 @@ fn detect_version(java_bin: &PathBuf) -> (String, u32, String) {
     // "1.8.0_351" → 8  (legacy format)
     // "17.0.2"    → 17 (modern format)
     let major = if version_str.starts_with("1.") {
-        version_str.split('.').nth(1)
+        version_str
+            .split('.')
+            .nth(1)
             .and_then(|s| s.parse().ok())
             .unwrap_or(0)
     } else {
-        version_str.split('.')
+        version_str
+            .split('.')
             .next()
             .and_then(|s| s.parse().ok())
             .unwrap_or(0)
@@ -115,7 +117,11 @@ fn java_binary_name() -> &'static str {
     if cfg!(windows) { "javaw.exe" } else { "java" }
 }
 
-fn scan_dir(dir: &PathBuf, results: &mut Vec<JavaInstall>, seen: &mut std::collections::HashSet<PathBuf>) {
+fn scan_dir(
+    dir: &PathBuf,
+    results: &mut Vec<JavaInstall>,
+    seen: &mut std::collections::HashSet<PathBuf>,
+) {
     let entries = match std::fs::read_dir(dir) {
         Ok(e) => e,
         Err(_) => return,
@@ -139,7 +145,7 @@ fn scan_dir(dir: &PathBuf, results: &mut Vec<JavaInstall>, seen: &mut std::colle
                         java_bin: bin,
                         version,
                         major,
-                        vendor
+                        vendor,
                     });
                 }
                 break;
@@ -194,3 +200,5 @@ fn candidate_dirs() -> Vec<PathBuf> {
 
     dirs
 }
+
+// match version name to directory

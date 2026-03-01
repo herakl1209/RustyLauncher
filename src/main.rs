@@ -6,6 +6,7 @@ mod io;
 mod jarva;
 mod menus;
 mod misc;
+mod moyang;
 mod ping;
 mod settings;
 mod utils;
@@ -14,9 +15,11 @@ use crate::account::{
     CodeResponseType, ElyResponseType, SKIN_LIST, Skin, generate_offline_account,
 };
 use crate::ferris::SillyIcon;
+use crate::instances::{InstanceMetadata, Loader, create_instance, initialize_required_dirs};
 use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_javas_by_version};
 use crate::misc::java_manager::JavaManager;
+use crate::moyang::{VersionManifest, VersionType};
 use crate::settings::{AccountStore, Settings};
 use crate::utils::{themed_button, themed_container};
 use iced::time;
@@ -54,23 +57,14 @@ fn main() -> iced::Result {
         None => crash("Could not determine your system data directory."),
     };
 
-    for path in [
-        &data_dir,
-        &data_dir.join("instances"),
-        &data_dir.join("logs"),
-    ] {
-        if let Err(e) = std::fs::create_dir_all(path) {
-            crash(&format!(
-                "Failed to create directory:\n{}\n\nError: {}",
-                path.display(),
-                e
-            ));
-        }
+    match initialize_required_dirs(&data_dir) {
+        Ok(_) => {}
+        Err(e) => crash(&format!("Failed to create directory: {e}")),
     }
 
     let log_filter =
-        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("RustyLauncher=info"));
-    let file_appender = rolling::daily(data_dir.join("logs"), "rustylauncher.log");
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("RustyLauncher=debug"));
+    let file_appender = rolling::daily(data_dir.join("rusty_logs"), "rustylauncher.log");
 
     tracing_subscriber::registry()
         .with(log_filter)
@@ -96,8 +90,10 @@ pub(crate) struct App<'a> {
     settings: Settings,
     cached_timestamps: RefCell<HashMap<u64, String>>,
     cached_javas: BTreeMap<u32, JavaInstall>,
+    cached_vm: Option<VersionManifest>,
     offline_popup: OfflinePopup,
     ely_popup: ElyPopup,
+    instance_popup: InstanceCreationPopup,
     java_popup: JavaManager,
     account_store: AccountStore,
     toasts: ToastContainer<'a, Message>,
@@ -145,6 +141,19 @@ pub(crate) enum ElyPopupMessage {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) enum InstancePopupMessage {
+    Open,
+    ManifestsLoaded(Result<VersionManifest, String>),
+    NameChange(String),
+    LoaderChange(Loader),
+    VersionChange(String),
+    VersionTypeChange(VersionType),
+    Refresh,
+    Create,
+    Cancel,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) enum JavaMsg {
     MemChange(u32, JavaRam),
 }
@@ -155,6 +164,7 @@ pub(crate) enum Message {
     ThemeSwitch(Theme),
     Ely(ElyMessage),
     ElyPopup(ElyPopupMessage),
+    InstancePopup(InstancePopupMessage),
     IconSwitch(SillyIcon),
     SettingsPageSwitch(SettingsPage),
     JavaPopupOpen,
@@ -188,6 +198,26 @@ struct OfflinePopup {
     skin: String,
     slim: bool,
     message: String,
+}
+
+struct InstanceCreationPopup {
+    open: bool,
+    name: String,
+    meta: InstanceMetadata,
+    ver_type: VersionType,
+    errors: String,
+}
+
+impl InstanceCreationPopup {
+    fn new() -> Self {
+        Self {
+            open: false,
+            name: "My profile".to_string(),
+            meta: InstanceMetadata::default(),
+            ver_type: VersionType::Release,
+            errors: String::new(),
+        }
+    }
 }
 
 impl OfflinePopup {
@@ -252,7 +282,7 @@ impl App<'_> {
             errors.push(err);
         }
 
-        if let Some(account_err) = match_load_response(account_load_response, "accounts.dat") {
+        if let Some(account_err) = match_load_response(account_load_response, "accounts.json") {
             errors.push(account_err);
         }
 
@@ -262,8 +292,10 @@ impl App<'_> {
             settings: settings,
             cached_timestamps: RefCell::new(HashMap::new()),
             cached_javas: find_javas_by_version(),
+            cached_vm: None,
             offline_popup: OfflinePopup::default(),
             ely_popup: ElyPopup::default(),
+            instance_popup: InstanceCreationPopup::new(),
             java_popup: JavaManager::default(),
             account_store: account_store,
             toasts: toast_container(Message::DismissToast),
@@ -392,6 +424,133 @@ impl App<'_> {
                         Task::none()
                     }
                 },
+            },
+            Message::InstancePopup(msg) => match msg {
+                InstancePopupMessage::Open => {
+                    self.instance_popup.open = true;
+                    if self.cached_vm.is_some() {
+                        return Task::none();
+                    }
+
+                    Task::perform(
+                        async { moyang::fetch_version_manifest().map_err(|e| e.to_string()) },
+                        |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
+                    )
+                }
+                InstancePopupMessage::Refresh => {
+                    // explicit refresh message requested by user
+
+                    self.cached_vm = None;
+
+                    Task::perform(
+                        async { moyang::fetch_version_manifest().map_err(|e| e.to_string()) },
+                        |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
+                    )
+                }
+                InstancePopupMessage::VersionChange(ver) => {
+                    self.instance_popup.meta.version = ver.clone();
+                    self.instance_popup.name = ver;
+                    Task::none()
+                }
+                InstancePopupMessage::ManifestsLoaded(result) => {
+                    match result {
+                        Ok(m) => {
+                            if self.instance_popup.meta.version.is_empty() {
+                                self.instance_popup.meta.version = m.latest.release.clone();
+                                self.instance_popup.name = m.latest.release.clone();
+                            }
+                            self.cached_vm = Some(m);
+                        }
+                        Err(e) => self.toasts.push(
+                            toast(&format!("Failed to fetch minecraft versions, error: {e}"))
+                                .level(ToastLevel::Error)
+                                .title("Profile manager"),
+                        ),
+                    }
+                    Task::none()
+                }
+                InstancePopupMessage::NameChange(name) => {
+                    self.instance_popup.name = name;
+
+                    Task::none()
+                }
+                InstancePopupMessage::LoaderChange(modloader) => {
+                    self.instance_popup.meta.loader = modloader;
+                    Task::none()
+                }
+                InstancePopupMessage::VersionTypeChange(ver_type) => {
+                    self.instance_popup.ver_type = ver_type;
+                    Task::none()
+                }
+                InstancePopupMessage::Create => {
+                    // Check errors
+                    let mut errors = Vec::new();
+
+                    if self.instance_popup.name.trim().is_empty() {
+                        errors.push("Profile name cannot be empty!");
+                    }
+
+                    if self.instance_popup.name.len() > 255 {
+                        errors.push("Profile name cannot have more than 255 characters!")
+                    }
+
+                    if self.instance_popup.name.chars().any(|c| {
+                        matches!(
+                            c,
+                            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '\0'
+                        )
+                    }) {
+                        errors.push("Profile name contains characters not allowed by the OS!");
+                    }
+
+                    #[cfg(target_os = "windows")]
+                    {
+                        const RESERVED: &[&str] = &[
+                            "CON", "PRN", "AUX", "NUL", "COM0", "COM1", "COM2", "COM3", "COM4",
+                            "COM5", "COM6", "COM7", "COM8", "COM9", "LPT0", "LPT1", "LPT2", "LPT3",
+                            "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "CONIN$", "CONOUT$",
+                        ];
+
+                        if RESERVED
+                            .iter()
+                            .any(|r| self.instance_popup.name.eq_ignore_ascii_case(r))
+                        {
+                            errors.push("Sorry, Windows blocks your profile name.")
+                        };
+                    }
+
+                    self.instance_popup.errors = errors.join("\n");
+
+                    if !self.instance_popup.errors.is_empty() {
+                        // Do Nothing
+                        return Task::none();
+                    }
+                    // Create the instance
+                    match create_instance(
+                        &self.data_path.join("instances"),
+                        self.instance_popup.meta.clone(),
+                        &self.instance_popup.name,
+                    ) {
+                        Ok(_) => self.push_toast(
+                            toast("Successfully created profile!")
+                                .title("Profile manager")
+                                .level(ToastLevel::Success),
+                        ),
+                        Err(e) => self.toasts.push(
+                            toast(&format!("Failed to create profile; Error: {e}"))
+                                .title("Profile manager")
+                                .level(ToastLevel::Error),
+                        ),
+                    }
+
+                    self.instance_popup = InstanceCreationPopup::new();
+
+                    Task::none()
+                }
+                InstancePopupMessage::Cancel => {
+                    self.instance_popup = InstanceCreationPopup::new();
+                    Task::none()
+                }
             },
             Message::IconSwitch(icon) => {
                 self.settings.theming.icon = icon;
