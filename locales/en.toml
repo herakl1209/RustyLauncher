@@ -1,0 +1,128 @@
+[navbar]
+instances = "Profiles"
+settings = "Settings"
+accounts = "Accounts"
+
+[instances_menu]
+add_instance = "Add profile"
+no_profiles = "It looks like you don't have any Profiles yet! Click the add profile button to get started."
+
+[instance_creation_popup]
+manager = "Profile manager"
+profile_creation_title = "Profile creation"
+profile_name = "Profile name"
+profile_name_input = "Enter your profile name here..."
+release = "Release"
+snapshot = "Snapshot"
+beta = "Beta"
+alpha = "Alpha"
+release_description = "Stable releases of Minecraft. Recommended."
+snapshot_description = "Unstable releases of Minecraft to test the latest updates."
+beta_description = "Beta versions of Minecraft, before version 1.0."
+alpha_description = "The earliest versions of Minecraft."
+vanilla_description = "Default Minecraft."
+fabric_description = "One of the most popular modloaders for optimization mods. Recommended for mods like Sodium, VulkanMod..."
+quilt_description = "Fork of Fabric with additional features."
+neoforge_description = "Modernized Forge. Recommended as a replacement for Forge, if your mods are compatible with NeoForge."
+forge_description = "The oldest modloader of all that were listed here, but with the largest mod catalog of any of them."
+
+[instance_creation_errors]
+empty = "Profile name cannot be empty!"
+too_long = "Profile name cannot have more than 255 characters!"
+invalid_character = "Profile name contains symbols forbidden by the OS!"
+reserved_name = "Sorry, Windows can't let you use that name."
+
+[instance_creation_toasts]
+success = "Successfully created profile!"
+manifest_fail = "Failed to fetch Minecraft versions, error: %{error}"
+creation_fail = "Failed to create profile, error: %{error}"
+
+[offline_account_popup]
+title = "Offline account creation"
+username = "Username"
+username_input = "Enter your username here..."
+skin = "Skin: %{skin}"
+
+[offline_account_popup_toasts]
+success = "Successfully created offline account!"
+empty = "Username cannot be empty!"
+too_short = "Username cannot be shorter than 3 characters!"
+too_long = "Username cannot be longer than 16 characters!"
+invalid_character = "Username can only contain letters, numbers and underscores!"
+no_skin = "Choose a skin!"
+
+[settings_menu]
+
+# Sidebar
+general = "General"
+java = "Java"
+about = "About"
+
+# Real settings
+themes = "Themes"
+theme_picker = "Choose your favourite theme..."
+import_theme = "Import theme..."
+rustacean = "Rustacean"
+rustacean_picker = "Choose your favourite Rustacean..."
+locale = "Language"
+locale_picker = "Choose your language here..."
+danger_zone = "DANGER ZONE"
+reset_settings = "Reset settings to defaults"
+delete_account_data = "Delete account data"
+ram_limits = "Java RAM settings"
+min_ram = "Min: %{value} MB"
+max_ram = "Max: %{value} MB"
+choose_java = "Choose Java..."
+
+# About
+about_subtitle = "Made with love with Rust using the Iced toolkit!"
+version = "Version: %{version} %{codename}"
+repo_hosted_on = "Repository hosted on %{link}"
+
+[account_menu]
+
+# Sidebar
+add_offline = "Add offline account"
+add_ely = "Add Ely.by account"
+add_msa = "Add Microsoft account"
+
+# General
+manager = "Account manager"
+oauth_text = "Click this, and enter the code: %{code}"
+tooltip = "ID: %{id}\nRegistered at: %{registered_at}"
+
+[java_manager]
+java = "Java %{major}"
+title = "Java manager"
+java_tooltip = "Version: %{version}\nVendor: %{vendor}"
+
+[dialogs]
+settings_reset_confirm = "This will reset all settings to their defaults. Are you sure?"
+account_data_reset_confirm = "This will delete all account data. Are you sure?"
+
+settings_reset_success = "Settings reset to defaults."
+account_data_reset_success = "Account data deleted."
+
+[ely_toasters]
+success = "Successfully authorized account with Ely.by!"
+code_fail = "Failed to sign in with Ely.by. Error: Failed to fetch device code."
+ping_fail = "Failed to connect to Ely.by. Check your internet connection and try again."
+exchange_fail = "Failed to sign in with Ely.by. Error: Failed to exchange OAuth code for token."
+info_fail = "Failed to sign in with Ely.by. Error: Failed to fetch account information."
+internal_fail = "Failed to sign in with Ely.by. Error: Internal error. Contact the developers. %{error}"
+cancel = "Cancelled sign in with Ely.by."
+
+[io]
+conversion_fail = "Failed to turn file %{filename} to JSON/TOML! App may work incorrectly."
+read_fail = "Failed to read file %{filename}! App may work incorrectly."
+
+[try_save]
+settings = "Failed to save settings, error: %{error}"
+accounts = "Failed to save account data, error: %{error}"
+
+[misc]
+refresh = "Refresh"
+create = "Create"
+cancel = "Cancel"
+loading = "Loading..."
+close = "Close"

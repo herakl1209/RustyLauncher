@@ -5,8 +5,17 @@
 An extremely *lightweight* Minecraft launcher made in **Rust** using the **Iced** toolkit, designed to be easy to use for *regular users* while still being friendly to *power users*.
 
 ## Accounts  
-Authorization is made with either Ely.by or using an offline account.  
-All accounts are stored securely using your operating system's native keyring.  
+Authorization is made with either Microsoft, Ely.by or using an offline account.
+
+## Theming  
+To make a custom theme, you need to make a TOML file with the following:  
+**name** = `STRING`  
+**background** = `HEX`  
+**text** = `HEX`  
+**primary** = `HEX`  
+**success** = `HEX`  
+**warning** = `HEX`  
+**danger** = `HEX`  
 
 ## Compilation  
 To compile the launcher yourself, you must pass the following env variables:  
@@ -16,10 +25,10 @@ To compile the launcher yourself, you must pass the following env variables:
 ELYBY_CLIENT_ID can be an empty string if ELYBY_ENABLED is set to false. But if it is missing, the app won't compile.  
 
 ## Debug
-To see logs:  
-*Linux* - `~/.local/share/RustyLauncher/logs/rustylauncher.log`
-*Windows* - `C:\Users\<User>\AppData\Roaming\RustyLauncher\logs\rustylauncher.log`
-*MacOS* - `~/Library/Application Support/RustyLauncher/logs/rustylauncher.log`  
+To see logs:    
+*Linux* - `~/.local/share/RustyLauncher/rusty_logs/rustylauncher.log`  
+*Windows* - `C:\Users\<User>\AppData\Roaming\RustyLauncher\rusty_logs\rustylauncher.log`  
+*MacOS* - `~/Library/Application Support/RustyLauncher/rusty_logs/rustylauncher.log`  
 To see logs at runtime:  
 `RUST_LOG=RustyLauncher=debug your_executable_path_here`  
 

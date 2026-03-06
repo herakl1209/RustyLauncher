@@ -1,8 +1,67 @@
-pub const SETTINGS: &str = include_str!("./icons/settings.svg");
-pub const INSTANCES: &str = include_str!("./icons/instances.svg");
-pub const USER: &str = include_str!("./icons/user.svg");
-pub const CLIPBOARD: &str = include_str!("./icons/clipboard-list.svg");
-pub const COFFEE: &str = include_str!("./icons/coffee.svg");
-pub const INFO: &str = include_str!("./icons/info.svg");
-pub const PALETTE: &str = include_str!("./icons/palette.svg");
-pub const PLUS: &str = include_str!("./icons/plus.svg");
+use iced::{
+    Element, Font,
+    font::Family,
+    padding,
+    widget::{container, text},
+};
+
+pub static LUCIDE_BYTES: &[u8] = include_bytes!("../assets/Lucide.ttf");
+pub static LUCIDE_FONT: Font = Font {
+    family: Family::Name("lucide"),
+    ..Font::MONOSPACE
+};
+
+#[derive(Clone, Copy, Debug)]
+pub struct Icon {
+    character: char,
+    size: f32,
+    offset: f32,
+}
+
+impl Icon {
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = size;
+        self
+    }
+}
+
+impl<'a, Message: 'a> From<Icon> for Element<'a, Message> {
+    fn from(value: Icon) -> Self {
+        container(
+            text(value.character)
+                .font(LUCIDE_FONT)
+                .shaping(text::Shaping::Basic)
+                .line_height(1.0)
+                .size(value.size)
+                .width(value.size)
+                .center(),
+        )
+        .padding(padding::top(value.offset * value.size).bottom(-value.offset * value.size))
+        .into()
+    }
+}
+
+macro_rules! icon {
+    ($name:ident = $icon:literal) => {
+        icon!($name = $icon + 0.05);
+    };
+    ($name:ident = $icon:literal + $offset:literal) => {
+        pub const fn $name() -> Icon {
+            Icon {
+                character: char::from_u32($icon).unwrap(),
+                size: 20.8,
+                offset: $offset,
+            }
+        }
+    };
+}
+
+// https://unpkg.com/lucide-static@latest/font/codepoints.json
+icon!(clipboard = 57478);
+icon!(coffee = 57494);
+icon!(info = 57593);
+icon!(instances = 58623);
+icon!(palette = 57821);
+icon!(plus = 57661);
+icon!(settings = 57925);
+icon!(user = 57759);

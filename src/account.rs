@@ -2,16 +2,15 @@
 
 use crate::crash;
 use crate::ping::*;
+use crate::utils::decode_png;
 use base64::{Engine, engine::general_purpose};
-use image::imageops;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::io::Read;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock};
 
 #[derive(Debug, Clone)]
-pub enum ElyResponseType {
+pub enum OAuthResponseType {
     Success(Account),
     ExchangeFail,
     InfoFail,
@@ -33,14 +32,14 @@ pub enum SkinResponseType {
     SkinNotFound,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
 #[serde(default)]
 pub struct AccessToken {
     pub access_token: String,
     pub token_type: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
 #[serde(default)]
 pub struct Skin {
     pub skin: String,
@@ -48,17 +47,43 @@ pub struct Skin {
     pub head: String,
 }
 
-mod elyby {
-    pub const SKIN_SYSTEM: &str = "https://skinsystem.ely.by/textures/";
-    pub const OAUTH: &str = "https://account.ely.by/api/oauth2/v1/devicecode";
-    pub const DEVICE_CODE_URL: &str = "https://account.ely.by/code";
-    pub const EXCHANGE_POINT: &str = "https://account.ely.by/api/oauth2/v1/token";
-    pub const ACCOUNT_INFO: &str = "https://account.ely.by/api/account/v1/info";
+pub struct OAuthEndpoints {
+    pub exchange: &'static str,
+    pub account_info: &'static str,
+    pub device_code_user: &'static str,
+    pub device_code_api: &'static str,
+    pub skin_system: &'static str,
 }
 
+const ELY_ENDPOINTS: OAuthEndpoints = OAuthEndpoints {
+    exchange: "https://account.ely.by/api/oauth2/v1/token",
+    account_info: "https://account.ely.by/api/account/v1/info",
+    device_code_user: "https://account.ely.by/code",
+    device_code_api: "https://account.ely.by/api/oauth2/v1/devicecode",
+    skin_system: "https://skinsystem.ely.by/textures/",
+};
+
+const MICROSOFT_ENDPOINTS: OAuthEndpoints = OAuthEndpoints {
+    exchange: "",
+    account_info: "",
+    device_code_user: "",
+    device_code_api: "",
+    skin_system: "",
+};
+
 impl Skin {
-    pub fn update(&mut self, username: &str) -> anyhow::Result<SkinResponseType> {
-        let mut skin_addresses = ureq::get(&format!("{}{username}", elyby::SKIN_SYSTEM)).call()?;
+    pub fn update(
+        &mut self,
+        username: &str,
+        fetch_type: AccountType,
+    ) -> anyhow::Result<SkinResponseType> {
+        let endpoints = match fetch_type {
+            AccountType::ElyBy => ELY_ENDPOINTS,
+            AccountType::Mojang => MICROSOFT_ENDPOINTS,
+            _ => crash("Watermelon."),
+        };
+        let mut skin_addresses =
+            ureq::get(&format!("{}{username}", endpoints.skin_system)).call()?;
 
         if skin_addresses.status().as_u16() == 204 {
             // ely by not found failure code, as seen in docs.ely.by
@@ -104,19 +129,45 @@ impl Skin {
     fn extract_head(&mut self) -> anyhow::Result<()> {
         let skin_bytes = general_purpose::STANDARD.decode(self.skin.clone())?;
 
-        let skin_image = image::load_from_memory(&skin_bytes)?;
+        // Decode PNG to RGBA pixels
+        let (w, _, pixels) = decode_png(&skin_bytes)?;
+        let stride = w as usize * 4;
 
-        let face = skin_image.crop_imm(8, 8, 8, 8);
+        // Crop 8x8 face (8,8) and hat overlay (40,8)
+        let mut head = vec![0u8; 8 * 8 * 4];
+        let mut hat = vec![0u8; 8 * 8 * 4];
+        for row in 0..8usize {
+            let src_row = (8 + row) * stride;
+            let dst = row * 8 * 4;
+            head[dst..dst + 32].copy_from_slice(&pixels[src_row + 32..src_row + 64]);
+            hat[dst..dst + 32].copy_from_slice(&pixels[src_row + 160..src_row + 192]);
+        }
 
-        let hat = skin_image.crop_imm(40, 8, 8, 8);
+        // Alpha composite hat over face
+        for i in (0..head.len()).step_by(4) {
+            let a = hat[i + 3] as f32 / 255.0;
+            let inv = 1.0 - a;
+            head[i] = (hat[i] as f32 * a + head[i] as f32 * inv) as u8;
+            head[i + 1] = (hat[i + 1] as f32 * a + head[i + 1] as f32 * inv) as u8;
+            head[i + 2] = (hat[i + 2] as f32 * a + head[i + 2] as f32 * inv) as u8;
+            head[i + 3] = (hat[i + 3] as f32 * a + head[i + 3] as f32 * inv) as u8;
+        }
 
-        let mut head = face.to_rgba8();
-        imageops::overlay(&mut head, &hat.to_rgba8(), 0, 0);
+        // Nearest-neighbor resize 8x8 -> 64x64
+        let mut resized = vec![0u8; 64 * 64 * 4];
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let src = ((y / 8) * 8 + (x / 8)) * 4;
+                let dst = (y * 64 + x) * 4;
+                resized[dst..dst + 4].copy_from_slice(&head[src..src + 4]);
+            }
+        }
 
-        let head = imageops::resize(&head, 64, 64, imageops::FilterType::Nearest);
-
+        // Encode to PNG
         let mut buf = Vec::new();
-        head.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)?;
+        let img = image::RgbaImage::from_raw(64, 64, resized)
+            .ok_or_else(|| anyhow::anyhow!("Failed to create image from pixel data"))?;
+        img.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)?;
 
         self.head = general_purpose::STANDARD.encode(&buf);
         Ok(())
@@ -151,7 +202,25 @@ impl Skin {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub enum AccountType {
+    Mojang,
+    ElyBy,
+    #[default]
+    Offline,
+}
+
+impl std::fmt::Display for AccountType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AccountType::Mojang => write!(f, "Mojang"),
+            AccountType::ElyBy => write!(f, "Ely.by"),
+            AccountType::Offline => write!(f, "Offline"),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
 #[serde(default)]
 pub struct Account {
     pub token: AccessToken,
@@ -160,67 +229,128 @@ pub struct Account {
     pub uuid: String,
     pub username: String,
     pub skin: Skin,
-    pub offline: bool,
+    pub registered: AccountType,
 }
 
-const SUCCESS_HTML: &str = include_str!("./html/success.html");
-const FAIL_HTML: &str = include_str!("./html/fail.html");
-
 const CLASSIC_SKINS: &[(&str, &[u8])] = &[
-    ("alex", include_bytes!("./skins/wide/alex.png").as_slice()),
-    ("ari", include_bytes!("./skins/wide/ari.png").as_slice()),
-    ("efe", include_bytes!("./skins/wide/efe.png").as_slice()),
-    ("kai", include_bytes!("./skins/wide/kai.png").as_slice()),
+    (
+        "alex",
+        include_bytes!("../assets/skins/wide/alex.png").as_slice(),
+    ),
+    (
+        "ari",
+        include_bytes!("../assets/skins/wide/ari.png").as_slice(),
+    ),
+    (
+        "efe",
+        include_bytes!("../assets/skins/wide/efe.png").as_slice(),
+    ),
+    (
+        "kai",
+        include_bytes!("../assets/skins/wide/kai.png").as_slice(),
+    ),
     (
         "makena",
-        include_bytes!("./skins/wide/makena.png").as_slice(),
+        include_bytes!("../assets/skins/wide/makena.png").as_slice(),
     ),
-    ("noor", include_bytes!("./skins/wide/noor.png").as_slice()),
-    ("steve", include_bytes!("./skins/wide/steve.png").as_slice()),
-    ("sunny", include_bytes!("./skins/wide/sunny.png").as_slice()),
-    ("zuri", include_bytes!("./skins/wide/zuri.png").as_slice()),
+    (
+        "noor",
+        include_bytes!("../assets/skins/wide/noor.png").as_slice(),
+    ),
+    (
+        "steve",
+        include_bytes!("../assets/skins/wide/steve.png").as_slice(),
+    ),
+    (
+        "sunny",
+        include_bytes!("../assets/skins/wide/sunny.png").as_slice(),
+    ),
+    (
+        "zuri",
+        include_bytes!("../assets/skins/wide/zuri.png").as_slice(),
+    ),
 ];
 
 const SLIM_SKINS: &[(&str, &[u8])] = &[
-    ("alex", include_bytes!("./skins/slim/alex.png").as_slice()),
-    ("ari", include_bytes!("./skins/slim/ari.png").as_slice()),
-    ("efe", include_bytes!("./skins/slim/efe.png").as_slice()),
-    ("kai", include_bytes!("./skins/slim/kai.png").as_slice()),
+    (
+        "alex",
+        include_bytes!("../assets/skins/slim/alex.png").as_slice(),
+    ),
+    (
+        "ari",
+        include_bytes!("../assets/skins/slim/ari.png").as_slice(),
+    ),
+    (
+        "efe",
+        include_bytes!("../assets/skins/slim/efe.png").as_slice(),
+    ),
+    (
+        "kai",
+        include_bytes!("../assets/skins/slim/kai.png").as_slice(),
+    ),
     (
         "makena",
-        include_bytes!("./skins/slim/makena.png").as_slice(),
+        include_bytes!("../assets/skins/slim/makena.png").as_slice(),
     ),
-    ("noor", include_bytes!("./skins/slim/noor.png").as_slice()),
-    ("steve", include_bytes!("./skins/slim/steve.png").as_slice()),
-    ("sunny", include_bytes!("./skins/slim/sunny.png").as_slice()),
-    ("zuri", include_bytes!("./skins/slim/zuri.png").as_slice()),
+    (
+        "noor",
+        include_bytes!("../assets/skins/slim/noor.png").as_slice(),
+    ),
+    (
+        "steve",
+        include_bytes!("../assets/skins/slim/steve.png").as_slice(),
+    ),
+    (
+        "sunny",
+        include_bytes!("../assets/skins/slim/sunny.png").as_slice(),
+    ),
+    (
+        "zuri",
+        include_bytes!("../assets/skins/slim/zuri.png").as_slice(),
+    ),
 ];
 
 pub const SKIN_LIST: &[&str] = &[
     "Alex", "Ari", "Efe", "Kai", "Makena", "Noor", "Steve", "Sunny", "Zuri",
 ];
 
-pub fn ely_code_fetch() -> anyhow::Result<CodeResponseType> {
-    let client_id: &str = env!("ELYBY_CLIENT_ID");
-    let ely_enabled: &str = env!("ELYBY_ENABLED");
+pub fn device_code_fetch(fetch_type: AccountType) -> anyhow::Result<CodeResponseType> {
+    let (client_id, client_enabled, pinger, endpoints) = match fetch_type {
+        AccountType::ElyBy => (
+            env!("ELYBY_CLIENT_ID"),
+            env!("ELYBY_ENABLED"),
+            ping_ely as fn() -> bool,
+            ELY_ENDPOINTS,
+        ),
+        AccountType::Mojang => (
+            env!("MSA_CLIENT_ID"),
+            env!("MSA_ENABLED"),
+            ping_msa as fn() -> bool,
+            MICROSOFT_ENDPOINTS,
+        ),
+        _ => crash("Watermelon."),
+    };
 
-    match ely_enabled {
-        "TRUE" => tracing::debug!("Ely.by is enabled!"),
-        _ => crash("Ely.by is disabled but ely_code_fetch() was called."),
+    match client_enabled {
+        "TRUE" => tracing::debug!("{} is enabled!", fetch_type.to_string()),
+        _ => crash(&format!(
+            "{} is disabled but device_code_fetch() was called with it.",
+            fetch_type.to_string()
+        )),
     }
 
-    if !ping_ely() {
+    if !pinger() {
         return Ok(CodeResponseType::PingFail);
     }
 
-    tracing::debug!("Ely.by responds...");
+    tracing::debug!("{} responds...", fetch_type.to_string());
 
     let agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .build()
         .new_agent();
 
-    let mut device_code_req = agent.post(elyby::OAUTH).send_form([
+    let mut device_code_req = agent.post(endpoints.device_code_api).send_form([
         ("client_id", &*client_id),
         ("scope", "minecraft_server_session account_info"),
     ])?;
@@ -238,11 +368,16 @@ pub fn ely_code_fetch() -> anyhow::Result<CodeResponseType> {
     Ok(CodeResponseType::Success(device_code_json))
 }
 
-pub fn internal_ely_v2(
+pub fn internal_device_code_oauth(
     device_code: &str,
     cancel: Arc<AtomicBool>,
-) -> anyhow::Result<ElyResponseType> {
-    let client_id = env!("ELYBY_CLIENT_ID");
+    account_type: AccountType,
+) -> anyhow::Result<OAuthResponseType> {
+    let (endpoints, client_id) = match account_type {
+        AccountType::ElyBy => (ELY_ENDPOINTS, env!("ELYBY_CLIENT_ID")),
+        AccountType::Mojang => (MICROSOFT_ENDPOINTS, env!("MSA_CLIENT_ID")),
+        _ => crash("Watermelon."),
+    };
 
     let agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
@@ -254,11 +389,11 @@ pub fn internal_ely_v2(
 
     let token_post = loop {
         if cancel.load(Ordering::Relaxed) {
-            return Ok(ElyResponseType::Cancel);
+            return Ok(OAuthResponseType::Cancel);
         }
         std::thread::sleep(interval);
 
-        match agent.post(elyby::EXCHANGE_POINT).send_form([
+        match agent.post(endpoints.exchange).send_form([
             ("client_id", &*client_id),
             ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
             ("device_code", device_code),
@@ -276,7 +411,7 @@ pub fn internal_ely_v2(
                         }
                         _ => {
                             tracing::error!("Device code polling failed: {body}");
-                            return Ok(ElyResponseType::ExchangeFail);
+                            return Ok(OAuthResponseType::ExchangeFail);
                         }
                     }
                 } else {
@@ -291,16 +426,16 @@ pub fn internal_ely_v2(
     };
 
     let Some(token) = token_post["access_token"].as_str() else {
-        return Ok(ElyResponseType::ExchangeFail);
+        return Ok(OAuthResponseType::ExchangeFail);
     };
 
     let mut user_info_post = agent
-        .post(elyby::ACCOUNT_INFO)
+        .post(endpoints.account_info)
         .header("Authorization", &format!("Bearer {token}"))
         .send_empty()?;
 
     if !user_info_post.status().is_success() {
-        return Ok(ElyResponseType::InfoFail);
+        return Ok(OAuthResponseType::InfoFail);
     }
 
     let user_info_json: serde_json::Value = user_info_post.body_mut().read_json()?;
@@ -320,10 +455,10 @@ pub fn internal_ely_v2(
         uuid: user_info_json["uuid"].as_str().unwrap_or("").to_string(),
         username: username.clone(),
         skin: Skin::default(),
-        offline: false,
+        registered: account_type.clone(),
     };
 
-    match my_client.skin.update(&username) {
+    match my_client.skin.update(&username, account_type) {
         Ok(val) => match val {
             SkinResponseType::Success => {
                 tracing::debug!("Skin updated successfully for {}", username)
@@ -336,16 +471,29 @@ pub fn internal_ely_v2(
         Err(e) => tracing::error!("Error in updating skin: {:?}", e),
     };
 
-    Ok(ElyResponseType::Success(my_client))
+    Ok(OAuthResponseType::Success(my_client))
 }
 
 // this is basically just a wrapper for internal_ely_v2, so we can return a normal responsetype and not a whole error
-pub fn ely_oauth(device_code: &str, cancel: Arc<AtomicBool>) -> ElyResponseType {
-    let response = match internal_ely_v2(device_code, cancel) {
+pub fn ely_oauth(device_code: &str, cancel: Arc<AtomicBool>) -> OAuthResponseType {
+    let response = match internal_device_code_oauth(device_code, cancel, AccountType::ElyBy) {
         Ok(val) => val,
         Err(e) => {
-            tracing::error!("CRITICAL ERROR in AUTH Flow: {:?}", e);
-            ElyResponseType::InternalFail(e.to_string())
+            tracing::error!("critical error in ely.by auth flow: {e}");
+            OAuthResponseType::InternalFail(e.to_string())
+        }
+    };
+
+    response
+}
+
+// same thing, just a wrapper for internal_device_code_oauth with mojang as the account type
+pub fn msa_oauth(device_code: &str, cancel: Arc<AtomicBool>) -> OAuthResponseType {
+    let response = match internal_device_code_oauth(device_code, cancel, AccountType::Mojang) {
+        Ok(val) => val,
+        Err(e) => {
+            tracing::error!("critical error in mojang auth flow: {e}");
+            OAuthResponseType::InternalFail(e.to_string())
         }
     };
 
@@ -353,7 +501,6 @@ pub fn ely_oauth(device_code: &str, cancel: Arc<AtomicBool>) -> ElyResponseType 
 }
 
 pub fn generate_offline_account(username: &str, skin: &str, slim: bool) -> Account {
-    use chrono::Utc;
     use uuid::Uuid;
 
     let generated_uuid = Uuid::new_v3(
@@ -361,7 +508,7 @@ pub fn generate_offline_account(username: &str, skin: &str, slim: bool) -> Accou
         format!("OfflinePlayer:{}", username).as_bytes(),
     );
 
-    let current_time = Utc::now().timestamp();
+    let current_time = jiff::Timestamp::now().as_second();
     let mut my_client = Account {
         token: AccessToken {
             access_token: "0".to_string(),
@@ -372,7 +519,7 @@ pub fn generate_offline_account(username: &str, skin: &str, slim: bool) -> Accou
         uuid: generated_uuid.to_string(),
         username: username.to_string(),
         skin: Skin::default(),
-        offline: true,
+        registered: AccountType::Offline,
     };
 
     match my_client.skin.update_offline(skin, slim) {

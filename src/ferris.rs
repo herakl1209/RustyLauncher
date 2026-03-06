@@ -1,14 +1,14 @@
 // Code for theming svgs and mascots
 
-use crate::{App, Message};
+use crate::App;
+use iced::Color;
 use iced::widget::svg;
-use iced::{Color, Element};
 use serde::{Deserialize, Serialize};
 
 // these are grayscale btw
-pub const FERRIS: &str = include_str!("./ferry/ferris.svg");
-pub const CORRO: &str = include_str!("./ferry/corro.svg");
-pub const FERRIS_THINK: &str = include_str!("./ferry/ferristhink.svg");
+pub const FERRIS: &str = include_str!("../assets/ferry/ferris.svg");
+pub const CORRO: &str = include_str!("../assets/ferry/corro.svg");
+pub const FERRIS_THINK: &str = include_str!("../assets/ferry/ferristhink.svg");
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 pub enum SillyIcon {
@@ -37,7 +37,7 @@ pub fn to_hex(c: Color) -> String {
     )
 }
 
-impl App<'_> {
+impl App {
     pub(crate) fn theme_svg(&self, raw: &str) -> svg::Handle {
         let fg = self.theme().extended_palette().background.base.color;
         self.theme_svg_fg(raw, fg)
@@ -49,13 +49,11 @@ impl App<'_> {
 
         let fg = to_hex(fg_color);
         let muted = to_hex(palette.background.strong.color);
-        let bg = to_hex(palette.background.base.color);
 
         let recolored = raw
             .replace("currentColor", &fg)
             .replace("#000000", &fg)
-            .replace("#808080", &muted)
-            .replace("#ffffff", &bg);
+            .replace("#808080", &muted);
 
         svg::Handle::from_memory(recolored.into_bytes())
     }

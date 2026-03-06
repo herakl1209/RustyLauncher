@@ -78,15 +78,10 @@ pub(crate) fn save_json<T: Serialize>(
 pub(crate) fn match_load_response(response: LoadResponse, filename: &str) -> Option<String> {
     match response {
         LoadResponse::Success => None,
-        LoadResponse::FailedToConvert => Some(format!(
-            "Internal error: Failed to turn {filename} from String to JSON/TOML!"
-        )),
-        LoadResponse::FailedToDecrypt => {
-            Some(format!("Internal error: Failed to decrypt {filename}!"))
+        LoadResponse::FailedToConvert => {
+            Some(t!("io.conversion_fail", filename = filename).to_string())
         }
         LoadResponse::FileDoesNotExist => None,
-        LoadResponse::FailedToReadFile => {
-            Some(format!("Internal error: Failed to read {filename}!"))
-        }
+        LoadResponse::FailedToReadFile => Some(t!("io.read_fail", filename = filename).to_string()),
     }
 }

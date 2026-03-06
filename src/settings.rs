@@ -12,6 +12,7 @@ use crate::ferris::SillyIcon;
 pub struct Settings {
     pub theming: ThemingSettings,
     pub java: JavaSettings,
+    pub locale: String,
 }
 
 // Theming
@@ -53,6 +54,7 @@ impl Default for Settings {
         Self {
             theming: ThemingSettings::default(),
             java: JavaSettings::default(),
+            locale: detect_locale(),
         }
     }
 }
@@ -62,7 +64,6 @@ pub enum LoadResponse {
     Success,
     FileDoesNotExist,
     FailedToReadFile,
-    FailedToDecrypt,
     FailedToConvert,
 }
 
@@ -76,9 +77,10 @@ impl Settings {
         save_toml(&self, data_path, "settings.toml")
     }
 
-    pub fn resolve_theme(&self) -> Theme {
+    pub fn resolve_theme(&self, custom_themes: &[Theme]) -> Theme {
         Theme::ALL
             .iter()
+            .chain(custom_themes.iter())
             .find(|t| t.to_string() == self.theming.theme)
             .cloned()
             .unwrap_or(Theme::Light)
@@ -100,5 +102,17 @@ impl AccountStore {
 
     pub fn save(&self, data_path: &Path) -> anyhow::Result<()> {
         save_json(&self, data_path, "accounts.json")
+    }
+}
+
+fn detect_locale() -> String {
+    let sys = sys_locale::get_locale().unwrap_or_default();
+    let lang = sys.split(['-', '_']).next().unwrap_or("en");
+
+    let available = rust_i18n::available_locales!();
+    if available.contains(&lang) {
+        lang.to_string()
+    } else {
+        "en".to_string()
     }
 }

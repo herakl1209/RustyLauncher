@@ -1,10 +1,11 @@
 // UI utilities...
 
 use crate::ferris::{CORRO, FERRIS, SillyIcon};
+use crate::icons::Icon;
 use crate::{App, Message};
 use iced::widget::{Space, button, container, row, svg, text};
 use iced::{Border, Color, Element, Fill, Font, Theme, font};
-use iced_toasts::{Toast, ToastLevel, toast};
+use iced_toaster::error_toast;
 
 pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> container::Style {
     move |theme: &Theme| {
@@ -60,6 +61,30 @@ pub(crate) fn themed_button(
     }
 }
 
+pub(crate) fn danger_button(radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |theme: &Theme, status: button::Status| {
+        let palette = theme.extended_palette();
+
+        let bg = match status {
+            button::Status::Active => palette.danger.base.color,
+            button::Status::Disabled => palette.danger.weak.color,
+            button::Status::Pressed => palette.danger.base.color,
+            button::Status::Hovered => palette.danger.strong.color,
+        };
+
+        button::Style {
+            background: Some(iced::Background::Color(bg)),
+            text_color: palette.background.base.color,
+            border: iced::Border {
+                width: 0.0,
+                radius: radius.into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+}
+
 // helper utilities for text
 pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
     text(title.to_string())
@@ -105,8 +130,24 @@ pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'stati
         .into()
 }
 
+pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
+    let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)?;
+    let rgba = img.to_rgba8();
+    Ok((rgba.width(), rgba.height(), rgba.into_raw()))
+}
+
+// For i18n, so Iced's buttons don't get angry
+pub(crate) fn tr(key: &str) -> iced::widget::Text<'static> {
+    iced::widget::text(t!(key).to_string())
+}
+
+// For i18n, when you need an owned String (e.g. text_input placeholders)
+pub(crate) fn trs(key: &str) -> String {
+    t!(key).to_string()
+}
+
 // App utils
-impl App<'_> {
+impl App {
     pub(crate) fn view_sidebar<'a>(&self, element: Element<'a, Message>) -> Element<'a, Message> {
         container(element)
             .style(themed_container(false, 0.0))
@@ -116,44 +157,35 @@ impl App<'_> {
             .into()
     }
 
-    pub(crate) fn push_toast(&mut self, t: Toast<Message>) {
-        if self.toast_count < 5 {
-            self.toast_count += 1;
-            self.toasts.push(t);
-        }
-    }
-
     pub(crate) fn try_save_settings(&mut self) {
         match self.settings.save(&self.data_path) {
             Ok(_) => {}
-            Err(e) => self.toasts.push(
-                toast(&format!("Failed to save to settings.toml, error: {e}"))
-                    .title("RustyLauncher")
-                    .level(ToastLevel::Error),
-            ),
+            Err(e) => {
+                self.toaster
+                    .push(error_toast!(t!("try_save.settings", error = e)));
+            }
         }
     }
 
     pub(crate) fn try_save_accounts(&mut self) {
         match self.account_store.save(&self.data_path) {
             Ok(_) => {}
-            Err(e) => self.toasts.push(
-                toast(&format!("Failed to save to accounts.dat, error: {e}"))
-                    .title("RustyLauncher")
-                    .level(ToastLevel::Error),
-            ),
+            Err(e) => {
+                self.toaster
+                    .push(error_toast!(t!("try_save.accounts", error = e)));
+            }
         }
     }
 
     pub(crate) fn create_sidebar_button(
         &self,
-        human_readable_text: &str,
-        icon: &str,
+        human_readable_text: impl ToString,
+        icon: Icon,
         message: impl Into<Option<Message>>,
     ) -> Element<'_, Message> {
         button(
             row![
-                svg::Svg::new(self.theme_svg(icon)).width(16).height(16),
+                icon.size(16.0),
                 text(human_readable_text.to_string()).width(Fill).center(),
                 Space::new().width(16)
             ]
@@ -184,16 +216,15 @@ impl App<'_> {
         use base64::{Engine, engine::general_purpose};
 
         let bytes = general_purpose::STANDARD.decode(base64_string).ok()?;
+        let (width, height, rgba) = decode_png(&bytes).ok()?;
 
-        let img = image::load_from_memory(&bytes).ok()?;
-        let rgba = img.to_rgba8();
-        let (width, height) = rgba.dimensions();
+        Some(iced::widget::image::Handle::from_rgba(width, height, rgba))
+    }
 
-        Some(iced::widget::image::Handle::from_rgba(
-            width,
-            height,
-            rgba.into_raw(),
-        ))
+    pub(crate) fn all_themes(&self) -> Vec<Theme> {
+        let mut themes: Vec<Theme> = Theme::ALL.to_vec();
+        themes.extend(self.custom_themes.clone());
+        themes
     }
 
     pub(crate) fn spacer(&self) -> Element<'_, Message> {
@@ -206,12 +237,10 @@ impl App<'_> {
             return cached.clone();
         }
 
-        use chrono::{Local, TimeZone};
-
-        let formatted = Local
-            .timestamp_opt(*timestamp as i64, 0)
-            .single()
-            .map(|dt| dt.format("%d-%m-%Y %H:%M:%S").to_string())
+        let formatted = jiff::Timestamp::from_second(*timestamp as i64)
+            .ok()
+            .map(|ts| ts.to_zoned(jiff::tz::TimeZone::system()))
+            .map(|zdt| jiff::fmt::strtime::format("%d-%m-%Y %H:%M:%S", &zdt).unwrap_or_default())
             .unwrap_or_else(|| "Unknown".to_string());
 
         self.cached_timestamps

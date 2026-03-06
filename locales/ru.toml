@@ -1,0 +1,128 @@
+[navbar]
+instances = "Профили"
+settings = "Настройки"
+accounts = "Аккаунты"
+
+[instances_menu]
+add_instance = "Добавить профиль"
+no_profiles = "Видимо, у вас ещё нет профилей! Нажмите на добавить профиль, чтобы начать."
+
+[instance_creation_popup]
+manager = "Менеджер профилей"
+profile_creation_title = "Создание профиля"
+profile_name = "Имя профиля"
+profile_name_input = "Напишите Ваше имя профиля здесь..."
+release = "Релиз"
+snapshot = "Снапшот"
+beta = "Бета"
+alpha = "Альфа"
+release_description = "Стабильные релизы Майнкрафта. Рекомендовано."
+snapshot_description = "Нестабильные релизы Майнкрафта для тестирования новейших обновлений."
+beta_description = "Бета версии майнкрафта, то есть до 1.0."
+alpha_description = "Самые ранние версии майнкрафта."
+vanilla_description = "Майнкрафт без изменений."
+fabric_description = "Один из самых популярных загрузчиков для оптимизационных модов. Рекомендуется для модов как Sodium, VulkanMod..."
+quilt_description = "Дополнение к Fabric с дополнительными фишками."
+neoforge_description = "Модернизированный Forge. Рекомендуется как замена Forge, если Ваши моды подходят к NeoForge."
+forge_description = "Самый старый загрузчик модов из всех перечисленных, но имеющий самый большой каталог модов."
+
+[instance_creation_errors]
+empty = "Имя профиля не может быть пустым!"
+too_long = "Имя профиля не может быть длиннее 255 символов!"
+invalid_character = "Имя профиля содержит символы, запрещённые ОС!"
+reserved_name = "Извините, Windows не позволяет использовать это имя."
+
+[instance_creation_toasts]
+success = "Успешно создали профиль!"
+manifest_fail = "Не удалось получить майнкрафт версии, ошибка: %{error}"
+creation_fail = "Не удалось создать профиль, ошибка: %{error}"
+
+[offline_account_popup]
+title = "Создание оффлайн аккаунта"
+username = "Ник"
+username_input = "Введите свой ник здесь..."
+skin = "Скин: %{skin}"
+
+[offline_account_popup_toasts]
+success = "Успешно создали оффлайн аккаунт!"
+empty = "Ник не может быть пустой!"
+too_short = "Ник не может быть короче 3-х символов!"
+too_long = "Ник не может быть больше 16-ти символов!"
+invalid_character = "Ник может содержать только латинские буквы, цифры и нижние подчёркивания!"
+no_skin = "Выберите скин!"
+
+[settings_menu]
+
+# Sidebar
+general = "Общее"
+java = "Джава"
+about = "О приложении"
+
+# Real settings
+themes = "Темы"
+theme_picker = "Выберите Вашу любимую тему..."
+import_theme = "Импортировать тему..."
+rustacean = "Растлинг"
+rustacean_picker = "Выберите вашего любимого растлинга..."
+locale = "Язык"
+locale_picker = "Выберите свой язык здесь..."
+danger_zone = "ОПАСНО!"
+reset_settings = "Сбросить настройки"
+delete_account_data = "Удалить данные о аккаунтах"
+ram_limits = "Оперативная память Джавы"
+min_ram = "Минимальное: %{value} MB"
+max_ram = "Максимальное: %{value} MB"
+choose_java = "Выбрать Джаву..."
+
+# About
+about_subtitle = "Сделано с любовью на языке Rust используя библиотеку Iced!"
+version = "Версия: %{version} %{codename}"
+repo_hosted_on = "Репозиторий на %{link}"
+
+[account_menu]
+
+# Sidebar
+add_offline = "Добавить оффлайн аккаунт"
+add_ely = "Добавить аккаунт Ely.by"
+add_msa = "Добавить аккаунт Microsoft"
+
+# General
+manager = "Менеджер аккаунтов"
+oauth_text = "Нажмите сюда, и введите код: %{code}"
+tooltip = "ID: %{id}\nЗарегистрирован в: %{registered_at}"
+
+[java_manager]
+java = "Джава %{major}"
+title = "Менеджер Джавы"
+java_tooltip = "Версия: %{version}\nДистрибутор: %{vendor}"
+
+[dialogs]
+settings_reset_confirm = "Это сбросит все настройки до изначальных. Вы уверены?"
+account_data_reset_confirm = "Это удалит все данные о аккаунтах. Вы уверены?"
+
+settings_reset_success = "Настройки сброшены до изначальных."
+account_data_reset_success = "Данные о аккаунтах удалены."
+
+[ely_toasters]
+success = "Успешно авторизовались с аккаунтом Ely.by!"
+code_fail = "Не удалось войти в аккаунт Ely.by. Причина: Не удалось получить код устройства."
+ping_fail = "Не удалось подключиться к Ely.by. Проверьте подключение к интернету и попробуйте снова."
+exchange_fail = "Не удалось войти в аккаунт Ely.by. Причина: Не удалось обменять код OAuth на токен."
+info_fail = "Не удалось войти в аккаунт Ely.by. Причина: Не удалось получить информацию о аккаунте."
+internal_fail = "Не удалось войти в аккаунт Ely.by. Причина: Внутренняя ошибка кода. Обратитесь к разработчикам. %{error}"
+cancel = "Отменена авторизация с Ely.by."
+
+[io]
+conversion_fail = "Не удалось превратить файл %{filename} в формат JSON/TOML! Работа приложения возможно будет некорректна."
+read_fail = "Не удалось прочитать файл %{filename}! Работа приложения возможно будет некорректна."
+
+[try_save]
+settings = "Не удалось сохранить настройки, ошибка: %{error}"
+accounts = "Не удалось сохранить аккаунты, ошибка: %{error}"
+
+[misc]
+refresh = "Обновить"
+create = "Создать"
+cancel = "Отменить"
+loading = "Загрузка..."
+close = "Закрыть"

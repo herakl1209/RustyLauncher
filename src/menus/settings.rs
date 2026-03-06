@@ -1,13 +1,45 @@
 use crate::ferris::SillyIcon;
-use crate::icons::{COFFEE, INFO, PALETTE};
-use crate::utils::{page_title, sub_title, sub_title_sized};
-use crate::{App, JavaMsg, JavaRam, Message, RELEASE_NAME, SettingsPage};
-use iced::widget::{
-    button, center, column, pick_list, rich_text, row, scrollable, slider, span, stack,
-};
-use iced::{Element, Fill, Font, Theme, font, never};
+use crate::utils::{danger_button, page_title, sub_title, sub_title_sized, tr};
+use crate::{App, DeleteSomething, JavaMsg, JavaRam, Message, SettingsPage};
+use iced::widget::{button, center, column, markdown, pick_list, row, scrollable, slider, stack};
+use iced::{Element, Fill, Theme};
+use rust_i18n::t;
 
-impl App<'_> {
+// this is purely for UI so it stays here
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Locale {
+    pub code: String,
+    pub name: String,
+}
+
+impl std::fmt::Display for Locale {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.name)
+    }
+}
+
+impl Locale {
+    pub fn all() -> Vec<Locale> {
+        rust_i18n::available_locales!()
+            .iter()
+            .map(|code| Locale {
+                code: code.to_string(),
+                name: locale_display_name(code).to_string(),
+            })
+            .collect()
+    }
+}
+
+fn locale_display_name(code: &str) -> &str {
+    match code {
+        "en" => "English",
+        "ru" => "Русский",
+        _ => code,
+    }
+}
+
+impl App {
     pub(crate) fn view_mod_menu(&self, page: SettingsPage) -> Element<'_, Message> {
         // sidebar
 
@@ -20,26 +52,45 @@ impl App<'_> {
     }
 
     pub(crate) fn view_mod_menu_theming(&self) -> Element<'_, Message> {
+        let current_locale = Locale::all()
+            .into_iter()
+            .find(|l| l.code == self.settings.locale);
+
         scrollable(
             column![
                 // START
-                page_title("Settings"),
-                sub_title_sized("Themes", 18.0),
+                page_title(t!("navbar.settings")),
+                sub_title_sized(t!("settings_menu.themes"), 18.0),
                 // THEMER
                 pick_list(
-                    Theme::ALL,
-                    Some(self.settings.resolve_theme()),
+                    self.all_themes(),
+                    Some(self.settings.resolve_theme(&self.custom_themes)),
                     Message::ThemeSwitch
                 )
-                .placeholder("Select your favourite theme..."),
+                .placeholder(t!("settings_menu.theme_picker")),
+                button(tr("settings_menu.import_theme"))
+                    .on_press(Message::ImportTheme),
                 // I'm feeling Rust(y)
-                sub_title_sized("Rustacean", 18.0),
+                sub_title_sized(t!("settings_menu.rustacean"), 18.0),
                 pick_list(
                     SillyIcon::all(),
                     Some(self.settings.theming.icon),
                     Message::IconSwitch
                 )
-                .placeholder("Select your favourite Rustacean...")
+                .placeholder(t!("settings_menu.rustacean_picker")),
+                // Locale
+                sub_title_sized(t!("settings_menu.locale"), 18.0),
+                pick_list(Locale::all(), current_locale, |l| Message::LocaleSwitch(
+                    l.code
+                )),
+                // Danger zone
+                sub_title_sized(t!("settings_menu.danger_zone"), 18.0),
+                button(tr("settings_menu.reset_settings"))
+                    .style(danger_button(6.0))
+                    .on_press(Message::DeleteStuff(DeleteSomething::Settings)),
+                button(tr("settings_menu.delete_account_data"))
+                    .style(danger_button(6.0))
+                    .on_press(Message::DeleteStuff(DeleteSomething::AccountData)),
             ]
             .padding(10)
             .spacing(10),
@@ -55,10 +106,10 @@ impl App<'_> {
 
         let content = scrollable(
             column![
-                page_title("Java"),
-                sub_title_sized("RAM limits", 18.0),
+                page_title(t!("settings_menu.java")),
+                sub_title_sized(t!("settings_menu.ram_limits"), 18.0),
                 column![
-                    sub_title(format!("Min RAM: {} MB", min)),
+                    sub_title(t!("settings_menu.min_ram", value = min)),
                     slider(limits.clone(), min, |v| Message::Java(JavaMsg::MemChange(
                         v,
                         JavaRam::Min
@@ -68,7 +119,7 @@ impl App<'_> {
                 .padding(8)
                 .spacing(4),
                 column![
-                    sub_title(format!("Max RAM: {} MB", max)),
+                    sub_title(t!("settings_menu.max_ram", value = max)),
                     slider(limits.clone(), max, |v| Message::Java(JavaMsg::MemChange(
                         v,
                         JavaRam::Max
@@ -77,7 +128,7 @@ impl App<'_> {
                 ]
                 .padding(8)
                 .spacing(4),
-                button("Choose JVM").on_press(Message::JavaPopupOpen)
+                button(tr("settings_menu.choose_java")).on_press(Message::JavaPopupOpen),
             ]
             .padding(10)
             .spacing(10),
@@ -93,31 +144,8 @@ impl App<'_> {
     }
 
     fn view_about(&self) -> Element<'_, Message> {
-        // just a little about page for the launcher :)
-        let version = env!("CARGO_PKG_VERSION");
-
-        column![
-            page_title("RustyLauncher"),
-            sub_title_sized("Made with love in Rust using the Iced toolkit!", 18.0),
-            rich_text![
-                span("Version: "),
-                span(version.to_string()).font(Font {
-                    family: font::Family::Monospace,
-                    ..Font::default()
-                }),
-                span(format!(" {RELEASE_NAME}"))
-            ]
-            .on_link_click(never)
-            .size(16),
-            rich_text![
-                span("Hosted on codeberg.org").link("https://codeberg.org/herakl/RustyLauncher/")
-            ]
-            .on_link_click(|url| Message::LinkClicked(url))
-            .size(16),
-        ]
-        .spacing(8)
-        .padding(10)
-        .into()
+        scrollable(markdown::view(&self.readme_markdown, self.theme()).map(Message::LinkClicked))
+            .into()
     }
 
     fn view_mod_menu_sidebar(&self) -> Element<'_, Message> {
@@ -126,18 +154,18 @@ impl App<'_> {
         self.view_sidebar(
             column![
                 self.create_sidebar_button(
-                    "Theming",
-                    PALETTE,
+                    &t!("settings_menu.general"),
+                    crate::icons::settings(),
                     Message::SettingsPageSwitch(SettingsPage::Theming)
                 ),
                 self.create_sidebar_button(
-                    "Java",
-                    COFFEE,
+                    &t!("settings_menu.java"),
+                    crate::icons::coffee(),
                     Message::SettingsPageSwitch(SettingsPage::Java)
                 ),
                 self.create_sidebar_button(
-                    "About",
-                    INFO,
+                    &t!("settings_menu.about"),
+                    crate::icons::info(),
                     Message::SettingsPageSwitch(SettingsPage::About)
                 ),
                 self.spacer(),
