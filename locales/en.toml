@@ -89,7 +89,7 @@ add_msa = "Add Microsoft account"
 # General
 manager = "Account manager"
 oauth_text = "Click this, and enter the code: %{code}"
-tooltip = "ID: %{id}\nRegistered at: %{registered_at}"
+updating_accounts = "Updating account data, please wait..."
 
 [java_manager]
 java = "Java %{major}"
@@ -103,14 +103,18 @@ account_data_reset_confirm = "This will delete all account data. Are you sure?"
 settings_reset_success = "Settings reset to defaults."
 account_data_reset_success = "Account data deleted."
 
-[ely_toasters]
-success = "Successfully authorized account with Ely.by!"
-code_fail = "Failed to sign in with Ely.by. Error: Failed to fetch device code."
-ping_fail = "Failed to connect to Ely.by. Check your internet connection and try again."
-exchange_fail = "Failed to sign in with Ely.by. Error: Failed to exchange OAuth code for token."
-info_fail = "Failed to sign in with Ely.by. Error: Failed to fetch account information."
-internal_fail = "Failed to sign in with Ely.by. Error: Internal error. Contact the developers. %{error}"
-cancel = "Cancelled sign in with Ely.by."
+[auth_toasters]
+success = "Successfully authorized account with %{web} as %{name}!"
+code_fail = "Failed to sign in with %{web}. Failed to fetch device code."
+invalid_data_code = "Failed to sign in with %{web}. Received invalid device code response."
+code_edge_case = "Failed to sign in with %{web}. Fatal error: %{err}"
+polling_failure = "Failed to sign in with %{web}. Waiting for authorization failed: %{err}"
+polling_edge_case = "Failed to sign in with %{web}. Fatal error while waiting for authorization: %{err}"
+invalid_data_token = "Failed to sign in with %{web}. Invalid token response."
+cancel = "Sign in with %{web} cancelled."
+info_fail = "Failed to sign in with %{web}. Failed to fetch account info."
+invalid_data_account = "Failed to sign in with %{web}. Invalid account data."
+edge_case_account = "Failed to sign in with %{web}. Fatal error: %{err}"
 
 [io]
 conversion_fail = "Failed to turn file %{filename} to JSON/TOML! App may work incorrectly."

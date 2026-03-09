@@ -161,6 +161,7 @@ impl App {
         match self.settings.save(&self.data_path) {
             Ok(_) => {}
             Err(e) => {
+                tracing::error!("Failed to save settings: {e}");
                 self.toaster
                     .push(error_toast!(t!("try_save.settings", error = e)));
             }
@@ -171,6 +172,7 @@ impl App {
         match self.account_store.save(&self.data_path) {
             Ok(_) => {}
             Err(e) => {
+                tracing::error!("Failed to save accounts: {e}");
                 self.toaster
                     .push(error_toast!(t!("try_save.accounts", error = e)));
             }
@@ -230,23 +232,5 @@ impl App {
     pub(crate) fn spacer(&self) -> Element<'_, Message> {
         // literally just a spacer helper, lol
         Space::new().height(Fill).into()
-    }
-
-    pub(crate) fn convert_timestamp(&self, timestamp: &u64) -> String {
-        if let Some(cached) = self.cached_timestamps.borrow().get(&timestamp) {
-            return cached.clone();
-        }
-
-        let formatted = jiff::Timestamp::from_second(*timestamp as i64)
-            .ok()
-            .map(|ts| ts.to_zoned(jiff::tz::TimeZone::system()))
-            .map(|zdt| jiff::fmt::strtime::format("%d-%m-%Y %H:%M:%S", &zdt).unwrap_or_default())
-            .unwrap_or_else(|| "Unknown".to_string());
-
-        self.cached_timestamps
-            .borrow_mut()
-            .insert(*timestamp, formatted.clone());
-
-        formatted
     }
 }

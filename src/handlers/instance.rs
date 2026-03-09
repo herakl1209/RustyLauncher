@@ -45,6 +45,7 @@ impl App {
                         self.cached_vm = Some(m);
                     }
                     Err(e) => {
+                        tracing::error!("Failed to load version manifest: {e}");
                         self.toaster.push(
                             error_toast!(t!("instance_creation_toasts.manifest_fail", error = e))
                                 .title(t!("instance_creation_popup.manager")),
@@ -122,6 +123,7 @@ impl App {
                         );
                     }
                     Err(e) => {
+                        tracing::error!("Failed to create instance: {e}");
                         self.toaster.push(
                             error_toast!(t!("instance_creation_toasts.create_fail", error = e))
                                 .title(t!("instance_creation_popup.manager")),

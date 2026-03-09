@@ -4,7 +4,7 @@ use std::path::Path;
 
 use iced::Theme;
 
-use crate::account::Account;
+use crate::accounts::base::Account;
 use crate::ferris::SillyIcon;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

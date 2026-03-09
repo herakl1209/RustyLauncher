@@ -2,13 +2,17 @@ use crate::instances::{Loader, scan_instances};
 use crate::moyang::VersionType;
 use crate::utils::{page_title, sub_title, themed_button, themed_container, tr, trs};
 use crate::{App, InstancePopupMessage, Message};
+use iced::Alignment::Center;
+use iced::widget::text::Wrapping;
 use iced::widget::{
-    Button, Column, Row, button, center, column, container, radio, row, scrollable, stack, text,
-    text_input, tooltip,
+    Button, Column, Row, button, center, column, container, mouse_area, radio, row, scrollable,
+    stack, text, text_input, tooltip,
 };
 use iced::{Element, Fill};
-use iced_aw::ContextMenu;
+use iced_aw::Spinner;
+use iced_aw::Wrap;
 use iced_aw::helpers::card;
+use iced_palace::widget::ellipsized_text;
 
 impl App {
     pub(crate) fn view_instance_menu_sidebar(&self) -> Element<'_, Message> {
@@ -35,34 +39,55 @@ impl App {
         let scanned_instances = scan_instances(&self.data_path.join("instances"));
 
         if !scanned_instances.is_empty() {
-            for chunk in scanned_instances.chunks(8) {
-                let mut chunk_row: Row<'_, Message> = row![].spacing(8);
+            let mut wrap = Wrap::with_elements(vec![]).spacing(8.0).line_spacing(8.0);
 
-                for instance in chunk.iter() {
-                    let Some(name) = instance.path.file_name() else {
-                        continue;
-                    };
+            for instance in &scanned_instances {
+                let Some(name) = instance.path.file_name() else {
+                    continue;
+                };
 
-                    let content = container(center(text(name.to_string_lossy().into_owned())))
-                        .style(themed_container(true, 8.0))
-                        .width(100)
-                        .height(100);
+                let path = instance.path.clone();
+                let is_hovered = self.hovered_instance.as_ref() == Some(&path);
+                let display_name = name.to_string_lossy().into_owned();
 
-                    let context_with_content = ContextMenu::new(content, || {
-                        column(vec![
-                            button("Play").on_press(Message::Dummy).into(),
-                            button("Settings").on_press(Message::Dummy).into(),
-                            button("Delete").on_press(Message::Dummy).into(),
-                        ])
+                let card = if is_hovered {
+                    container(
+                        column![
+                            ellipsized_text(display_name).size(12).height(16),
+                            row![
+                                button(crate::icons::play())
+                                    .on_press(Message::Dummy)
+                                    .style(themed_button(false, 4.0)),
+                                button(crate::icons::settings())
+                                    .on_press(Message::Dummy)
+                                    .style(themed_button(false, 4.0)),
+                                button(crate::icons::delete())
+                                    .on_press(Message::Dummy)
+                                    .style(themed_button(false, 4.0))
+                            ]
+                            .spacing(2)
+                        ]
                         .spacing(4)
-                        .into()
-                    });
-
-                    chunk_row = chunk_row.push(context_with_content);
+                        .align_x(Center),
+                    )
+                    .padding(8)
+                } else {
+                    container(center(
+                        ellipsized_text(display_name).wrapping(Wrapping::Glyph),
+                    ))
                 }
+                .style(themed_container(is_hovered, 0.0))
+                .width(150)
+                .height(100);
 
-                instances = instances.push(chunk_row);
+                let wrapped = mouse_area(card)
+                    .on_enter(Message::HoveredInstance(Some(path.clone())))
+                    .on_exit(Message::HoveredInstance(None));
+
+                wrap = wrap.push(wrapped);
             }
+
+            instances = instances.push(wrap);
         } else {
             instances = instances.push(page_title(t!("instances_menu.no_profiles")))
         };
@@ -103,7 +128,8 @@ impl App {
                 )
             }
         } else {
-            version_column = version_column.push(page_title(t!("misc.loading")))
+            version_column =
+                version_column.push(Spinner::new().width(32).height(32).circle_radius(5.0))
         }
 
         let mut refresh_button: Button<'_, Message> =

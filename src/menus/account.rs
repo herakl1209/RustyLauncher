@@ -1,14 +1,19 @@
-use crate::account::{Account, SKIN_LIST};
+use crate::accounts::base::{Account, AccountType, OAuthType};
 use crate::ferris::FERRIS_THINK;
 use crate::utils::{themed_button, themed_container, tr};
-use crate::{App, ElyMessage, Message, OfflinePopupMessage};
+use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
+use iced::Alignment::Center;
 use iced::widget::{
-    button, center, checkbox, column, container, rich_text, row, scrollable, span, stack, svg,
+    Container, button, center, column, container, rich_text, row, scrollable, span, stack, svg,
     text, text_input, tooltip,
 };
-use iced::{Alignment, Element, Fill, Font, font, never};
+use iced::{Alignment, Element, Fill};
+use iced_aw::Spinner;
 use iced_aw::helpers::card;
 use rust_i18n::t;
+
+pub const ELY_ICON: &[u8] = include_bytes!("../../assets/ely.png");
+pub const MOJANG_ICON: &[u8] = include_bytes!("../../assets/mojang_dont_strike_pls.svg");
 
 impl App {
     pub(crate) fn view_account_menu(&self) -> Element<'_, Message> {
@@ -21,8 +26,25 @@ impl App {
 
         if self.offline_popup.open {
             stack![base, center(self.view_offline_popup())].into()
-        } else if self.ely_popup.open {
-            stack![base, center(self.view_ely_card())].into()
+        } else if self.oauth_popup.open {
+            stack![base, center(self.view_oauth_card())].into()
+        } else if self.pending_refreshes > 0 {
+            let updater_base: Container<'_, Message> = container(
+                center(
+                    column![
+                        Spinner::new().width(100).height(100).circle_radius(10.0),
+                        tr("account_menu.updating_accounts").size(32)
+                    ]
+                    .align_x(Center)
+                    .spacing(5),
+                )
+                .width(Fill)
+                .height(Fill),
+            )
+            .width(Fill)
+            .height(Fill);
+
+            updater_base.into()
         } else {
             base.into()
         }
@@ -45,31 +67,33 @@ impl App {
                 .into()
         };
 
-        let username = &account.username;
-        let id = &account.id.to_string();
-
-        let registered_at_real = self.convert_timestamp(&account.registered_at);
+        let username = &account.name;
+        let uuid = &account.uuid;
 
         let hint = tooltip(
             button("?").on_press(Message::Dummy),
-            container(text(t!(
-                "account_menu.tooltip",
-                id = id,
-                registered_at = registered_at_real
-            )))
-            .style(themed_container(true, 4.0)),
+            container(text(format!("UUID: {uuid}"))).style(themed_container(true, 4.0)),
             tooltip::Position::FollowCursor,
         );
+
+        let icon: Element<'_, Message> = match account.kind {
+            AccountType::Ely => {
+                iced::widget::Image::new(iced::widget::image::Handle::from_bytes(ELY_ICON))
+                    .width(24)
+                    .height(24)
+                    .into()
+            }
+            AccountType::MSA => svg::Svg::new(svg::Handle::from_memory(MOJANG_ICON))
+                .width(24)
+                .height(24)
+                .into(),
+            AccountType::Offline => crate::icons::offline().size(24.0).into(),
+        };
 
         container(
             row![
                 head_widget,
-                rich_text![span(format!("{username}")).font(Font {
-                    weight: font::Weight::Bold,
-                    family: font::Family::Monospace,
-                    ..Font::default()
-                })]
-                .on_link_click(never),
+                row![text(username.clone()), icon].spacing(4),
                 hint
             ]
             .spacing(10)
@@ -104,7 +128,7 @@ impl App {
                 content = content.push(self.create_sidebar_button(
                     t!("account_menu.add_ely"),
                     crate::icons::plus(),
-                    Message::Ely(ElyMessage::CodeStart),
+                    Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
                 ))
             }
             _ => {}
@@ -115,7 +139,7 @@ impl App {
                 content = content.push(self.create_sidebar_button(
                     t!("account_menu.add_msa"),
                     crate::icons::plus(),
-                    Message::Dummy,
+                    Message::OAuth(OAuthMessage::CodeStart(OAuthType::MSA)),
                 ))
             }
             _ => {}
@@ -126,25 +150,30 @@ impl App {
         self.view_sidebar(content.into()).into()
     }
 
-    pub(crate) fn view_ely_card(&self) -> Element<'_, Message> {
+    pub(crate) fn view_oauth_card(&self) -> Element<'_, Message> {
+        let link_url = match self.oauth_popup.provider {
+            OAuthType::Ely => "https://account.ely.by/code",
+            OAuthType::MSA => "https://www.microsoft.com/link",
+        };
+
         card(
             tr("account_menu.manager"),
             column![
                 rich_text![
                     span(t!(
                         "account_menu.oauth_text",
-                        code = self.ely_popup.user_code
+                        code = self.oauth_popup.user_code
                     ))
-                    .link("https://account.ely.by/code")
+                    .link(link_url)
                 ]
                 .on_link_click(|link| Message::LinkClicked(link)),
                 row![
                     button(crate::icons::clipboard())
-                        .on_press(Message::ClipboardCopy(self.ely_popup.user_code.clone()))
+                        .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))
                         .style(themed_button(false, 6.0))
                         .height(30),
                     button(tr("misc.cancel"))
-                        .on_press(Message::Ely(ElyMessage::CancelPopup))
+                        .on_press(Message::OAuth(OAuthMessage::CancelPopup))
                         .style(themed_button(false, 6.0))
                         .height(30)
                 ]
@@ -157,20 +186,6 @@ impl App {
     }
 
     fn view_offline_popup(&self) -> Element<'_, Message> {
-        let skin = self.offline_popup.skin.to_string();
-
-        let skin_buttons = row(SKIN_LIST
-            .iter()
-            .map(|name| {
-                button(*name)
-                    .on_press(Message::OfflinePopup(OfflinePopupMessage::Skin(
-                        name.to_string(),
-                    )))
-                    .into()
-            })
-            .collect::<Vec<Element<Message>>>())
-        .spacing(3);
-
         card(
             text(t!("offline_account_popup.title")),
             column![
@@ -183,14 +198,6 @@ impl App {
                     .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))
                 ]
                 .spacing(10),
-                text(t!("offline_account_popup.skin", skin = skin)),
-                skin_buttons,
-                row![
-                    text("Slim"),
-                    checkbox(self.offline_popup.slim)
-                        .on_toggle(|s| Message::OfflinePopup(OfflinePopupMessage::Slim(s)))
-                ]
-                .spacing(5),
                 row![
                     button("OK").on_press(Message::OfflinePopup(OfflinePopupMessage::Close(true))),
                     button(tr("misc.cancel"))

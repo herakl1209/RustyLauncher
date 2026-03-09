@@ -24,6 +24,8 @@ To compile the launcher yourself, you must pass the following env variables:
 
 ELYBY_CLIENT_ID can be an empty string if ELYBY_ENABLED is set to false. But if it is missing, the app won't compile.  
 
+This app also uses tiny_skia, and if you want an actual real usable app at a good framerate, it is recommended to set `opt-level` to 2 for debug builds.  
+
 ## Debug
 To see logs:    
 *Linux* - `~/.local/share/RustyLauncher/rusty_logs/rustylauncher.log`  
@@ -33,8 +35,8 @@ To see logs at runtime:
 `RUST_LOG=RustyLauncher=debug your_executable_path_here`  
 
 ## Rendering  
-The app weighs and uses *~40 MB* of RAM idle, so it should run on even the most potato computers.  
-If your GPU does not support **Vulkan, OpenGL ES, Metal or DirectX 12**, then Iced can fallback to **software rendering**, although Iced is planning to make a community maintained **OpenGL** renderer, which makes the launcher work on basically everything.  
+The app weighs *~20 MB* and uses *~4.5 MB* of RAM idle, so it should run on even the most potato computers.  
+This app **does NOT use your GPU**. This launcher uses software rendering via tiny_skia.    
 
 ## Ely.by   
 For more info on applications and ely.by itself, visit their docs: **https://docs.ely.by/**  

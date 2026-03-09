@@ -1,4 +1,4 @@
-mod account;
+mod accounts;
 mod ferris;
 mod handlers;
 mod icons;
@@ -8,12 +8,12 @@ mod jarva;
 mod menus;
 mod misc;
 mod moyang;
-mod ping;
 mod settings;
 mod themes;
 mod utils;
 
-use crate::account::{AccountType, CodeResponseType, OAuthResponseType, Skin};
+use crate::accounts::base;
+use crate::accounts::base::{AuthResult, OAuthType};
 use crate::ferris::SillyIcon;
 use crate::icons::LUCIDE_BYTES;
 use crate::instances::{InstanceMetadata, Loader, initialize_required_dirs};
@@ -28,8 +28,8 @@ use iced::widget::{Space, button, column, container, markdown, row};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use native_dialog::{DialogBuilder, MessageLevel};
-use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use rust_i18n::t;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -91,11 +91,10 @@ pub(crate) struct App {
     menu: Menu,
     data_path: PathBuf,
     settings: Settings,
-    cached_timestamps: RefCell<HashMap<u64, String>>,
     cached_javas: BTreeMap<u32, JavaInstall>,
     cached_vm: Option<VersionManifest>,
     offline_popup: OfflinePopup,
-    ely_popup: ElyPopup,
+    oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
     java_popup: JavaManager,
     account_store: AccountStore,
@@ -103,6 +102,8 @@ pub(crate) struct App {
     startup_errors: Vec<String>,
     readme_markdown: Vec<markdown::Item>,
     custom_themes: Vec<Theme>,
+    hovered_instance: Option<PathBuf>,
+    pending_refreshes: usize,
 }
 
 impl Drop for App {
@@ -127,16 +128,15 @@ impl Drop for App {
 pub(crate) enum OfflinePopupMessage {
     Open,
     Username(String),
-    Skin(String),
-    Slim(bool),
     Close(bool),
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum ElyMessage {
-    PollEnd(OAuthResponseType),
-    CodeStart,
-    CodeEnd(CodeResponseType),
+pub(crate) enum OAuthMessage {
+    PollEnd(base::OAuthResponse),
+    AuthEnd(base::AuthResult),
+    CodeStart(OAuthType),
+    CodeEnd(base::DeviceCodeResponse),
     CancelPopup,
 }
 
@@ -168,7 +168,7 @@ pub(crate) enum DeleteSomething {
 pub(crate) enum Message {
     MenuSwitch(MenuInstances),
     ThemeSwitch(Theme),
-    Ely(ElyMessage),
+    OAuth(OAuthMessage),
     InstancePopup(InstancePopupMessage),
     IconSwitch(SillyIcon),
     SettingsPageSwitch(SettingsPage),
@@ -176,8 +176,6 @@ pub(crate) enum Message {
     Java(JavaMsg),
     LocaleSwitch(String),
     Dummy,
-    UpdateAllSkins,
-    SkinUpdated(String, Skin),
     OfflinePopup(OfflinePopupMessage),
     LinkClicked(String),
     ClipboardCopy(String),
@@ -186,6 +184,9 @@ pub(crate) enum Message {
     ToastTick,
     DeleteStuff(DeleteSomething),
     ImportTheme,
+    HoveredInstance(Option<PathBuf>),
+    RefreshTick,
+    RefreshResult(String, AuthResult),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -205,8 +206,6 @@ enum Menu {
 struct OfflinePopup {
     open: bool,
     username: String,
-    skin: String,
-    slim: bool,
     message: String,
 }
 
@@ -231,7 +230,7 @@ impl InstanceCreationPopup {
 }
 
 impl OfflinePopup {
-    fn check_errors(&mut self, username: &str, skin: &str) -> bool {
+    fn check_errors(&mut self, username: &str) -> bool {
         let mut errors = Vec::new();
 
         if username.trim().is_empty() {
@@ -244,20 +243,27 @@ impl OfflinePopup {
             errors.push(t!("offline_account_popup_toasts.invalid_character").to_string());
         }
 
-        if skin.is_empty() {
-            errors.push(t!("offline_account_popup_toasts.no_skin").to_string());
-        }
-
         self.message = errors.join("\n");
         !errors.is_empty()
     }
 }
 
-#[derive(Default)]
-struct ElyPopup {
+struct OAuthPopup {
     open: bool,
+    provider: OAuthType,
     user_code: String,
     cancel: Arc<AtomicBool>,
+}
+
+impl Default for OAuthPopup {
+    fn default() -> Self {
+        Self {
+            open: false,
+            provider: OAuthType::Ely,
+            user_code: String::new(),
+            cancel: Arc::new(AtomicBool::new(false)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -274,7 +280,7 @@ enum JavaRam {
 }
 
 impl App {
-    fn new(data_dir: PathBuf) -> Self {
+    fn new(data_dir: PathBuf) -> (Self, Task<Message>) {
         // create settings
         let (settings, settings_load_response) = Settings::load(&data_dir.as_path());
         let (account_store, account_load_response) = AccountStore::load(&data_dir.as_path());
@@ -295,15 +301,16 @@ impl App {
 
         let readme_raw = include_str!("../README.md");
 
-        Self {
+        let pending_refreshes = 0;
+
+        let app = Self {
             menu: Menu::InstanceMenu,
             data_path: data_dir.clone(),
             settings: settings,
-            cached_timestamps: RefCell::new(HashMap::new()),
             cached_javas: find_javas_by_version(),
             cached_vm: None,
             offline_popup: OfflinePopup::default(),
-            ely_popup: ElyPopup::default(),
+            oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
             java_popup: JavaManager::default(),
             account_store: account_store,
@@ -311,12 +318,15 @@ impl App {
             startup_errors: errors,
             readme_markdown: markdown::parse(readme_raw).collect(),
             custom_themes: themes::load_custom_themes(&data_dir),
-        }
+            hovered_instance: None,
+            pending_refreshes,
+        };
+
+        (app, Task::done(Message::RefreshTick))
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        let skins =
-            time::every(std::time::Duration::from_secs(300)).map(|_| Message::UpdateAllSkins);
+        let skins = time::every(std::time::Duration::from_secs(300)).map(|_| Message::RefreshTick);
         if self.toaster.is_empty() {
             skins
         } else {
@@ -330,6 +340,7 @@ impl App {
         // Clean startup errors...
         if !self.startup_errors.is_empty() {
             for err in self.startup_errors.drain(..) {
+                tracing::error!("Startup error: {err}");
                 self.toaster.push(error_toast!(err));
             }
         }
@@ -344,7 +355,7 @@ impl App {
                 self.settings.theming.theme = theme.to_string();
                 Task::none()
             }
-            Message::Ely(msg) => self.ely_handler(msg),
+            Message::OAuth(msg) => self.auth_handler(msg),
             Message::InstancePopup(msg) => self.instance_handler(msg),
             Message::IconSwitch(icon) => {
                 self.settings.theming.icon = icon;
@@ -379,55 +390,6 @@ impl App {
                 Task::none()
             }
             Message::Dummy => Task::none(),
-            Message::UpdateAllSkins => {
-                // Clone account data before async
-                let accounts: Vec<_> = self
-                    .account_store
-                    .accounts
-                    .iter()
-                    .filter(|acc| acc.registered != AccountType::Offline)
-                    .map(|acc| {
-                        (
-                            acc.uuid.clone(),
-                            acc.username.clone(),
-                            acc.registered.clone(),
-                        )
-                    })
-                    .collect();
-
-                // Spawn tasks for each account
-                let tasks: Vec<_> = accounts
-                    .into_iter()
-                    .map(|(uuid, username, registered)| {
-                        Task::perform(
-                            async move {
-                                let mut skin = Skin::default();
-                                let result = skin.update(&username, registered);
-
-                                tracing::debug!("Skin update for {}: {:?}", username, result);
-
-                                (uuid, skin)
-                            },
-                            |(uuid, skin)| Message::SkinUpdated(uuid, skin),
-                        )
-                    })
-                    .collect();
-
-                Task::batch(tasks)
-            }
-            Message::SkinUpdated(uuid, skin) => {
-                // Find the account and update its skin
-                if let Some(account) = self
-                    .account_store
-                    .accounts
-                    .iter_mut()
-                    .find(|acc| acc.uuid == uuid)
-                {
-                    account.skin = skin;
-                    tracing::debug!("Updated skin for account: {}", account.username);
-                }
-                Task::none()
-            }
             Message::OfflinePopup(msg) => self.offline_handler(msg),
             Message::DismissToast(id) => {
                 self.toaster.dismiss(id);
@@ -484,6 +446,34 @@ impl App {
                             self.toaster
                                 .push(success_toast!(t!("dialogs.account_data_reset_success")));
                         }
+                    }
+                }
+                Task::none()
+            }
+            Message::HoveredInstance(path) => {
+                self.hovered_instance = path;
+                Task::none()
+            }
+            Message::RefreshTick => self.refresh_accounts(),
+            Message::RefreshResult(uuid, result) => {
+                self.pending_refreshes = self.pending_refreshes.saturating_sub(1);
+                match result {
+                    AuthResult::Success(refreshed) => {
+                        if let Some(acc) = self
+                            .account_store
+                            .accounts
+                            .iter_mut()
+                            .find(|a| a.uuid == uuid)
+                        {
+                            acc.token = refreshed.token;
+                            acc.skin = refreshed.skin;
+                            acc.name = refreshed.name;
+                            tracing::debug!("Refreshed account: {}", acc.name);
+                        }
+                        self.try_save_accounts();
+                    }
+                    other => {
+                        tracing::warn!("Failed to refresh account {uuid}: {other:?}");
                     }
                 }
                 Task::none()
