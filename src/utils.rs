@@ -1,6 +1,6 @@
 // UI utilities...
 
-use crate::ferris::{CORRO, FERRIS, SillyIcon};
+use crate::ferris::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
 use crate::icons::Icon;
 use crate::{App, Message};
 use iced::widget::{Space, button, container, row, svg, text};
@@ -24,62 +24,6 @@ pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> 
                 radius: radius.into(),
             },
             text_color: Some(palette.background.weak.text),
-            ..Default::default()
-        }
-    }
-}
-
-pub(crate) fn themed_button(
-    border: bool,
-    radius: f32,
-) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |theme: &Theme, status: button::Status| {
-        let palette = theme.extended_palette();
-
-        let bg = match status {
-            button::Status::Active => palette.primary.base.color,
-            button::Status::Disabled => palette.primary.weak.color,
-            button::Status::Pressed => palette.primary.base.color,
-            button::Status::Hovered => palette.primary.strong.color,
-        };
-
-        button::Style {
-            background: Some(iced::Background::Color(bg)),
-            text_color: palette.background.base.color,
-            border: iced::Border {
-                width: if border { 2.0 } else { 0.0 },
-                color: if border {
-                    palette.background.strongest.color
-                } else {
-                    Color::TRANSPARENT
-                },
-                radius: radius.into(),
-                ..Default::default()
-            },
-            ..Default::default()
-        }
-    }
-}
-
-pub(crate) fn danger_button(radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |theme: &Theme, status: button::Status| {
-        let palette = theme.extended_palette();
-
-        let bg = match status {
-            button::Status::Active => palette.danger.base.color,
-            button::Status::Disabled => palette.danger.weak.color,
-            button::Status::Pressed => palette.danger.base.color,
-            button::Status::Hovered => palette.danger.strong.color,
-        };
-
-        button::Style {
-            background: Some(iced::Background::Color(bg)),
-            text_color: palette.background.base.color,
-            border: iced::Border {
-                width: 0.0,
-                radius: radius.into(),
-                ..Default::default()
-            },
             ..Default::default()
         }
     }
@@ -184,7 +128,7 @@ impl App {
         human_readable_text: impl ToString,
         icon: Icon,
         message: impl Into<Option<Message>>,
-    ) -> Element<'_, Message> {
+    ) -> Element<'static, Message> {
         button(
             row![
                 icon.size(16.0),
@@ -195,19 +139,32 @@ impl App {
         )
         .width(Fill)
         .on_press_maybe(message.into())
-        .style(themed_button(false, 6.0))
         .into()
     }
 
     pub(crate) fn get_silly_icon(&self) -> Element<'_, Message> {
         let chooser = match self.settings.theming.icon {
-            SillyIcon::Ferris => FERRIS,
-            SillyIcon::Corro => CORRO,
+            SillyIcon::Ferris => CUDDLY_FERRIS,
+            SillyIcon::Blobcat => BOBCAT,
+            SillyIcon::None => return Space::new().height(100).width(Fill).into(),
         };
 
         svg::Svg::new(self.theme_svg(chooser))
             .width(Fill)
             .height(100)
+            .into()
+    }
+
+    pub(crate) fn get_thinking_icon(&self) -> Element<'_, Message> {
+        let chooser = match self.settings.theming.icon {
+            SillyIcon::Ferris => FERRIS_EYES,
+            SillyIcon::Blobcat => BOBCAT_HISS,
+            SillyIcon::None => return crate::icons::question().size(64.0).into(),
+        };
+
+        svg::Svg::new(self.theme_svg(chooser))
+            .width(64)
+            .height(64)
             .into()
     }
 

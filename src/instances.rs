@@ -28,6 +28,8 @@ impl std::fmt::Display for Loader {
 pub struct InstanceMetadata {
     pub version: String,
     pub loader: Loader,
+    #[serde(default = "jiff::Timestamp::now")]
+    pub created_at: jiff::Timestamp,
 }
 
 impl InstanceMetadata {
@@ -35,6 +37,7 @@ impl InstanceMetadata {
         Self {
             version: String::new(),
             loader: Loader::Vanilla,
+            created_at: jiff::Timestamp::now(),
         }
     }
 

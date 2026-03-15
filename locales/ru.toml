@@ -5,7 +5,19 @@ accounts = "Аккаунты"
 
 [instances_menu]
 add_instance = "Добавить профиль"
-no_profiles = "Видимо, у вас ещё нет профилей! Нажмите на добавить профиль, чтобы начать."
+no_profiles = "Видимо, у вас ещё нет Профилей! Нажмите на добавить профиль, чтобы начать."
+waiting_profiles = "Ожидание загрузки Профилей..."
+
+[instance_settings_menu]
+waiting_instance = "Загрузка настроек Профиля..."
+title = "Настройки профиля"
+ram_limits = "Оперативная память Джавы"
+min_ram = "Минимальное: %{value} MB"
+max_ram = "Максимальное: %{value} MB"
+
+# sidebar
+java = "Джава"
+logs = "Логи"
 
 [instance_creation_popup]
 manager = "Менеджер профилей"
@@ -55,24 +67,18 @@ no_skin = "Выберите скин!"
 
 # Sidebar
 general = "Общее"
-java = "Джава"
 about = "О приложении"
 
 # Real settings
 themes = "Темы"
 theme_picker = "Выберите Вашу любимую тему..."
 import_theme = "Импортировать тему..."
-rustacean = "Растлинг"
 rustacean_picker = "Выберите вашего любимого растлинга..."
 locale = "Язык"
 locale_picker = "Выберите свой язык здесь..."
 danger_zone = "ОСТОРОЖНО"
 reset_settings = "Сбросить настройки"
 delete_account_data = "Удалить данные о аккаунтах"
-ram_limits = "Оперативная память Джавы"
-min_ram = "Минимальное: %{value} MB"
-max_ram = "Максимальное: %{value} MB"
-choose_java = "Выбрать Джаву..."
 
 # About
 about_subtitle = "Сделано с любовью на языке Rust используя библиотеку Iced!"
@@ -90,6 +96,7 @@ add_msa = "Добавить аккаунт Microsoft"
 manager = "Менеджер аккаунтов"
 oauth_text = "Нажмите сюда, и введите код: %{code}"
 updating_accounts = "Обновляем данные о аккаунтах, пожалуйста подождите..."
+loading_qr = "Загружаем QR код..."
 
 [java_manager]
 java = "Джава %{major}"

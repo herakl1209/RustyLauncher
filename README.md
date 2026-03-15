@@ -21,10 +21,10 @@ To make a custom theme, you need to make a TOML file with the following:
 To compile the launcher yourself, you must pass the following env variables:  
 **ELYBY_ENABLED** = `TRUE` or `FALSE`  
 **ELYBY_CLIENT_ID** = `YOUR_ELYBY_CLIENT_ID_HERE`  
+**MSA_ENABLED** = `TRUE` or `FALSE`
+**MSA_CLIENT_ID** = `YOUR_MSA_CLIENT_ID_HERE`
 
-ELYBY_CLIENT_ID can be an empty string if ELYBY_ENABLED is set to false. But if it is missing, the app won't compile.  
-
-This app also uses tiny_skia, and if you want an actual real usable app at a good framerate, it is recommended to set `opt-level` to 2 for debug builds.  
+ELYBY_CLIENT_ID can be an empty string if ELYBY_ENABLED is set to false. But if it is missing, the app won't compile. Same applies for MSA_CLIENT_ID and MSA_ENABLED.
 
 ## Debug
 To see logs:    
@@ -34,9 +34,9 @@ To see logs:
 To see logs at runtime:  
 `RUST_LOG=RustyLauncher=debug your_executable_path_here`  
 
-## Rendering  
-The app weighs *~20 MB* and uses *~4.5 MB* of RAM idle, so it should run on even the most potato computers.  
-This app **does NOT use your GPU**. This launcher uses software rendering via tiny_skia.    
+## Rendering and info  
+The app weighs *~20 MB* and uses *~40 MB* of RAM idle, so it should run on even the most potato computers.  
+This app uses **wgpu** which is compatible with **DirectX 12, Vulkan, OpenGL ES and Metal**. If your PC does not support any of these renderers, the app will automatically use **software rendering**.  
 
 ## Ely.by   
 For more info on applications and ely.by itself, visit their docs: **https://docs.ely.by/**  

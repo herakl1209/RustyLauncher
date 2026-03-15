@@ -5,20 +5,22 @@ use iced::Color;
 use iced::widget::svg;
 use serde::{Deserialize, Serialize};
 
-// these are grayscale btw
-pub const FERRIS: &str = include_str!("../assets/ferry/ferris.svg");
-pub const CORRO: &str = include_str!("../assets/ferry/corro.svg");
-pub const FERRIS_THINK: &str = include_str!("../assets/ferry/ferristhink.svg");
+// these use currentColor with fill-opacity for theming
+pub const BOBCAT: &str = include_str!("../assets/ferry/bobcat.svg");
+pub const BOBCAT_HISS: &str = include_str!("../assets/ferry/bobcat_hiss.svg");
+pub const CUDDLY_FERRIS: &str = include_str!("../assets/ferry/cuddlyferris.svg");
+pub const FERRIS_EYES: &str = include_str!("../assets/ferry/ferriseyes.svg");
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 pub enum SillyIcon {
     Ferris,
-    Corro,
+    Blobcat,
+    None,
 }
 
 impl SillyIcon {
-    pub fn all() -> [SillyIcon; 2] {
-        [SillyIcon::Ferris, SillyIcon::Corro]
+    pub fn all() -> [SillyIcon; 3] {
+        [SillyIcon::Ferris, SillyIcon::Blobcat, SillyIcon::None]
     }
 }
 
@@ -44,16 +46,9 @@ impl App {
     }
 
     pub(crate) fn theme_svg_fg(&self, raw: &str, fg_color: Color) -> svg::Handle {
-        let theme = self.theme();
-        let palette = theme.extended_palette();
-
         let fg = to_hex(fg_color);
-        let muted = to_hex(palette.background.strong.color);
 
-        let recolored = raw
-            .replace("currentColor", &fg)
-            .replace("#000000", &fg)
-            .replace("#808080", &muted);
+        let recolored = raw.replace("currentColor", &fg);
 
         svg::Handle::from_memory(recolored.into_bytes())
     }

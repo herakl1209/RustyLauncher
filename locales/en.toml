@@ -6,6 +6,18 @@ accounts = "Accounts"
 [instances_menu]
 add_instance = "Add profile"
 no_profiles = "It looks like you don't have any Profiles yet! Click the add profile button to get started."
+waiting_profiles = "Waiting for Profiles to load..."
+
+[instance_settings_menu]
+waiting_instance = "Waiting for instance data to load..."
+title = "Profile settings"
+ram_limits = "Java RAM settings"
+min_ram = "Min: %{value} MB"
+max_ram = "Max: %{value} MB"
+
+# sidebar
+java = "Java"
+logs = "Logs"
 
 [instance_creation_popup]
 manager = "Profile manager"
@@ -55,24 +67,18 @@ no_skin = "Choose a skin!"
 
 # Sidebar
 general = "General"
-java = "Java"
 about = "About"
 
 # Real settings
 themes = "Themes"
 theme_picker = "Choose your favourite theme..."
 import_theme = "Import theme..."
-rustacean = "Rustacean"
 rustacean_picker = "Choose your favourite Rustacean..."
 locale = "Language"
 locale_picker = "Choose your language here..."
 danger_zone = "DANGER ZONE"
 reset_settings = "Reset settings to defaults"
 delete_account_data = "Delete account data"
-ram_limits = "Java RAM settings"
-min_ram = "Min: %{value} MB"
-max_ram = "Max: %{value} MB"
-choose_java = "Choose Java..."
 
 # About
 about_subtitle = "Made with love with Rust using the Iced toolkit!"
@@ -90,6 +96,7 @@ add_msa = "Add Microsoft account"
 manager = "Account manager"
 oauth_text = "Click this, and enter the code: %{code}"
 updating_accounts = "Updating account data, please wait..."
+loading_qr = "Loading QR code, please wait..."
 
 [java_manager]
 java = "Java %{major}"

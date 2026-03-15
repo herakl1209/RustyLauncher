@@ -5,6 +5,7 @@ use std::sync::atomic::Ordering;
 
 use iced::Task;
 use iced_toaster::{error_toast, info_toast, success_toast};
+use qrcode::QrCode;
 
 use crate::{
     App, Message, OAuthMessage, OfflinePopup,
@@ -25,12 +26,10 @@ impl App {
                 self.oauth_popup.provider = kind;
 
                 Task::perform(
-                    async move {
-                        match kind {
-                            OAuthType::Ely => accounts::ely::ely_device_code(),
-                            OAuthType::MSA => accounts::msa::msa_device_code(),
-                        }
-                    },
+                    blocking::unblock(move || match kind {
+                        OAuthType::Ely => accounts::ely::ely_device_code(),
+                        OAuthType::MSA => accounts::msa::msa_device_code(),
+                    }),
                     |result| match result {
                         Ok(response) => Message::OAuth(OAuthMessage::CodeEnd(response)),
                         Err(e) => {
@@ -54,9 +53,23 @@ impl App {
                         let device_code = val["device_code"].as_str().unwrap().to_string();
                         let user_code = val["user_code"].as_str().unwrap().to_string();
 
+                        let url = match self.oauth_popup.provider {
+                            OAuthType::Ely => "https://account.ely.by/code",
+                            OAuthType::MSA => {
+                                &format!("https://microsoft.com/link?otc={user_code}")
+                            }
+                        };
+
                         self.oauth_popup.open = true;
                         self.offline_popup = OfflinePopup::default();
                         self.oauth_popup.user_code = user_code;
+                        self.oauth_popup.qr_code = Some(
+                            QrCode::new(url.as_bytes())
+                                .unwrap()
+                                .render::<qrcode::render::svg::Color>()
+                                .build()
+                                .into_bytes(),
+                        );
                         self.oauth_popup.cancel.store(false, Ordering::Relaxed);
 
                         let cancel = self.oauth_popup.cancel.clone();
@@ -65,8 +78,12 @@ impl App {
                         return Task::perform(
                             async move {
                                 match provider {
-                                    OAuthType::Ely => accounts::ely::ely_flow(&device_code, cancel),
-                                    OAuthType::MSA => accounts::msa::msa_flow(&device_code, cancel),
+                                    OAuthType::Ely => {
+                                        accounts::ely::ely_flow(&device_code, cancel).await
+                                    }
+                                    OAuthType::MSA => {
+                                        accounts::msa::msa_flow(&device_code, cancel).await
+                                    }
                                 }
                             },
                             |result| match result {
@@ -116,16 +133,10 @@ impl App {
                     OAuthResponse::Success(token) => {
                         // Start the actual info fetch
                         return Task::perform(
-                            async move {
-                                match provider {
-                                    OAuthType::Ely => {
-                                        accounts::ely::fetch_ely_account(token.clone())
-                                    }
-                                    OAuthType::MSA => {
-                                        accounts::msa::fetch_msa_account(token.clone())
-                                    }
-                                }
-                            },
+                            blocking::unblock(move || match provider {
+                                OAuthType::Ely => accounts::ely::fetch_ely_account(token.clone()),
+                                OAuthType::MSA => accounts::msa::fetch_msa_account(token.clone()),
+                            }),
                             move |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::AuthEnd(val)),
                                 Err(err) => {

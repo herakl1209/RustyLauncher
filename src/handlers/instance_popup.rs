@@ -1,7 +1,9 @@
 // Instance creation popup handler
 
 use crate::{
-    App, InstanceCreationPopup, InstancePopupMessage, Message, instances::create_instance, moyang,
+    App, InstanceCreationPopup, InstancePopupMessage, Message,
+    instances::{create_instance, scan_instances},
+    moyang,
 };
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
@@ -16,7 +18,9 @@ impl App {
                 }
 
                 Task::perform(
-                    async { moyang::fetch_version_manifest().map_err(|e| e.to_string()) },
+                    blocking::unblock(|| {
+                        moyang::fetch_version_manifest().map_err(|e| e.to_string())
+                    }),
                     |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
                 )
             }
@@ -26,7 +30,9 @@ impl App {
                 self.cached_vm = None;
 
                 Task::perform(
-                    async { moyang::fetch_version_manifest().map_err(|e| e.to_string()) },
+                    blocking::unblock(|| {
+                        moyang::fetch_version_manifest().map_err(|e| e.to_string())
+                    }),
                     |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
                 )
             }
@@ -121,11 +127,17 @@ impl App {
                             success_toast!(t!("instance_creation_toasts.success"))
                                 .title(t!("instance_creation_popup.manager")),
                         );
+                        self.instance_popup = InstanceCreationPopup::new(); // immediately do this
+                        let instances_dir = self.data_path.clone().join("instances");
+                        return Task::perform(
+                            blocking::unblock(move || scan_instances(&instances_dir)),
+                            |i| Message::InstancesScanned(i),
+                        );
                     }
                     Err(e) => {
                         tracing::error!("Failed to create instance: {e}");
                         self.toaster.push(
-                            error_toast!(t!("instance_creation_toasts.create_fail", error = e))
+                            error_toast!(t!("instance_creation_toasts.creation_fail", error = e))
                                 .title(t!("instance_creation_popup.manager")),
                         );
                     }

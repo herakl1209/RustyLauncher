@@ -14,14 +14,6 @@ use crate::{
 };
 use anyhow::Context;
 
-// pub const DEVICE_CODE: &str =
-//     "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
-// pub const TOKEN: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
-// pub const XBL_AUTH: &str = "https://user.auth.xboxlive.com/user/authenticate";
-// pub const XSTS_AUTH: &str = "https://xsts.auth.xboxlive.com/xsts/authorize";
-// pub const MC_LOGIN: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
-// pub const MC_PROFILE: &str = "https://api.minecraftservices.com/minecraft/profile";
-
 // The main Microsoft auth chain. Made to be used in other functions so they don't have to go through
 // the gruesome API
 // XBL -> XSTS -> MC token
@@ -146,7 +138,7 @@ pub fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
     Ok(DeviceCodeResponse::Success(code_json))
 }
 
-pub fn msa_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OAuthResponse> {
+pub async fn msa_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OAuthResponse> {
     let client_id = env!("MSA_CLIENT_ID");
 
     let interval = std::time::Duration::from_secs(5);
@@ -159,40 +151,51 @@ pub fn msa_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OA
     let token_post = loop {
         if cancel.load(Ordering::Relaxed) {
             return Ok(OAuthResponse::Cancel);
-        };
+        }
 
-        std::thread::sleep(interval);
+        smol::Timer::after(interval).await;
 
-        match agent
-            .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
-            .send_form([
-                ("client_id", &*client_id),
-                ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
-                ("device_code", device_code),
-            ]) {
-            Ok(mut response) => {
-                let body: serde_json::Value = response
-                    .body_mut()
-                    .read_json()
-                    .context("Failed to parse token exchange JSON for Microsoft")?;
+        let agent_clone = agent.clone();
+        let dc = device_code.to_string();
 
-                if !response.status().is_success() {
-                    match body["error"].as_str().unwrap_or("") {
-                        "authorization_pending" => continue,
-                        "slow_down" => {
-                            std::thread::sleep(interval);
-                            continue;
+        let result: Option<Result<serde_json::Value, serde_json::Value>> =
+            blocking::unblock(move || -> anyhow::Result<_> {
+            let response = agent_clone
+                .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+                .send_form([
+                    ("client_id", &*client_id),
+                    ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                    ("device_code", &dc),
+                ]);
+
+            match response {
+                Ok(mut resp) => {
+                    let body: serde_json::Value = resp
+                        .body_mut()
+                        .read_json()
+                        .context("Failed to parse token exchange JSON for Microsoft")?;
+
+                    if !resp.status().is_success() {
+                        match body["error"].as_str().unwrap_or("") {
+                            "authorization_pending" | "slow_down" => Ok(None),
+                            _ => {
+                                tracing::error!("Device code polling failed: {body}");
+                                Ok(Some(Err(body)))
+                            }
                         }
-                        _ => {
-                            tracing::error!("Device code polling failed: {body}");
-                            return Ok(OAuthResponse::PollingFailure(body.to_string()));
-                        }
+                    } else {
+                        Ok(Some(Ok(body)))
                     }
-                } else {
-                    break body;
                 }
+                Err(_) => Ok(None),
             }
-            Err(_) => continue,
+        })
+        .await?;
+
+        match result {
+            Some(Ok(body)) => break body,
+            Some(Err(body)) => return Ok(OAuthResponse::PollingFailure(body.to_string())),
+            None => continue,
         }
     };
 

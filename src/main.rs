@@ -6,7 +6,6 @@ mod instances;
 mod io;
 mod jarva;
 mod menus;
-mod misc;
 mod moyang;
 mod settings;
 mod themes;
@@ -16,13 +15,14 @@ use crate::accounts::base;
 use crate::accounts::base::{AuthResult, OAuthType};
 use crate::ferris::SillyIcon;
 use crate::icons::LUCIDE_BYTES;
-use crate::instances::{InstanceMetadata, Loader, initialize_required_dirs};
+use crate::instances::{
+    Instance, InstanceMetadata, Loader, initialize_required_dirs, scan_instances,
+};
 use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_javas_by_version};
-use crate::misc::java_manager::JavaManager;
 use crate::moyang::{VersionManifest, VersionType};
 use crate::settings::{AccountStore, Settings};
-use crate::utils::{themed_button, themed_container, tr};
+use crate::utils::{themed_container, tr};
 use iced::time;
 use iced::widget::{Space, button, column, container, markdown, row};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
@@ -84,6 +84,7 @@ fn main() -> iced::Result {
     .theme(App::theme)
     .subscription(App::subscription)
     .font(LUCIDE_BYTES)
+    .font(iced_aw::ICED_AW_FONT_BYTES)
     .run()
 }
 
@@ -91,12 +92,13 @@ pub(crate) struct App {
     menu: Menu,
     data_path: PathBuf,
     settings: Settings,
-    cached_javas: BTreeMap<u32, JavaInstall>,
+    cached_javas: Option<BTreeMap<u32, JavaInstall>>,
     cached_vm: Option<VersionManifest>,
+    cached_instances: Option<Vec<Instance>>,
     offline_popup: OfflinePopup,
     oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
-    java_popup: JavaManager,
+    instance_settings_popup: InstanceSettingsPopup,
     account_store: AccountStore,
     toaster: Toaster<Message>,
     startup_errors: Vec<String>,
@@ -156,12 +158,21 @@ pub(crate) enum InstancePopupMessage {
 #[derive(Debug, Clone)]
 pub(crate) enum JavaMsg {
     MemChange(u32, JavaRam),
+    JavaChange(JavaInstall),
 }
 
 #[derive(Debug, Clone)]
 pub(crate) enum DeleteSomething {
     AccountData,
     Settings,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum InstanceConfMsg {
+    Open(Instance),
+    Java(JavaMsg),
+    Page(InstConfPage),
+    Close,
 }
 
 #[derive(Debug, Clone)]
@@ -172,8 +183,7 @@ pub(crate) enum Message {
     InstancePopup(InstancePopupMessage),
     IconSwitch(SillyIcon),
     SettingsPageSwitch(SettingsPage),
-    JavaPopupOpen,
-    Java(JavaMsg),
+    InstanceConf(InstanceConfMsg),
     LocaleSwitch(String),
     Dummy,
     OfflinePopup(OfflinePopupMessage),
@@ -187,6 +197,8 @@ pub(crate) enum Message {
     HoveredInstance(Option<PathBuf>),
     RefreshTick,
     RefreshResult(String, AuthResult),
+    InstancesScanned(Vec<Instance>),
+    JavasRefreshed(BTreeMap<u32, JavaInstall>),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -217,6 +229,18 @@ struct InstanceCreationPopup {
     errors: String,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum InstConfPage {
+    Java,
+    Logs,
+}
+
+struct InstanceSettingsPopup {
+    open: bool,
+    selected_instance: Option<Instance>,
+    page: InstConfPage,
+}
+
 impl InstanceCreationPopup {
     fn new() -> Self {
         Self {
@@ -225,6 +249,16 @@ impl InstanceCreationPopup {
             meta: InstanceMetadata::default(),
             ver_type: VersionType::Release,
             errors: String::new(),
+        }
+    }
+}
+
+impl InstanceSettingsPopup {
+    fn new() -> Self {
+        Self {
+            open: false,
+            selected_instance: None,
+            page: InstConfPage::Java,
         }
     }
 }
@@ -252,6 +286,7 @@ struct OAuthPopup {
     open: bool,
     provider: OAuthType,
     user_code: String,
+    qr_code: Option<Vec<u8>>,
     cancel: Arc<AtomicBool>,
 }
 
@@ -261,6 +296,7 @@ impl Default for OAuthPopup {
             open: false,
             provider: OAuthType::Ely,
             user_code: String::new(),
+            qr_code: None,
             cancel: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -269,7 +305,6 @@ impl Default for OAuthPopup {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum SettingsPage {
     Theming,
-    Java,
     About,
 }
 
@@ -303,16 +338,30 @@ impl App {
 
         let pending_refreshes = 0;
 
+        let instances_dir = data_dir.clone().join("instances");
+
+        let tasks = vec![
+            Task::done(Message::RefreshTick), // refresh accounts
+            Task::perform(
+                blocking::unblock(move || scan_instances(&instances_dir)),
+                |i| Message::InstancesScanned(i),
+            ), // scan instances
+            Task::perform(blocking::unblock(move || find_javas_by_version()), |j| {
+                Message::JavasRefreshed(j)
+            }), // find javas
+        ];
+
         let app = Self {
             menu: Menu::InstanceMenu,
             data_path: data_dir.clone(),
             settings: settings,
-            cached_javas: find_javas_by_version(),
+            cached_javas: None,
             cached_vm: None,
+            cached_instances: None,
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
-            java_popup: JavaManager::default(),
+            instance_settings_popup: InstanceSettingsPopup::new(),
             account_store: account_store,
             toaster: toaster,
             startup_errors: errors,
@@ -322,7 +371,7 @@ impl App {
             pending_refreshes,
         };
 
-        (app, Task::done(Message::RefreshTick))
+        (app, Task::batch(tasks))
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -347,10 +396,7 @@ impl App {
 
         match message {
             // Menu switch
-            Message::MenuSwitch(instances) => {
-                self.switch_menu(instances);
-                Task::none()
-            }
+            Message::MenuSwitch(instances) => self.switch_menu(instances),
             Message::ThemeSwitch(theme) => {
                 self.settings.theming.theme = theme.to_string();
                 Task::none()
@@ -365,24 +411,7 @@ impl App {
                 self.menu = Menu::SettingsMenu { page: switcheroo };
                 Task::none()
             }
-            Message::Java(msg) => match msg {
-                JavaMsg::MemChange(new, value) => {
-                    match value {
-                        JavaRam::Min => {
-                            self.settings.java.min_mb = new.clamp(512, self.settings.java.max_mb)
-                        }
-                        JavaRam::Max => {
-                            self.settings.java.max_mb = new.clamp(self.settings.java.min_mb, 16384)
-                        }
-                    }
-                    Task::none()
-                }
-            },
-            Message::JavaPopupOpen => {
-                self.cached_javas = find_javas_by_version();
-                self.java_popup.open = !self.java_popup.open;
-                Task::none()
-            }
+            Message::InstanceConf(msg) => self.instance_settings_msg_handler(msg),
             Message::LocaleSwitch(locale) => {
                 self.settings.locale = locale.clone();
                 rust_i18n::set_locale(&locale);
@@ -478,20 +507,37 @@ impl App {
                 }
                 Task::none()
             }
+            Message::InstancesScanned(mut instances) => {
+                instances.sort_by(|a, b| b.metadata.created_at.cmp(&a.metadata.created_at));
+                self.cached_instances = Some(instances);
+                Task::none()
+            }
+            Message::JavasRefreshed(javas) => {
+                self.cached_javas = Some(javas);
+                Task::none()
+            }
         }
     }
 
-    fn switch_menu(&mut self, target: MenuInstances) {
+    fn switch_menu(&mut self, target: MenuInstances) -> Task<Message> {
         // another match...
         match target {
-            MenuInstances::Instance => self.menu = Menu::InstanceMenu,
+            MenuInstances::Instance => {
+                let instances_dir = self.data_path.clone().join("instances");
+                self.menu = Menu::InstanceMenu;
+                return Task::perform(
+                    blocking::unblock(move || scan_instances(&instances_dir)),
+                    |i| Message::InstancesScanned(i),
+                );
+            }
             MenuInstances::Settings => {
                 self.menu = Menu::SettingsMenu {
                     page: SettingsPage::Theming,
-                }
+                };
             }
             MenuInstances::Accounts => self.menu = Menu::AccountMenu,
         }
+        Task::none()
     }
 
     // MAIN
@@ -504,15 +550,13 @@ impl App {
                         .spacing(5)
                         .align_y(iced::Center)
                 )
-                .on_press(Message::MenuSwitch(MenuInstances::Instance))
-                .style(themed_button(false, 6.0)),
+                .on_press(Message::MenuSwitch(MenuInstances::Instance)),
                 button(
                     row![crate::icons::settings(), tr("navbar.settings")]
                         .spacing(5)
                         .align_y(iced::Center)
                 )
-                .on_press(Message::MenuSwitch(MenuInstances::Settings))
-                .style(themed_button(false, 6.0)),
+                .on_press(Message::MenuSwitch(MenuInstances::Settings)),
                 Space::new().width(Fill),
                 button(
                     row![crate::icons::user(), tr("navbar.accounts")]
@@ -520,13 +564,13 @@ impl App {
                         .align_y(iced::Center)
                 )
                 .on_press(Message::MenuSwitch(MenuInstances::Accounts))
-                .style(themed_button(false, 6.0)),
             ]
             .spacing(10)
             .padding(10),
         )
         .width(Fill)
-        .style(themed_container(false, 0.0));
+        .style(themed_container(false, 0.0)); // this is needed
+        // i dont like iced_aw's tabbars, I don't like iced's built in stylers for this case...
 
         let content = match &self.menu {
             Menu::InstanceMenu => self.view_instance_menu(),

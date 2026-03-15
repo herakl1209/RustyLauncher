@@ -1,18 +1,17 @@
 use crate::accounts::base::{Account, AccountType, OAuthType};
-use crate::ferris::FERRIS_THINK;
-use crate::utils::{themed_button, themed_container, tr};
+use crate::utils::{themed_container, tr};
 use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
 use iced::Alignment::Center;
 use iced::widget::{
-    Container, button, center, column, container, rich_text, row, scrollable, span, stack, svg,
-    text, text_input, tooltip,
+    Container, button, center, column, container, rich_text, row, rule, scrollable, span, stack,
+    svg, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Fill};
 use iced_aw::Spinner;
 use iced_aw::helpers::card;
 use rust_i18n::t;
 
-pub const ELY_ICON: &[u8] = include_bytes!("../../assets/ely.png");
+pub const ELY_ICON: &[u8] = include_bytes!("../../assets/ely.svg");
 pub const MOJANG_ICON: &[u8] = include_bytes!("../../assets/mojang_dont_strike_pls.svg");
 
 impl App {
@@ -55,16 +54,10 @@ impl App {
             if let Some(handle) = self.base64_to_image_handle(&account.skin.head) {
                 iced::widget::Image::new(handle).width(64).height(64).into()
             } else {
-                svg::Svg::new(self.theme_svg(FERRIS_THINK))
-                    .width(64)
-                    .height(64)
-                    .into()
+                self.get_thinking_icon()
             }
         } else {
-            svg::Svg::new(self.theme_svg(FERRIS_THINK))
-                .width(64)
-                .height(64)
-                .into()
+            self.get_thinking_icon()
         };
 
         let username = &account.name;
@@ -72,17 +65,15 @@ impl App {
 
         let hint = tooltip(
             button("?").on_press(Message::Dummy),
-            container(text(format!("UUID: {uuid}"))).style(themed_container(true, 4.0)),
+            container(text(format!("UUID: {uuid}"))).style(container::bordered_box),
             tooltip::Position::FollowCursor,
         );
 
         let icon: Element<'_, Message> = match account.kind {
-            AccountType::Ely => {
-                iced::widget::Image::new(iced::widget::image::Handle::from_bytes(ELY_ICON))
-                    .width(24)
-                    .height(24)
-                    .into()
-            }
+            AccountType::Ely => svg::Svg::new(svg::Handle::from_memory(ELY_ICON))
+                .width(24)
+                .height(24)
+                .into(),
             AccountType::MSA => svg::Svg::new(svg::Handle::from_memory(MOJANG_ICON))
                 .width(24)
                 .height(24)
@@ -100,16 +91,19 @@ impl App {
             .align_y(Alignment::Center)
             .width(Fill),
         )
-        .style(themed_container(true, 0.0))
+        .style(themed_container(false, 0.0)) // again, specific themed_container niche i have
         .width(Fill)
         .into()
     }
 
     pub(crate) fn view_accounts(&self) -> Element<'_, Message> {
-        let mut columnious = column![].spacing(20);
+        let mut columnious = column![].spacing(8).padding(10);
 
-        for account in &self.account_store.accounts {
-            columnious = columnious.push(self.create_account_row(&account))
+        for (i, account) in self.account_store.accounts.iter().enumerate() {
+            if i > 0 {
+                columnious = columnious.push(rule::horizontal(3));
+            }
+            columnious = columnious.push(self.create_account_row(account))
         }
 
         columnious.into()
@@ -156,9 +150,20 @@ impl App {
             OAuthType::MSA => "https://www.microsoft.com/link",
         };
 
+        let qr_element: Element<'static, Message> =
+            if let Some(qr_bytes) = self.oauth_popup.qr_code.clone() {
+                svg::Svg::new(svg::Handle::from_memory(qr_bytes))
+                    .width(200)
+                    .height(200)
+                    .into()
+            } else {
+                tr("account_menu.loading_qr").into()
+            };
+
         card(
             tr("account_menu.manager"),
             column![
+                qr_element,
                 rich_text![
                     span(t!(
                         "account_menu.oauth_text",
@@ -170,11 +175,9 @@ impl App {
                 row![
                     button(crate::icons::clipboard())
                         .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))
-                        .style(themed_button(false, 6.0))
                         .height(30),
                     button(tr("misc.cancel"))
                         .on_press(Message::OAuth(OAuthMessage::CancelPopup))
-                        .style(themed_button(false, 6.0))
                         .height(30)
                 ]
                 .spacing(5)

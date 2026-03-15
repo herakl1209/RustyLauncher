@@ -1,0 +1,58 @@
+use iced::Task;
+use iced_toaster::error_toast;
+
+use crate::{App, InstanceConfMsg, JavaMsg, JavaRam, Message};
+
+impl App {
+    // looooong name
+    pub(crate) fn instance_settings_msg_handler(&mut self, msg: InstanceConfMsg) -> Task<Message> {
+        match msg {
+            InstanceConfMsg::Open(inst) => {
+                self.instance_settings_popup.selected_instance = Some(inst);
+                self.instance_settings_popup.open = true;
+            }
+            InstanceConfMsg::Java(java_msg) => {
+                let Some(inst) = self.instance_settings_popup.selected_instance.as_mut() else {
+                    tracing::warn!(
+                        "Tried to send Java message for... some sort of supposed instance while it wasn't set?!"
+                    );
+                    return Task::none();
+                };
+
+                match java_msg {
+                    JavaMsg::MemChange(value, kind) => {
+                        if matches!(kind, JavaRam::Min) {
+                            inst.settings.java_settings.min_mb =
+                                value.clamp(512, inst.settings.java_settings.max_mb);
+                        } else {
+                            inst.settings.java_settings.max_mb =
+                                value.clamp(inst.settings.java_settings.min_mb, 16384);
+                        }
+                    }
+                    JavaMsg::JavaChange(install) => {
+                        inst.settings.java_install = Some(install);
+                    }
+                }
+
+                // We're done for now.
+            }
+            InstanceConfMsg::Page(page) => {
+                self.instance_settings_popup.page = page;
+            }
+            InstanceConfMsg::Close => {
+                if let Some(inst) = &self.instance_settings_popup.selected_instance {
+                    if let Err(e) = inst.settings.save(&inst.path) {
+                        tracing::error!("Failed to save instance settings: {e}");
+                        self.toaster.push(error_toast!(format!(
+                            "Failed to save instance settings, error: {e}"
+                        )));
+                    }
+                }
+                // Just close and remove the instance
+                self.instance_settings_popup.open = false;
+                self.instance_settings_popup.selected_instance = None;
+            }
+        }
+        Task::none()
+    }
+}

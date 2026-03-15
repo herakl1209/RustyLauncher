@@ -1,7 +1,7 @@
-use crate::instances::{Loader, scan_instances};
+use crate::instances::Loader;
 use crate::moyang::VersionType;
-use crate::utils::{page_title, sub_title, themed_button, themed_container, tr, trs};
-use crate::{App, InstancePopupMessage, Message};
+use crate::utils::{page_title, sub_title, themed_container, tr, trs};
+use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
 use iced::Alignment::Center;
 use iced::widget::text::Wrapping;
 use iced::widget::{
@@ -36,12 +36,22 @@ impl App {
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
         let mut instances: Column<'_, Message> = column![].spacing(8).padding(10);
 
-        let scanned_instances = scan_instances(&self.data_path.join("instances"));
+        let Some(scanned_instances) = &self.cached_instances else {
+            return center(
+                column![
+                    Spinner::new().width(100).height(100).circle_radius(10.0),
+                    tr("instances_menu.waiting_profiles").size(32)
+                ]
+                .align_x(Center)
+                .spacing(5),
+            )
+            .into();
+        };
 
         if !scanned_instances.is_empty() {
             let mut wrap = Wrap::with_elements(vec![]).spacing(8.0).line_spacing(8.0);
 
-            for instance in &scanned_instances {
+            for instance in scanned_instances.iter() {
                 let Some(name) = instance.path.file_name() else {
                     continue;
                 };
@@ -57,13 +67,13 @@ impl App {
                             row![
                                 button(crate::icons::play())
                                     .on_press(Message::Dummy)
-                                    .style(themed_button(false, 4.0)),
-                                button(crate::icons::settings())
-                                    .on_press(Message::Dummy)
-                                    .style(themed_button(false, 4.0)),
+                                    .style(button::success),
+                                button(crate::icons::settings()).on_press(Message::InstanceConf(
+                                    InstanceConfMsg::Open(instance.clone())
+                                )),
                                 button(crate::icons::delete())
                                     .on_press(Message::Dummy)
-                                    .style(themed_button(false, 4.0))
+                                    .style(button::danger)
                             ]
                             .spacing(2)
                         ]
@@ -76,7 +86,7 @@ impl App {
                         ellipsized_text(display_name).wrapping(Wrapping::Glyph),
                     ))
                 }
-                .style(themed_container(is_hovered, 0.0))
+                .style(themed_container(is_hovered, 0.0)) // specific niche
                 .width(150)
                 .height(100);
 
@@ -102,6 +112,8 @@ impl App {
 
         if self.instance_popup.open {
             stack![base, center(self.view_instance_creation())].into()
+        } else if self.instance_settings_popup.open {
+            stack![base, center(self.view_instance_settings())].into()
         } else {
             base.into()
         }
@@ -124,7 +136,11 @@ impl App {
                         .on_press(Message::InstancePopup(InstancePopupMessage::VersionChange(
                             id,
                         )))
-                        .style(themed_button(selected, 4.0)),
+                        .style(if selected {
+                            button::primary
+                        } else {
+                            button::secondary
+                        }),
                 )
             }
         } else {
@@ -132,8 +148,7 @@ impl App {
                 version_column.push(Spinner::new().width(32).height(32).circle_radius(5.0))
         }
 
-        let mut refresh_button: Button<'_, Message> =
-            button(tr("misc.refresh")).style(themed_button(false, 6.0));
+        let mut refresh_button: Button<'_, Message> = button(tr("misc.refresh"));
 
         if self.cached_vm.is_some() {
             refresh_button =
@@ -156,7 +171,7 @@ impl App {
                 ),
                 container(tr("instance_creation_popup.release_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor
             ),
             tooltip(
@@ -168,7 +183,7 @@ impl App {
                 ),
                 container(tr("instance_creation_popup.snapshot_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor
             ),
             tooltip(
@@ -180,7 +195,7 @@ impl App {
                 ),
                 container(tr("instance_creation_popup.beta_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor
             ),
             tooltip(
@@ -192,7 +207,7 @@ impl App {
                 ),
                 container(tr("instance_creation_popup.alpha_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor
             )
         ]
@@ -203,35 +218,35 @@ impl App {
                 radio("Vanilla", Loader::Vanilla, selected, on_loader),
                 container(tr("instance_creation_popup.vanilla_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor,
             ),
             tooltip(
                 radio("Fabric", Loader::Fabric, selected, on_loader),
                 container(tr("instance_creation_popup.fabric_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor,
             ),
             tooltip(
                 radio("Quilt", Loader::Quilt, selected, on_loader),
                 container(tr("instance_creation_popup.quilt_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor,
             ),
             tooltip(
                 radio("NeoForge", Loader::NeoForge, selected, on_loader),
                 container(tr("instance_creation_popup.neoforge_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor,
             ),
             tooltip(
                 radio("Forge", Loader::Forge, selected, on_loader),
                 container(tr("instance_creation_popup.forge_description"))
                     .max_width(250)
-                    .style(themed_container(true, 4.0)),
+                    .style(container::bordered_box),
                 tooltip::Position::FollowCursor,
             ),
         ]
@@ -250,20 +265,17 @@ impl App {
                 version_row,
                 scrollable(version_column).height(300),
                 loader_row,
-                refresh_button,
                 row![
                     button(tr("misc.create"))
-                        .style(themed_button(false, 6.0))
                         .on_press(Message::InstancePopup(InstancePopupMessage::Create)),
-                    button(tr("misc.cancel"))
-                        .style(themed_button(false, 6.0))
-                        .on_press(Message::InstancePopup(InstancePopupMessage::Cancel)),
+                    refresh_button,
                     text(errors)
                 ]
                 .spacing(8)
             ]
             .spacing(8),
         )
+        .on_close(Message::InstancePopup(InstancePopupMessage::Cancel))
         .width(550)
         .into()
     }

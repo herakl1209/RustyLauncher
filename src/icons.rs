@@ -67,3 +67,5 @@ icon!(plus = 57661);
 icon!(settings = 58123);
 icon!(user = 57759);
 icon!(offline = 57775);
+icon!(script = 58093);
+icon!(question = 57474);

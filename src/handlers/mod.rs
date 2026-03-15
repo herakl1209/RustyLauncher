@@ -2,5 +2,6 @@
 
 mod account_additionals;
 mod ely;
-mod instance;
+mod instance_popup;
+mod instance_settings;
 mod offline;
