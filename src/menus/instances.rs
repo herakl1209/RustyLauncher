@@ -3,15 +3,15 @@ use crate::moyang::VersionType;
 use crate::utils::{page_title, sub_title, themed_container, tr, trs};
 use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
 use iced::Alignment::Center;
+use iced::Length::Shrink;
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    Button, Column, Row, button, center, column, container, mouse_area, radio, row, scrollable,
-    stack, text, text_input, tooltip,
+    Column, Grid, Row, button, center, column, container, grid, mouse_area, radio, row, scrollable,
+    text, text_input, tooltip,
 };
 use iced::{Element, Fill};
 use iced_aw::Spinner;
-use iced_aw::Wrap;
-use iced_aw::helpers::card;
+use iced_dialog::dialog;
 use iced_palace::widget::ellipsized_text;
 
 impl App {
@@ -34,9 +34,13 @@ impl App {
     }
 
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
-        let mut instances: Column<'_, Message> = column![].spacing(8).padding(10);
+        let mut instances: Grid<'_, Message> = grid![]
+            .spacing(8)
+            .fluid(150)
+            .height(grid::aspect_ratio(150, 100));
 
         let Some(scanned_instances) = &self.cached_instances else {
+            // Return early with a loading menu...
             return center(
                 column![
                     Spinner::new().width(100).height(100).circle_radius(10.0),
@@ -49,8 +53,6 @@ impl App {
         };
 
         if !scanned_instances.is_empty() {
-            let mut wrap = Wrap::with_elements(vec![]).spacing(8.0).line_spacing(8.0);
-
             for instance in scanned_instances.iter() {
                 let Some(name) = instance.path.file_name() else {
                     continue;
@@ -94,10 +96,8 @@ impl App {
                     .on_enter(Message::HoveredInstance(Some(path.clone())))
                     .on_exit(Message::HoveredInstance(None));
 
-                wrap = wrap.push(wrapped);
+                instances = instances.push(wrapped);
             }
-
-            instances = instances.push(wrap);
         } else {
             instances = instances.push(page_title(t!("instances_menu.no_profiles")))
         };
@@ -106,17 +106,36 @@ impl App {
             // sidebar
             self.view_instance_menu_sidebar(),
             // content
-            scrollable(instances).width(Fill).height(Fill)
+            scrollable(container(instances).padding(10))
+                .width(Fill)
+                .height(Fill)
         ]
         .height(Fill);
 
+        // Return early with instance popup if it's open
         if self.instance_popup.open {
-            stack![base, center(self.view_instance_creation())].into()
-        } else if self.instance_settings_popup.open {
-            stack![base, center(self.view_instance_settings())].into()
-        } else {
-            base.into()
+            return dialog(
+                self.instance_popup.open,
+                base,
+                self.view_instance_creation(),
+            )
+            .title(t!("instance_creation_popup.profile_creation_title"))
+            .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
+            .max_width(550)
+            .max_height(550)
+            .into();
         }
+
+        dialog(
+            self.instance_settings_popup.open,
+            base,
+            self.view_instance_settings(),
+        )
+        .title(t!("instance_settings_menu.title"))
+        .on_press(Message::InstanceConf(InstanceConfMsg::Close))
+        .max_width(550)
+        .max_height(350)
+        .into()
     }
 
     pub(crate) fn view_instance_creation(&self) -> Element<'_, Message> {
@@ -148,12 +167,14 @@ impl App {
                 version_column.push(Spinner::new().width(32).height(32).circle_radius(5.0))
         }
 
-        let mut refresh_button: Button<'_, Message> = button(tr("misc.refresh"));
-
-        if self.cached_vm.is_some() {
-            refresh_button =
-                refresh_button.on_press(Message::InstancePopup(InstancePopupMessage::Refresh));
-        }
+        let refresh_button = button(tr("misc.refresh"))
+            .on_press_maybe(
+                self.cached_vm
+                    .as_ref()
+                    .map(|_| Message::InstancePopup(InstancePopupMessage::Refresh)),
+            )
+            .height(32)
+            .width(Shrink);
 
         let selected = Some(self.instance_popup.meta.loader);
         let on_loader = |l| Message::InstancePopup(InstancePopupMessage::LoaderChange(l));
@@ -256,27 +277,25 @@ impl App {
         let name = self.instance_popup.name.clone(); // required to.. fix borrowed data escaping
         let errors = self.instance_popup.errors.clone(); // also required
 
-        card(
-            tr("instance_creation_popup.profile_creation_title"),
-            column![
-                sub_title(t!("instance_creation_popup.profile_name")),
-                text_input(&placeholder, &name)
-                    .on_input(|s| Message::InstancePopup(InstancePopupMessage::NameChange(s))),
-                version_row,
-                scrollable(version_column).height(300),
-                loader_row,
-                row![
-                    button(tr("misc.create"))
-                        .on_press(Message::InstancePopup(InstancePopupMessage::Create)),
-                    refresh_button,
-                    text(errors)
-                ]
-                .spacing(8)
+        column![
+            sub_title(t!("instance_creation_popup.profile_name")),
+            text_input(&placeholder, &name)
+                .on_input(|s| Message::InstancePopup(InstancePopupMessage::NameChange(s))),
+            version_row,
+            scrollable(version_column).height(300),
+            loader_row,
+            // Sadly, in this row we have to use raw buttons, no way around it...
+            row![
+                button(tr("misc.create"))
+                    .on_press(Message::InstancePopup(InstancePopupMessage::Create)),
+                refresh_button,
+                button(tr("misc.cancel"))
+                    .on_press(Message::InstancePopup(InstancePopupMessage::Cancel)),
+                text(errors)
             ]
             .spacing(8),
-        )
-        .on_close(Message::InstancePopup(InstancePopupMessage::Cancel))
-        .width(550)
+        ]
+        .spacing(8)
         .into()
     }
 }

@@ -65,7 +65,6 @@ pub async fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Res
         }
 
         smol::Timer::after(interval).await;
-
         let agent_clone = agent.clone();
         let dc = device_code.to_string();
 

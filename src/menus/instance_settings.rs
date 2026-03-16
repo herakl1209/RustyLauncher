@@ -1,26 +1,21 @@
-use iced_aw::helpers::card;
-use iced_aw::{Spinner, Wrap};
+use iced::Length::{Fill, Shrink};
+use iced_aw::Spinner;
 
 use crate::{
     App, Element, InstConfPage, InstanceConfMsg, JavaMsg, JavaRam, Message,
-    utils::{page_title, sub_title, sub_title_sized, themed_container, tr, trs},
+    utils::{page_title, sub_title_sized, themed_container, tr, trs},
 };
-use iced::widget::{Tooltip, button, column, container, row, scrollable, slider, text, tooltip};
+use iced::widget::{Tooltip, button, column, container, row, scrollable, text, tooltip};
+use iced_palace::widget::labeled_slider;
 
 impl App {
     pub(crate) fn view_instance_settings(&self) -> Element<'_, Message> {
         if self.instance_settings_popup.selected_instance.is_none() {
-            // Return le classic spinner combo
-            return card(
-                tr("instance_settings_menu.title"),
-                column![
-                    Spinner::new().width(70).height(70).circle_radius(7.0),
-                    tr("instance_settings_menu.waiting_instance")
-                ],
-            )
-            .on_close(Message::InstanceConf(InstanceConfMsg::Close))
-            .width(550)
-            .height(250)
+            // Spinner
+            return column![
+                Spinner::new().width(70).height(70).circle_radius(7.0),
+                tr("instance_settings_menu.waiting_instance")
+            ]
             .into();
         }
 
@@ -29,8 +24,7 @@ impl App {
             InstConfPage::Logs => todo!(),
         };
 
-        card(
-            tr("instance_settings_menu.title"),
+        column![
             row![
                 container(Element::<Message>::from(
                     column![
@@ -44,18 +38,24 @@ impl App {
                             crate::icons::script(),
                             Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Logs))
                         ),
+                        self.spacer(),
+                        self.get_silly_icon()
                     ]
                     .spacing(8)
+                    .height(Fill)
                 ))
                 .style(themed_container(false, 4.0))
                 .padding(10)
-                .width(150),
+                .width(150)
+                .height(Fill),
                 element
             ],
-        )
-        .on_close(Message::InstanceConf(InstanceConfMsg::Close))
-        .width(550)
-        .height(250)
+            iced_dialog::button(
+                t!("misc.close"),
+                Message::InstanceConf(InstanceConfMsg::Close)
+            )
+            .width(Shrink)
+        ]
         .into()
     }
 
@@ -70,8 +70,8 @@ impl App {
         );
         let (limits, step) = (512..=16384, 512u32);
 
-        // also get all javas into an iced_aw::Wrap
-        let mut java_wrap = Wrap::with_elements(vec![]).spacing(4.0).line_spacing(4.0);
+        // wrap later...
+        let mut java_wrap = row![].spacing(4.0);
 
         if let Some(javas) = self.cached_javas.as_ref() {
             for (major, install) in javas.iter().rev() {
@@ -107,26 +107,28 @@ impl App {
             column![
                 page_title(t!("instance_settings_menu.java")),
                 sub_title_sized(t!("instance_settings_menu.ram_limits"), 18.0),
-                column![
-                    sub_title(t!("instance_settings_menu.min_ram", value = min)),
-                    slider(limits.clone(), min, |v| Message::InstanceConf(
-                        InstanceConfMsg::Java(JavaMsg::MemChange(v, JavaRam::Min))
-                    ))
-                    .step(step),
-                ]
-                .padding(8)
-                .spacing(4),
-                column![
-                    sub_title(t!("instance_settings_menu.max_ram", value = max)),
-                    slider(limits.clone(), max, |v| Message::InstanceConf(
-                        InstanceConfMsg::Java(JavaMsg::MemChange(v, JavaRam::Max))
-                    ))
-                    .step(step),
-                ]
-                .padding(8)
-                .spacing(4),
+                labeled_slider(
+                    t!("instance_settings_menu.min_ram"),
+                    (limits.clone(), step),
+                    min,
+                    |v| Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::MemChange(
+                        v,
+                        JavaRam::Min
+                    ))),
+                    |v| format!("{v} MB")
+                ),
+                labeled_slider(
+                    t!("instance_settings_menu.max_ram"),
+                    (limits.clone(), step),
+                    max,
+                    |v| Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::MemChange(
+                        v,
+                        JavaRam::Max
+                    ))),
+                    |v| format!("{v} MB")
+                ),
                 sub_title_sized(t!("java_manager.title"), 18.0),
-                java_wrap,
+                java_wrap.wrap(),
             ]
             .padding(10)
             .spacing(10),

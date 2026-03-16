@@ -26,7 +26,7 @@ pub struct ThemingSettings {
 impl Default for ThemingSettings {
     fn default() -> Self {
         Self {
-            theme: "Light".to_string(),
+            theme: "".to_string(),
             icon: SillyIcon::Ferris,
         }
     }
@@ -77,13 +77,13 @@ impl Settings {
         save_toml(&self, data_path, "settings.toml")
     }
 
-    pub fn resolve_theme(&self, custom_themes: &[Theme]) -> Theme {
+    pub fn resolve_theme(&self, custom_themes: &[Theme], fallback: &Theme) -> Theme {
         Theme::ALL
             .iter()
             .chain(custom_themes.iter())
             .find(|t| t.to_string() == self.theming.theme)
             .cloned()
-            .unwrap_or(Theme::Light)
+            .unwrap_or_else(|| fallback.clone())
     }
 }
 

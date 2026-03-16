@@ -23,9 +23,9 @@ use crate::jarva::{JavaInstall, find_javas_by_version};
 use crate::moyang::{VersionManifest, VersionType};
 use crate::settings::{AccountStore, Settings};
 use crate::utils::{themed_container, tr};
-use iced::time;
-use iced::widget::{Space, button, column, container, markdown, row};
+use iced::widget::{Space, button, center, column, container, markdown, qr_code, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
+use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use native_dialog::{DialogBuilder, MessageLevel};
 use rust_i18n::t;
@@ -75,6 +75,7 @@ fn main() -> iced::Result {
         .init();
 
     let data_dir_arc = Arc::new(data_dir);
+
     iced::application(
         move || App::new((*data_dir_arc).clone()),
         App::update,
@@ -105,7 +106,9 @@ pub(crate) struct App {
     readme_markdown: Vec<markdown::Item>,
     custom_themes: Vec<Theme>,
     hovered_instance: Option<PathBuf>,
+    splash_text: DiffusedText,
     pending_refreshes: usize,
+    system_theme: Option<Theme>,
 }
 
 impl Drop for App {
@@ -199,6 +202,8 @@ pub(crate) enum Message {
     RefreshResult(String, AuthResult),
     InstancesScanned(Vec<Instance>),
     JavasRefreshed(BTreeMap<u32, JavaInstall>),
+    UpdateSplash,
+    SystemMode(iced::theme::Mode),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -286,7 +291,7 @@ struct OAuthPopup {
     open: bool,
     provider: OAuthType,
     user_code: String,
-    qr_code: Option<Vec<u8>>,
+    qr_code: Option<qr_code::Data>,
     cancel: Arc<AtomicBool>,
 }
 
@@ -312,6 +317,17 @@ pub(crate) enum SettingsPage {
 enum JavaRam {
     Min,
     Max,
+}
+
+struct DiffusedText {
+    target: &'static str,
+    ticks: u64,
+    duration_ms: u64,
+    tick_rate: u64,
+    current: String,
+    resolved: bool,
+    linger: u64, // ticks to wait after resolving
+    done: bool,
 }
 
 impl App {
@@ -349,7 +365,29 @@ impl App {
             Task::perform(blocking::unblock(move || find_javas_by_version()), |j| {
                 Message::JavasRefreshed(j)
             }), // find javas
+            iced::system::theme().map(Message::SystemMode), // match system theme
         ];
+
+        let splash_target = "RustyLauncher";
+        let splash = DiffusedText {
+            target: splash_target,
+            ticks: 0,
+            duration_ms: 600,
+            tick_rate: 30,
+            current: splash_target
+                .chars()
+                .map(|c| {
+                    if c.is_whitespace() {
+                        c
+                    } else {
+                        fastrand::char('a'..='z')
+                    }
+                })
+                .collect(),
+            resolved: false,
+            linger: 15, // ~750ms pause after text resolves (15 * 50ms)
+            done: false,
+        };
 
         let app = Self {
             menu: Menu::InstanceMenu,
@@ -368,7 +406,9 @@ impl App {
             readme_markdown: markdown::parse(readme_raw).collect(),
             custom_themes: themes::load_custom_themes(&data_dir),
             hovered_instance: None,
-            pending_refreshes,
+            pending_refreshes: pending_refreshes,
+            splash_text: splash,
+            system_theme: None,
         };
 
         (app, Task::batch(tasks))
@@ -376,13 +416,23 @@ impl App {
 
     fn subscription(&self) -> Subscription<Message> {
         let skins = time::every(std::time::Duration::from_secs(300)).map(|_| Message::RefreshTick);
-        if self.toaster.is_empty() {
-            skins
-        } else {
+
+        let mut subs = vec![skins];
+
+        if !self.toaster.is_empty() {
             let tick =
                 time::every(std::time::Duration::from_millis(200)).map(|_| Message::ToastTick);
-            Subscription::batch([skins, tick])
+            subs.push(tick);
+        };
+
+        if !self.splash_text.done {
+            let splasher =
+                time::every(std::time::Duration::from_millis(self.splash_text.tick_rate))
+                    .map(|_| Message::UpdateSplash);
+            subs.push(splasher);
         }
+
+        Subscription::batch(subs)
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
@@ -508,12 +558,57 @@ impl App {
                 Task::none()
             }
             Message::InstancesScanned(mut instances) => {
-                instances.sort_by(|a, b| b.metadata.created_at.cmp(&a.metadata.created_at));
+                instances.sort_by(|a, b| a.metadata.created_at.cmp(&b.metadata.created_at));
                 self.cached_instances = Some(instances);
                 Task::none()
             }
             Message::JavasRefreshed(javas) => {
                 self.cached_javas = Some(javas);
+                Task::none()
+            }
+            Message::UpdateSplash => {
+                let splash = &mut self.splash_text;
+                splash.ticks += 1;
+
+                let progress = (splash.target.len() as f64 / splash.duration_ms as f64
+                    * (splash.ticks * splash.tick_rate) as f64)
+                    as usize;
+
+                if splash.resolved {
+                    splash.linger = splash.linger.saturating_sub(1);
+                    if splash.linger == 0 {
+                        splash.done = true;
+                    }
+                    return Task::none();
+                }
+
+                if progress >= splash.target.len() {
+                    splash.current = splash.target.to_string();
+                    splash.resolved = true;
+                } else {
+                    splash.current = splash
+                        .target
+                        .chars()
+                        .take(progress)
+                        .chain(splash.target.chars().skip(progress).map(|c| {
+                            if c.is_whitespace() || c == '-' {
+                                c
+                            } else {
+                                fastrand::char('a'..='z')
+                            }
+                        }))
+                        .collect();
+                }
+
+                Task::none()
+            }
+            Message::SystemMode(mode) => {
+                let theme = match mode {
+                    iced::theme::Mode::Dark => Theme::Dark,
+                    iced::theme::Mode::Light => Theme::Light,
+                    iced::theme::Mode::None => Theme::Light,
+                };
+                self.system_theme = Some(theme);
                 Task::none()
             }
         }
@@ -543,6 +638,18 @@ impl App {
     // MAIN
 
     fn view(&self) -> Element<'_, Message> {
+        if !self.splash_text.done {
+            return center(
+                text(&self.splash_text.current)
+                    .font(Font {
+                        family: font::Family::Monospace,
+                        ..Font::default()
+                    })
+                    .size(64),
+            )
+            .into();
+        }
+
         let nav = container(
             row![
                 button(
@@ -568,9 +675,7 @@ impl App {
             .spacing(10)
             .padding(10),
         )
-        .width(Fill)
-        .style(themed_container(false, 0.0)); // this is needed
-        // i dont like iced_aw's tabbars, I don't like iced's built in stylers for this case...
+        .width(Fill);
 
         let content = match &self.menu {
             Menu::InstanceMenu => self.view_instance_menu(),
@@ -584,6 +689,10 @@ impl App {
     }
 
     fn theme(&self) -> Theme {
-        self.settings.resolve_theme(&self.custom_themes)
+        let Some(ref fallback) = self.system_theme else {
+            return Theme::Light;
+        };
+
+        self.settings.resolve_theme(&self.custom_themes, &fallback)
     }
 }

@@ -12,8 +12,8 @@ waiting_profiles = "Ожидание загрузки Профилей..."
 waiting_instance = "Загрузка настроек Профиля..."
 title = "Настройки профиля"
 ram_limits = "Оперативная память Джавы"
-min_ram = "Минимальное: %{value} MB"
-max_ram = "Максимальное: %{value} MB"
+min_ram = "Минимальное"
+max_ram = "Максимальное"
 
 # sidebar
 java = "Джава"

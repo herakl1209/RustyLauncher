@@ -2,13 +2,14 @@ use crate::accounts::base::{Account, AccountType, OAuthType};
 use crate::utils::{themed_container, tr};
 use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
 use iced::Alignment::Center;
+use iced::Length::Shrink;
 use iced::widget::{
-    Container, button, center, column, container, rich_text, row, rule, scrollable, span, stack,
-    svg, text, text_input, tooltip,
+    button, center, column, container, qr_code, rich_text, row, rule, scrollable, span, svg, text,
+    text_input, tooltip,
 };
 use iced::{Alignment, Element, Fill};
 use iced_aw::Spinner;
-use iced_aw::helpers::card;
+use iced_dialog::dialog;
 use rust_i18n::t;
 
 pub const ELY_ICON: &[u8] = include_bytes!("../../assets/ely.svg");
@@ -16,6 +17,21 @@ pub const MOJANG_ICON: &[u8] = include_bytes!("../../assets/mojang_dont_strike_p
 
 impl App {
     pub(crate) fn view_account_menu(&self) -> Element<'_, Message> {
+        // Return early if there are pending refreshes
+        if self.pending_refreshes > 0 {
+            return center(
+                column![
+                    Spinner::new().width(100).height(100).circle_radius(10.0),
+                    tr("account_menu.updating_accounts").size(32)
+                ]
+                .align_x(Center)
+                .spacing(5),
+            )
+            .width(Fill)
+            .height(Fill)
+            .into();
+        }
+
         let base = row![
             self.view_account_menu_sidebar(),
             scrollable(self.view_accounts())
@@ -23,30 +39,22 @@ impl App {
         .width(Fill)
         .height(Fill);
 
+        // Return early if offline popup is open...
         if self.offline_popup.open {
-            stack![base, center(self.view_offline_popup())].into()
-        } else if self.oauth_popup.open {
-            stack![base, center(self.view_oauth_card())].into()
-        } else if self.pending_refreshes > 0 {
-            let updater_base: Container<'_, Message> = container(
-                center(
-                    column![
-                        Spinner::new().width(100).height(100).circle_radius(10.0),
-                        tr("account_menu.updating_accounts").size(32)
-                    ]
-                    .align_x(Center)
-                    .spacing(5),
-                )
-                .width(Fill)
-                .height(Fill),
-            )
-            .width(Fill)
-            .height(Fill);
-
-            updater_base.into()
-        } else {
-            base.into()
+            return dialog(self.offline_popup.open, base, self.view_offline_popup())
+                .title(t!("account_menu.manager"))
+                .on_press(Message::Dummy)
+                .max_width(350)
+                .max_height(450)
+                .into();
         }
+
+        dialog(self.oauth_popup.open, base, self.view_oauth_card())
+            .title(t!("account_menu.manager"))
+            .on_press(Message::Dummy)
+            .max_width(350)
+            .max_height(450)
+            .into()
     }
 
     pub(crate) fn create_account_row(&self, account: &Account) -> Element<'_, Message> {
@@ -150,68 +158,54 @@ impl App {
             OAuthType::MSA => "https://www.microsoft.com/link",
         };
 
-        let qr_element: Element<'static, Message> =
-            if let Some(qr_bytes) = self.oauth_popup.qr_code.clone() {
-                svg::Svg::new(svg::Handle::from_memory(qr_bytes))
-                    .width(200)
-                    .height(200)
-                    .into()
-            } else {
-                tr("account_menu.loading_qr").into()
-            };
+        let qr_element: Element<'_, Message> = if let Some(qr_data) = &self.oauth_popup.qr_code {
+            qr_code(&qr_data).cell_size(8).into()
+        } else {
+            tr("account_menu.loading_qr").into()
+        };
 
-        card(
-            tr("account_menu.manager"),
-            column![
-                qr_element,
-                rich_text![
-                    span(t!(
-                        "account_menu.oauth_text",
-                        code = self.oauth_popup.user_code
-                    ))
-                    .link(link_url)
-                ]
-                .on_link_click(|link| Message::LinkClicked(link)),
-                row![
-                    button(crate::icons::clipboard())
-                        .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))
-                        .height(30),
-                    button(tr("misc.cancel"))
-                        .on_press(Message::OAuth(OAuthMessage::CancelPopup))
-                        .height(30)
-                ]
-                .spacing(5)
+        column![
+            qr_element,
+            rich_text![
+                span(t!(
+                    "account_menu.oauth_text",
+                    code = self.oauth_popup.user_code
+                ))
+                .link(link_url)
             ]
-            .spacing(10),
-        )
-        .width(400)
+            .on_link_click(|link| Message::LinkClicked(link)),
+            iced_dialog::button(t!("misc.cancel"), Message::OAuth(OAuthMessage::CancelPopup))
+                .width(Shrink)
+        ]
+        .spacing(10)
         .into()
     }
 
     fn view_offline_popup(&self) -> Element<'_, Message> {
-        card(
-            text(t!("offline_account_popup.title")),
-            column![
-                row![
-                    text(t!("offline_account_popup.username")),
-                    text_input(
-                        &*t!("offline_account_popup.username_input"),
-                        &self.offline_popup.username
-                    )
-                    .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))
-                ]
-                .spacing(10),
-                row![
-                    button("OK").on_press(Message::OfflinePopup(OfflinePopupMessage::Close(true))),
-                    button(tr("misc.cancel"))
-                        .on_press(Message::OfflinePopup(OfflinePopupMessage::Close(false))),
-                    text(&self.offline_popup.message)
-                ]
-                .spacing(5)
+        column![
+            row![
+                text(t!("offline_account_popup.username")),
+                text_input(
+                    &*t!("offline_account_popup.username_input"),
+                    &self.offline_popup.username
+                )
+                .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))
             ]
             .spacing(10),
-        )
-        .width(550)
+            row![
+                iced_dialog::button(
+                    t!("misc.create"),
+                    Message::OfflinePopup(OfflinePopupMessage::Close(true))
+                ),
+                iced_dialog::button(
+                    t!("misc.cancel"),
+                    Message::OfflinePopup(OfflinePopupMessage::Close(false))
+                ),
+            ]
+            .spacing(5),
+            text(&self.offline_popup.message)
+        ]
+        .spacing(10)
         .into()
     }
 }

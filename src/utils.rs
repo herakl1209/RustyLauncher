@@ -93,12 +93,15 @@ pub(crate) fn trs(key: &str) -> String {
 // App utils
 impl App {
     pub(crate) fn view_sidebar<'a>(&self, element: Element<'a, Message>) -> Element<'a, Message> {
-        container(element)
-            .style(themed_container(false, 0.0))
-            .height(Fill)
-            .padding(10)
-            .width(150)
-            .into()
+        container(
+            container(element)
+                .style(themed_container(false, 6.0))
+                .height(Fill)
+                .padding(10)
+                .width(150),
+        )
+        .padding(8)
+        .into()
     }
 
     pub(crate) fn try_save_settings(&mut self) {

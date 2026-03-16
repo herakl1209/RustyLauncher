@@ -3,9 +3,8 @@
 
 use std::sync::atomic::Ordering;
 
-use iced::Task;
+use iced::{Task, widget::qr_code};
 use iced_toaster::{error_toast, info_toast, success_toast};
-use qrcode::QrCode;
 
 use crate::{
     App, Message, OAuthMessage, OfflinePopup,
@@ -63,13 +62,7 @@ impl App {
                         self.oauth_popup.open = true;
                         self.offline_popup = OfflinePopup::default();
                         self.oauth_popup.user_code = user_code;
-                        self.oauth_popup.qr_code = Some(
-                            QrCode::new(url.as_bytes())
-                                .unwrap()
-                                .render::<qrcode::render::svg::Color>()
-                                .build()
-                                .into_bytes(),
-                        );
+                        self.oauth_popup.qr_code = Some(qr_code::Data::new(url).unwrap());
                         self.oauth_popup.cancel.store(false, Ordering::Relaxed);
 
                         let cancel = self.oauth_popup.cancel.clone();

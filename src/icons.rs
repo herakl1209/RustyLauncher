@@ -57,7 +57,6 @@ macro_rules! icon {
 }
 
 // https://unpkg.com/lucide-static@latest/font/codepoints.json
-icon!(clipboard = 57478);
 icon!(coffee = 57494);
 icon!(info = 57593);
 icon!(instances = 58623);

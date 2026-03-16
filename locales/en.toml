@@ -12,8 +12,8 @@ waiting_profiles = "Waiting for Profiles to load..."
 waiting_instance = "Waiting for instance data to load..."
 title = "Profile settings"
 ram_limits = "Java RAM settings"
-min_ram = "Min: %{value} MB"
-max_ram = "Max: %{value} MB"
+min_ram = "Min"
+max_ram = "Max"
 
 # sidebar
 java = "Java"

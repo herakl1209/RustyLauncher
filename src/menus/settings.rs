@@ -2,7 +2,7 @@ use crate::ferris::SillyIcon;
 use crate::utils::{page_title, sub_title_sized, tr};
 use crate::{App, DeleteSomething, Message, SettingsPage};
 use iced::widget::{button, column, markdown, pick_list, row, scrollable};
-use iced::{Element, Fill};
+use iced::{Element, Fill, Theme};
 use rust_i18n::t;
 
 // this is purely for UI so it stays here
@@ -64,7 +64,10 @@ impl App {
                 row![
                     pick_list(
                         self.all_themes(),
-                        Some(self.settings.resolve_theme(&self.custom_themes)),
+                        Some(self.settings.resolve_theme(
+                            &self.custom_themes,
+                            self.system_theme.as_ref().unwrap_or(&Theme::Light)
+                        )),
                         Message::ThemeSwitch
                     )
                     .placeholder(t!("settings_menu.theme_picker")),
