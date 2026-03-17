@@ -131,6 +131,17 @@ read_fail = "Failed to read file %{filename}! App may work incorrectly."
 settings = "Failed to save settings, error: %{error}"
 accounts = "Failed to save account data, error: %{error}"
 
+[download_progress]
+download_title = "Downloading..."
+downloading = "Downloading %{name}..."
+libraries = "Libraries"
+assets = "Assets"
+injector = "Ely.by skin system"
+client = "Client"
+mods = "Mods"
+shaderpacks = "Shaderpacks"
+resourcepacks = "Resourcepacks"
+
 [misc]
 refresh = "Refresh"
 create = "Create"

@@ -1,13 +1,14 @@
+use crate::downloads::{Batch, BatchLabel};
 use crate::instances::Loader;
 use crate::moyang::VersionType;
 use crate::utils::{page_title, sub_title, themed_container, tr, trs};
-use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
+use crate::{App, DownloadMessage, InstanceConfMsg, InstancePopupMessage, Message};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    Column, Grid, Row, button, center, column, container, grid, mouse_area, radio, row, scrollable,
-    text, text_input, tooltip,
+    Column, Grid, Row, button, center, column, container, grid, mouse_area, progress_bar, radio,
+    row, scrollable, text, text_input, tooltip,
 };
 use iced::{Element, Fill};
 use iced_aw::Spinner;
@@ -68,7 +69,7 @@ impl App {
                             ellipsized_text(display_name).size(12).height(16),
                             row![
                                 button(crate::icons::play())
-                                    .on_press(Message::Dummy)
+                                    .on_press(Message::Download(DownloadMessage::Start))
                                     .style(button::success),
                                 button(crate::icons::settings()).on_press(Message::InstanceConf(
                                     InstanceConfMsg::Open(instance.clone())
@@ -112,18 +113,24 @@ impl App {
         ]
         .height(Fill);
 
+        // Return VERY early with downloads if its open
+        if self.download_progress.is_some() {
+            return dialog(true, base, self.view_downloads_popup())
+                .title(t!("download_progress.download_title"))
+                .on_press(Message::Dummy)
+                .max_width(550)
+                .max_height(550)
+                .into();
+        }
+
         // Return early with instance popup if it's open
         if self.instance_popup.open {
-            return dialog(
-                self.instance_popup.open,
-                base,
-                self.view_instance_creation(),
-            )
-            .title(t!("instance_creation_popup.profile_creation_title"))
-            .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
-            .max_width(550)
-            .max_height(550)
-            .into();
+            return dialog(true, base, self.view_instance_creation())
+                .title(t!("instance_creation_popup.profile_creation_title"))
+                .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
+                .max_width(550)
+                .max_height(550)
+                .into();
         }
 
         dialog(
@@ -294,6 +301,46 @@ impl App {
                 text(errors)
             ]
             .spacing(8),
+        ]
+        .spacing(8)
+        .into()
+    }
+
+    pub(crate) fn view_downloads_popup(&self) -> Element<'_, Message> {
+        let updater =
+            column![Spinner::new().width(70).height(70).circle_radius(7.0)].align_x(Center);
+
+        let Some(ref progress) = self.download_progress else {
+            return updater.into();
+        };
+
+        let Ok(p) = progress.lock() else {
+            return updater.into();
+        };
+
+        let label = match p.current_batch {
+            BatchLabel::Libraries => trs("download_progress.libraries"),
+            BatchLabel::Assets => trs("download_progress.assets"),
+            BatchLabel::Injector => trs("download_progress.injector"),
+            BatchLabel::Client => trs("download_progress.client"),
+            BatchLabel::Mods => trs("download_progress.mods"),
+            BatchLabel::Resourcepacks => trs("download_progress.resourcepacks"),
+            BatchLabel::Shaderpacks => trs("download_progress.shaderpacks"),
+            _ => "(?)".to_string(),
+        };
+
+        column![
+            page_title(t!("download_progress.downloading", name = label)),
+            sub_title(&p.current_file),
+            row![
+                progress_bar(
+                    0.0..=100.0,
+                    p.bytes_downloaded as f32 / p.bytes_total as f32
+                ),
+                text(format!("{} / {}", p.files_done, p.files_total))
+            ]
+            .spacing(4),
+            iced_dialog::button(t!("misc.cancel"), Message::Dummy)
         ]
         .spacing(8)
         .into()

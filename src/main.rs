@@ -1,4 +1,5 @@
 mod accounts;
+mod downloads;
 mod ferris;
 mod handlers;
 mod icons;
@@ -13,6 +14,9 @@ mod utils;
 
 use crate::accounts::base;
 use crate::accounts::base::{AuthResult, OAuthType};
+use crate::downloads::{
+    Batch, BatchLabel, DownloadEntry, DownloadPlan, DownloadProgress, execute_plan,
+};
 use crate::ferris::SillyIcon;
 use crate::icons::LUCIDE_BYTES;
 use crate::instances::{
@@ -22,7 +26,7 @@ use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_javas_by_version};
 use crate::moyang::{VersionManifest, VersionType};
 use crate::settings::{AccountStore, Settings};
-use crate::utils::{themed_container, tr};
+use crate::utils::tr;
 use iced::widget::{Space, button, center, column, container, markdown, qr_code, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
 use iced::{Font, font, time};
@@ -31,8 +35,8 @@ use native_dialog::{DialogBuilder, MessageLevel};
 use rust_i18n::t;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 use tracing_appender::rolling;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -109,6 +113,8 @@ pub(crate) struct App {
     splash_text: DiffusedText,
     pending_refreshes: usize,
     system_theme: Option<Theme>,
+    download_progress: Option<Arc<Mutex<DownloadProgress>>>,
+    download_popup: bool,
 }
 
 impl Drop for App {
@@ -204,6 +210,14 @@ pub(crate) enum Message {
     JavasRefreshed(BTreeMap<u32, JavaInstall>),
     UpdateSplash,
     SystemMode(iced::theme::Mode),
+    Download(DownloadMessage),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum DownloadMessage {
+    Start,
+    Tick,
+    Finished,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -365,7 +379,7 @@ impl App {
             Task::perform(blocking::unblock(move || find_javas_by_version()), |j| {
                 Message::JavasRefreshed(j)
             }), // find javas
-            iced::system::theme().map(Message::SystemMode), // match system theme
+            iced::system::theme().map(Message::SystemMode), // match system theme,
         ];
 
         let splash_target = "RustyLauncher";
@@ -409,6 +423,8 @@ impl App {
             pending_refreshes: pending_refreshes,
             splash_text: splash,
             system_theme: None,
+            download_progress: None,
+            download_popup: false,
         };
 
         (app, Task::batch(tasks))
@@ -424,6 +440,13 @@ impl App {
                 time::every(std::time::Duration::from_millis(200)).map(|_| Message::ToastTick);
             subs.push(tick);
         };
+
+        if self.download_progress.is_some() {
+            let dl_tick = time::every(std::time::Duration::from_millis(200))
+                .map(|_| Message::Download(DownloadMessage::Tick));
+
+            subs.push(dl_tick);
+        }
 
         if !self.splash_text.done {
             let splasher =
@@ -609,6 +632,77 @@ impl App {
                     iced::theme::Mode::None => Theme::Light,
                 };
                 self.system_theme = Some(theme);
+                Task::none()
+            }
+            Message::Download(msg) => {
+                match msg {
+                    DownloadMessage::Start => {
+                        let real = DownloadPlan {
+                            batches: vec![
+                                Batch {
+                                    label: BatchLabel::Libraries,
+                                    entries: vec![
+                                        DownloadEntry {
+                                            url: "https://libraries.minecraft.net/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar".to_string(),
+                                            path: self.data_path.join("libraries/test/blocklist.jar"),
+                                            sha1: Some("5c685c5ffa94c4cd39496c7184c1d122e515ecef".to_string()),
+                                            size: Some(964),
+                                        },
+                                        DownloadEntry {
+                                            url: "https://libraries.minecraft.net/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar".to_string(),
+                                            path: self.data_path.join("libraries/test/jspecify.jar"),
+                                            sha1: Some("7425a601c1c7ec76645a78d22b8c6a627edee507".to_string()),
+                                            size: Some(3819),
+                                        },
+                                        DownloadEntry {
+                                            url: "https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar".to_string(),
+                                            path: self.data_path.join("libraries/test/fastutil.jar"),
+                                            sha1: Some("a6cff377eecc19c2037bf31568a6d7106b50ba1f".to_string()),
+                                            size: Some(23965563),
+                                        }
+                                    ],
+                                    max_parallel: 2
+                                }
+                            ]
+                        };
+                        let progress = Arc::new(Mutex::new(DownloadProgress {
+                            current_batch: BatchLabel::Empty,
+                            batch_index: 0,
+                            total_batches: 0,
+                            files_done: 0,
+                            files_total: 0,
+                            bytes_downloaded: 0,
+                            bytes_total: 0,
+                            current_file: String::new(),
+                            failed: Vec::new(),
+                            finished: false,
+                        }));
+                        let p = progress.clone();
+                        self.download_progress = Some(progress);
+
+                        return Task::perform(
+                            blocking::unblock(move || execute_plan(real, p)),
+                            |_| Message::Download(DownloadMessage::Finished),
+                        );
+                    }
+                    DownloadMessage::Tick => {
+                        // Force a UI redraw...
+                    }
+                    DownloadMessage::Finished => {
+                        if let Some(ref progress) = self.download_progress {
+                            let p = progress.lock().unwrap();
+                            if p.failed.is_empty() {
+                                self.toaster.push(success_toast!("Downloads complete!"));
+                            } else {
+                                self.toaster.push(error_toast!(format!(
+                                    "{} files failed to download, check logs!",
+                                    p.failed.len()
+                                )));
+                            }
+                        }
+                        self.download_progress = None;
+                    }
+                }
                 Task::none()
             }
         }

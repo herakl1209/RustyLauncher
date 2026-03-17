@@ -131,6 +131,17 @@ read_fail = "Не удалось прочитать файл %{filename}! Раб
 settings = "Не удалось сохранить настройки, ошибка: %{error}"
 accounts = "Не удалось сохранить аккаунты, ошибка: %{error}"
 
+[download_progress]
+download_title = "Скачивание..."
+downloading = "Скачиваем %{name}..."
+libraries = "Библиотеки"
+assets = "Текстуры"
+injector = "Система скинов Ely.by"
+client = "Клиент"
+mods = "Моды"
+shaderpacks = "Шейдеры"
+resourcepacks = "Ресурспаки"
+
 [misc]
 refresh = "Обновить"
 create = "Создать"
