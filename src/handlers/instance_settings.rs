@@ -1,7 +1,10 @@
 use iced::Task;
 use iced_toaster::error_toast;
 
-use crate::{App, InstanceConfMsg, JavaMsg, JavaRam, Message};
+use crate::{
+    App, InstanceConfMsg, Message,
+    types::{JavaMsg, JavaRam},
+};
 
 impl App {
     // looooong name

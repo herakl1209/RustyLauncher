@@ -1,0 +1,195 @@
+use std::sync::{Arc, atomic::AtomicBool};
+
+use iced::widget::qr_code;
+
+use crate::{
+    accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
+    downloads::DownloadPlan,
+    instances::{Instance, InstanceMetadata, Loader},
+    jarva::JavaInstall,
+    moyang::{VersionManifest, VersionType},
+};
+
+// Extra enums for Messages and structs for Popups for main.rs
+#[derive(Debug, Clone)]
+pub(crate) enum OfflinePopupMessage {
+    Open,
+    Username(String),
+    Close(bool),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum OAuthMessage {
+    PollEnd(OAuthResponse),
+    AuthEnd(AuthResult),
+    CodeStart(OAuthType),
+    CodeEnd(DeviceCodeResponse),
+    CancelPopup,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum InstancePopupMessage {
+    Open,
+    ManifestsLoaded(Result<VersionManifest, String>),
+    NameChange(String),
+    LoaderChange(Loader),
+    VersionChange(String),
+    VersionTypeChange(VersionType),
+    Refresh,
+    Create,
+    Cancel,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum JavaMsg {
+    MemChange(u32, JavaRam),
+    JavaChange(JavaInstall),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum DeleteSomething {
+    AccountData,
+    Settings,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum InstanceConfMsg {
+    Open(Instance),
+    Java(JavaMsg),
+    Page(InstConfPage),
+    Close,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum DownloadMessage {
+    Start(DownloadPlan),
+    Tick,
+    Finished,
+    Cancel,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum MenuInstances {
+    Instance,
+    Settings,
+    Accounts,
+}
+
+pub enum Menu {
+    SettingsMenu { page: SettingsPage },
+    InstanceMenu,
+    AccountMenu,
+}
+
+#[derive(Default)]
+pub struct OfflinePopup {
+    pub open: bool,
+    pub username: String,
+    pub message: String,
+}
+
+pub struct InstanceCreationPopup {
+    pub open: bool,
+    pub name: String,
+    pub meta: InstanceMetadata,
+    pub ver_type: VersionType,
+    pub errors: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum InstConfPage {
+    Java,
+    Mods,
+    Shaderpacks,
+    Resourcepacks,
+}
+
+pub struct InstanceSettingsPopup {
+    pub open: bool,
+    pub selected_instance: Option<Instance>,
+    pub page: InstConfPage,
+}
+
+impl InstanceCreationPopup {
+    pub fn new() -> Self {
+        Self {
+            open: false,
+            name: "My profile".to_string(),
+            meta: InstanceMetadata::default(),
+            ver_type: VersionType::Release,
+            errors: String::new(),
+        }
+    }
+}
+
+impl InstanceSettingsPopup {
+    pub fn new() -> Self {
+        Self {
+            open: false,
+            selected_instance: None,
+            page: InstConfPage::Java,
+        }
+    }
+}
+
+impl OfflinePopup {
+    pub fn check_errors(&mut self, username: &str) -> bool {
+        let mut errors = Vec::new();
+
+        if username.trim().is_empty() {
+            errors.push(t!("offline_account_popup_toasts.empty").to_string());
+        } else if username.len() < 3 {
+            errors.push(t!("offline_account_popup_toasts.too_short").to_string());
+        } else if username.len() > 16 {
+            errors.push(t!("offline_account_popup_toasts.too_long").to_string());
+        } else if !username.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            errors.push(t!("offline_account_popup_toasts.invalid_character").to_string());
+        }
+
+        self.message = errors.join("\n");
+        !errors.is_empty()
+    }
+}
+
+pub struct OAuthPopup {
+    pub open: bool,
+    pub provider: OAuthType,
+    pub user_code: String,
+    pub qr_code: Option<qr_code::Data>,
+    pub cancel: Arc<AtomicBool>,
+}
+
+impl Default for OAuthPopup {
+    fn default() -> Self {
+        Self {
+            open: false,
+            provider: OAuthType::Ely,
+            user_code: String::new(),
+            qr_code: None,
+            cancel: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum SettingsPage {
+    Theming,
+    About,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum JavaRam {
+    Min,
+    Max,
+}
+
+pub struct DiffusedText {
+    pub target: &'static str,
+    pub ticks: u64,
+    pub duration_ms: u64,
+    pub tick_rate: u64,
+    pub current: String,
+    pub resolved: bool,
+    pub linger: u64, // ticks to wait after resolving
+    pub done: bool,
+}

@@ -10,22 +10,25 @@ mod menus;
 mod moyang;
 mod settings;
 mod themes;
+mod types;
 mod utils;
 
-use crate::accounts::base;
-use crate::accounts::base::{AuthResult, OAuthType};
-use crate::downloads::{DownloadPlan, DownloadProgress};
+use crate::accounts::base::AuthResult;
+use crate::downloads::DownloadProgress;
 use crate::ferris::SillyIcon;
 use crate::icons::LUCIDE_BYTES;
-use crate::instances::{
-    Instance, InstanceMetadata, Loader, initialize_required_dirs, scan_instances,
-};
+use crate::instances::{Instance, initialize_required_dirs, scan_instances};
 use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_javas_by_version};
-use crate::moyang::{VersionManifest, VersionType};
+use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
+use crate::types::{
+    DeleteSomething, DiffusedText, DownloadMessage, InstanceConfMsg, InstanceCreationPopup,
+    InstancePopupMessage, InstanceSettingsPopup, Menu, MenuInstances, OAuthMessage, OAuthPopup,
+    OfflinePopup, OfflinePopupMessage, SettingsPage,
+};
 use crate::utils::tr;
-use iced::widget::{Space, button, center, column, container, markdown, qr_code, row, text};
+use iced::widget::{Space, button, center, column, container, markdown, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
 use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
@@ -143,55 +146,6 @@ impl Drop for App {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum OfflinePopupMessage {
-    Open,
-    Username(String),
-    Close(bool),
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum OAuthMessage {
-    PollEnd(base::OAuthResponse),
-    AuthEnd(base::AuthResult),
-    CodeStart(OAuthType),
-    CodeEnd(base::DeviceCodeResponse),
-    CancelPopup,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum InstancePopupMessage {
-    Open,
-    ManifestsLoaded(Result<VersionManifest, String>),
-    NameChange(String),
-    LoaderChange(Loader),
-    VersionChange(String),
-    VersionTypeChange(VersionType),
-    Refresh,
-    Create,
-    Cancel,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum JavaMsg {
-    MemChange(u32, JavaRam),
-    JavaChange(JavaInstall),
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum DeleteSomething {
-    AccountData,
-    Settings,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum InstanceConfMsg {
-    Open(Instance),
-    Java(JavaMsg),
-    Page(InstConfPage),
-    Close,
-}
-
-#[derive(Debug, Clone)]
 pub(crate) enum Message {
     MenuSwitch(MenuInstances),
     ThemeSwitch(Theme),
@@ -218,140 +172,6 @@ pub(crate) enum Message {
     UpdateSplash,
     SystemMode(iced::theme::Mode),
     Download(DownloadMessage),
-}
-
-#[derive(Debug, Clone)]
-pub(crate) enum DownloadMessage {
-    Start(DownloadPlan),
-    Tick,
-    Finished,
-    Cancel,
-}
-
-#[derive(Debug, Clone, Copy)]
-enum MenuInstances {
-    Instance,
-    Settings,
-    Accounts,
-}
-
-enum Menu {
-    SettingsMenu { page: SettingsPage },
-    InstanceMenu,
-    AccountMenu,
-}
-
-#[derive(Default)]
-struct OfflinePopup {
-    open: bool,
-    username: String,
-    message: String,
-}
-
-struct InstanceCreationPopup {
-    open: bool,
-    name: String,
-    meta: InstanceMetadata,
-    ver_type: VersionType,
-    errors: String,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub enum InstConfPage {
-    Java,
-    Mods,
-    Shaderpacks,
-    Resourcepacks,
-}
-
-struct InstanceSettingsPopup {
-    open: bool,
-    selected_instance: Option<Instance>,
-    page: InstConfPage,
-}
-
-impl InstanceCreationPopup {
-    fn new() -> Self {
-        Self {
-            open: false,
-            name: "My profile".to_string(),
-            meta: InstanceMetadata::default(),
-            ver_type: VersionType::Release,
-            errors: String::new(),
-        }
-    }
-}
-
-impl InstanceSettingsPopup {
-    fn new() -> Self {
-        Self {
-            open: false,
-            selected_instance: None,
-            page: InstConfPage::Java,
-        }
-    }
-}
-
-impl OfflinePopup {
-    fn check_errors(&mut self, username: &str) -> bool {
-        let mut errors = Vec::new();
-
-        if username.trim().is_empty() {
-            errors.push(t!("offline_account_popup_toasts.empty").to_string());
-        } else if username.len() < 3 {
-            errors.push(t!("offline_account_popup_toasts.too_short").to_string());
-        } else if username.len() > 16 {
-            errors.push(t!("offline_account_popup_toasts.too_long").to_string());
-        } else if !username.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            errors.push(t!("offline_account_popup_toasts.invalid_character").to_string());
-        }
-
-        self.message = errors.join("\n");
-        !errors.is_empty()
-    }
-}
-
-struct OAuthPopup {
-    open: bool,
-    provider: OAuthType,
-    user_code: String,
-    qr_code: Option<qr_code::Data>,
-    cancel: Arc<AtomicBool>,
-}
-
-impl Default for OAuthPopup {
-    fn default() -> Self {
-        Self {
-            open: false,
-            provider: OAuthType::Ely,
-            user_code: String::new(),
-            qr_code: None,
-            cancel: Arc::new(AtomicBool::new(false)),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum SettingsPage {
-    Theming,
-    About,
-}
-
-#[derive(Debug, Clone, Copy)]
-enum JavaRam {
-    Min,
-    Max,
-}
-
-struct DiffusedText {
-    target: &'static str,
-    ticks: u64,
-    duration_ms: u64,
-    tick_rate: u64,
-    current: String,
-    resolved: bool,
-    linger: u64, // ticks to wait after resolving
-    done: bool,
 }
 
 impl App {

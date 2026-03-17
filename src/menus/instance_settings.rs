@@ -2,7 +2,8 @@ use iced::Length::Fill;
 use iced_aw::Spinner;
 
 use crate::{
-    App, Element, InstConfPage, InstanceConfMsg, JavaMsg, JavaRam, Message,
+    App, Element, InstanceConfMsg, Message,
+    types::{InstConfPage, JavaMsg, JavaRam},
     utils::{tr, trs, ui_utils},
 };
 use iced::widget::{Tooltip, button, column, container, row, scrollable, text, tooltip};
