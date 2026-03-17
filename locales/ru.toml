@@ -17,7 +17,6 @@ max_ram = "Максимальное"
 
 # sidebar
 java = "Джава"
-logs = "Логи"
 
 [instance_creation_popup]
 manager = "Менеджер профилей"
@@ -137,8 +136,10 @@ libraries = "Библиотеки"
 assets = "Текстуры"
 injector = "Система скинов Ely.by"
 client = "Клиент"
+
+[minecraft_terms]
 mods = "Моды"
-shaderpacks = "Шейдеры"
+shaderpacks = "Шейдерпаки"
 resourcepacks = "Ресурспаки"
 
 [misc]

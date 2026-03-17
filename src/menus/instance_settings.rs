@@ -1,9 +1,9 @@
-use iced::Length::{Fill, Shrink};
+use iced::Length::Fill;
 use iced_aw::Spinner;
 
 use crate::{
     App, Element, InstConfPage, InstanceConfMsg, JavaMsg, JavaRam, Message,
-    utils::{page_title, sub_title_sized, themed_container, tr, trs},
+    utils::{tr, trs, ui_utils},
 };
 use iced::widget::{Tooltip, button, column, container, row, scrollable, text, tooltip};
 use iced_palace::widget::labeled_slider;
@@ -21,41 +21,46 @@ impl App {
 
         let element = match self.instance_settings_popup.page {
             InstConfPage::Java => self.view_instance_settings_java(),
-            InstConfPage::Logs => todo!(),
+            InstConfPage::Mods => todo!(),
+            InstConfPage::Resourcepacks => todo!(),
+            InstConfPage::Shaderpacks => todo!(),
         };
 
-        column![
-            row![
-                container(Element::<Message>::from(
-                    column![
-                        self.create_sidebar_button(
-                            trs("instance_settings_menu.java"),
-                            crate::icons::coffee(),
-                            Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Java))
-                        ),
-                        self.create_sidebar_button(
-                            trs("instance_settings_menu.logs"),
-                            crate::icons::script(),
-                            Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Logs))
-                        ),
-                        self.spacer(),
-                        self.get_silly_icon()
-                    ]
-                    .spacing(8)
-                    .height(Fill)
-                ))
-                .style(themed_container(false, 4.0))
-                .padding(10)
-                .width(150)
-                .height(Fill),
-                element
-            ],
-            iced_dialog::button(
-                t!("misc.close"),
-                Message::InstanceConf(InstanceConfMsg::Close)
-            )
-            .width(Shrink)
-        ]
+        column![row![
+            container(Element::<Message>::from(
+                column![
+                    self.create_sidebar_button(
+                        trs("instance_settings_menu.java"),
+                        crate::icons::coffee(),
+                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Java))
+                    ),
+                    self.create_sidebar_button(
+                        trs("minecraft_terms.mods"),
+                        crate::icons::mods(),
+                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Mods))
+                    ),
+                    self.create_sidebar_button(
+                        trs("minecraft_terms.resourcepacks"),
+                        crate::icons::resourcepacks(),
+                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Resourcepacks))
+                    ),
+                    self.create_sidebar_button(
+                        trs("minecraft_terms.shaderpacks"),
+                        crate::icons::shaderpacks(),
+                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Shaderpacks))
+                    ),
+                    self.spacer(),
+                    self.get_silly_icon()
+                ]
+                .spacing(8)
+                .height(Fill)
+            ))
+            .style(container::bordered_box)
+            .padding(10)
+            .width(180)
+            .height(Fill),
+            element
+        ],]
         .into()
     }
 
@@ -105,8 +110,8 @@ impl App {
 
         let content = scrollable(
             column![
-                page_title(t!("instance_settings_menu.java")),
-                sub_title_sized(t!("instance_settings_menu.ram_limits"), 18.0),
+                ui_utils::page_title(t!("instance_settings_menu.java")),
+                ui_utils::sub_title_sized(t!("instance_settings_menu.ram_limits"), 18.0),
                 labeled_slider(
                     t!("instance_settings_menu.min_ram"),
                     (limits.clone(), step),
@@ -127,7 +132,7 @@ impl App {
                     ))),
                     |v| format!("{v} MB")
                 ),
-                sub_title_sized(t!("java_manager.title"), 18.0),
+                ui_utils::sub_title_sized(t!("java_manager.title"), 18.0),
                 java_wrap.wrap(),
             ]
             .padding(10)

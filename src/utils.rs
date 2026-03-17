@@ -3,8 +3,9 @@
 use crate::ferris::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
 use crate::icons::Icon;
 use crate::{App, Message};
-use iced::widget::{Space, button, container, row, svg, text};
-use iced::{Border, Color, Element, Fill, Font, Theme, font};
+use iced::widget::{Space, button, container, row, svg};
+use iced::{Border, Color, Element, Fill, Theme};
+use iced_palace::widget::ellipsized_text;
 use iced_toaster::error_toast;
 
 pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> container::Style {
@@ -30,52 +31,54 @@ pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> 
 }
 
 // helper utilities for text
+// wrap in a mod for dead code, some of these are unused...
 #[allow(dead_code)]
-pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
-    text(title.to_string())
-        .font(Font {
-            family: font::Family::SansSerif,
-            weight: font::Weight::Black,
-            ..Font::default()
-        })
-        .size(32.0)
-        .into()
-}
+pub mod ui_utils {
+    use crate::Message;
+    use iced::{Element, Font, font, widget::text};
+    pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
+        text(title.to_string())
+            .font(Font {
+                family: font::Family::SansSerif,
+                weight: font::Weight::Black,
+                ..Font::default()
+            })
+            .size(32.0)
+            .into()
+    }
 
-#[allow(dead_code)]
-pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
-    text(title.to_string())
-        .font(Font {
-            family: font::Family::SansSerif,
-            weight: font::Weight::Black,
-            ..Font::default()
-        })
-        .size(size)
-        .into()
-}
+    pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
+        text(title.to_string())
+            .font(Font {
+                family: font::Family::SansSerif,
+                weight: font::Weight::Black,
+                ..Font::default()
+            })
+            .size(size)
+            .into()
+    }
 
-#[allow(dead_code)]
-pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
-    text(title.to_string())
-        .font(Font {
-            family: font::Family::SansSerif,
-            weight: font::Weight::Semibold,
-            ..Font::default()
-        })
-        .size(16.0)
-        .into()
-}
+    pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
+        text(title.to_string())
+            .font(Font {
+                family: font::Family::SansSerif,
+                weight: font::Weight::Semibold,
+                ..Font::default()
+            })
+            .size(16.0)
+            .into()
+    }
 
-#[allow(dead_code)]
-pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
-    text(title.to_string())
-        .font(Font {
-            family: font::Family::SansSerif,
-            weight: font::Weight::Semibold,
-            ..Font::default()
-        })
-        .size(size)
-        .into()
+    pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
+        text(title.to_string())
+            .font(Font {
+                family: font::Family::SansSerif,
+                weight: font::Weight::Semibold,
+                ..Font::default()
+            })
+            .size(size)
+            .into()
+    }
 }
 
 pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
@@ -99,10 +102,10 @@ impl App {
     pub(crate) fn view_sidebar<'a>(&self, element: Element<'a, Message>) -> Element<'a, Message> {
         container(
             container(element)
-                .style(themed_container(false, 6.0))
+                .style(container::bordered_box)
                 .height(Fill)
                 .padding(10)
-                .width(150),
+                .width(180),
         )
         .padding(8)
         .into()
@@ -139,8 +142,9 @@ impl App {
         button(
             row![
                 icon.size(16.0),
-                text(human_readable_text.to_string()).width(Fill).center(),
-                Space::new().width(16)
+                ellipsized_text(human_readable_text.to_string()) // ellipsized text, just in case
+                    .width(Fill)
+                    .center(),
             ]
             .align_y(iced::Center),
         )

@@ -1,5 +1,5 @@
 use crate::ferris::SillyIcon;
-use crate::utils::{page_title, sub_title_sized, tr};
+use crate::utils::{tr, ui_utils};
 use crate::{App, DeleteSomething, Message, SettingsPage};
 use iced::widget::{button, column, markdown, pick_list, row, scrollable};
 use iced::{Element, Fill, Theme};
@@ -58,8 +58,8 @@ impl App {
         scrollable(
             column![
                 // START
-                page_title(t!("navbar.settings")),
-                sub_title_sized(t!("settings_menu.themes"), 18.0),
+                ui_utils::page_title(t!("navbar.settings")),
+                ui_utils::sub_title_sized(t!("settings_menu.themes"), 18.0),
                 // THEMER
                 row![
                     pick_list(
@@ -82,12 +82,12 @@ impl App {
                 )
                 .placeholder(t!("settings_menu.rustacean_picker")),
                 // Locale
-                sub_title_sized(t!("settings_menu.locale"), 18.0),
+                ui_utils::sub_title_sized(t!("settings_menu.locale"), 18.0),
                 pick_list(Locale::all(), current_locale, |l| Message::LocaleSwitch(
                     l.code
                 )),
                 // Danger zone
-                sub_title_sized(t!("settings_menu.danger_zone"), 18.0),
+                ui_utils::sub_title_sized(t!("settings_menu.danger_zone"), 18.0),
                 button(tr("settings_menu.reset_settings"))
                     .style(button::danger)
                     .on_press(Message::DeleteStuff(DeleteSomething::Settings)),

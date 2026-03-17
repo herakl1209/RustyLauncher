@@ -1,7 +1,7 @@
 use crate::downloads::BatchLabel;
 use crate::instances::Loader;
 use crate::moyang::VersionType;
-use crate::utils::{page_title, sub_title, themed_container, tr, trs};
+use crate::utils::{themed_container, tr, trs, ui_utils};
 use crate::{App, DownloadMessage, InstanceConfMsg, InstancePopupMessage, Message};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
@@ -100,7 +100,7 @@ impl App {
                 instances = instances.push(wrapped);
             }
         } else {
-            instances = instances.push(page_title(t!("instances_menu.no_profiles")))
+            instances = instances.push(ui_utils::page_title(t!("instances_menu.no_profiles")))
         };
 
         let base = row![
@@ -142,7 +142,7 @@ impl App {
         .title(t!("instance_settings_menu.title"))
         .on_press(Message::InstanceConf(InstanceConfMsg::Close))
         .max_width(550)
-        .max_height(350)
+        .max_height(400)
         .into()
     }
 
@@ -286,7 +286,7 @@ impl App {
         let errors = self.instance_popup.errors.clone(); // also required
 
         column![
-            sub_title(t!("instance_creation_popup.profile_name")),
+            ui_utils::sub_title(t!("instance_creation_popup.profile_name")),
             text_input(&placeholder, &name)
                 .on_input(|s| Message::InstancePopup(InstancePopupMessage::NameChange(s))),
             version_row,
@@ -297,8 +297,6 @@ impl App {
                 button(tr("misc.create"))
                     .on_press(Message::InstancePopup(InstancePopupMessage::Create)),
                 refresh_button,
-                button(tr("misc.cancel"))
-                    .on_press(Message::InstancePopup(InstancePopupMessage::Cancel)),
                 text(errors)
             ]
             .spacing(8),
@@ -324,15 +322,15 @@ impl App {
             BatchLabel::Assets => trs("download_progress.assets"),
             BatchLabel::Injector => trs("download_progress.injector"),
             BatchLabel::Client => trs("download_progress.client"),
-            BatchLabel::Mods => trs("download_progress.mods"),
-            BatchLabel::Resourcepacks => trs("download_progress.resourcepacks"),
-            BatchLabel::Shaderpacks => trs("download_progress.shaderpacks"),
+            BatchLabel::Mods => trs("minecraft_terms.mods"),
+            BatchLabel::Resourcepacks => trs("minecraft_terms.resourcepacks"),
+            BatchLabel::Shaderpacks => trs("minecraft_terms.shaderpacks"),
             _ => "(?)".to_string(),
         };
 
         (
             column![
-                sub_title(&p.current_file),
+                ui_utils::sub_title(&p.current_file),
                 row![
                     progress_bar(
                         0.0..=100.0,

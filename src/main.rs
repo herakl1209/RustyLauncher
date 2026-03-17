@@ -252,7 +252,9 @@ struct InstanceCreationPopup {
 #[derive(Debug, Clone, Copy)]
 pub enum InstConfPage {
     Java,
-    Logs,
+    Mods,
+    Shaderpacks,
+    Resourcepacks,
 }
 
 struct InstanceSettingsPopup {

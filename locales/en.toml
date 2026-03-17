@@ -17,7 +17,6 @@ max_ram = "Max"
 
 # sidebar
 java = "Java"
-logs = "Logs"
 
 [instance_creation_popup]
 manager = "Profile manager"
@@ -137,6 +136,8 @@ libraries = "Libraries"
 assets = "Assets"
 injector = "Ely.by skin system"
 client = "Client"
+
+[minecraft_terms]
 mods = "Mods"
 shaderpacks = "Shaderpacks"
 resourcepacks = "Resourcepacks"
