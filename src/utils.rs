@@ -30,6 +30,7 @@ pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> 
 }
 
 // helper utilities for text
+#[allow(dead_code)]
 pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
     text(title.to_string())
         .font(Font {
@@ -41,6 +42,7 @@ pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
         .into()
 }
 
+#[allow(dead_code)]
 pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
     text(title.to_string())
         .font(Font {
@@ -52,6 +54,7 @@ pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'stat
         .into()
 }
 
+#[allow(dead_code)]
 pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
     text(title.to_string())
         .font(Font {
@@ -63,6 +66,7 @@ pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
         .into()
 }
 
+#[allow(dead_code)]
 pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
     text(title.to_string())
         .font(Font {
@@ -175,12 +179,20 @@ impl App {
         &self,
         base64_string: &str,
     ) -> Option<iced::widget::image::Handle> {
-        use base64::{Engine, engine::general_purpose};
+        let cache = self.base64_cache.borrow();
+        if let Some(handle) = cache.get(base64_string) {
+            return Some(handle.clone());
+        };
+        drop(cache);
 
+        use base64::{Engine, engine::general_purpose};
         let bytes = general_purpose::STANDARD.decode(base64_string).ok()?;
         let (width, height, rgba) = decode_png(&bytes).ok()?;
-
-        Some(iced::widget::image::Handle::from_rgba(width, height, rgba))
+        let handle = iced::widget::image::Handle::from_rgba(width, height, rgba);
+        self.base64_cache
+            .borrow_mut()
+            .insert(base64_string.to_owned(), handle.clone());
+        Some(handle)
     }
 
     pub(crate) fn all_themes(&self) -> Vec<Theme> {

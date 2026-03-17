@@ -31,7 +31,8 @@ use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use native_dialog::{DialogBuilder, MessageLevel};
 use rust_i18n::t;
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -113,6 +114,7 @@ pub(crate) struct App {
     system_theme: Option<Theme>,
     download_progress: Option<Arc<Mutex<DownloadProgress>>>,
     download_popup_cancel: Arc<AtomicBool>,
+    base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
 }
 
 impl Drop for App {
@@ -424,6 +426,7 @@ impl App {
             system_theme: None,
             download_progress: None,
             download_popup_cancel: Arc::new(AtomicBool::new(false)),
+            base64_cache: RefCell::new(HashMap::new()),
         };
 
         (app, Task::batch(tasks))

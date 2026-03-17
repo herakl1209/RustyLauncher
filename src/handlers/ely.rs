@@ -180,6 +180,7 @@ impl App {
                     AuthResult::Success(client) => {
                         self.account_store.accounts.push(client.clone());
                         self.account_store.active_account = client.uuid.clone().into();
+
                         self.try_save_accounts();
 
                         self.toaster.push(success_toast!(t!(
