@@ -87,6 +87,13 @@ fn main() -> iced::Result {
     .title("RustyLauncher")
     .theme(App::theme)
     .subscription(App::subscription)
+    .window(iced::window::Settings {
+        min_size: Some(iced::Size::new(600.0, 500.0)),
+        ..Default::default()
+    })
+    .window_size(iced::Size::new(900.0, 600.0))
+    .centered()
+    .antialiasing(true)
     .font(LUCIDE_BYTES)
     .font(iced_aw::ICED_AW_FONT_BYTES)
     .run()
