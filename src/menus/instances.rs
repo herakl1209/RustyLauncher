@@ -1,4 +1,4 @@
-use crate::downloads::{Batch, BatchLabel};
+use crate::downloads::BatchLabel;
 use crate::instances::Loader;
 use crate::moyang::VersionType;
 use crate::utils::{page_title, sub_title, themed_container, tr, trs};
@@ -69,7 +69,7 @@ impl App {
                             ellipsized_text(display_name).size(12).height(16),
                             row![
                                 button(crate::icons::play())
-                                    .on_press(Message::Download(DownloadMessage::Start))
+                                    .on_press(Message::Dummy)
                                     .style(button::success),
                                 button(crate::icons::settings()).on_press(Message::InstanceConf(
                                     InstanceConfMsg::Open(instance.clone())
@@ -115,8 +115,9 @@ impl App {
 
         // Return VERY early with downloads if its open
         if self.download_progress.is_some() {
-            return dialog(true, base, self.view_downloads_popup())
-                .title(t!("download_progress.download_title"))
+            let (element, label) = self.view_downloads_popup();
+            return dialog(true, base, element)
+                .title(label)
                 .on_press(Message::Dummy)
                 .max_width(550)
                 .max_height(550)
@@ -306,16 +307,16 @@ impl App {
         .into()
     }
 
-    pub(crate) fn view_downloads_popup(&self) -> Element<'_, Message> {
+    pub(crate) fn view_downloads_popup(&self) -> (Element<'_, Message>, String) {
         let updater =
             column![Spinner::new().width(70).height(70).circle_radius(7.0)].align_x(Center);
 
         let Some(ref progress) = self.download_progress else {
-            return updater.into();
+            return (updater.into(), t!("misc.loading").to_string());
         };
 
         let Ok(p) = progress.lock() else {
-            return updater.into();
+            return (updater.into(), t!("misc.loading").to_string());
         };
 
         let label = match p.current_batch {
@@ -329,20 +330,25 @@ impl App {
             _ => "(?)".to_string(),
         };
 
-        column![
-            page_title(t!("download_progress.downloading", name = label)),
-            sub_title(&p.current_file),
-            row![
-                progress_bar(
-                    0.0..=100.0,
-                    p.bytes_downloaded as f32 / p.bytes_total as f32
-                ),
-                text(format!("{} / {}", p.files_done, p.files_total))
+        (
+            column![
+                sub_title(&p.current_file),
+                row![
+                    progress_bar(
+                        0.0..=100.0,
+                        p.bytes_downloaded as f32 / p.bytes_total as f32
+                    ),
+                    text(format!("{} / {}", p.files_done, p.files_total))
+                ]
+                .spacing(4),
+                iced_dialog::button(
+                    t!("misc.cancel"),
+                    Message::Download(DownloadMessage::Cancel)
+                )
             ]
-            .spacing(4),
-            iced_dialog::button(t!("misc.cancel"), Message::Dummy)
-        ]
-        .spacing(8)
-        .into()
+            .spacing(8)
+            .into(),
+            t!("download_progress.downloading", name = label).to_string(),
+        )
     }
 }

@@ -1,6 +1,7 @@
 use std::io::Read;
 use std::path::PathBuf;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone)]
@@ -56,10 +57,28 @@ pub struct DownloadProgress {
     pub finished: bool,
 }
 
+impl DownloadProgress {
+    pub fn new() -> Self {
+        Self {
+            current_batch: BatchLabel::Empty,
+            batch_index: 0,
+            total_batches: 0,
+            files_done: 0,
+            files_total: 0,
+            bytes_downloaded: 0,
+            bytes_total: 0,
+            current_file: String::new(),
+            failed: Vec::new(),
+            finished: false,
+        }
+    }
+}
+
 fn download_one(
     agent: &ureq::Agent,
     entry: &DownloadEntry,
     progress: &Arc<Mutex<DownloadProgress>>,
+    cancel: &Arc<AtomicBool>,
 ) -> anyhow::Result<()> {
     // Check if file already exists, and if it does - check SHA1 hash...
     if entry.path.exists() {
@@ -96,6 +115,9 @@ fn download_one(
         match reader.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => {
+                if cancel.load(Ordering::Relaxed) {
+                    anyhow::bail!("Download cancelled");
+                }
                 data.extend_from_slice(&buf[..n]);
                 progress.lock().unwrap().bytes_downloaded += n as u64;
             }
@@ -117,7 +139,11 @@ fn download_one(
     Ok(())
 }
 
-pub fn execute_plan(plan: DownloadPlan, progress: Arc<Mutex<DownloadProgress>>) {
+pub fn execute_plan(
+    plan: DownloadPlan,
+    progress: Arc<Mutex<DownloadProgress>>,
+    cancel: Arc<AtomicBool>,
+) {
     let agent = ureq::agent();
 
     let total_files: usize = plan.batches.iter().map(|b| b.entries.len()).sum();
@@ -136,6 +162,9 @@ pub fn execute_plan(plan: DownloadPlan, progress: Arc<Mutex<DownloadProgress>>) 
     }
 
     for (idx, batch) in plan.batches.into_iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            break;
+        }
         {
             let mut p = progress.lock().unwrap();
             p.current_batch = batch.label.clone();
@@ -149,17 +178,21 @@ pub fn execute_plan(plan: DownloadPlan, progress: Arc<Mutex<DownloadProgress>>) 
             for _ in 0..batch.max_parallel {
                 let work = work.clone();
                 let progress = progress.clone();
+                let cancel_clone = cancel.clone();
                 let agent = &agent;
                 let failures = failures.clone();
 
                 let _ = s.spawn(move || {
                     loop {
+                        if cancel_clone.load(Ordering::Relaxed) {
+                            break;
+                        }
                         let entry = work.lock().unwrap().next();
                         let Some(entry) = entry else { break };
 
                         let mut last_err = None;
                         for attempt in 0..3 {
-                            match download_one(agent, &entry, &progress) {
+                            match download_one(agent, &entry, &progress, &cancel_clone) {
                                 Ok(()) => {
                                     last_err = None;
                                     break;

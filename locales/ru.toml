@@ -132,7 +132,6 @@ settings = "Не удалось сохранить настройки, ошиб�
 accounts = "Не удалось сохранить аккаунты, ошибка: %{error}"
 
 [download_progress]
-download_title = "Скачивание..."
 downloading = "Скачиваем %{name}..."
 libraries = "Библиотеки"
 assets = "Текстуры"
