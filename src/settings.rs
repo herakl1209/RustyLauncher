@@ -38,6 +38,7 @@ impl Default for ThemingSettings {
 pub struct JavaSettings {
     pub min_mb: u32,
     pub max_mb: u32,
+    pub spawn_term: bool,
 }
 
 impl Default for JavaSettings {
@@ -45,6 +46,7 @@ impl Default for JavaSettings {
         Self {
             min_mb: 512,
             max_mb: 4096,
+            spawn_term: false,
         }
     }
 }

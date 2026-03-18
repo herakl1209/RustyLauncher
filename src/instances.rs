@@ -79,6 +79,7 @@ impl InstanceSettings {
             java_settings: JavaSettings {
                 min_mb: 512,
                 max_mb: 4096,
+                spawn_term: false,
             },
             java_install: None,
         }

@@ -44,6 +44,7 @@ pub(crate) enum InstancePopupMessage {
 pub(crate) enum JavaMsg {
     MemChange(u32, JavaRam),
     JavaChange(JavaInstall),
+    Term(bool),
 }
 
 #[derive(Debug, Clone)]

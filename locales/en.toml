@@ -15,6 +15,9 @@ title = "Profile settings"
 ram_limits = "Java RAM settings"
 min_ram = "Min"
 max_ram = "Max"
+waiting_java = "Loading Java installs..."
+no_java = "No Java installs, one will be automatically installed when you try to play with the Profile."
+spawn_term = "Real time logging"
 
 # sidebar
 java = "Java"

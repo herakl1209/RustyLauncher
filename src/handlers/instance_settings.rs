@@ -35,6 +35,9 @@ impl App {
                     JavaMsg::JavaChange(install) => {
                         inst.settings.java_install = Some(install);
                     }
+                    JavaMsg::Term(toggle) => {
+                        inst.settings.java_settings.spawn_term = toggle;
+                    }
                 }
 
                 // We're done for now.

@@ -1,4 +1,4 @@
-use iced::Length::Fill;
+use iced::{Length::Fill, widget::toggler};
 use iced_aw::Spinner;
 
 use crate::{
@@ -31,11 +31,6 @@ impl App {
             container(Element::<Message>::from(
                 column![
                     self.create_sidebar_button(
-                        trs("instance_settings_menu.java"),
-                        crate::icons::coffee(),
-                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Java))
-                    ),
-                    self.create_sidebar_button(
                         trs("minecraft_terms.mods"),
                         crate::icons::mods(),
                         Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Mods))
@@ -49,6 +44,11 @@ impl App {
                         trs("minecraft_terms.shaderpacks"),
                         crate::icons::shaderpacks(),
                         Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Shaderpacks))
+                    ),
+                    self.create_sidebar_button(
+                        trs("instance_settings_menu.java"),
+                        crate::icons::coffee(),
+                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Java))
                     ),
                     self.spacer(),
                     self.get_silly_icon()
@@ -80,33 +80,39 @@ impl App {
         let mut java_wrap = row![].spacing(4.0);
 
         if let Some(javas) = self.cached_javas.as_ref() {
-            for (major, install) in javas.iter().rev() {
-                let selected = inst
-                    .settings
-                    .java_install
-                    .as_ref()
-                    .is_some_and(|j| j.java_bin == install.java_bin);
+            if javas.is_empty() {
+                java_wrap = java_wrap.push(tr("instance_settings_menu.no_java"))
+            } else {
+                for (major, install) in javas.iter().rev() {
+                    let selected = inst
+                        .settings
+                        .java_install
+                        .as_ref()
+                        .is_some_and(|j| j.java_bin == install.java_bin);
 
-                let btn: Tooltip<'static, Message> = tooltip(
-                    button(text(t!("java_manager.java", major = major)))
-                        .style(if selected {
-                            button::primary
-                        } else {
-                            button::secondary
-                        })
-                        .on_press(Message::InstanceConf(InstanceConfMsg::Java(
-                            JavaMsg::JavaChange(install.clone()),
-                        ))),
-                    container(text(t!(
-                        "java_manager.java_tooltip",
-                        version = &install.version,
-                        vendor = &install.vendor
-                    )))
-                    .style(container::bordered_box),
-                    tooltip::Position::FollowCursor,
-                );
-                java_wrap = java_wrap.push(btn);
+                    let btn: Tooltip<'static, Message> = tooltip(
+                        button(text(t!("java_manager.java", major = major)))
+                            .style(if selected {
+                                button::primary
+                            } else {
+                                button::secondary
+                            })
+                            .on_press(Message::InstanceConf(InstanceConfMsg::Java(
+                                JavaMsg::JavaChange(install.clone()),
+                            ))),
+                        container(text(t!(
+                            "java_manager.java_tooltip",
+                            version = &install.version,
+                            vendor = &install.vendor
+                        )))
+                        .style(container::bordered_box),
+                        tooltip::Position::FollowCursor,
+                    );
+                    java_wrap = java_wrap.push(btn);
+                }
             }
+        } else {
+            java_wrap = java_wrap.push(tr("instance_settings_menu.waiting_java"))
         }
 
         let content = scrollable(
@@ -135,6 +141,13 @@ impl App {
                 ),
                 ui_utils::sub_title_sized(t!("java_manager.title"), 18.0),
                 java_wrap.wrap(),
+                row![
+                    tr("instance_settings_menu.spawn_term"),
+                    toggler(inst.settings.java_settings.spawn_term).on_toggle(|t| {
+                        Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::Term(t)))
+                    })
+                ]
+                .spacing(4)
             ]
             .padding(10)
             .spacing(10),
