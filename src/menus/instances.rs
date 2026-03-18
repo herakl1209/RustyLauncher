@@ -7,8 +7,8 @@ use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    Column, Grid, Row, button, center, column, container, grid, mouse_area, progress_bar, radio,
-    row, scrollable, text, text_input, tooltip,
+    Column, Row, button, center, column, container, grid, mouse_area, progress_bar, radio, row,
+    scrollable, text, text_input, tooltip,
 };
 use iced::{Element, Fill};
 use iced_aw::Spinner;
@@ -40,10 +40,13 @@ impl App {
     }
 
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
-        let mut instances: Grid<'_, Message> = grid![]
+        let mut instances = grid![]
             .spacing(8)
             .fluid(150)
             .height(grid::aspect_ratio(150, 100));
+        let no_instances = center(ui_utils::page_title(t!("instances_menu.no_profiles")))
+            .width(Fill)
+            .height(Fill);
 
         let Some(scanned_instances) = &self.cached_instances else {
             // Return early with a loading menu...
@@ -104,15 +107,18 @@ impl App {
 
                 instances = instances.push(wrapped);
             }
-        } else {
-            instances = instances.push(ui_utils::page_title(t!("instances_menu.no_profiles")))
+        };
+
+        let to_show: Element<'_, Message> = match scanned_instances.is_empty() {
+            true => no_instances.into(),
+            false => instances.into(),
         };
 
         let base = row![
             // sidebar
             self.view_instance_menu_sidebar(),
             // content
-            scrollable(container(instances).padding(10))
+            scrollable(container(to_show).padding(10))
                 .width(Fill)
                 .height(Fill)
         ]

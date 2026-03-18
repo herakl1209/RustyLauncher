@@ -39,7 +39,6 @@ pub mod ui_utils {
     pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
         text(title.to_string())
             .font(Font {
-                family: font::Family::SansSerif,
                 weight: font::Weight::Black,
                 ..Font::default()
             })
@@ -50,7 +49,6 @@ pub mod ui_utils {
     pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
         text(title.to_string())
             .font(Font {
-                family: font::Family::SansSerif,
                 weight: font::Weight::Black,
                 ..Font::default()
             })
@@ -61,7 +59,6 @@ pub mod ui_utils {
     pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
         text(title.to_string())
             .font(Font {
-                family: font::Family::SansSerif,
                 weight: font::Weight::Semibold,
                 ..Font::default()
             })
@@ -72,7 +69,6 @@ pub mod ui_utils {
     pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
         text(title.to_string())
             .font(Font {
-                family: font::Family::SansSerif,
                 weight: font::Weight::Semibold,
                 ..Font::default()
             })
