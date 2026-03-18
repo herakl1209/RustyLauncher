@@ -172,6 +172,7 @@ pub(crate) enum Message {
     UpdateSplash,
     SystemMode(iced::theme::Mode),
     Download(DownloadMessage),
+    OpenInstancesFolder,
 }
 
 impl App {
@@ -300,94 +301,81 @@ impl App {
 
         match message {
             // Menu switch
-            Message::MenuSwitch(instances) => self.switch_menu(instances),
+            Message::MenuSwitch(instances) => return self.switch_menu(instances),
             Message::ThemeSwitch(theme) => {
                 self.settings.theming.theme = theme.to_string();
-                Task::none()
             }
-            Message::OAuth(msg) => self.auth_handler(msg),
-            Message::InstancePopup(msg) => self.instance_handler(msg),
+            Message::OAuth(msg) => return self.auth_handler(msg),
+            Message::InstancePopup(msg) => return self.instance_handler(msg),
             Message::IconSwitch(icon) => {
                 self.settings.theming.icon = icon;
-                Task::none()
             }
             Message::SettingsPageSwitch(switcheroo) => {
                 self.menu = Menu::SettingsMenu { page: switcheroo };
-                Task::none()
             }
-            Message::InstanceConf(msg) => self.instance_settings_msg_handler(msg),
+            Message::InstanceConf(msg) => return self.instance_settings_msg_handler(msg),
             Message::LocaleSwitch(locale) => {
                 self.settings.locale = locale.clone();
                 rust_i18n::set_locale(&locale);
                 self.try_save_settings();
-                Task::none()
             }
-            Message::Dummy => Task::none(),
-            Message::OfflinePopup(msg) => self.offline_handler(msg),
+            Message::Dummy => {}
+            Message::OfflinePopup(msg) => return self.offline_handler(msg),
             Message::DismissToast(id) => {
                 self.toaster.dismiss(id);
-                Task::none()
             }
             Message::HoverToast(id, hovered) => {
                 self.toaster.set_hovered(id, hovered);
-                Task::none()
             }
             Message::ToastTick => {
                 self.toaster.dismiss_expired();
-                Task::none()
             }
             Message::LinkClicked(uri) => {
                 match open::that(uri) {
                     Ok(_) => {}
                     Err(err) => tracing::error!("Failed to open link {:?}", err),
                 };
-                Task::none()
             }
-            Message::ClipboardCopy(text) => clipboard::write(text),
+            Message::ClipboardCopy(text) => return clipboard::write(text),
             Message::ImportTheme => {
                 if let Some(theme) = themes::import_theme(&self.data_path) {
                     self.settings.theming.theme = theme.to_string();
                     self.custom_themes.push(theme);
                     self.try_save_settings();
                 }
-                Task::none()
             }
-            Message::DeleteStuff(stuff) => {
-                match stuff {
-                    DeleteSomething::Settings => {
-                        let confirmed = DialogBuilder::message()
-                            .set_level(MessageLevel::Warning)
-                            .set_text(t!("dialogs.settings_reset_confirm"))
-                            .confirm()
-                            .show();
+            Message::DeleteStuff(stuff) => match stuff {
+                DeleteSomething::Settings => {
+                    let confirmed = DialogBuilder::message()
+                        .set_level(MessageLevel::Warning)
+                        .set_text(t!("dialogs.settings_reset_confirm"))
+                        .confirm()
+                        .show();
 
-                        if let Ok(true) = confirmed {
-                            self.settings = Settings::default();
-                            self.toaster
-                                .push(success_toast!(t!("dialogs.settings_reset_success")));
-                        }
-                    }
-                    DeleteSomething::AccountData => {
-                        let confirmed = DialogBuilder::message()
-                            .set_level(MessageLevel::Warning)
-                            .set_text(t!("dialogs.account_data_reset_confirm"))
-                            .confirm()
-                            .show();
-
-                        if let Ok(true) = confirmed {
-                            self.account_store = AccountStore::default();
-                            self.toaster
-                                .push(success_toast!(t!("dialogs.account_data_reset_success")));
-                        }
+                    if let Ok(true) = confirmed {
+                        self.settings = Settings::default();
+                        self.toaster
+                            .push(success_toast!(t!("dialogs.settings_reset_success")));
                     }
                 }
-                Task::none()
-            }
+                DeleteSomething::AccountData => {
+                    let confirmed = DialogBuilder::message()
+                        .set_level(MessageLevel::Warning)
+                        .set_text(t!("dialogs.account_data_reset_confirm"))
+                        .confirm()
+                        .show();
+
+                    if let Ok(true) = confirmed {
+                        self.account_store = AccountStore::default();
+                        self.toaster
+                            .push(success_toast!(t!("dialogs.account_data_reset_success")));
+                    }
+                }
+            },
             Message::HoveredInstance(path) => {
                 self.hovered_instance = path;
-                Task::none()
             }
-            Message::RefreshTick => self.refresh_accounts(),
+            Message::RefreshTick => return self.refresh_accounts(),
             Message::RefreshResult(uuid, result) => {
                 self.pending_refreshes = self.pending_refreshes.saturating_sub(1);
                 match result {
@@ -409,16 +397,13 @@ impl App {
                         tracing::warn!("Failed to refresh account {uuid}: {other:?}");
                     }
                 }
-                Task::none()
             }
             Message::InstancesScanned(mut instances) => {
                 instances.sort_by(|a, b| a.metadata.created_at.cmp(&b.metadata.created_at));
                 self.cached_instances = Some(instances);
-                Task::none()
             }
             Message::JavasRefreshed(javas) => {
                 self.cached_javas = Some(javas);
-                Task::none()
             }
             Message::UpdateSplash => {
                 let splash = &mut self.splash_text;
@@ -453,8 +438,6 @@ impl App {
                         }))
                         .collect();
                 }
-
-                Task::none()
             }
             Message::SystemMode(mode) => {
                 let theme = match mode {
@@ -463,10 +446,14 @@ impl App {
                     iced::theme::Mode::None => Theme::Light,
                 };
                 self.system_theme = Some(theme);
-                Task::none()
             }
-            Message::Download(msg) => self.download_message_handler(msg),
+            Message::Download(msg) => return self.download_message_handler(msg),
+            Message::OpenInstancesFolder => {
+                let path = self.data_path.join("instances");
+                open::that(&path).ok();
+            }
         }
+        Task::none() // return if not already
     }
 
     fn switch_menu(&mut self, target: MenuInstances) -> Task<Message> {

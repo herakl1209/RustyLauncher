@@ -5,6 +5,7 @@ accounts = "Accounts"
 
 [instances_menu]
 add_instance = "Add profile"
+open_folder = "Open profile folder"
 no_profiles = "It looks like you don't have any Profiles yet! Click the add profile button to get started."
 waiting_profiles = "Waiting for Profiles to load..."
 

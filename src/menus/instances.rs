@@ -25,6 +25,11 @@ impl App {
                     crate::icons::plus(),
                     Message::InstancePopup(InstancePopupMessage::Open)
                 ),
+                self.create_sidebar_button(
+                    t!("instances_menu.open_folder"),
+                    crate::icons::folder(),
+                    Message::OpenInstancesFolder
+                ),
                 self.spacer(),
                 self.get_silly_icon()
             ]
