@@ -7,6 +7,7 @@ use crate::{
 };
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
+use slug::slugify;
 
 impl App {
     pub(crate) fn instance_handler(&mut self, msg: InstancePopupMessage) -> Task<Message> {
@@ -85,14 +86,7 @@ impl App {
                     errors.push(t!("instance_creation_errors.too_long").to_string());
                 }
 
-                if self.instance_popup.name.chars().any(|c| {
-                    matches!(
-                        c,
-                        '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '\0'
-                    )
-                }) {
-                    errors.push(t!("instance_creation_errors.invalid_character").to_string());
-                }
+                let normalized_name = slugify(&self.instance_popup.name);
 
                 #[cfg(target_os = "windows")]
                 {
@@ -116,11 +110,12 @@ impl App {
                     // Do Nothing
                     return Task::none();
                 }
+                self.instance_popup.meta.display_name = self.instance_popup.name.clone();
                 // Create the instance
                 match create_instance(
                     &self.data_path.join("instances"),
                     self.instance_popup.meta.clone(),
-                    &self.instance_popup.name,
+                    &normalized_name,
                 ) {
                     Ok(_) => {
                         self.toaster.push(

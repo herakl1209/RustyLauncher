@@ -63,13 +63,9 @@ impl App {
 
         if !scanned_instances.is_empty() {
             for instance in scanned_instances.iter() {
-                let Some(name) = instance.path.file_name() else {
-                    continue;
-                };
-
                 let path = instance.path.clone();
                 let is_hovered = self.hovered_instance.as_ref() == Some(&path);
-                let display_name = name.to_string_lossy().into_owned();
+                let display_name = instance.metadata.display_name.clone();
 
                 let card = if is_hovered {
                     container(

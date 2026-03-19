@@ -26,6 +26,7 @@ impl std::fmt::Display for Loader {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstanceMetadata {
+    pub display_name: String,
     pub version: String,
     pub loader: Loader,
     pub java_args: String,
@@ -37,6 +38,7 @@ pub struct InstanceMetadata {
 impl InstanceMetadata {
     pub fn default() -> Self {
         Self {
+            display_name: String::new(),
             version: String::new(),
             loader: Loader::Vanilla,
             java_args: String::new(),
@@ -199,8 +201,9 @@ pub fn create_instance(
     let settings = InstanceSettings::default();
     settings.save(&real_dir)?;
 
-    let minceraft_dir = real_dir.join(".minecraft");
-    std::fs::create_dir(minceraft_dir)?;
+    // Fine, no fun naming
+    let minecraft_dir = real_dir.join(".minecraft");
+    std::fs::create_dir(minecraft_dir)?;
 
     Ok(CreateResponse::Success(real_dir))
 }
