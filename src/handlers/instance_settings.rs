@@ -3,7 +3,7 @@ use iced_toaster::error_toast;
 
 use crate::{
     App, InstanceConfMsg, Message,
-    types::{JavaMsg, JavaRam},
+    types::{InstConfPage, JavaMsg, JavaRam},
 };
 
 impl App {
@@ -44,6 +44,9 @@ impl App {
             }
             InstanceConfMsg::Page(page) => {
                 self.instance_settings_popup.page = page;
+            }
+            InstanceConfMsg::AddonPage(addon_type) => {
+                self.instance_settings_popup.page = InstConfPage::Addons(addon_type);
             }
             InstanceConfMsg::Close => {
                 if let Some(inst) = &self.instance_settings_popup.selected_instance {

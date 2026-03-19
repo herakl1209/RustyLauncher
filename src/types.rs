@@ -58,6 +58,7 @@ pub(crate) enum InstanceConfMsg {
     Open(Instance),
     Java(JavaMsg),
     Page(InstConfPage),
+    AddonPage(InstConfAddon),
     Close,
 }
 
@@ -100,6 +101,11 @@ pub struct InstanceCreationPopup {
 #[derive(Debug, Clone, Copy)]
 pub enum InstConfPage {
     Java,
+    Addons(InstConfAddon), // serves as basically the entire mods, shaderpacks, resourcepacks entry
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum InstConfAddon {
     Mods,
     Shaderpacks,
     Resourcepacks,

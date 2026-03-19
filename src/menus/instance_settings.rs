@@ -3,7 +3,7 @@ use iced_aw::Spinner;
 
 use crate::{
     App, Element, InstanceConfMsg, Message,
-    types::{InstConfPage, JavaMsg, JavaRam},
+    types::{InstConfAddon, InstConfPage, JavaMsg, JavaRam},
     utils::{tr, trs, ui_utils},
 };
 use iced::widget::{Tooltip, button, column, container, row, scrollable, text, tooltip};
@@ -22,9 +22,7 @@ impl App {
 
         let element = match self.instance_settings_popup.page {
             InstConfPage::Java => self.view_instance_settings_java(),
-            InstConfPage::Mods => todo!(),
-            InstConfPage::Resourcepacks => todo!(),
-            InstConfPage::Shaderpacks => todo!(),
+            InstConfPage::Addons(addon) => self.view_instance_settings_addon(addon),
         };
 
         column![row![
@@ -33,17 +31,21 @@ impl App {
                     self.create_sidebar_button(
                         trs("minecraft_terms.mods"),
                         crate::icons::mods(),
-                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Mods))
+                        Message::InstanceConf(InstanceConfMsg::AddonPage(InstConfAddon::Mods))
                     ),
                     self.create_sidebar_button(
                         trs("minecraft_terms.resourcepacks"),
                         crate::icons::resourcepacks(),
-                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Resourcepacks))
+                        Message::InstanceConf(InstanceConfMsg::AddonPage(
+                            InstConfAddon::Resourcepacks
+                        ))
                     ),
                     self.create_sidebar_button(
                         trs("minecraft_terms.shaderpacks"),
                         crate::icons::shaderpacks(),
-                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Shaderpacks))
+                        Message::InstanceConf(InstanceConfMsg::AddonPage(
+                            InstConfAddon::Shaderpacks
+                        ))
                     ),
                     self.create_sidebar_button(
                         trs("instance_settings_menu.java"),
@@ -60,7 +62,7 @@ impl App {
             .padding(10)
             .width(180)
             .height(Fill),
-            element
+            scrollable(element)
         ],]
         .into()
     }
@@ -115,44 +117,63 @@ impl App {
             java_wrap = java_wrap.push(tr("instance_settings_menu.waiting_java"))
         }
 
-        let content = scrollable(
-            column![
-                ui_utils::page_title(t!("instance_settings_menu.java")),
-                ui_utils::sub_title_sized(t!("instance_settings_menu.ram_limits"), 18.0),
-                labeled_slider(
-                    t!("instance_settings_menu.min_ram"),
-                    (limits.clone(), step),
-                    min,
-                    |v| Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::MemChange(
-                        v,
-                        JavaRam::Min
-                    ))),
-                    |v| format!("{v} MB")
-                ),
-                labeled_slider(
-                    t!("instance_settings_menu.max_ram"),
-                    (limits.clone(), step),
-                    max,
-                    |v| Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::MemChange(
-                        v,
-                        JavaRam::Max
-                    ))),
-                    |v| format!("{v} MB")
-                ),
-                ui_utils::sub_title_sized(t!("java_manager.title"), 18.0),
-                java_wrap.wrap(),
-                row![
-                    tr("instance_settings_menu.spawn_term"),
-                    toggler(inst.settings.java_settings.spawn_term).on_toggle(|t| {
-                        Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::Term(t)))
-                    })
-                ]
-                .spacing(4)
+        column![
+            ui_utils::page_title(t!("instance_settings_menu.java")),
+            ui_utils::sub_title_sized(t!("instance_settings_menu.ram_limits"), 18.0),
+            labeled_slider(
+                t!("instance_settings_menu.min_ram"),
+                (limits.clone(), step),
+                min,
+                |v| Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::MemChange(
+                    v,
+                    JavaRam::Min
+                ))),
+                |v| format!("{v} MB")
+            ),
+            labeled_slider(
+                t!("instance_settings_menu.max_ram"),
+                (limits.clone(), step),
+                max,
+                |v| Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::MemChange(
+                    v,
+                    JavaRam::Max
+                ))),
+                |v| format!("{v} MB")
+            ),
+            ui_utils::sub_title_sized(t!("java_manager.title"), 18.0),
+            java_wrap.wrap(),
+            row![
+                tr("instance_settings_menu.spawn_term"),
+                toggler(inst.settings.java_settings.spawn_term).on_toggle(|t| {
+                    Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::Term(t)))
+                })
             ]
-            .padding(10)
-            .spacing(10),
-        );
+            .spacing(4)
+        ]
+        .padding(10)
+        .spacing(10)
+        .into()
+    }
 
-        content.into()
+    pub(crate) fn view_instance_settings_addon(
+        &self,
+        addon_type: InstConfAddon,
+    ) -> Element<'_, Message> {
+        let Some(inst) = self.instance_settings_popup.selected_instance.as_ref() else {
+            return text(
+                "What do you want from me?! No instance is selected, you shouldn't be seeing this...",
+            )
+            .into();
+        };
+
+        let label = match addon_type {
+            InstConfAddon::Mods => ui_utils::page_title(t!("minecraft_terms.mods")),
+            InstConfAddon::Resourcepacks => {
+                ui_utils::page_title(t!("minecraft_terms.resourcepacks"))
+            }
+            InstConfAddon::Shaderpacks => ui_utils::page_title(t!("minecraft_terms.shaderpacks")),
+        };
+
+        column![label,].padding(10).into()
     }
 }
