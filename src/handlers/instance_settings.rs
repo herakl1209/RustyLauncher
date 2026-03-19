@@ -49,13 +49,26 @@ impl App {
                 self.instance_settings_popup.page = InstConfPage::Addons(addon_type);
             }
             InstanceConfMsg::Close => {
-                if let Some(inst) = &self.instance_settings_popup.selected_instance {
-                    if let Err(e) = inst.settings.save(&inst.path) {
-                        tracing::error!("Failed to save instance settings: {e}");
-                        self.toaster.push(error_toast!(format!(
-                            "Failed to save instance settings, error: {e}"
-                        )));
-                    }
+                let Some(inst) = &self.instance_settings_popup.selected_instance else {
+                    // The edge case of all edge cases
+                    tracing::error!("Failed to save instance settings, instance NOT selected???");
+                    return Task::none();
+                };
+
+                if let Err(e) = inst.settings.save(&inst.path) {
+                    tracing::error!("Failed to save instance settings: {e}");
+                    self.toaster.push(error_toast!(format!(
+                        "Failed to save instance settings, error: {e}"
+                    )));
+                }
+
+                // To update the cache...
+                if let Some(cached) = self
+                    .cached_instances
+                    .as_mut()
+                    .and_then(|insts| insts.iter_mut().find(|i| i.path == inst.path))
+                {
+                    *cached = inst.clone();
                 }
                 // Just close and remove the instance
                 self.instance_settings_popup.open = false;
