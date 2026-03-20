@@ -7,8 +7,8 @@ use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    Column, Row, button, center, column, container, grid, mouse_area, progress_bar, radio, row,
-    scrollable, text, text_input, tooltip,
+    Column, Row, button, center, column, container, grid, mouse_area, progress_bar, radio,
+    responsive, row, scrollable, text, text_input, tooltip,
 };
 use iced::{Element, Fill};
 use iced_aw::Spinner;
@@ -123,46 +123,84 @@ impl App {
     }
 
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
-        let base = row![
-            // sidebar
-            self.view_instance_menu_sidebar(),
-            // content
-            scrollable(container(self.view_instance_grid()).padding(10))
-                .width(Fill)
-                .height(Fill)
-        ]
-        .height(Fill);
+        // let base = row![
+        //     // sidebar
+        //     self.view_instance_menu_sidebar(),
+        //     // content
+        //     scrollable(container(self.view_instance_grid()).padding(10))
+        //         .width(Fill)
+        //         .height(Fill)
+        // ]
+        // .height(Fill);
 
         // Return VERY early with downloads if its open
         if self.download_progress.is_some() {
-            let (element, label) = self.view_downloads_popup();
-            return dialog(true, base, element)
-                .title(label)
-                .on_press(Message::Dummy)
-                .max_width(550)
-                .max_height(550)
-                .into();
+            // let (element, label) = self.view_downloads_popup();
+            // return dialog(true, base, element)
+            //     .title(label)
+            //     .on_press(Message::Dummy)
+            //     .max_width(550)
+            //     .max_height(550)
+            //     .into();
+
+            return responsive(|size| {
+                let (element, label) = self.view_downloads_popup();
+                dialog(true, self.view_instance_base(), element)
+                    .title(label)
+                    .on_press(Message::Dummy)
+                    .max_width(size.width * 0.7)
+                    .max_height(size.height * 0.7)
+                    .into()
+            })
+            .into();
         }
 
         // Return early with instance popup if it's open
         if self.instance_popup.open {
-            return dialog(true, base, self.view_instance_creation())
+            // return dialog(true, base, self.view_instance_creation())
+            //     .title(t!("instance_creation_popup.profile_creation_title"))
+            //     .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
+            //     .max_width(550)
+            //     .max_height(550)
+            //     .into();
+
+            return responsive(|size| {
+                dialog(
+                    true,
+                    self.view_instance_base(),
+                    self.view_instance_creation(),
+                )
                 .title(t!("instance_creation_popup.profile_creation_title"))
                 .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
-                .max_width(550)
-                .max_height(550)
-                .into();
+                .max_width(size.width * 0.6)
+                .max_height(size.height * 1.0)
+                .into()
+            })
+            .into();
         }
 
-        dialog(
-            self.instance_settings_popup.open,
-            base,
-            self.view_instance_settings(),
-        )
-        .title(t!("instance_settings_menu.title"))
-        .on_press(Message::InstanceConf(InstanceConfMsg::Close))
-        .max_width(550)
-        .max_height(400)
+        // dialog(
+        //     self.instance_settings_popup.open,
+        //     base,
+        //     self.view_instance_settings(),
+        // )
+        // .title(t!("instance_settings_menu.title"))
+        // .on_press(Message::InstanceConf(InstanceConfMsg::Close))
+        // .max_width(550)
+        // .max_height(400)
+        // .into()
+        responsive(|size| {
+            dialog(
+                self.instance_settings_popup.open,
+                self.view_instance_base(),
+                self.view_instance_settings(),
+            )
+            .title(t!("instance_settings_menu.title"))
+            .on_press(Message::InstanceConf(InstanceConfMsg::Close))
+            .max_width(size.width * 0.6)
+            .max_height(size.height * 0.8)
+            .into()
+        })
         .into()
     }
 
