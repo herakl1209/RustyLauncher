@@ -79,6 +79,8 @@ import_theme = "Импортировать тему..."
 rustacean_picker = "Выберите вашего любимого растлинга..."
 locale = "Язык"
 locale_picker = "Выберите свой язык здесь..."
+buttery_smooth = "Как по маслу"
+buttery_tooltip = "Сделать приложение 'как по маслу'. Синхронизирует FPS приложения с монитором, что может нагружать видеокарту. Включайте если не мешает."
 danger_zone = "ОСТОРОЖНО"
 reset_settings = "Сбросить настройки"
 delete_account_data = "Удалить данные о аккаунтах"
@@ -145,6 +147,13 @@ client = "Клиент"
 mods = "Моды"
 shaderpacks = "Шейдерпаки"
 resourcepacks = "Ресурспаки"
+
+[misc_errors]
+folder_open = "Не удалось открыть папку %{name}, ошибка: %{err}"
+link_open = "Не удалось открыть ссылку %{url}, ошибка: %{err}"
+
+[ui_feedback]
+opened_link =  "Открыли ссылку! Проверьте Ваш браузер."
 
 [misc]
 refresh = "Обновить"

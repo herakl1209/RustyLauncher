@@ -1,10 +1,11 @@
 use std::sync::{Arc, atomic::AtomicBool};
 
-use iced::widget::qr_code;
+use iced::{Theme, theme::Mode, widget::qr_code};
 
 use crate::{
     accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
     downloads::DownloadPlan,
+    ferris::SillyIcon,
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
     moyang::{VersionManifest, VersionType},
@@ -182,6 +183,18 @@ impl Default for OAuthPopup {
 pub(crate) enum SettingsPage {
     Theming,
     About,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum SettingsMsg {
+    ThemeSwitch(Theme),
+    IconSwitch(SillyIcon),
+    LocaleSwitch(String),
+    ButterSwitch(bool),
+    ImportTheme,
+    DeleteThings(DeleteSomething),
+    PageSwitch(SettingsPage),
+    SystemMode(Mode),
 }
 
 #[derive(Debug, Clone, Copy)]

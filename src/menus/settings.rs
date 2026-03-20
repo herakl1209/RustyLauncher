@@ -1,7 +1,10 @@
 use crate::ferris::SillyIcon;
+use crate::types::SettingsMsg;
 use crate::utils::{tr, ui_utils};
 use crate::{App, DeleteSomething, Message, SettingsPage};
-use iced::widget::{button, column, markdown, pick_list, row, scrollable};
+use iced::widget::{
+    button, column, container, markdown, pick_list, row, scrollable, toggler, tooltip,
+};
 use iced::{Element, Fill, Theme};
 use rust_i18n::t;
 
@@ -68,32 +71,48 @@ impl App {
                             &self.custom_themes,
                             self.system_theme.as_ref().unwrap_or(&Theme::Light)
                         )),
-                        Message::ThemeSwitch
+                        |t| Message::SettingMsg(SettingsMsg::ThemeSwitch(t))
                     )
                     .placeholder(t!("settings_menu.theme_picker")),
-                    button(tr("settings_menu.import_theme")).on_press(Message::ImportTheme)
+                    button(tr("settings_menu.import_theme"))
+                        .on_press(Message::SettingMsg(SettingsMsg::ImportTheme))
                 ]
                 .spacing(8),
                 // Yes, this should just have no title, because I can't find one for it. The user finds out themselves.
-                pick_list(
-                    SillyIcon::all(),
-                    Some(self.settings.theming.icon),
-                    Message::IconSwitch
-                )
+                pick_list(SillyIcon::all(), Some(self.settings.theming.icon), |i| {
+                    Message::SettingMsg(SettingsMsg::IconSwitch(i))
+                })
                 .placeholder(t!("settings_menu.rustacean_picker")),
+                // and also put buttery smooth here
+                tooltip(
+                    row![
+                        tr("settings_menu.buttery_smooth"),
+                        toggler(self.settings.buttery_smooth)
+                            .on_toggle(|t| Message::SettingMsg(SettingsMsg::ButterSwitch(t)))
+                    ]
+                    .spacing(4),
+                    container(tr("settings_menu.buttery_tooltip"))
+                        .style(container::bordered_box)
+                        .max_width(250),
+                    tooltip::Position::FollowCursor
+                ),
                 // Locale
                 ui_utils::sub_title_sized(t!("settings_menu.locale"), 18.0),
-                pick_list(Locale::all(), current_locale, |l| Message::LocaleSwitch(
-                    l.code
+                pick_list(Locale::all(), current_locale, |l| Message::SettingMsg(
+                    SettingsMsg::LocaleSwitch(l.code)
                 )),
                 // Danger zone
                 ui_utils::sub_title_sized(t!("settings_menu.danger_zone"), 18.0),
                 button(tr("settings_menu.reset_settings"))
                     .style(button::danger)
-                    .on_press(Message::DeleteStuff(DeleteSomething::Settings)),
+                    .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
+                        DeleteSomething::Settings
+                    ))),
                 button(tr("settings_menu.delete_account_data"))
                     .style(button::danger)
-                    .on_press(Message::DeleteStuff(DeleteSomething::AccountData)),
+                    .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
+                        DeleteSomething::AccountData
+                    ))),
             ]
             .padding(10)
             .spacing(10),
@@ -114,12 +133,12 @@ impl App {
                 self.create_sidebar_button(
                     &t!("settings_menu.general"),
                     crate::icons::settings(),
-                    Message::SettingsPageSwitch(SettingsPage::Theming)
+                    Message::SettingMsg(SettingsMsg::PageSwitch(SettingsPage::Theming))
                 ),
                 self.create_sidebar_button(
                     &t!("settings_menu.about"),
                     crate::icons::info(),
-                    Message::SettingsPageSwitch(SettingsPage::About)
+                    Message::SettingMsg(SettingsMsg::PageSwitch(SettingsPage::About))
                 ),
                 self.spacer(),
                 self.get_silly_icon()

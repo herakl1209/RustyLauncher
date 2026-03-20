@@ -37,8 +37,8 @@ To see logs at runtime:
 
 ## Rendering and info  
 The app weighs *~20 MB* and uses *~40 MB* of RAM idle, so it should run on even the most potato computers.  
-This app uses **wgpu** which is compatible with **DirectX 12, Vulkan, OpenGL ES and Metal**. If your PC does not support any of these renderers, the app will automatically use **software rendering**.  
+This app uses **wgpu** which is compatible with **Vulkan, DirectX 12, OpenGL ES and Metal**. If your PC does not support any of these renderers, the app will automatically use **software rendering**.  
 
 ## Ely.by   
 For more info on applications and ely.by itself, visit their docs: **https://docs.ely.by/**  
-Currently, to register a new application, go on **https://account.ely.by/dev/applications/**. Choose a *web* type application.  
+Currently, to register a new application, go on **https://account.ely.by/dev/applications/**. Choose a *web* type application.

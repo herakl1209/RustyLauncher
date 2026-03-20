@@ -6,3 +6,4 @@ mod ely;
 mod instance_popup;
 mod instance_settings;
 mod offline;
+mod settings;

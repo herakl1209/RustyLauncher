@@ -79,6 +79,8 @@ import_theme = "Import theme..."
 rustacean_picker = "Choose your favourite Rustacean..."
 locale = "Language"
 locale_picker = "Choose your language here..."
+buttery_smooth = "Buttery smooth"
+buttery_tooltip = "Makes the app 'buttery smooth'. Syncs the app's framerate with your monitor, can cause GPU load. As long as the additional GPU usage doesn't bother, you can turn it on."
 danger_zone = "DANGER ZONE"
 reset_settings = "Reset settings to defaults"
 delete_account_data = "Delete account data"
@@ -145,6 +147,13 @@ client = "Client"
 mods = "Mods"
 shaderpacks = "Shaderpacks"
 resourcepacks = "Resourcepacks"
+
+[misc_errors]
+folder_open = "Failed to open folder %{name}, error: %{err}"
+link_open = "Failed to open link %{url}, error: %{err}"
+
+[ui_feedback]
+opened_link = "Opened link! Check your browser."
 
 [misc]
 refresh = "Refresh"

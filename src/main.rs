@@ -27,13 +27,13 @@ use crate::settings::{AccountStore, Settings};
 use crate::types::{
     DeleteSomething, DiffusedText, DownloadMessage, InstanceConfMsg, InstanceCreationPopup,
     InstancePopupMessage, InstanceSettingsPopup, Menu, MenuInstances, OAuthMessage, OAuthPopup,
-    OfflinePopup, OfflinePopupMessage, SettingsPage,
+    OfflinePopup, OfflinePopupMessage, SettingsMsg, SettingsPage,
 };
 use crate::utils::tr;
 use iced::widget::{Space, button, center, column, container, markdown, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
 use iced::{Font, font, time};
-use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
+use iced_toaster::{ToastId, Toaster, error_toast, info_toast, success_toast, toaster};
 use native_dialog::{DialogBuilder, MessageLevel};
 use rust_i18n::t;
 use std::cell::RefCell;
@@ -150,13 +150,14 @@ impl Drop for App {
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
     MenuSwitch(MenuInstances),
-    ThemeSwitch(Theme),
+    SettingMsg(SettingsMsg),
+    // ThemeSwitch(Theme),
     OAuth(OAuthMessage),
     InstancePopup(InstancePopupMessage),
-    IconSwitch(SillyIcon),
-    SettingsPageSwitch(SettingsPage),
+    // IconSwitch(SillyIcon),
+    // SettingsPageSwitch(SettingsPage),
     InstanceConf(InstanceConfMsg),
-    LocaleSwitch(String),
+    // LocaleSwitch(String),
     Dummy,
     OfflinePopup(OfflinePopupMessage),
     LinkClicked(String),
@@ -164,15 +165,15 @@ pub(crate) enum Message {
     DismissToast(ToastId),
     HoverToast(ToastId, bool),
     ToastTick,
-    DeleteStuff(DeleteSomething),
-    ImportTheme,
+    // DeleteStuff(DeleteSomething),
+    // ImportTheme,
     HoveredInstance(Option<PathBuf>),
     RefreshTick,
     RefreshResult(String, AuthResult),
     InstancesScanned(Vec<Instance>),
     JavasRefreshed(BTreeMap<u32, JavaInstall>),
     UpdateSplash,
-    SystemMode(iced::theme::Mode),
+    // SystemMode(iced::theme::Mode),
     Download(DownloadMessage),
     OpenInstancesFolder,
 }
@@ -212,7 +213,7 @@ impl App {
             Task::perform(blocking::unblock(move || find_javas_by_version()), |j| {
                 Message::JavasRefreshed(j)
             }), // find javas
-            iced::system::theme().map(Message::SystemMode), // match system theme,
+            iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
         ];
 
         let splash_target = "RustyLauncher";
@@ -269,6 +270,10 @@ impl App {
 
         let mut subs = vec![skins];
 
+        if self.settings.buttery_smooth {
+            subs.push(iced::window::frames().map(|_| Message::Dummy)); // Buttery Smooth!
+        }
+
         if !self.toaster.is_empty() {
             let tick =
                 time::every(std::time::Duration::from_millis(200)).map(|_| Message::ToastTick);
@@ -304,23 +309,10 @@ impl App {
         match message {
             // Menu switch
             Message::MenuSwitch(instances) => return self.switch_menu(instances),
-            Message::ThemeSwitch(theme) => {
-                self.settings.theming.theme = theme.to_string();
-            }
             Message::OAuth(msg) => return self.auth_handler(msg),
             Message::InstancePopup(msg) => return self.instance_handler(msg),
-            Message::IconSwitch(icon) => {
-                self.settings.theming.icon = icon;
-            }
-            Message::SettingsPageSwitch(switcheroo) => {
-                self.menu = Menu::SettingsMenu { page: switcheroo };
-            }
             Message::InstanceConf(msg) => return self.instance_settings_msg_handler(msg),
-            Message::LocaleSwitch(locale) => {
-                self.settings.locale = locale.clone();
-                rust_i18n::set_locale(&locale);
-                self.try_save_settings();
-            }
+            Message::SettingMsg(msg) => return self.settings_msg_handler(msg),
             Message::Dummy => {}
             Message::OfflinePopup(msg) => return self.offline_handler(msg),
             Message::DismissToast(id) => {
@@ -333,47 +325,22 @@ impl App {
                 self.toaster.dismiss_expired();
             }
             Message::LinkClicked(uri) => {
-                match open::that(uri) {
-                    Ok(_) => {}
-                    Err(err) => tracing::error!("Failed to open link {:?}", err),
+                match open::that(&uri) {
+                    Ok(_) => {
+                        self.toaster
+                            .push(success_toast!(t!("ui_feedback.opened_link")));
+                    }
+                    Err(err) => {
+                        tracing::error!("Failed to open link {:?}", err);
+                        self.toaster.push(error_toast!(t!(
+                            "misc_errors.link_open",
+                            url = uri,
+                            err = err
+                        )));
+                    }
                 };
             }
             Message::ClipboardCopy(text) => return clipboard::write(text),
-            Message::ImportTheme => {
-                if let Some(theme) = themes::import_theme(&self.data_path) {
-                    self.settings.theming.theme = theme.to_string();
-                    self.custom_themes.push(theme);
-                    self.try_save_settings();
-                }
-            }
-            Message::DeleteStuff(stuff) => match stuff {
-                DeleteSomething::Settings => {
-                    let confirmed = DialogBuilder::message()
-                        .set_level(MessageLevel::Warning)
-                        .set_text(t!("dialogs.settings_reset_confirm"))
-                        .confirm()
-                        .show();
-
-                    if let Ok(true) = confirmed {
-                        self.settings = Settings::default();
-                        self.toaster
-                            .push(success_toast!(t!("dialogs.settings_reset_success")));
-                    }
-                }
-                DeleteSomething::AccountData => {
-                    let confirmed = DialogBuilder::message()
-                        .set_level(MessageLevel::Warning)
-                        .set_text(t!("dialogs.account_data_reset_confirm"))
-                        .confirm()
-                        .show();
-
-                    if let Ok(true) = confirmed {
-                        self.account_store = AccountStore::default();
-                        self.toaster
-                            .push(success_toast!(t!("dialogs.account_data_reset_success")));
-                    }
-                }
-            },
             Message::HoveredInstance(path) => {
                 self.hovered_instance = path;
             }
@@ -441,18 +408,22 @@ impl App {
                         .collect();
                 }
             }
-            Message::SystemMode(mode) => {
-                let theme = match mode {
-                    iced::theme::Mode::Dark => Theme::Dark,
-                    iced::theme::Mode::Light => Theme::Light,
-                    iced::theme::Mode::None => Theme::Light,
-                };
-                self.system_theme = Some(theme);
-            }
             Message::Download(msg) => return self.download_message_handler(msg),
             Message::OpenInstancesFolder => {
                 let path = self.data_path.join("instances");
-                open::that(&path).ok();
+                // open::that(&path).ok();
+                // there shall be no silent failures
+                match open::that(&path) {
+                    Ok(_) => {}
+                    Err(e) => {
+                        tracing::warn!("Failed to open instances folder, error: {e}");
+                        self.toaster.push(error_toast!(t!(
+                            "misc_errors.folder_open",
+                            name = path.to_string_lossy(),
+                            error = e
+                        )));
+                    }
+                }
             }
         }
         Task::none() // return if not already

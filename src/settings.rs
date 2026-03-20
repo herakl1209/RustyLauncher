@@ -13,6 +13,7 @@ pub struct Settings {
     pub theming: ThemingSettings,
     pub java: JavaSettings,
     pub locale: String,
+    pub buttery_smooth: bool,
 }
 
 // Theming
@@ -57,6 +58,7 @@ impl Default for Settings {
             theming: ThemingSettings::default(),
             java: JavaSettings::default(),
             locale: detect_locale(),
+            buttery_smooth: false,
         }
     }
 }
