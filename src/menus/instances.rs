@@ -39,7 +39,8 @@ impl App {
         .into()
     }
 
-    pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
+    // Move over the instance grid to a separate function, I don't like the view being so cluttered
+    pub(crate) fn view_instance_grid(&self) -> Element<'_, Message> {
         let mut instances = grid![]
             .spacing(8)
             .fluid(150)
@@ -105,16 +106,28 @@ impl App {
             }
         };
 
-        let to_show: Element<'_, Message> = match scanned_instances.is_empty() {
+        match scanned_instances.is_empty() {
             true => no_instances.into(),
             false => instances.into(),
-        };
+        }
+    }
 
+    pub(crate) fn view_instance_base(&self) -> Element<'_, Message> {
+        row![
+            self.view_instance_menu_sidebar(),
+            scrollable(container(self.view_instance_grid()).padding(10))
+                .width(Fill)
+                .height(Fill)
+        ]
+        .into()
+    }
+
+    pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
         let base = row![
             // sidebar
             self.view_instance_menu_sidebar(),
             // content
-            scrollable(container(to_show).padding(10))
+            scrollable(container(self.view_instance_grid()).padding(10))
                 .width(Fill)
                 .height(Fill)
         ]
