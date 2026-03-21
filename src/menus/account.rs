@@ -41,28 +41,6 @@ impl App {
     }
 
     pub(crate) fn view_account_menu(&self) -> Element<'_, Message> {
-        // Return early if there are pending refreshes
-        // if self.pending_refreshes > 0 {
-        //     return center(
-        //         column![
-        //             Spinner::new().width(100).height(100).circle_radius(10.0),
-        //             tr("account_menu.updating_accounts").size(32)
-        //         ]
-        //         .align_x(Center)
-        //         .spacing(5),
-        //     )
-        //     .width(Fill)
-        //     .height(Fill)
-        //     .into();
-        // }
-
-        // let base = row![
-        //     self.view_account_menu_sidebar(),
-        //     scrollable(self.view_accounts())
-        // ]
-        // .width(Fill)
-        // .height(Fill);
-
         // Return early if offline popup is open...
         if self.offline_popup.open {
             return responsive(|size| {
