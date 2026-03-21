@@ -10,61 +10,69 @@ use iced::widget::{Tooltip, button, column, container, row, scrollable, text, to
 use iced_palace::widget::labeled_slider;
 
 impl App {
-    pub(crate) fn view_instance_settings(&self) -> Element<'_, Message> {
-        if self.instance_settings_popup.selected_instance.is_none() {
-            // Spinner
-            return column![
-                Spinner::new().width(70).height(70).circle_radius(7.0),
-                tr("instance_settings_menu.waiting_instance")
-            ]
-            .into();
-        }
+    pub(crate) fn view_instance_settings(&self) -> (Element<'_, Message>, String) {
+        let Some(inst) = self.instance_settings_popup.selected_instance.as_ref() else {
+            return (
+                column![
+                    Spinner::new().width(70).height(70).circle_radius(7.0),
+                    tr("instance_settings_menu.waiting_instance")
+                ]
+                .into(),
+                String::new(),
+            );
+        };
 
         let element = match self.instance_settings_popup.page {
             InstConfPage::Java => self.view_instance_settings_java(),
             InstConfPage::Addons(addon) => self.view_instance_settings_addon(addon),
         };
 
-        column![row![
-            container(Element::<Message>::from(
-                column![
-                    self.create_sidebar_button(
-                        trs("minecraft_terms.mods"),
-                        crate::icons::mods(),
-                        Message::InstanceConf(InstanceConfMsg::AddonPage(InstConfAddon::Mods))
-                    ),
-                    self.create_sidebar_button(
-                        trs("minecraft_terms.resourcepacks"),
-                        crate::icons::resourcepacks(),
-                        Message::InstanceConf(InstanceConfMsg::AddonPage(
-                            InstConfAddon::Resourcepacks
-                        ))
-                    ),
-                    self.create_sidebar_button(
-                        trs("minecraft_terms.shaderpacks"),
-                        crate::icons::shaderpacks(),
-                        Message::InstanceConf(InstanceConfMsg::AddonPage(
-                            InstConfAddon::Shaderpacks
-                        ))
-                    ),
-                    self.create_sidebar_button(
-                        trs("instance_settings_menu.java"),
-                        crate::icons::coffee(),
-                        Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Java))
-                    ),
-                    self.spacer(),
-                    self.get_silly_icon()
-                ]
-                .spacing(8)
-                .height(Fill)
-            ))
-            .style(container::bordered_box)
-            .padding(10)
-            .width(180)
-            .height(Fill),
-            scrollable(element)
-        ],]
-        .into()
+        let display_name = inst.metadata.display_name.clone();
+        let version_name = inst.metadata.version.clone();
+
+        (
+            column![row![
+                container(Element::<Message>::from(
+                    column![
+                        self.create_sidebar_button(
+                            trs("minecraft_terms.mods"),
+                            crate::icons::mods(),
+                            Message::InstanceConf(InstanceConfMsg::AddonPage(InstConfAddon::Mods))
+                        ),
+                        self.create_sidebar_button(
+                            trs("minecraft_terms.resourcepacks"),
+                            crate::icons::resourcepacks(),
+                            Message::InstanceConf(InstanceConfMsg::AddonPage(
+                                InstConfAddon::Resourcepacks
+                            ))
+                        ),
+                        self.create_sidebar_button(
+                            trs("minecraft_terms.shaderpacks"),
+                            crate::icons::shaderpacks(),
+                            Message::InstanceConf(InstanceConfMsg::AddonPage(
+                                InstConfAddon::Shaderpacks
+                            ))
+                        ),
+                        self.create_sidebar_button(
+                            trs("instance_settings_menu.java"),
+                            crate::icons::coffee(),
+                            Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Java))
+                        ),
+                        self.spacer(),
+                        self.get_silly_icon()
+                    ]
+                    .spacing(8)
+                    .height(Fill)
+                ))
+                .style(container::bordered_box)
+                .padding(10)
+                .width(180)
+                .height(Fill),
+                scrollable(element)
+            ],]
+            .into(),
+            format!("{}, {}", display_name, version_name),
+        )
     }
 
     pub(crate) fn view_instance_settings_java(&self) -> Element<'static, Message> {

@@ -93,7 +93,7 @@ fn main() -> iced::Result {
     .theme(App::theme)
     .subscription(App::subscription)
     .window(iced::window::Settings {
-        min_size: Some(iced::Size::new(900.0, 600.0)),
+        min_size: Some(iced::Size::new(700.0, 500.0)),
         ..Default::default()
     })
     .window_size(iced::Size::new(900.0, 600.0))

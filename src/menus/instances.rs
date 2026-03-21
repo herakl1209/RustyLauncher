@@ -123,26 +123,8 @@ impl App {
     }
 
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
-        // let base = row![
-        //     // sidebar
-        //     self.view_instance_menu_sidebar(),
-        //     // content
-        //     scrollable(container(self.view_instance_grid()).padding(10))
-        //         .width(Fill)
-        //         .height(Fill)
-        // ]
-        // .height(Fill);
-
         // Return VERY early with downloads if its open
         if self.download_progress.is_some() {
-            // let (element, label) = self.view_downloads_popup();
-            // return dialog(true, base, element)
-            //     .title(label)
-            //     .on_press(Message::Dummy)
-            //     .max_width(550)
-            //     .max_height(550)
-            //     .into();
-
             return responsive(|size| {
                 let (element, label) = self.view_downloads_popup();
                 dialog(true, self.view_instance_base(), element)
@@ -157,13 +139,6 @@ impl App {
 
         // Return early with instance popup if it's open
         if self.instance_popup.open {
-            // return dialog(true, base, self.view_instance_creation())
-            //     .title(t!("instance_creation_popup.profile_creation_title"))
-            //     .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
-            //     .max_width(550)
-            //     .max_height(550)
-            //     .into();
-
             return responsive(|size| {
                 dialog(
                     true,
@@ -179,23 +154,14 @@ impl App {
             .into();
         }
 
-        // dialog(
-        //     self.instance_settings_popup.open,
-        //     base,
-        //     self.view_instance_settings(),
-        // )
-        // .title(t!("instance_settings_menu.title"))
-        // .on_press(Message::InstanceConf(InstanceConfMsg::Close))
-        // .max_width(550)
-        // .max_height(400)
-        // .into()
         responsive(|size| {
+            let (element, title) = self.view_instance_settings();
             dialog(
                 self.instance_settings_popup.open,
                 self.view_instance_base(),
-                self.view_instance_settings(),
+                element,
             )
-            .title(t!("instance_settings_menu.title"))
+            .title(t!("instance_settings_menu.title", value = title))
             .on_press(Message::InstanceConf(InstanceConfMsg::Close))
             .max_width(size.width * 0.6)
             .max_height(size.height * 0.8)
@@ -212,6 +178,7 @@ impl App {
                 .versions
                 .iter()
                 .filter(|v| v.version_type == self.instance_popup.ver_type)
+                .filter(|v| v.id.contains(&self.instance_popup.ver_search))
             {
                 let id = version.id.clone();
                 let selected = id == self.instance_popup.meta.version;
@@ -298,7 +265,7 @@ impl App {
                 tooltip::Position::FollowCursor
             )
         ]
-        .spacing(12);
+        .spacing(6);
 
         let loader_row = row![
             tooltip(
@@ -337,25 +304,29 @@ impl App {
                 tooltip::Position::FollowCursor,
             ),
         ]
-        .spacing(12);
-
-        let placeholder = trs("instance_creation_popup.profile_name_input");
-        let name = self.instance_popup.name.clone(); // required to.. fix borrowed data escaping
-        let errors = self.instance_popup.errors.clone(); // also required
+        .spacing(6);
 
         column![
             ui_utils::sub_title(t!("instance_creation_popup.profile_name")),
-            text_input(&placeholder, &name)
-                .on_input(|s| Message::InstancePopup(InstancePopupMessage::NameChange(s))),
+            text_input(
+                &trs("instance_creation_popup.profile_name_input"),
+                &self.instance_popup.name
+            )
+            .on_input(|s| Message::InstancePopup(InstancePopupMessage::NameChange(s))),
             version_row,
-            scrollable(version_column).height(300),
+            text_input(
+                &trs("instance_creation_popup.search_input"),
+                &self.instance_popup.ver_search
+            )
+            .on_input(|s| Message::InstancePopup(InstancePopupMessage::SearchChange(s))),
+            scrollable(version_column).height(150),
             loader_row,
             // Sadly, in this row we have to use raw buttons, no way around it...
             row![
                 button(tr("misc.create"))
                     .on_press(Message::InstancePopup(InstancePopupMessage::Create)),
                 refresh_button,
-                text(errors)
+                text(&self.instance_popup.errors)
             ]
             .spacing(8),
         ]

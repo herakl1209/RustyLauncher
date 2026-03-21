@@ -18,62 +18,55 @@ impl App {
                     return Task::none();
                 }
 
-                Task::perform(
+                return Task::perform(
                     blocking::unblock(|| {
                         moyang::fetch_version_manifest().map_err(|e| e.to_string())
                     }),
                     |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
-                )
+                );
             }
             InstancePopupMessage::Refresh => {
                 // explicit refresh message requested by user
 
                 self.cached_vm = None;
 
-                Task::perform(
+                return Task::perform(
                     blocking::unblock(|| {
                         moyang::fetch_version_manifest().map_err(|e| e.to_string())
                     }),
                     |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
-                )
+                );
             }
             InstancePopupMessage::VersionChange(ver) => {
                 self.instance_popup.meta.version = ver.clone();
                 self.instance_popup.name = ver;
-                Task::none()
             }
-            InstancePopupMessage::ManifestsLoaded(result) => {
-                match result {
-                    Ok(m) => {
-                        if self.instance_popup.meta.version.is_empty() {
-                            self.instance_popup.meta.version = m.latest.release.clone();
-                            self.instance_popup.name = m.latest.release.clone();
-                        }
-                        self.cached_vm = Some(m);
+            InstancePopupMessage::ManifestsLoaded(result) => match result {
+                Ok(m) => {
+                    if self.instance_popup.meta.version.is_empty() {
+                        self.instance_popup.meta.version = m.latest.release.clone();
+                        self.instance_popup.name = m.latest.release.clone();
                     }
-                    Err(e) => {
-                        tracing::error!("Failed to load version manifest: {e}");
-                        self.toaster.push(
-                            error_toast!(t!("instance_creation_toasts.manifest_fail", error = e))
-                                .title(t!("instance_creation_popup.manager")),
-                        );
-                    }
+                    self.cached_vm = Some(m);
                 }
-                Task::none()
-            }
+                Err(e) => {
+                    tracing::error!("Failed to load version manifest: {e}");
+                    self.toaster.push(
+                        error_toast!(t!("instance_creation_toasts.manifest_fail", error = e))
+                            .title(t!("instance_creation_popup.manager")),
+                    );
+                }
+            },
             InstancePopupMessage::NameChange(name) => {
                 self.instance_popup.name = name;
-
-                Task::none()
             }
             InstancePopupMessage::LoaderChange(modloader) => {
                 self.instance_popup.meta.loader = modloader;
-                Task::none()
             }
             InstancePopupMessage::VersionTypeChange(ver_type) => {
                 self.instance_popup.ver_type = ver_type;
-                Task::none()
             }
+            InstancePopupMessage::SearchChange(new) => self.instance_popup.ver_search = new,
             InstancePopupMessage::Create => {
                 // Check errors
                 let mut errors: Vec<String> = Vec::new();
@@ -139,13 +132,11 @@ impl App {
                 }
 
                 self.instance_popup = InstanceCreationPopup::new();
-
-                Task::none()
             }
             InstancePopupMessage::Cancel => {
                 self.instance_popup = InstanceCreationPopup::new();
-                Task::none()
             }
         }
+        Task::none()
     }
 }

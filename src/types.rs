@@ -36,6 +36,7 @@ pub(crate) enum InstancePopupMessage {
     LoaderChange(Loader),
     VersionChange(String),
     VersionTypeChange(VersionType),
+    SearchChange(String),
     Refresh,
     Create,
     Cancel,
@@ -96,6 +97,7 @@ pub struct InstanceCreationPopup {
     pub name: String,
     pub meta: InstanceMetadata,
     pub ver_type: VersionType,
+    pub ver_search: String,
     pub errors: String,
 }
 
@@ -125,6 +127,7 @@ impl InstanceCreationPopup {
             name: "My profile".to_string(),
             meta: InstanceMetadata::default(),
             ver_type: VersionType::Release,
+            ver_search: String::new(),
             errors: String::new(),
         }
     }
