@@ -193,7 +193,6 @@ pub(crate) enum SettingsMsg {
     ThemeSwitch(Theme),
     IconSwitch(SillyIcon),
     LocaleSwitch(String),
-    ButterSwitch(bool),
     ImportTheme,
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),

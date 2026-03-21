@@ -263,10 +263,6 @@ impl App {
 
         let mut subs = vec![skins];
 
-        if self.settings.buttery_smooth {
-            subs.push(iced::window::frames().map(|_| Message::Dummy)); // Buttery Smooth!
-        }
-
         if !self.toaster.is_empty() {
             let tick = time::every(time::Duration::from_millis(200)).map(|_| Message::ToastTick);
             subs.push(tick);

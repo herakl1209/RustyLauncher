@@ -83,19 +83,6 @@ impl App {
                     Message::SettingMsg(SettingsMsg::IconSwitch(i))
                 })
                 .placeholder(t!("settings_menu.rustacean_picker")),
-                // and also put buttery smooth here
-                tooltip(
-                    row![
-                        tr("settings_menu.buttery_smooth"),
-                        toggler(self.settings.buttery_smooth)
-                            .on_toggle(|t| Message::SettingMsg(SettingsMsg::ButterSwitch(t)))
-                    ]
-                    .spacing(4),
-                    container(tr("settings_menu.buttery_tooltip"))
-                        .style(container::bordered_box)
-                        .max_width(250),
-                    tooltip::Position::FollowCursor
-                ),
                 // Locale
                 ui_utils::sub_title_sized(t!("settings_menu.locale"), 18.0),
                 pick_list(Locale::all(), current_locale, |l| Message::SettingMsg(

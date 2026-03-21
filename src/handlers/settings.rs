@@ -19,7 +19,6 @@ impl App {
                 self.settings.locale = locale.clone();
                 rust_i18n::set_locale(&locale);
             }
-            SettingsMsg::ButterSwitch(toggle) => self.settings.buttery_smooth = toggle,
             SettingsMsg::ImportTheme => {
                 if let Some(theme) = themes::import_theme(&self.data_path) {
                     self.settings.theming.theme = theme.to_string();
