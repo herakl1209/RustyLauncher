@@ -41,6 +41,23 @@ impl App {
                                     },
                                 ));
                             }
+                        } else {
+                            let token_clone = token.clone();
+                            tasks.push(Task::perform(
+                                blocking::unblock(move || {
+                                    accounts::msa::fetch_msa_account(token_clone)
+                                }),
+                                move |r| match r {
+                                    Ok(response) => Message::RefreshResult(uuid.clone(), response),
+                                    Err(e) => {
+                                        tracing::error!("MSA refresh error: {e:#}");
+                                        Message::RefreshResult(
+                                            uuid.clone(),
+                                            AuthResult::EdgeCase(format!("{e:#}")),
+                                        )
+                                    }
+                                },
+                            ))
                         }
                     }
                 }

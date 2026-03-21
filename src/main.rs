@@ -17,7 +17,6 @@ mod utils;
 
 use crate::accounts::base::AuthResult;
 use crate::downloads::DownloadProgress;
-use crate::ferris::SillyIcon;
 use crate::icons::LUCIDE_BYTES;
 use crate::instances::{Instance, initialize_required_dirs, scan_instances};
 use crate::io::match_load_response;
@@ -33,7 +32,7 @@ use crate::utils::tr;
 use iced::widget::{Space, button, center, column, container, markdown, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
 use iced::{Font, font, time};
-use iced_toaster::{ToastId, Toaster, error_toast, info_toast, success_toast, toaster};
+use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use native_dialog::{DialogBuilder, MessageLevel};
 use rust_i18n::t;
 use std::cell::RefCell;
@@ -259,7 +258,8 @@ impl App {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        let skins = time::every(std::time::Duration::from_secs(300)).map(|_| Message::RefreshTick);
+        // Make skin subscription refresh a bit less, people rarely change their skins
+        let skins = time::every(time::Duration::from_secs(1800)).map(|_| Message::RefreshTick);
 
         let mut subs = vec![skins];
 
@@ -268,22 +268,20 @@ impl App {
         }
 
         if !self.toaster.is_empty() {
-            let tick =
-                time::every(std::time::Duration::from_millis(200)).map(|_| Message::ToastTick);
+            let tick = time::every(time::Duration::from_millis(200)).map(|_| Message::ToastTick);
             subs.push(tick);
         };
 
         if self.download_progress.is_some() {
-            let dl_tick = time::every(std::time::Duration::from_millis(200))
+            let dl_tick = time::every(time::Duration::from_millis(200))
                 .map(|_| Message::Download(DownloadMessage::Tick));
 
             subs.push(dl_tick);
         }
 
         if !self.splash_text.done {
-            let splasher =
-                time::every(std::time::Duration::from_millis(self.splash_text.tick_rate))
-                    .map(|_| Message::UpdateSplash);
+            let splasher = time::every(time::Duration::from_millis(self.splash_text.tick_rate))
+                .map(|_| Message::UpdateSplash);
             subs.push(splasher);
         }
 
