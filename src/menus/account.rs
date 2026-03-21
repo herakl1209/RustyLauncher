@@ -4,8 +4,8 @@ use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::{
-    button, center, column, container, qr_code, rich_text, row, rule, scrollable, span, svg, text,
-    text_input, tooltip,
+    button, center, column, container, qr_code, responsive, rich_text, row, rule, scrollable, span,
+    svg, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Fill};
 use iced_aw::Spinner;
@@ -16,8 +16,7 @@ pub const ELY_ICON: &[u8] = include_bytes!("../../assets/ely.svg");
 pub const MOJANG_ICON: &[u8] = include_bytes!("../../assets/mojang_dont_strike_pls.svg");
 
 impl App {
-    pub(crate) fn view_account_menu(&self) -> Element<'_, Message> {
-        // Return early if there are pending refreshes
+    pub(crate) fn view_account_base(&self) -> Element<'_, Message> {
         if self.pending_refreshes > 0 {
             return center(
                 column![
@@ -32,29 +31,61 @@ impl App {
             .into();
         }
 
-        let base = row![
+        row![
             self.view_account_menu_sidebar(),
             scrollable(self.view_accounts())
         ]
         .width(Fill)
-        .height(Fill);
+        .height(Fill)
+        .into()
+    }
+
+    pub(crate) fn view_account_menu(&self) -> Element<'_, Message> {
+        // Return early if there are pending refreshes
+        // if self.pending_refreshes > 0 {
+        //     return center(
+        //         column![
+        //             Spinner::new().width(100).height(100).circle_radius(10.0),
+        //             tr("account_menu.updating_accounts").size(32)
+        //         ]
+        //         .align_x(Center)
+        //         .spacing(5),
+        //     )
+        //     .width(Fill)
+        //     .height(Fill)
+        //     .into();
+        // }
+
+        // let base = row![
+        //     self.view_account_menu_sidebar(),
+        //     scrollable(self.view_accounts())
+        // ]
+        // .width(Fill)
+        // .height(Fill);
 
         // Return early if offline popup is open...
         if self.offline_popup.open {
-            return dialog(self.offline_popup.open, base, self.view_offline_popup())
-                .title(t!("account_menu.manager"))
-                .on_press(Message::Dummy)
-                .max_width(350)
-                .max_height(450)
-                .into();
+            return responsive(|size| {
+                return dialog(true, self.view_account_base(), self.view_offline_popup())
+                    .title(t!("account_menu.manager"))
+                    .on_press(Message::Dummy)
+                    .max_width(size.width * 0.6)
+                    .max_height(size.height * 0.4)
+                    .into();
+            })
+            .into();
         }
 
-        dialog(self.oauth_popup.open, base, self.view_oauth_card())
-            .title(t!("account_menu.manager"))
-            .on_press(Message::Dummy)
-            .max_width(350)
-            .max_height(450)
-            .into()
+        dialog(
+            self.oauth_popup.open,
+            self.view_account_base(),
+            self.view_oauth_card(),
+        )
+        .title(t!("account_menu.manager"))
+        .on_press(Message::Dummy)
+        .max_width(350) // Honestly? This doesn't need responsive...
+        .max_height(450)
+        .into()
     }
 
     pub(crate) fn create_account_row(&self, account: &Account) -> Element<'_, Message> {
