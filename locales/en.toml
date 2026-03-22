@@ -142,6 +142,11 @@ assets = "Assets"
 injector = "Ely.by skin system"
 client = "Client"
 
+[download_msg]
+success = "Downloads complete!"
+errors = "%{number} files failed to download"
+error_title = "Downloads failed :("
+
 [minecraft_terms]
 mods = "Mods"
 shaderpacks = "Shaderpacks"
@@ -160,3 +165,4 @@ create = "Create"
 cancel = "Cancel"
 loading = "Loading..."
 close = "Close"
+show_details = "Show details"

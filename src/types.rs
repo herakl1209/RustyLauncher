@@ -4,7 +4,7 @@ use iced::{Theme, theme::Mode, widget::qr_code};
 
 use crate::{
     accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
-    downloads::DownloadPlan,
+    downloads::{DownloadFailure, DownloadPlan},
     ferris::SillyIcon,
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
@@ -70,6 +70,21 @@ pub(crate) enum DownloadMessage {
     Tick,
     Finished,
     Cancel,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct DownloadErrorPopup {
+    pub open: bool,
+    pub failures: Vec<DownloadFailure>,
+}
+
+impl DownloadErrorPopup {
+    pub fn new() -> Self {
+        Self {
+            open: false,
+            failures: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]

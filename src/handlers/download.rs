@@ -31,10 +31,8 @@ impl App {
                     if p.failed.is_empty() {
                         self.toaster.push(success_toast!("Downloads complete!"));
                     } else {
-                        self.toaster.push(error_toast!(format!(
-                            "{} files failed to download, check logs!",
-                            p.failed.len()
-                        )));
+                        self.download_error_popup.open = true;
+                        self.download_error_popup.failures = p.failed.clone();
                     }
                 }
                 self.download_progress = None;

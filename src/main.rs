@@ -24,9 +24,9 @@ use crate::jarva::{JavaInstall, find_javas_by_version};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::{
-    DeleteSomething, DiffusedText, DownloadMessage, InstanceConfMsg, InstanceCreationPopup,
-    InstancePopupMessage, InstanceSettingsPopup, Menu, MenuInstances, OAuthMessage, OAuthPopup,
-    OfflinePopup, OfflinePopupMessage, SettingsMsg, SettingsPage,
+    DeleteSomething, DiffusedText, DownloadErrorPopup, DownloadMessage, InstanceConfMsg,
+    InstanceCreationPopup, InstancePopupMessage, InstanceSettingsPopup, Menu, MenuInstances,
+    OAuthMessage, OAuthPopup, OfflinePopup, OfflinePopupMessage, SettingsMsg, SettingsPage,
 };
 use crate::utils::tr;
 use iced::widget::{Space, button, center, column, container, markdown, row, text};
@@ -126,6 +126,7 @@ pub(crate) struct App {
     download_progress: Option<Arc<Mutex<DownloadProgress>>>,
     download_popup_cancel: Arc<AtomicBool>,
     base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
+    download_error_popup: DownloadErrorPopup,
 }
 
 impl Drop for App {
@@ -168,6 +169,7 @@ pub(crate) enum Message {
     UpdateSplash,
     Download(DownloadMessage),
     OpenInstancesFolder,
+    CloseDownloadPopup,
 }
 
 impl App {
@@ -252,6 +254,7 @@ impl App {
             download_progress: None,
             download_popup_cancel: Arc::new(AtomicBool::new(false)),
             base64_cache: RefCell::new(HashMap::new()),
+            download_error_popup: DownloadErrorPopup::new(),
         };
 
         (app, Task::batch(tasks))
@@ -411,6 +414,10 @@ impl App {
                         )));
                     }
                 }
+            }
+            Message::CloseDownloadPopup => {
+                self.download_error_popup.open = false;
+                self.download_error_popup.failures = Vec::new();
             }
         }
         Task::none() // return if not already

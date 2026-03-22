@@ -1,0 +1,81 @@
+use crate::{
+    App, Message,
+    downloads::BatchLabel,
+    types::DownloadMessage,
+    utils::{tr, trs, ui_utils},
+};
+use iced::{
+    Alignment::Center,
+    Element,
+    widget::{Column, column, progress_bar, row, text},
+};
+use iced_aw::Spinner;
+
+impl App {
+    pub(crate) fn view_downloads_popup(&self) -> (Element<'_, Message>, String) {
+        let updater =
+            column![Spinner::new().width(70).height(70).circle_radius(7.0)].align_x(Center);
+
+        let Some(ref progress) = self.download_progress else {
+            return (updater.into(), t!("misc.loading").to_string());
+        };
+
+        let Ok(p) = progress.lock() else {
+            return (updater.into(), t!("misc.loading").to_string());
+        };
+
+        let label = match p.current_batch {
+            BatchLabel::Libraries => trs("download_progress.libraries"),
+            BatchLabel::Assets => trs("download_progress.assets"),
+            BatchLabel::Injector => trs("download_progress.injector"),
+            BatchLabel::Client => trs("download_progress.client"),
+            BatchLabel::Mods => trs("minecraft_terms.mods"),
+            BatchLabel::Resourcepacks => trs("minecraft_terms.resourcepacks"),
+            BatchLabel::Shaderpacks => trs("minecraft_terms.shaderpacks"),
+            _ => "(?)".to_string(),
+        };
+
+        (
+            column![
+                ui_utils::sub_title(&p.current_file),
+                row![
+                    progress_bar(
+                        0.0..=100.0,
+                        p.bytes_downloaded as f32 / p.bytes_total as f32
+                    ),
+                    text(format!("{} / {}", p.files_done, p.files_total))
+                ]
+                .spacing(4),
+                iced_dialog::button(
+                    t!("misc.cancel"),
+                    Message::Download(DownloadMessage::Cancel)
+                )
+            ]
+            .spacing(8)
+            .into(),
+            t!("download_progress.downloading", name = label).to_string(),
+        )
+    }
+
+    pub(crate) fn view_download_errors_popup(&self) -> Element<'_, Message> {
+        let details = self
+            .download_error_popup
+            .failures
+            .iter()
+            .fold(Column::new(), |col, f| {
+                col.push(text!("{}: {}", f.url, f.error))
+            });
+
+        column![
+            ui_utils::page_title(t!(
+                "download_msg.errors",
+                number = self.download_error_popup.failures.len()
+            )),
+            tr("misc.show_details"),
+            details,
+            iced_dialog::button("OK", Message::CloseDownloadPopup)
+        ]
+        .spacing(8)
+        .into()
+    }
+}

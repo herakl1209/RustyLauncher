@@ -137,6 +137,23 @@ impl App {
             .into();
         }
 
+        // Return... if there are errors on downloads
+        if self.download_error_popup.open {
+            return responsive(|size| {
+                dialog(
+                    true,
+                    self.view_instance_base(),
+                    self.view_download_errors_popup(),
+                )
+                .title(t!("download_msg.error_title"))
+                .on_press(Message::Dummy)
+                .max_width(size.width * 0.7)
+                .max_height(size.height * 0.7)
+                .into()
+            })
+            .into();
+        }
+
         // Return early with instance popup if it's open
         if self.instance_popup.open {
             return responsive(|size| {
@@ -215,96 +232,79 @@ impl App {
         let selected_ver_type = Some(self.instance_popup.ver_type);
         let on_ver_type = |v| Message::InstancePopup(InstancePopupMessage::VersionTypeChange(v));
 
-        let version_row: Row<'_, Message> = row![
-            tooltip(
-                radio(
-                    t!("instance_creation_popup.release"),
-                    VersionType::Release,
-                    selected_ver_type,
-                    on_ver_type
-                ),
-                container(tr("instance_creation_popup.release_description"))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor
+        let version_type = [
+            (
+                VersionType::Release,
+                "instance_creation_popup.release",
+                "instance_creation_popup.release_description",
             ),
-            tooltip(
-                radio(
-                    t!("instance_creation_popup.snapshot"),
-                    VersionType::Snapshot,
-                    selected_ver_type,
-                    on_ver_type
-                ),
-                container(tr("instance_creation_popup.snapshot_description"))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor
+            (
+                VersionType::Snapshot,
+                "instance_creation_popup.snapshot",
+                "instance_creation_popup.snapshot_description",
             ),
-            tooltip(
-                radio(
-                    t!("instance_creation_popup.beta"),
-                    VersionType::OldBeta,
-                    selected_ver_type,
-                    on_ver_type
-                ),
-                container(tr("instance_creation_popup.beta_description"))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor
+            (
+                VersionType::OldBeta,
+                "instance_creation_popup.beta",
+                "instance_creation_popup.beta_description",
             ),
-            tooltip(
-                radio(
-                    t!("instance_creation_popup.alpha"),
-                    VersionType::OldAlpha,
-                    selected_ver_type,
-                    on_ver_type
-                ),
-                container(tr("instance_creation_popup.alpha_description"))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor
-            )
-        ]
-        .spacing(6);
+            (
+                VersionType::OldAlpha,
+                "instance_creation_popup.alpha",
+                "instance_creation_popup.alpha_description",
+            ),
+        ];
 
-        let loader_row = row![
-            tooltip(
-                radio("Vanilla", Loader::Vanilla, selected, on_loader),
-                container(tr("instance_creation_popup.vanilla_description"))
+        let version_row = version_type
+            .iter()
+            .fold(Row::new().spacing(6), |r, ver_type| {
+                r.push(tooltip(
+                    radio(t!(ver_type.1), ver_type.0, selected_ver_type, on_ver_type),
+                    container(tr(ver_type.2))
+                        .max_width(250)
+                        .style(container::bordered_box),
+                    tooltip::Position::FollowCursor,
+                ))
+            });
+
+        // this will be useful later when we actually start checking if the loaders are available for that version
+        let loader_type = [
+            (
+                Loader::Vanilla,
+                "Vanilla",
+                "instance_creation_popup.vanilla_description",
+            ),
+            (
+                Loader::Fabric,
+                "Fabric",
+                "instance_creation_popup.fabric_description",
+            ),
+            (
+                Loader::Quilt,
+                "Quilt",
+                "instance_creation_popup.quilt_description",
+            ),
+            (
+                Loader::NeoForge,
+                "NeoForge",
+                "instance_creation_popup.neoforge_description",
+            ),
+            (
+                Loader::Forge,
+                "Forge",
+                "instance_creation_popup.forge_description",
+            ),
+        ];
+
+        let loader_row = loader_type.iter().fold(Row::new().spacing(6), |r, l| {
+            r.push(tooltip(
+                radio(l.1, l.0, selected, on_loader),
+                container(tr(l.2))
                     .max_width(250)
                     .style(container::bordered_box),
                 tooltip::Position::FollowCursor,
-            ),
-            tooltip(
-                radio("Fabric", Loader::Fabric, selected, on_loader),
-                container(tr("instance_creation_popup.fabric_description"))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor,
-            ),
-            tooltip(
-                radio("Quilt", Loader::Quilt, selected, on_loader),
-                container(tr("instance_creation_popup.quilt_description"))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor,
-            ),
-            tooltip(
-                radio("NeoForge", Loader::NeoForge, selected, on_loader),
-                container(tr("instance_creation_popup.neoforge_description"))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor,
-            ),
-            tooltip(
-                radio("Forge", Loader::Forge, selected, on_loader),
-                container(tr("instance_creation_popup.forge_description"))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor,
-            ),
-        ]
-        .spacing(6);
+            ))
+        });
 
         column![
             ui_utils::sub_title(t!("instance_creation_popup.profile_name")),
@@ -332,50 +332,5 @@ impl App {
         ]
         .spacing(8)
         .into()
-    }
-
-    pub(crate) fn view_downloads_popup(&self) -> (Element<'_, Message>, String) {
-        let updater =
-            column![Spinner::new().width(70).height(70).circle_radius(7.0)].align_x(Center);
-
-        let Some(ref progress) = self.download_progress else {
-            return (updater.into(), t!("misc.loading").to_string());
-        };
-
-        let Ok(p) = progress.lock() else {
-            return (updater.into(), t!("misc.loading").to_string());
-        };
-
-        let label = match p.current_batch {
-            BatchLabel::Libraries => trs("download_progress.libraries"),
-            BatchLabel::Assets => trs("download_progress.assets"),
-            BatchLabel::Injector => trs("download_progress.injector"),
-            BatchLabel::Client => trs("download_progress.client"),
-            BatchLabel::Mods => trs("minecraft_terms.mods"),
-            BatchLabel::Resourcepacks => trs("minecraft_terms.resourcepacks"),
-            BatchLabel::Shaderpacks => trs("minecraft_terms.shaderpacks"),
-            _ => "(?)".to_string(),
-        };
-
-        (
-            column![
-                ui_utils::sub_title(&p.current_file),
-                row![
-                    progress_bar(
-                        0.0..=100.0,
-                        p.bytes_downloaded as f32 / p.bytes_total as f32
-                    ),
-                    text(format!("{} / {}", p.files_done, p.files_total))
-                ]
-                .spacing(4),
-                iced_dialog::button(
-                    t!("misc.cancel"),
-                    Message::Download(DownloadMessage::Cancel)
-                )
-            ]
-            .spacing(8)
-            .into(),
-            t!("download_progress.downloading", name = label).to_string(),
-        )
     }
 }
