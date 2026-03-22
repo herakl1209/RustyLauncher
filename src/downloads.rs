@@ -1,8 +1,11 @@
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use anyhow::Context;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+use sha2::Digest;
 
 #[derive(Debug, Clone)]
 pub enum BatchLabel {
@@ -13,16 +16,23 @@ pub enum BatchLabel {
     Mods,
     Shaderpacks,
     Resourcepacks,
-    Speedtest,
+    Java,
     Empty,
+}
+
+#[derive(Debug, Clone)]
+pub enum Checksum {
+    Sha1(String),
+    Sha256(String),
 }
 
 #[derive(Debug, Clone)]
 pub struct DownloadEntry {
     pub url: String,
     pub path: PathBuf,
-    pub sha1: Option<String>,
+    pub checksum: Option<Checksum>,
     pub size: Option<u64>,
+    pub extract_to: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone)]
@@ -80,21 +90,65 @@ impl DownloadProgress {
     }
 }
 
+fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
+    std::fs::create_dir_all(dest)?;
+
+    if archive.extension().is_some_and(|e| e == "gz") {
+        let tmp = std::env::temp_dir().join("rustylauncher_java_extract");
+        let file = std::fs::File::open(archive)?;
+        tar::Archive::new(flate2::read::GzDecoder::new(file)).unpack(&tmp)?;
+        let extracted = std::fs::read_dir(&tmp)?
+            .next()
+            .context("empty archive")??
+            .path();
+        std::fs::rename(extracted, dest)?;
+        std::fs::remove_dir(tmp)?;
+    } else {
+        //zip
+        let tmp = std::env::temp_dir().join("rustylauncher_java_zip_extract");
+        zip::ZipArchive::new(std::fs::File::open(archive)?)?.extract(&tmp)?;
+        let extracted = std::fs::read_dir(&tmp)?
+            .next()
+            .context("empty archive")??
+            .path();
+        std::fs::rename(extracted, dest)?;
+        std::fs::remove_dir(tmp)?;
+    }
+
+    Ok(())
+}
+
 fn download_one(
     agent: &ureq::Agent,
     entry: &DownloadEntry,
     progress: &Arc<Mutex<DownloadProgress>>,
     cancel: &Arc<AtomicBool>,
 ) -> anyhow::Result<()> {
-    // Check if file already exists, and if it does - check SHA1 hash...
-    if entry.path.exists() {
-        if let Some(ref expected) = entry.sha1 {
-            let data = std::fs::read(&entry.path)?;
-            if sha1_smol::Sha1::from(&data).digest().to_string() == *expected {
-                let mut p = progress.lock().unwrap();
-                p.files_done += 1;
-                p.bytes_downloaded += entry.size.unwrap_or(0);
-                return Ok(());
+    // Check if file already exists, and if it does - verify hash...
+    // Also check if extracts_to exists, if it does - check if it exists and thats it, since checksums will be different
+    if let Some(ref real_extract) = entry.extract_to.as_ref() {
+        if real_extract.exists() {
+            let mut p = progress.lock().unwrap();
+            p.files_done += 1;
+            p.bytes_downloaded += entry.size.unwrap_or(0);
+            return Ok(());
+        }
+    } else {
+        if entry.path.exists() {
+            if let Some(ref checksum) = entry.checksum {
+                let data = std::fs::read(&entry.path)?;
+
+                let (file_hash, expected) = match checksum {
+                    Checksum::Sha1(h) => (sha1_smol::Sha1::from(&data).digest().to_string(), h),
+                    Checksum::Sha256(h) => (format!("{:x}", sha2::Sha256::digest(&data)), h),
+                };
+
+                if file_hash == *expected {
+                    let mut p = progress.lock().unwrap();
+                    p.files_done += 1;
+                    p.bytes_downloaded += entry.size.unwrap_or(0);
+                    return Ok(());
+                }
             }
         }
     }
@@ -132,14 +186,24 @@ fn download_one(
         }
     }
 
-    if let Some(ref expected) = entry.sha1 {
-        let got = sha1_smol::Sha1::from(&data).digest().to_string();
+    if let Some(ref checksum) = entry.checksum {
+        let (got, expected) = match checksum {
+            Checksum::Sha1(h) => (sha1_smol::Sha1::from(&data).digest().to_string(), h),
+            Checksum::Sha256(h) => (format!("{:x}", sha2::Sha256::digest(&data)), h),
+        };
+
         if got != *expected {
-            anyhow::bail!("SHA1 mismatch: expected {expected}, got {got}")
+            anyhow::bail!("Checksum mismatch: expected {expected}, got {got}")
         }
     }
 
     std::fs::write(&entry.path, &data)?;
+
+    // Extract if there's an extract to
+    if let Some(ref extract_to) = entry.extract_to.as_ref() {
+        extract_archive(&entry.path, extract_to)?;
+    }
+
     progress.lock().unwrap().files_done += 1;
 
     Ok(())

@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, atomic::Ordering};
 
 use iced::Task;
-use iced_toaster::success_toast;
+use iced_toaster::{info_toast, success_toast};
 
 use crate::{
     App, DownloadMessage, Message,
@@ -42,7 +42,8 @@ impl App {
                 if let Some(ref progress) = self.download_progress {
                     let p = progress.lock().unwrap();
                     if p.failed.is_empty() {
-                        self.toaster.push(success_toast!("Downloads complete!"));
+                        self.toaster
+                            .push(success_toast!(t!("download_msg.success")));
                     } else {
                         self.download_error_popup.open = true;
                         self.download_error_popup.failures = p.failed.clone();
@@ -53,6 +54,8 @@ impl App {
             DownloadMessage::Cancel => {
                 self.download_popup_cancel.store(true, Ordering::Relaxed);
                 self.download_progress = None;
+                self.toaster
+                    .push(info_toast!("download_msg.cancelled_download"));
             }
         }
         Task::none()

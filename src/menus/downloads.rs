@@ -1,13 +1,13 @@
 use crate::{
     App, Message,
     downloads::BatchLabel,
-    types::DownloadMessage,
+    types::{DownloadErrorMsg, DownloadMessage},
     utils::{tr, trs, ui_utils},
 };
 use iced::{
     Alignment::Center,
     Element,
-    widget::{Column, button, column, progress_bar, row, text},
+    widget::{Column, button, column, progress_bar, row, scrollable, text},
 };
 use iced_aw::Spinner;
 
@@ -29,6 +29,7 @@ impl App {
             BatchLabel::Assets => trs("download_progress.assets"),
             BatchLabel::Injector => trs("download_progress.injector"),
             BatchLabel::Client => trs("download_progress.client"),
+            BatchLabel::Java => trs("instance_settings_menu.java"),
             BatchLabel::Mods => trs("minecraft_terms.mods"),
             BatchLabel::Resourcepacks => trs("minecraft_terms.resourcepacks"),
             BatchLabel::Shaderpacks => trs("minecraft_terms.shaderpacks"),
@@ -75,18 +76,31 @@ impl App {
         let details_button = button(match self.download_error_popup.show_details {
             true => crate::icons::arrow_up(),
             false => crate::icons::arrow_down(),
-        });
+        })
+        .on_press(Message::DownloadErrors(DownloadErrorMsg::ShowDetails(
+            !self.download_error_popup.show_details,
+        )));
 
-        column![
+        let mut col = column![
             ui_utils::page_title(t!(
                 "download_msg.errors",
                 number = self.download_error_popup.failures.len()
             )),
-            row![tr("misc.show_details"), details_button].spacing(4),
-            details,
-            iced_dialog::button("OK", Message::CloseDownloadPopup)
+            row![tr("misc.show_details"), details_button]
+                .align_y(Center)
+                .spacing(4),
         ]
         .spacing(8)
-        .into()
+        .height(150);
+
+        if self.download_error_popup.show_details {
+            col = col.push(scrollable(details));
+        }
+
+        col = col.push(iced_dialog::button(
+            "OK",
+            Message::DownloadErrors(DownloadErrorMsg::Cancel),
+        ));
+        col.into()
     }
 }

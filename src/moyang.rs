@@ -2,7 +2,10 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, path::Path};
 
-use crate::downloads::{Batch, BatchLabel, DownloadEntry, DownloadPlan};
+use crate::{
+    downloads::{Batch, BatchLabel, Checksum, DownloadEntry, DownloadPlan},
+    jarva::make_adoptium_plan,
+};
 
 // VM here stands for Version Manifest
 // main version manifest...
@@ -314,30 +317,73 @@ pub(crate) fn build_download_plan(
         .read_json()
         .context("Failed to GET/turn to JSON version manifest")?;
 
+    let native_os_key = if cfg!(target_os = "linux") {
+        "linux"
+    } else if cfg!(target_os = "windows") {
+        "windows"
+    } else {
+        "osx"
+    };
+    let arch_bits = if cfg!(target_pointer_width = "64") {
+        "64"
+    } else {
+        "32"
+    };
+
     let lib_entries: Vec<DownloadEntry> = detail
         .libraries
         .iter()
-        .filter_map(|lib| {
+        .flat_map(|lib| {
+            let mut entries = Vec::new();
+
+            // Main artifact
             if let Some(art) = lib.downloads.as_ref().and_then(|d| d.artifact.as_ref()) {
-                Some(DownloadEntry {
+                entries.push(DownloadEntry {
                     url: art.url.clone(),
                     path: data_path.join("libraries").join(&art.path),
-                    sha1: Some(art.sha1.clone()),
+                    checksum: Some(Checksum::Sha1(art.sha1.clone())),
                     size: Some(art.size),
-                })
-            } else {
+                    extract_to: None,
+                });
+            } else if lib.natives.is_none() {
+                // Legacy library with no downloads block and no natives — maven fallback
                 let path = maven_to_path(&lib.name);
                 let base = lib
                     .url
                     .as_deref()
                     .unwrap_or("https://libraries.minecraft.net/");
-                Some(DownloadEntry {
+                entries.push(DownloadEntry {
                     url: format!("{base}{path}"),
                     path: data_path.join("libraries").join(&path),
-                    sha1: None,
+                    checksum: None,
                     size: None,
-                })
+                    extract_to: None,
+                });
             }
+
+            // Native classifier for current OS
+            if let Some(natives) = &lib.natives {
+                if let Some(classifier_key) = natives.get(native_os_key) {
+                    let classifier_key = classifier_key.replace("${arch}", arch_bits);
+
+                    if let Some(art) = lib
+                        .downloads
+                        .as_ref()
+                        .and_then(|d| d.classifiers.as_ref())
+                        .and_then(|c| c.get(&classifier_key))
+                    {
+                        entries.push(DownloadEntry {
+                            url: art.url.clone(),
+                            path: data_path.join("libraries").join(&art.path),
+                            checksum: Some(Checksum::Sha1(art.sha1.clone())),
+                            size: Some(art.size),
+                            extract_to: None,
+                        });
+                    }
+                }
+            }
+
+            entries
         })
         .collect();
 
@@ -349,8 +395,9 @@ pub(crate) fn build_download_plan(
     let client_entry = DownloadEntry {
         url: client.url.clone(),
         path: instance_path.join("client.jar"),
-        sha1: Some(client.sha1.clone()),
+        checksum: Some(Checksum::Sha1(client.sha1.clone())),
         size: Some(client.size),
+        extract_to: None,
     };
 
     let ai = detail
@@ -360,8 +407,9 @@ pub(crate) fn build_download_plan(
     let asset_index_entry = DownloadEntry {
         url: ai.url.clone(),
         path: data_path.join(format!("assets/indexes/{}.json", ai.id)),
-        sha1: Some(ai.sha1.clone()),
+        checksum: Some(Checksum::Sha1(ai.sha1.clone())),
         size: Some(ai.size),
+        extract_to: None,
     };
 
     let manifest: AssetManifest = ureq::get(&ai.url)
@@ -382,12 +430,19 @@ pub(crate) fn build_download_plan(
                     obj.hash
                 ),
                 path: data_path.join(format!("assets/objects/{prefix}/{}", obj.hash)),
-                sha1: Some(obj.hash.clone()),
+                checksum: Some(Checksum::Sha1(obj.hash.clone())),
                 size: Some(obj.size),
+                extract_to: None,
             }
         })
         .collect();
     asset_entries.insert(0, asset_index_entry);
+
+    let major = detail
+        .java_version
+        .as_ref()
+        .map(|j| j.major_version)
+        .unwrap_or(8);
 
     let plan = DownloadPlan {
         batches: vec![
@@ -396,6 +451,7 @@ pub(crate) fn build_download_plan(
                 entries: lib_entries,
                 max_parallel: 8,
             },
+            make_adoptium_plan(major, data_path)?,
             Batch {
                 label: BatchLabel::Client,
                 entries: vec![client_entry],

@@ -147,6 +147,7 @@ client = "Client"
 success = "Downloads complete!"
 errors = "%{number} files failed to download"
 error_title = "Downloads failed :("
+cancelled_download = "Download cancelled."
 
 [minecraft_terms]
 mods = "Mods"

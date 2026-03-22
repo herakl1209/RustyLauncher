@@ -89,6 +89,12 @@ impl DownloadErrorPopup {
     }
 }
 
+#[derive(Debug, Clone)]
+pub(crate) enum DownloadErrorMsg {
+    ShowDetails(bool),
+    Cancel,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum MenuInstances {
     Instance,

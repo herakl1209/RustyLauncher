@@ -1,6 +1,9 @@
+use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JavaInstall {
@@ -201,4 +204,72 @@ fn candidate_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-// match version name to directory
+// Adoptium :skull:
+
+// only get essential fields ;)
+#[derive(Deserialize)]
+struct AdoptiumPackage {
+    pub checksum: String,
+    pub link: String,
+    pub name: String,
+    pub size: u64,
+}
+
+const VENDOR: &'static str = "eclipse";
+const IMAGE_TYPE: &'static str = "jre";
+const JVM_IMPL: &'static str = "hotspot";
+
+pub fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch> {
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "x86" => "x86",
+        "aarch64" => "aarch64",
+        _ => "x64",
+    };
+
+    let os = match std::env::consts::OS {
+        "linux" => "linux",
+        "windows" => "windows",
+        "macos" => "mac",
+        _ => "linux",
+    };
+
+    let full_url = format!(
+        "https://api.adoptium.net/v3/assets/latest/{major}/{JVM_IMPL}?architecture={arch}&image_type={IMAGE_TYPE}&os={os}&vendor={VENDOR}"
+    );
+
+    let data: serde_json::Value = ureq::get(full_url)
+        .call()
+        .context("Failed to GET adoptium manifest")?
+        .body_mut()
+        .read_json()
+        .context("Failed to READ JSON from adoptium manifest")?;
+
+    let real_data = data
+        .get(0)
+        .context("Nothing that goes first inside of manifest")?;
+
+    let package_data: AdoptiumPackage = serde_json::from_value(
+        real_data
+            .get("binary")
+            .context("No binary inside of adoptium manifest")?
+            .get("package")
+            .context("No package inside of adoptium manifest")?
+            .clone(),
+    )
+    .context("Failed to deserialize adoptium package JSON")?;
+
+    let entries: Vec<DownloadEntry> = vec![DownloadEntry {
+        url: package_data.link,
+        path: std::env::temp_dir().join(&package_data.name),
+        checksum: Some(Checksum::Sha256(package_data.checksum)),
+        size: Some(package_data.size),
+        extract_to: Some(path.join(format!("java/{major}"))),
+    }];
+
+    Ok(Batch {
+        label: BatchLabel::Java,
+        entries: entries,
+        max_parallel: 1,
+    })
+}
