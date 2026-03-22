@@ -106,7 +106,7 @@ loading_qr = "Загружаем QR код..."
 [java_manager]
 java = "Джава %{major}"
 title = "Менеджер Джавы"
-java_tooltip = "Версия: %{version}\nДистрибутор: %{vendor}"
+java_tooltip = "Версия: %{version}\nДистрибутор: %{vendor}\nПуть: %{path}"
 
 [dialogs]
 settings_reset_confirm = "Это сбросит все настройки до изначальных. Вы уверены?"

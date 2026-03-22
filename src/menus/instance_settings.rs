@@ -93,7 +93,7 @@ impl App {
             if javas.is_empty() {
                 java_wrap = java_wrap.push(tr("instance_settings_menu.no_java"))
             } else {
-                for (major, install) in javas.iter().rev() {
+                for install in javas.iter() {
                     let selected = inst
                         .settings
                         .java_install
@@ -101,7 +101,7 @@ impl App {
                         .is_some_and(|j| j.java_bin == install.java_bin);
 
                     let btn: Tooltip<'static, Message> = tooltip(
-                        button(text(t!("java_manager.java", major = major)))
+                        button(text(t!("java_manager.java", major = install.major)))
                             .style(if selected {
                                 button::primary
                             } else {
@@ -113,8 +113,10 @@ impl App {
                         container(text(t!(
                             "java_manager.java_tooltip",
                             version = &install.version,
-                            vendor = &install.vendor
+                            vendor = &install.vendor,
+                            path = &install.home.to_string_lossy()
                         )))
+                        .max_width(250)
                         .style(container::bordered_box),
                         tooltip::Position::FollowCursor,
                     );

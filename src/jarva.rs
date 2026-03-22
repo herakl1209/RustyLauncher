@@ -103,18 +103,18 @@ pub fn find_all_javas() -> Vec<JavaInstall> {
     results
 }
 
-/// Returns a HashMap of major version → JavaInstall (first found wins)
-pub fn find_javas_by_version() -> BTreeMap<u32, JavaInstall> {
-    let mut map = BTreeMap::new();
+// /// Returns a HashMap of major version → JavaInstall (first found wins)
+// pub fn find_javas_by_version() -> BTreeMap<u32, JavaInstall> {
+//     let mut map = BTreeMap::new();
 
-    for install in find_all_javas() {
-        if install.major > 0 {
-            map.entry(install.major).or_insert(install);
-        }
-    }
+//     for install in find_all_javas() {
+//         if install.major > 0 {
+//             map.entry(install.major).or_insert(install);
+//         }
+//     }
 
-    map
-}
+//     map
+// }
 
 fn java_binary_name() -> &'static str {
     if cfg!(windows) { "javaw.exe" } else { "java" }
@@ -160,6 +160,10 @@ fn scan_dir(
 fn candidate_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     let home = dirs::home_dir();
+
+    if let Some(data) = dirs::data_dir() {
+        dirs.push(data.join("RustyLauncher/java"));
+    }
 
     #[cfg(target_os = "linux")]
     {

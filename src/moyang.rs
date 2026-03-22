@@ -248,51 +248,6 @@ pub(crate) struct AssetManifest {
     pub is_virtual: bool,
 }
 
-// jvm
-// i think it's... uhhh
-// https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json
-
-pub(crate) type JavaRuntimeIndex = HashMap<String, HashMap<String, Vec<JavaRuntimeEntry>>>;
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub(crate) struct JavaRuntimeEntry {
-    pub availability: JavaAvailability,
-    pub manifest: MojangArtifact,
-    pub version: JavaRuntimeVersion,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub(crate) struct JavaAvailability {
-    pub group: u32,
-    pub progress: u32,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub(crate) struct JavaRuntimeVersion {
-    pub name: String,
-    pub released: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub(crate) struct JavaFileManifest {
-    pub files: HashMap<String, JavaFileEntry>,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub(crate) struct JavaFileEntry {
-    #[serde(rename = "type")]
-    pub entry_type: String,
-    pub executable: Option<bool>,
-    pub downloads: Option<JavaFileDownloads>,
-    pub target: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub(crate) struct JavaFileDownloads {
-    pub raw: MojangArtifact,
-    pub lzma: Option<MojangArtifact>,
-}
-
 // Here comes the FUNCTIONS!
 
 // "org.lwjgl:lwjgl:2.9.0" -> "org/lwjgl/lwjgl/2.9.0/lwjgl-2.9.0.jar"

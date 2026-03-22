@@ -106,7 +106,7 @@ loading_qr = "Loading QR code, please wait..."
 [java_manager]
 java = "Java %{major}"
 title = "Java manager"
-java_tooltip = "Version: %{version}\nVendor: %{vendor}"
+java_tooltip = "Version: %{version}\nVendor: %{vendor}\nPath: %{path}"
 
 [dialogs]
 settings_reset_confirm = "This will reset all settings to their defaults. Are you sure?"

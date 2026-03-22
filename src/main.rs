@@ -20,7 +20,7 @@ use crate::downloads::DownloadProgress;
 use crate::icons::LUCIDE_BYTES;
 use crate::instances::{Instance, initialize_required_dirs, scan_instances};
 use crate::io::match_load_response;
-use crate::jarva::{JavaInstall, find_javas_by_version};
+use crate::jarva::{JavaInstall, find_all_javas};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::{
@@ -37,7 +37,7 @@ use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use native_dialog::{DialogBuilder, MessageLevel};
 use rust_i18n::t;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -108,7 +108,7 @@ pub(crate) struct App {
     menu: Menu,
     data_path: PathBuf,
     settings: Settings,
-    cached_javas: Option<BTreeMap<u32, JavaInstall>>,
+    cached_javas: Option<Vec<JavaInstall>>,
     cached_vm: Option<VersionManifest>,
     cached_instances: Option<Vec<Instance>>,
     offline_popup: OfflinePopup,
@@ -166,7 +166,7 @@ pub(crate) enum Message {
     RefreshTick,
     RefreshResult(String, AuthResult),
     InstancesScanned(Vec<Instance>),
-    JavasRefreshed(BTreeMap<u32, JavaInstall>),
+    JavasRefreshed(Vec<JavaInstall>),
     UpdateSplash,
     Download(DownloadMessage),
     OpenInstancesFolder,
@@ -205,7 +205,7 @@ impl App {
                 blocking::unblock(move || scan_instances(&instances_dir)),
                 |i| Message::InstancesScanned(i),
             ), // scan instances
-            Task::perform(blocking::unblock(move || find_javas_by_version()), |j| {
+            Task::perform(blocking::unblock(move || find_all_javas()), |j| {
                 Message::JavasRefreshed(j)
             }), // find javas
             iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
