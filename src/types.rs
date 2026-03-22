@@ -76,6 +76,7 @@ pub(crate) enum DownloadMessage {
 pub(crate) struct DownloadErrorPopup {
     pub open: bool,
     pub failures: Vec<DownloadFailure>,
+    pub show_details: bool,
 }
 
 impl DownloadErrorPopup {
@@ -83,6 +84,7 @@ impl DownloadErrorPopup {
         Self {
             open: false,
             failures: Vec::new(),
+            show_details: false,
         }
     }
 }

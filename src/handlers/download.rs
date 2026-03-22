@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, atomic::Ordering};
 
 use iced::Task;
-use iced_toaster::{error_toast, success_toast};
+use iced_toaster::success_toast;
 
 use crate::{
     App, DownloadMessage, Message,
@@ -24,7 +24,20 @@ impl App {
                     |_| Message::Download(DownloadMessage::Finished),
                 );
             }
-            DownloadMessage::Tick => (),
+            DownloadMessage::Tick => {
+                // tick tock, do download speed
+                if let Some(ref progress) = self.download_progress {
+                    let mut p = progress.lock().unwrap();
+                    let now = std::time::Instant::now();
+                    let elapsed = now.duration_since(p.last_speed_time).as_secs_f64();
+                    if elapsed > 0.5 {
+                        let delta = p.bytes_downloaded.saturating_sub(p.last_speed_bytes);
+                        p.speed_bytes_per_sec = delta as f64 / elapsed;
+                        p.last_speed_bytes = p.bytes_downloaded;
+                        p.last_speed_time = now;
+                    }
+                }
+            }
             DownloadMessage::Finished => {
                 if let Some(ref progress) = self.download_progress {
                     let p = progress.lock().unwrap();

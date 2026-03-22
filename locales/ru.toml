@@ -52,6 +52,7 @@ reserved_name = "Извините, Windows не позволяет исполь�
 success = "Успешно создали профиль!"
 manifest_fail = "Не удалось получить майнкрафт версии, ошибка: %{error}"
 creation_fail = "Не удалось создать профиль, ошибка: %{error}"
+already_exists = "Этот профиль уже существует!"
 
 [offline_account_popup]
 title = "Создание оффлайн аккаунта"

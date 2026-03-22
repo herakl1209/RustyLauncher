@@ -7,7 +7,7 @@ use crate::{
 use iced::{
     Alignment::Center,
     Element,
-    widget::{Column, column, progress_bar, row, text},
+    widget::{Column, button, column, progress_bar, row, text},
 };
 use iced_aw::Spinner;
 
@@ -38,10 +38,16 @@ impl App {
         (
             column![
                 ui_utils::sub_title(&p.current_file),
+                text(format!(
+                    "{:.1} / {:.1} MB ({:.1} MB/s)",
+                    p.bytes_downloaded as f64 / 1_000_000.0,
+                    p.bytes_total as f64 / 1_000_000.0,
+                    p.speed_bytes_per_sec / 1_000_000.0
+                )),
                 row![
                     progress_bar(
                         0.0..=100.0,
-                        p.bytes_downloaded as f32 / p.bytes_total as f32
+                        p.bytes_downloaded as f32 / p.bytes_total as f32 * 100.0
                     ),
                     text(format!("{} / {}", p.files_done, p.files_total))
                 ]
@@ -66,12 +72,17 @@ impl App {
                 col.push(text!("{}: {}", f.url, f.error))
             });
 
+        let details_button = button(match self.download_error_popup.show_details {
+            true => crate::icons::arrow_up(),
+            false => crate::icons::arrow_down(),
+        });
+
         column![
             ui_utils::page_title(t!(
                 "download_msg.errors",
                 number = self.download_error_popup.failures.len()
             )),
-            tr("misc.show_details"),
+            row![tr("misc.show_details"), details_button].spacing(4),
             details,
             iced_dialog::button("OK", Message::CloseDownloadPopup)
         ]

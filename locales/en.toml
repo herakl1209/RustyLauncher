@@ -52,6 +52,7 @@ reserved_name = "Sorry, Windows can't let you use that name."
 success = "Successfully created profile!"
 manifest_fail = "Failed to fetch Minecraft versions, error: %{error}"
 creation_fail = "Failed to create profile, error: %{error}"
+already_exists = "That profile already exists!"
 
 [offline_account_popup]
 title = "Offline account creation"

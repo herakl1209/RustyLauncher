@@ -1,6 +1,8 @@
-use std::collections::HashMap;
-
+use anyhow::Context;
 use serde::{Deserialize, Serialize};
+use std::{collections::HashMap, path::Path};
+
+use crate::downloads::{Batch, BatchLabel, DownloadEntry, DownloadPlan};
 
 // VM here stands for Version Manifest
 // main version manifest...
@@ -105,6 +107,7 @@ pub(crate) enum Argument {
         rules: Vec<Rule>,
         value: ArgumentValue,
     },
+    Unknown(serde_json::Value),
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -236,6 +239,10 @@ pub(crate) struct AssetObject {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub(crate) struct AssetManifest {
     pub objects: HashMap<String, AssetObject>,
+    #[serde(default)]
+    pub map_to_resources: bool,
+    #[serde(rename = "virtual", default)]
+    pub is_virtual: bool,
 }
 
 // jvm
@@ -281,4 +288,126 @@ pub(crate) struct JavaFileEntry {
 pub(crate) struct JavaFileDownloads {
     pub raw: MojangArtifact,
     pub lzma: Option<MojangArtifact>,
+}
+
+// Here comes the FUNCTIONS!
+
+// "org.lwjgl:lwjgl:2.9.0" -> "org/lwjgl/lwjgl/2.9.0/lwjgl-2.9.0.jar"
+fn maven_to_path(name: &str) -> String {
+    let parts: Vec<&str> = name.splitn(3, ':').collect();
+    let (group, artifact, version) = (parts[0], parts[1], parts[2]);
+    format!(
+        "{}/{artifact}/{version}/{artifact}-{version}.jar",
+        group.replace('.', "/")
+    )
+}
+
+pub(crate) fn build_download_plan(
+    version_url: &str,
+    data_path: &Path,
+    instance_path: &Path,
+) -> anyhow::Result<(DownloadPlan, VersionDetail)> {
+    let detail: VersionDetail = ureq::get(version_url)
+        .call()
+        .context("Failed to GET version manifest")?
+        .body_mut()
+        .read_json()
+        .context("Failed to GET/turn to JSON version manifest")?;
+
+    let lib_entries: Vec<DownloadEntry> = detail
+        .libraries
+        .iter()
+        .filter_map(|lib| {
+            if let Some(art) = lib.downloads.as_ref().and_then(|d| d.artifact.as_ref()) {
+                Some(DownloadEntry {
+                    url: art.url.clone(),
+                    path: data_path.join("libraries").join(&art.path),
+                    sha1: Some(art.sha1.clone()),
+                    size: Some(art.size),
+                })
+            } else {
+                let path = maven_to_path(&lib.name);
+                let base = lib
+                    .url
+                    .as_deref()
+                    .unwrap_or("https://libraries.minecraft.net/");
+                Some(DownloadEntry {
+                    url: format!("{base}{path}"),
+                    path: data_path.join("libraries").join(&path),
+                    sha1: None,
+                    size: None,
+                })
+            }
+        })
+        .collect();
+
+    let client = &detail
+        .downloads
+        .as_ref()
+        .context("version has no downloads")?
+        .client;
+    let client_entry = DownloadEntry {
+        url: client.url.clone(),
+        path: instance_path.join("client.jar"),
+        sha1: Some(client.sha1.clone()),
+        size: Some(client.size),
+    };
+
+    let ai = detail
+        .asset_index
+        .as_ref()
+        .context("version has no asset index")?;
+    let asset_index_entry = DownloadEntry {
+        url: ai.url.clone(),
+        path: data_path.join(format!("assets/indexes/{}.json", ai.id)),
+        sha1: Some(ai.sha1.clone()),
+        size: Some(ai.size),
+    };
+
+    let manifest: AssetManifest = ureq::get(&ai.url)
+        .call()
+        .context("Failed to GET asset manifest")?
+        .body_mut()
+        .read_json()
+        .context("Failed to READ json from asset manifest")?;
+
+    let mut asset_entries: Vec<DownloadEntry> = manifest
+        .objects
+        .values()
+        .map(|obj| {
+            let prefix = &obj.hash[..2];
+            DownloadEntry {
+                url: format!(
+                    "https://resources.download.minecraft.net/{prefix}/{}",
+                    obj.hash
+                ),
+                path: data_path.join(format!("assets/objects/{prefix}/{}", obj.hash)),
+                sha1: Some(obj.hash.clone()),
+                size: Some(obj.size),
+            }
+        })
+        .collect();
+    asset_entries.insert(0, asset_index_entry);
+
+    let plan = DownloadPlan {
+        batches: vec![
+            Batch {
+                label: BatchLabel::Libraries,
+                entries: lib_entries,
+                max_parallel: 8,
+            },
+            Batch {
+                label: BatchLabel::Client,
+                entries: vec![client_entry],
+                max_parallel: 1,
+            },
+            Batch {
+                label: BatchLabel::Assets,
+                entries: asset_entries,
+                max_parallel: 16,
+            },
+        ],
+    };
+
+    Ok((plan, detail))
 }

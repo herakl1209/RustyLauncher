@@ -131,7 +131,7 @@ impl App {
                     .title(label)
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.7)
-                    .max_height(size.height * 0.7)
+                    .max_height(size.height * 0.8)
                     .into()
             })
             .into();

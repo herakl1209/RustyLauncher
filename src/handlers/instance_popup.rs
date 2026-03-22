@@ -2,8 +2,9 @@
 
 use crate::{
     App, InstanceCreationPopup, InstancePopupMessage, Message,
-    instances::{create_instance, scan_instances},
+    instances::{CreateResponse, create_instance, scan_instances},
     moyang,
+    types::DownloadMessage,
 };
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
@@ -110,16 +111,55 @@ impl App {
                     self.instance_popup.meta.clone(),
                     &normalized_name,
                 ) {
-                    Ok(_) => {
+                    Ok(CreateResponse::Success(path)) => {
                         self.toaster.push(
                             success_toast!(t!("instance_creation_toasts.success"))
                                 .title(t!("instance_creation_popup.manager")),
                         );
-                        self.instance_popup = InstanceCreationPopup::new(); // immediately do this
+
+                        let version_url = self
+                            .cached_vm
+                            .as_ref()
+                            .and_then(|vm| {
+                                vm.versions
+                                    .iter()
+                                    .find(|v| v.id == self.instance_popup.meta.version)
+                            })
+                            .map(|v| v.url.clone());
+
+                        self.instance_popup = InstanceCreationPopup::new();
                         let instances_dir = self.data_path.clone().join("instances");
-                        return Task::perform(
+                        let scan_task = Task::perform(
                             blocking::unblock(move || scan_instances(&instances_dir)),
                             |i| Message::InstancesScanned(i),
+                        );
+                        let mut tasks = vec![scan_task];
+
+                        if let Some(url) = version_url {
+                            let instance_path = path.join(".minecraft");
+                            let data_path = self.data_path.clone();
+
+                            tasks.push(Task::perform(
+                                blocking::unblock(move || {
+                                    moyang::build_download_plan(&url, &data_path, &instance_path)
+                                }),
+                                |result| match result {
+                                    Ok((plan, _detail)) => {
+                                        Message::Download(DownloadMessage::Start(plan))
+                                    }
+                                    Err(e) => {
+                                        tracing::error!("Failed to build download plan: {e:#}");
+                                        Message::Dummy
+                                    }
+                                },
+                            ))
+                        }
+                        return Task::batch(tasks);
+                    }
+                    Ok(CreateResponse::AlreadyExists) => {
+                        self.toaster.push(
+                            error_toast!(t!("instance_creation_toasts.already_exists"))
+                                .title(t!("instance_creation_popup.manager")),
                         );
                     }
                     Err(e) => {
