@@ -23,12 +23,7 @@ use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_all_javas};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
-use crate::types::{
-    DeleteSomething, DiffusedText, DownloadErrorMsg, DownloadErrorPopup, DownloadMessage,
-    InstanceConfMsg, InstanceCreationPopup, InstancePopupMessage, InstanceSettingsPopup, Menu,
-    MenuInstances, OAuthMessage, OAuthPopup, OfflinePopup, OfflinePopupMessage, SettingsMsg,
-    SettingsPage,
-};
+use crate::types::*;
 use crate::utils::tr;
 use iced::widget::{Space, button, center, column, container, markdown, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
@@ -120,7 +115,7 @@ pub(crate) struct App {
     startup_errors: Vec<String>,
     readme_markdown: Vec<markdown::Item>,
     custom_themes: Vec<Theme>,
-    hovered_instance: Option<PathBuf>,
+    hovered_instance: Option<Instance>,
     splash_text: DiffusedText,
     pending_refreshes: usize,
     system_theme: Option<Theme>,
@@ -128,6 +123,7 @@ pub(crate) struct App {
     download_popup_cancel: Arc<AtomicBool>,
     base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
     download_error_popup: DownloadErrorPopup,
+    download_prep: Option<String>,
 }
 
 impl Drop for App {
@@ -155,6 +151,7 @@ pub(crate) enum Message {
     OAuth(OAuthMessage),
     InstancePopup(InstancePopupMessage),
     InstanceConf(InstanceConfMsg),
+    InstanceMsg(InstanceMsg),
     Dummy,
     OfflinePopup(OfflinePopupMessage),
     LinkClicked(String),
@@ -162,7 +159,6 @@ pub(crate) enum Message {
     DismissToast(ToastId),
     HoverToast(ToastId, bool),
     ToastTick,
-    HoveredInstance(Option<PathBuf>),
     RefreshTick,
     RefreshResult(String, AuthResult),
     InstancesScanned(Vec<Instance>),
@@ -171,6 +167,7 @@ pub(crate) enum Message {
     Download(DownloadMessage),
     OpenInstancesFolder,
     DownloadErrors(DownloadErrorMsg),
+    PrepMessage(PrepMessage),
 }
 
 impl App {
@@ -209,6 +206,10 @@ impl App {
                 Message::JavasRefreshed(j)
             }), // find javas
             iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
+            Task::perform(
+                blocking::unblock(|| moyang::fetch_version_manifest().map_err(|e| e.to_string())),
+                |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
+            ), // cache version manifest ; )
         ];
 
         let splash_target = "RustyLauncher";
@@ -256,6 +257,7 @@ impl App {
             download_popup_cancel: Arc::new(AtomicBool::new(false)),
             base64_cache: RefCell::new(HashMap::new()),
             download_error_popup: DownloadErrorPopup::new(),
+            download_prep: None,
         };
 
         (app, Task::batch(tasks))
@@ -297,12 +299,14 @@ impl App {
             }
         }
 
+        // Half of these are just return handler(msg) lmao
         match message {
             // Menu switch
             Message::MenuSwitch(instances) => return self.switch_menu(instances),
             Message::OAuth(msg) => return self.auth_handler(msg),
             Message::InstancePopup(msg) => return self.instance_handler(msg),
             Message::InstanceConf(msg) => return self.instance_settings_msg_handler(msg),
+            Message::InstanceMsg(msg) => return self.instance_msg_handler(msg),
             Message::SettingMsg(msg) => return self.settings_msg_handler(msg),
             Message::Dummy => {}
             Message::OfflinePopup(msg) => return self.offline_handler(msg),
@@ -332,9 +336,6 @@ impl App {
                 };
             }
             Message::ClipboardCopy(text) => return clipboard::write(text),
-            Message::HoveredInstance(path) => {
-                self.hovered_instance = path;
-            }
             Message::RefreshTick => return self.refresh_accounts(),
             Message::RefreshResult(uuid, result) => {
                 self.pending_refreshes = self.pending_refreshes.saturating_sub(1);
@@ -420,6 +421,7 @@ impl App {
                 DownloadErrorMsg::ShowDetails(t) => self.download_error_popup.show_details = t,
                 DownloadErrorMsg::Cancel => self.download_error_popup = DownloadErrorPopup::new(),
             },
+            Message::PrepMessage(msg) => return self.prep_message_handler(msg),
         }
         Task::none() // return if not already
     }

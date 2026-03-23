@@ -2,8 +2,10 @@
 
 mod account_additionals;
 mod download;
+mod download_prep;
 mod ely;
 mod instance_popup;
 mod instance_settings;
+mod instances;
 mod offline;
 mod settings;

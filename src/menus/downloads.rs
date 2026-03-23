@@ -7,7 +7,7 @@ use crate::{
 use iced::{
     Alignment::Center,
     Element,
-    widget::{Column, button, column, progress_bar, row, scrollable, text},
+    widget::{Column, Space, button, column, progress_bar, row, scrollable, text},
 };
 use iced_aw::Spinner;
 
@@ -102,5 +102,20 @@ impl App {
             Message::DownloadErrors(DownloadErrorMsg::Cancel),
         ));
         col.into()
+    }
+
+    pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
+        let download_text: Element<'_, Message> = match &self.download_prep {
+            Some(translation_key) => ui_utils::sub_title(trs(translation_key)).into(),
+            None => Space::new().into(),
+        };
+
+        column![
+            Spinner::new().width(150).height(150).circle_radius(15.0),
+            download_text
+        ]
+        .spacing(8)
+        .align_x(Center)
+        .into()
     }
 }

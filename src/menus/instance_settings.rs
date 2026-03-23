@@ -1,4 +1,7 @@
-use iced::{Length::Fill, widget::toggler};
+use iced::{
+    Length::Fill,
+    widget::{Space, text_input, toggler},
+};
 use iced_aw::Spinner;
 
 use crate::{
@@ -22,9 +25,12 @@ impl App {
             );
         };
 
-        let element = match self.instance_settings_popup.page {
+        let element = match &self.instance_settings_popup.page {
             InstConfPage::Java => self.view_instance_settings_java(),
-            InstConfPage::Addons(addon) => self.view_instance_settings_addon(addon),
+            InstConfPage::Addons(addon) => self.view_instance_settings_addon(*addon),
+            InstConfPage::Delete { input, error } => {
+                self.view_instance_settings_delete_menu(input, *error)
+            }
         };
 
         let display_name = inst.metadata.display_name.clone();
@@ -185,5 +191,35 @@ impl App {
         };
 
         column![label,].padding(10).into()
+    }
+
+    pub(crate) fn view_instance_settings_delete_menu(
+        &self,
+        input: &str,
+        error: bool,
+    ) -> Element<'_, Message> {
+        // The Gate
+
+        let err_element: Element<'_, Message> = match error {
+            true => tr("instance_settings_menu.invalid_profile_name").into(),
+            false => Space::new().into(),
+        };
+
+        column![
+            ui_utils::page_title(t!("instance_settings_menu.delete_title")),
+            ui_utils::sub_title(t!("instance_settings_menu.delete_subtitle")),
+            text_input(&trs("instance_settings_menu.delete_text_input"), &input)
+                .on_input(|s| Message::InstanceConf(InstanceConfMsg::DeleteInput(s))),
+            row![
+                button(tr("misc.cancel")).on_press(Message::InstanceConf(InstanceConfMsg::Close)),
+                button(tr("misc.delete"))
+                    .on_press(Message::InstanceConf(InstanceConfMsg::DeleteConfirm)),
+                err_element
+            ]
+            .spacing(4)
+        ]
+        .spacing(8)
+        .padding(10)
+        .into()
     }
 }

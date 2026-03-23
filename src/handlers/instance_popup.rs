@@ -4,7 +4,7 @@ use crate::{
     App, InstanceCreationPopup, InstancePopupMessage, Message,
     instances::{CreateResponse, create_instance, scan_instances},
     moyang,
-    types::DownloadMessage,
+    utils::trs,
 };
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
@@ -15,7 +15,8 @@ impl App {
         match msg {
             InstancePopupMessage::Open => {
                 self.instance_popup.open = true;
-                if self.cached_vm.is_some() {
+                if let Some(ref cache) = self.cached_vm.as_ref() {
+                    self.instance_popup.meta.version = cache.latest.release.clone();
                     return Task::none();
                 }
 
@@ -40,7 +41,6 @@ impl App {
             }
             InstancePopupMessage::VersionChange(ver) => {
                 self.instance_popup.meta.version = ver.clone();
-                self.instance_popup.name = ver;
             }
             InstancePopupMessage::ManifestsLoaded(result) => match result {
                 Ok(m) => {
@@ -72,12 +72,17 @@ impl App {
                 // Check errors
                 let mut errors: Vec<String> = Vec::new();
 
+                if self.instance_popup.meta.version.is_empty() {
+                    // What
+                    errors.push(trs("instance_creation_errors.no_version"))
+                }
+
                 if self.instance_popup.name.trim().is_empty() {
-                    errors.push(t!("instance_creation_errors.empty").to_string());
+                    errors.push(trs("instance_creation_errors.empty"));
                 }
 
                 if self.instance_popup.name.len() > 255 {
-                    errors.push(t!("instance_creation_errors.too_long").to_string());
+                    errors.push(trs("instance_creation_errors.too_long"));
                 }
 
                 let normalized_name = slugify(&self.instance_popup.name);
@@ -94,7 +99,7 @@ impl App {
                         .iter()
                         .any(|r| self.instance_popup.name.eq_ignore_ascii_case(r))
                     {
-                        errors.push(t!("instance_creation_errors.reserved_name").to_string());
+                        errors.push(trs("instance_creation_errors.reserved_name"));
                     };
                 }
 
@@ -117,15 +122,15 @@ impl App {
                                 .title(t!("instance_creation_popup.manager")),
                         );
 
-                        let version_url = self
-                            .cached_vm
-                            .as_ref()
-                            .and_then(|vm| {
-                                vm.versions
-                                    .iter()
-                                    .find(|v| v.id == self.instance_popup.meta.version)
-                            })
-                            .map(|v| v.url.clone());
+                        // let version_url = self
+                        //     .cached_vm
+                        //     .as_ref()
+                        //     .and_then(|vm| {
+                        //         vm.versions
+                        //             .iter()
+                        //             .find(|v| v.id == self.instance_popup.meta.version)
+                        //     })
+                        //     .map(|v| v.url.clone());
 
                         self.instance_popup = InstanceCreationPopup::new();
                         let instances_dir = self.data_path.clone().join("instances");
@@ -133,28 +138,29 @@ impl App {
                             blocking::unblock(move || scan_instances(&instances_dir)),
                             |i| Message::InstancesScanned(i),
                         );
-                        let mut tasks = vec![scan_task];
+                        return scan_task;
 
-                        if let Some(url) = version_url {
-                            let instance_path = path.join(".minecraft");
-                            let data_path = self.data_path.clone();
+                        // if let Some(url) = version_url {
+                        //     let instance_path = path.join(".minecraft");
+                        //     let data_path = self.data_path.clone();
 
-                            tasks.push(Task::perform(
-                                blocking::unblock(move || {
-                                    moyang::build_download_plan(&url, &data_path, &instance_path)
-                                }),
-                                |result| match result {
-                                    Ok((plan, _detail)) => {
-                                        Message::Download(DownloadMessage::Start(plan))
-                                    }
-                                    Err(e) => {
-                                        tracing::error!("Failed to build download plan: {e:#}");
-                                        Message::Dummy
-                                    }
-                                },
-                            ))
-                        }
-                        return Task::batch(tasks);
+                        //     tasks.push(Task::perform(
+                        //         blocking::unblock(move || {
+                        //             moyang::build_download_plan(&url, &data_path, &instance_path)
+                        //         }),
+                        //         |result| match result {
+                        //             Ok((plan, _detail)) => {
+                        //                 Message::Download(DownloadMessage::Start(plan))
+                        //             }
+                        //             Err(e) => {
+                        //                 tracing::error!("Failed to build download plan: {e:#}");
+                        //                 Message::Dummy
+                        //             }
+                        //         },
+                        //     ))
+                        // }
+                        // return Task::batch(tasks);
+                        // REFERENCE CODE
                     }
                     Ok(CreateResponse::AlreadyExists) => {
                         self.toaster.push(

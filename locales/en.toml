@@ -18,6 +18,10 @@ max_ram = "Max"
 waiting_java = "Loading Java installs..."
 no_java = "No Java installs, one will be automatically installed when you try to play with the Profile."
 spawn_term = "Real time logging"
+delete_title = "Delete profile"
+delete_subtitle = "Deleting a Profile will delete the worlds, mods, shaderpacks, resourcepacks and everything else you have installed on that Profile. This action CANNOT be undone. Type in the name of your Profile to continue."
+delete_text_input = "Enter Profile name here..."
+invalid_profile_name = "Entered incorrect Profile name!"
 
 # sidebar
 java = "Java"
@@ -47,6 +51,7 @@ empty = "Profile name cannot be empty!"
 too_long = "Profile name cannot have more than 255 characters!"
 invalid_character = "Profile name contains symbols forbidden by the OS!"
 reserved_name = "Sorry, Windows can't let you use that name."
+no_version = "No version selected!"
 
 [instance_creation_toasts]
 success = "Successfully created profile!"
@@ -149,6 +154,11 @@ errors = "%{number} files failed to download"
 error_title = "Downloads failed :("
 cancelled_download = "Download cancelled."
 
+[download_prep]
+title = "Download preparation..."
+version_manifest = "Launching Minecraft download..."
+failed = "Failed to start download for Minecraft :( Error: %{err}"
+
 [minecraft_terms]
 mods = "Mods"
 shaderpacks = "Shaderpacks"
@@ -168,3 +178,4 @@ cancel = "Cancel"
 loading = "Loading..."
 close = "Close"
 show_details = "Show details"
+delete = "Delete"

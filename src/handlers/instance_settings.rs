@@ -14,6 +14,14 @@ impl App {
                 self.instance_settings_popup.selected_instance = Some(inst);
                 self.instance_settings_popup.open = true;
             }
+            InstanceConfMsg::OpenDelete(inst) => {
+                self.instance_settings_popup.selected_instance = Some(inst);
+                self.instance_settings_popup.open = true;
+                self.instance_settings_popup.page = InstConfPage::Delete {
+                    input: "".into(),
+                    error: false,
+                }
+            }
             InstanceConfMsg::Java(java_msg) => {
                 let Some(inst) = self.instance_settings_popup.selected_instance.as_mut() else {
                     tracing::warn!(
@@ -48,6 +56,13 @@ impl App {
             InstanceConfMsg::AddonPage(addon_type) => {
                 self.instance_settings_popup.page = InstConfPage::Addons(addon_type);
             }
+            InstanceConfMsg::DeleteInput(input) => {
+                self.instance_settings_popup.page = InstConfPage::Delete {
+                    input,
+                    error: false,
+                }
+            }
+            InstanceConfMsg::DeleteConfirm => todo!(),
             InstanceConfMsg::Close => {
                 let Some(inst) = &self.instance_settings_popup.selected_instance else {
                     // The edge case of all edge cases

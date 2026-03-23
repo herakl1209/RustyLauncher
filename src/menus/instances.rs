@@ -1,14 +1,10 @@
-use crate::downloads::BatchLabel;
-use crate::instances::Loader;
-use crate::moyang::VersionType;
-use crate::utils::{themed_container, tr, trs, ui_utils};
-use crate::{App, DownloadMessage, InstanceConfMsg, InstancePopupMessage, Message};
+use crate::types::InstanceMsg;
+use crate::utils::{themed_container, tr, ui_utils};
+use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
 use iced::Alignment::Center;
-use iced::Length::Shrink;
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    Column, Row, button, center, column, container, grid, mouse_area, progress_bar, radio,
-    responsive, row, scrollable, text, text_input, tooltip,
+    button, center, column, container, grid, mouse_area, responsive, row, scrollable,
 };
 use iced::{Element, Fill};
 use iced_aw::Spinner;
@@ -65,7 +61,10 @@ impl App {
         if !scanned_instances.is_empty() {
             for instance in scanned_instances.iter() {
                 let path = instance.path.clone();
-                let is_hovered = self.hovered_instance.as_ref() == Some(&path);
+                let is_hovered = self
+                    .hovered_instance
+                    .as_ref()
+                    .is_some_and(|h| h.path == path);
                 let display_name = instance.metadata.display_name.clone();
 
                 let card = if is_hovered {
@@ -74,13 +73,15 @@ impl App {
                             ellipsized_text(display_name).size(12).height(16),
                             row![
                                 button(crate::icons::play())
-                                    .on_press(Message::Dummy)
+                                    .on_press(Message::InstanceMsg(InstanceMsg::Play))
                                     .style(button::success),
                                 button(crate::icons::settings()).on_press(Message::InstanceConf(
                                     InstanceConfMsg::Open(instance.clone())
                                 )),
                                 button(crate::icons::delete())
-                                    .on_press(Message::Dummy)
+                                    .on_press(Message::InstanceConf(InstanceConfMsg::OpenDelete(
+                                        instance.clone()
+                                    )))
                                     .style(button::danger)
                             ]
                             .spacing(2)
@@ -99,8 +100,10 @@ impl App {
                 .height(100);
 
                 let wrapped = mouse_area(card)
-                    .on_enter(Message::HoveredInstance(Some(path.clone())))
-                    .on_exit(Message::HoveredInstance(None));
+                    .on_enter(Message::InstanceMsg(InstanceMsg::HoveredInstance(Some(
+                        instance.clone(),
+                    ))))
+                    .on_exit(Message::InstanceMsg(InstanceMsg::HoveredInstance(None)));
 
                 instances = instances.push(wrapped);
             }
@@ -150,6 +153,19 @@ impl App {
                 .max_width(size.width * 0.7)
                 .max_height(size.height * 0.7)
                 .into()
+            })
+            .into();
+        }
+
+        // Return SLIGHTLY early if there's download prep
+        if self.download_prep.is_some() {
+            return responsive(|size| {
+                dialog(true, self.view_instance_base(), self.view_download_prep())
+                    .title(t!("download_prep.title"))
+                    .on_press(Message::Dummy)
+                    .max_width(size.width * 0.7)
+                    .max_height(size.height * 0.7)
+                    .into()
             })
             .into();
         }

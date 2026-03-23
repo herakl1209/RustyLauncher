@@ -1,4 +1,7 @@
-use std::sync::{Arc, atomic::AtomicBool};
+use std::{
+    path::PathBuf,
+    sync::{Arc, atomic::AtomicBool},
+};
 
 use iced::{Theme, theme::Mode, widget::qr_code};
 
@@ -8,7 +11,7 @@ use crate::{
     ferris::SillyIcon,
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
-    moyang::{VersionManifest, VersionType},
+    moyang::{VersionDetail, VersionManifest, VersionType},
 };
 
 // Extra enums for Messages and structs for Popups for main.rs
@@ -58,10 +61,20 @@ pub(crate) enum DeleteSomething {
 #[derive(Debug, Clone)]
 pub(crate) enum InstanceConfMsg {
     Open(Instance),
+    OpenDelete(Instance),
     Java(JavaMsg),
     Page(InstConfPage),
     AddonPage(InstConfAddon),
+    DeleteInput(String),
+    DeleteConfirm,
     Close,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum InstanceMsg {
+    Play,
+    HoveredInstance(Option<Instance>),
+    Delete,
 }
 
 #[derive(Debug, Clone)]
@@ -70,6 +83,16 @@ pub(crate) enum DownloadMessage {
     Tick,
     Finished,
     Cancel,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum PrepMessage {
+    Start {
+        instance_path: PathBuf,
+        version: String,
+    },
+    Ready(DownloadPlan, VersionDetail),
+    Failed(String),
 }
 
 #[derive(Debug, Clone)]
@@ -124,10 +147,11 @@ pub struct InstanceCreationPopup {
     pub errors: String,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum InstConfPage {
     Java,
-    Addons(InstConfAddon), // serves as basically the entire mods, shaderpacks, resourcepacks entry
+    Addons(InstConfAddon), // serves as basically the entire mods, shaderpacks, resourcepacks entry,
+    Delete { input: String, error: bool }, // hidden page for the download button
 }
 
 #[derive(Debug, Clone, Copy)]
