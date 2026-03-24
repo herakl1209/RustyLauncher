@@ -89,7 +89,7 @@ pub async fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Res
                             match body["error"].as_str().unwrap_or("") {
                                 "authorization_pending" | "slow_down" => Ok(None),
                                 _ => {
-                                    tracing::error!("Device code polling failed: {body}");
+                                    tracing::error!(%body, "Device code polling failed");
                                     Ok(Some(Err(body)))
                                 }
                             }
@@ -155,7 +155,7 @@ pub fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult> {
     let skin = match Skin::from_ely(username) {
         Ok(skin) => skin,
         Err(e) => {
-            tracing::error!("Failed to get Ely.by skin, error: {e}");
+            tracing::error!(?e, "Failed to get Ely.by skin");
             Skin::default()
         }
     };

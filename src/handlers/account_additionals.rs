@@ -32,7 +32,7 @@ impl App {
                                     move |r| match r {
                                         Ok(result) => Message::RefreshResult(uuid.clone(), result),
                                         Err(e) => {
-                                            tracing::error!("MSA refresh error: {e:#}");
+                                            tracing::error!(?e, "msa refresh error");
                                             Message::RefreshResult(
                                                 uuid.clone(),
                                                 AuthResult::EdgeCase(format!("{e:#}")),
@@ -50,7 +50,7 @@ impl App {
                                 move |r| match r {
                                     Ok(response) => Message::RefreshResult(uuid.clone(), response),
                                     Err(e) => {
-                                        tracing::error!("MSA refresh error: {e:#}");
+                                        tracing::error!(?e, "msa account refresh error");
                                         Message::RefreshResult(
                                             uuid.clone(),
                                             AuthResult::EdgeCase(format!("{e:#}")),
@@ -69,7 +69,7 @@ impl App {
                             move |r| match r {
                                 Ok(result) => Message::RefreshResult(uuid.clone(), result),
                                 Err(e) => {
-                                    tracing::error!("Ely.by refresh error: {e:#}");
+                                    tracing::error!(?e, "ely refresh error");
                                     Message::RefreshResult(
                                         uuid.clone(),
                                         AuthResult::EdgeCase(format!("{e:#}")),

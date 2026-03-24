@@ -160,37 +160,37 @@ pub async fn msa_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Res
 
         let result: Option<Result<serde_json::Value, serde_json::Value>> =
             blocking::unblock(move || -> anyhow::Result<_> {
-            let response = agent_clone
-                .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
-                .send_form([
-                    ("client_id", &*client_id),
-                    ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
-                    ("device_code", &dc),
-                ]);
+                let response = agent_clone
+                    .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+                    .send_form([
+                        ("client_id", &*client_id),
+                        ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                        ("device_code", &dc),
+                    ]);
 
-            match response {
-                Ok(mut resp) => {
-                    let body: serde_json::Value = resp
-                        .body_mut()
-                        .read_json()
-                        .context("Failed to parse token exchange JSON for Microsoft")?;
+                match response {
+                    Ok(mut resp) => {
+                        let body: serde_json::Value = resp
+                            .body_mut()
+                            .read_json()
+                            .context("Failed to parse token exchange JSON for Microsoft")?;
 
-                    if !resp.status().is_success() {
-                        match body["error"].as_str().unwrap_or("") {
-                            "authorization_pending" | "slow_down" => Ok(None),
-                            _ => {
-                                tracing::error!("Device code polling failed: {body}");
-                                Ok(Some(Err(body)))
+                        if !resp.status().is_success() {
+                            match body["error"].as_str().unwrap_or("") {
+                                "authorization_pending" | "slow_down" => Ok(None),
+                                _ => {
+                                    tracing::error!(%body, "Device code polling failed");
+                                    Ok(Some(Err(body)))
+                                }
                             }
+                        } else {
+                            Ok(Some(Ok(body)))
                         }
-                    } else {
-                        Ok(Some(Ok(body)))
                     }
+                    Err(_) => Ok(None),
                 }
-                Err(_) => Ok(None),
-            }
-        })
-        .await?;
+            })
+            .await?;
 
         match result {
             Some(Ok(body)) => break body,
@@ -235,7 +235,7 @@ pub fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
     let skin = match Skin::from_mojang(&profile) {
         Ok(skin) => skin,
         Err(e) => {
-            tracing::error!("Failed to get Microsoft skin, error: {e}");
+            tracing::error!(?e, "Failed to get Microsoft skin");
             Skin::default()
         }
     };

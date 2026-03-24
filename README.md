@@ -1,44 +1,47 @@
 [![Made with Iced](https://iced.rs/badge.svg)](https://iced.rs)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
 # RustyLauncher
+A **lightweight Minecraft launcher**, built with *Rust* using the *Iced* toolkit. Simple for light users and flexible enough for power users. Supports Microsoft, Ely.by and offline accounts, with full theming support and cross platform rendering via *wgpu*.
+> also supports all modloaders :)
 
-An extremely *lightweight* Minecraft launcher made in **Rust** using the **Iced** toolkit, designed to be easy to use for *regular users* while still being friendly to *power users*.
+# Installation
+nothing here yet, as soon as I set up woodpecker CI
 
-## Accounts  
-Authorization is made with either Microsoft, Ely.by or using an offline account.
+# Theming
+Create a TOML file, fill out the values and load it in launcher settings:
+```toml
+name = "My theme"
+background = "#ffffff"
+text = "#ffffff"
+primary = "#ffffff"
+success = "#ffffff"
+warning = "#ffffff"
+danger = "#ffffff"
+```
 
-## Theming  
-To make a custom theme, you need to make a TOML file with the following:  
-**name** = `STRING`  
-**background** = `HEX`  
-**text** = `HEX`  
-**primary** = `HEX`  
-**success** = `HEX`  
-**warning** = `HEX`  
-**danger** = `HEX`  
+# Debugging the launcher
+Log files are written automatically for each day:
+| Platform | Path |
+|----------|------|
+| Linux    | `~/.local/share/RustyLauncher/rusty_logs/rustylauncher.<Date>.log`
+| Windows  | `C:\Users\<User>\AppData\Roaming\RustyLauncher\rusty_logs\rustylauncher.<Date>.log`
+| MacOS    | `~/Library/Application Support/RustyLauncher/rusty_logs/rustylauncher.<Date>.log`
 
-## Compilation  
-To compile the launcher yourself, you must pass the following env variables:  
-**ELYBY_ENABLED** = `TRUE` or `FALSE`  
-**ELYBY_CLIENT_ID** = `YOUR_ELYBY_CLIENT_ID_HERE`  
-**MSA_ENABLED** = `TRUE` or `FALSE`
-**MSA_CLIENT_ID** = `YOUR_MSA_CLIENT_ID_HERE`
+To see logs right from the terminal, run with:
+```bash
+RUST_LOG=RustyLauncher=debug cargo run
+```
 
-ELYBY_CLIENT_ID can be an empty string if ELYBY_ENABLED is set to false. But if it is missing, the app won't compile. Same applies for MSA_CLIENT_ID and MSA_ENABLED.
+# Building from source
+Clone the repository and compile with Cargo, using the following environment keys:
+```bash
+export ELYBY_ENABLED=TRUE # or false
+export ELYBY_CLIENT_ID=your_elyby_client_id # can be empty if you don't need ELYBY functionality and have ELYBY_ENABLED set to false
 
-## Debug
-To see logs:    
-*Linux* - `~/.local/share/RustyLauncher/rusty_logs/rustylauncher.log`  
-*Windows* - `C:\Users\<User>\AppData\Roaming\RustyLauncher\rusty_logs\rustylauncher.log`  
-*MacOS* - `~/Library/Application Support/RustyLauncher/rusty_logs/rustylauncher.log`  
-To see logs at runtime:  
-`RUST_LOG=RustyLauncher=debug your_executable_path_here`  
+export MSA_ENABLED=TRUE # or false
+export MSA_CLIENT_ID=your_msa_client_id # can be empty if you don't need MSA functionality and have MSA_ENABLED set to false
+```
+> All four variables must be present at compile time, if they are not - your build will fail.
 
-## Rendering and info  
-The app weighs *~20 MB* and uses *~40 MB* of RAM idle, so it should run on even the most potato computers.  
-This app uses **wgpu** which is compatible with **Vulkan, DirectX 12, OpenGL ES and Metal**. If your PC does not support any of these renderers, the app will automatically use **software rendering**.  
-
-## Ely.by   
-For more info on applications and ely.by itself, visit their docs: **https://docs.ely.by/**  
-Currently, to register a new application, go on **https://account.ely.by/dev/applications/**. Choose a *web* type application.
+# License [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+RustyLauncher is licensed with the [GNU General Public License v3.0](LICENSE).

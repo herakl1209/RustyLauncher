@@ -1,6 +1,6 @@
 use iced::Color;
-use iced::theme::Palette;
 use iced::Theme;
+use iced::theme::Palette;
 use serde::Deserialize;
 use std::path::Path;
 
@@ -58,12 +58,12 @@ pub fn load_custom_themes(data_path: &Path) -> Vec<Theme> {
                         if let Some(theme) = theme_file.to_theme() {
                             themes.push(theme);
                         } else {
-                            tracing::warn!("Invalid hex colors in theme: {:?}", path);
+                            tracing::warn!(?path, "invalid hex colors");
                         }
                     }
-                    Err(e) => tracing::warn!("Failed to parse theme {:?}: {}", path, e),
+                    Err(e) => tracing::warn!(path = ?path, error = ?e, "Ffailed to parse theme"),
                 },
-                Err(e) => tracing::warn!("Failed to read theme {:?}: {}", path, e),
+                Err(e) => tracing::warn!(path = ?path, error = ?e, "failed to read theme"),
             }
         }
     }

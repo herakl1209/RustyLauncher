@@ -51,7 +51,7 @@ impl App {
                     self.cached_vm = Some(m);
                 }
                 Err(e) => {
-                    tracing::error!("Failed to load version manifest: {e}");
+                    tracing::error!(?e, "failed to load main mojang version manifest");
                     self.toaster.push(
                         error_toast!(t!("instance_creation_toasts.manifest_fail", error = e))
                             .title(t!("instance_creation_popup.manager")),
@@ -122,45 +122,13 @@ impl App {
                                 .title(t!("instance_creation_popup.manager")),
                         );
 
-                        // let version_url = self
-                        //     .cached_vm
-                        //     .as_ref()
-                        //     .and_then(|vm| {
-                        //         vm.versions
-                        //             .iter()
-                        //             .find(|v| v.id == self.instance_popup.meta.version)
-                        //     })
-                        //     .map(|v| v.url.clone());
-
                         self.instance_popup = InstanceCreationPopup::new();
                         let instances_dir = self.data_path.clone().join("instances");
-                        let scan_task = Task::perform(
+
+                        return Task::perform(
                             blocking::unblock(move || scan_instances(&instances_dir)),
                             |i| Message::InstancesScanned(i),
                         );
-                        return scan_task;
-
-                        // if let Some(url) = version_url {
-                        //     let instance_path = path.join(".minecraft");
-                        //     let data_path = self.data_path.clone();
-
-                        //     tasks.push(Task::perform(
-                        //         blocking::unblock(move || {
-                        //             moyang::build_download_plan(&url, &data_path, &instance_path)
-                        //         }),
-                        //         |result| match result {
-                        //             Ok((plan, _detail)) => {
-                        //                 Message::Download(DownloadMessage::Start(plan))
-                        //             }
-                        //             Err(e) => {
-                        //                 tracing::error!("Failed to build download plan: {e:#}");
-                        //                 Message::Dummy
-                        //             }
-                        //         },
-                        //     ))
-                        // }
-                        // return Task::batch(tasks);
-                        // REFERENCE CODE
                     }
                     Ok(CreateResponse::AlreadyExists) => {
                         self.toaster.push(
@@ -169,7 +137,7 @@ impl App {
                         );
                     }
                     Err(e) => {
-                        tracing::error!("Failed to create instance: {e}");
+                        tracing::error!(?e, "failed to create instance");
                         self.toaster.push(
                             error_toast!(t!("instance_creation_toasts.creation_fail", error = e))
                                 .title(t!("instance_creation_popup.manager")),

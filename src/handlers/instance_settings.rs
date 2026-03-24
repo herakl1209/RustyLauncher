@@ -25,9 +25,7 @@ impl App {
             }
             InstanceConfMsg::Java(java_msg) => {
                 let Some(inst) = self.instance_settings_popup.selected_instance.as_mut() else {
-                    tracing::warn!(
-                        "Tried to send Java message for... some sort of supposed instance while it wasn't set?!"
-                    );
+                    tracing::warn!("tried to send java message while an instance wasn't set");
                     return Task::none();
                 };
 
@@ -111,12 +109,12 @@ impl App {
             InstanceConfMsg::Close => {
                 let Some(inst) = &self.instance_settings_popup.selected_instance else {
                     // The edge case of all edge cases
-                    tracing::error!("Failed to save instance settings, instance NOT selected???");
+                    tracing::error!("failed to save instance settings, instance not selected");
                     return Task::none();
                 };
 
                 if let Err(e) = inst.settings.save(&inst.path) {
-                    tracing::error!("Failed to save instance settings: {e}");
+                    tracing::error!(?e, "failed to save instance settings");
                     self.toaster.push(error_toast!(format!(
                         "Failed to save instance settings, error: {e}"
                     )));

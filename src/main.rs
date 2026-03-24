@@ -137,16 +137,14 @@ pub(crate) struct App {
 
 impl Drop for App {
     fn drop(&mut self) {
-        // we save on mutation, but just in case, save on exit...
-        // also, since the app is closing toasts are most likely gonna be invisible. So we print instead
         match self.account_store.save(&self.data_path) {
             Ok(_) => {}
-            Err(e) => tracing::error!("Failed to save accounts on exit, error: {:?}", e),
+            Err(e) => tracing::error!(?e, "failed to save accounts on exit"),
         }
 
         match self.settings.save(&self.data_path) {
             Ok(_) => {}
-            Err(e) => tracing::error!("Failed to save settings on exit, error: {:?}", e),
+            Err(e) => tracing::error!(?e, "failed to save settings on exit"),
         }
 
         println!("Goodbye!");
@@ -303,7 +301,7 @@ impl App {
         // Clean startup errors...
         if !self.startup_errors.is_empty() {
             for err in self.startup_errors.drain(..) {
-                tracing::error!("Startup error: {err}");
+                tracing::error!(?err, "startup error");
                 self.toaster.push(error_toast!(err));
             }
         }
@@ -335,7 +333,7 @@ impl App {
                             .push(success_toast!(t!("ui_feedback.opened_link")));
                     }
                     Err(err) => {
-                        tracing::error!("Failed to open link {:?}", err);
+                        tracing::error!(error = ?err, link = %uri, "failed to open");
                         self.toaster.push(error_toast!(t!(
                             "misc_errors.link_open",
                             url = uri,
@@ -359,12 +357,12 @@ impl App {
                             acc.token = refreshed.token;
                             acc.skin = refreshed.skin;
                             acc.name = refreshed.name;
-                            tracing::debug!("Refreshed account: {}", acc.name);
+                            tracing::debug!(%acc.name, "refreshed account");
                         }
                         self.try_save_accounts();
                     }
                     other => {
-                        tracing::warn!("Failed to refresh account {uuid}: {other:?}");
+                        tracing::warn!(%uuid, ?other, "failed to refresh account");
                     }
                 }
             }
@@ -412,12 +410,11 @@ impl App {
             Message::Download(msg) => return self.download_message_handler(msg),
             Message::OpenInstancesFolder => {
                 let path = self.data_path.join("instances");
-                // open::that(&path).ok();
-                // there shall be no silent failures
+
                 match open::that(&path) {
                     Ok(_) => {}
                     Err(e) => {
-                        tracing::warn!("Failed to open instances folder, error: {e}");
+                        tracing::warn!(?e, "failed to open instances folder");
                         self.toaster.push(error_toast!(t!(
                             "misc_errors.folder_open",
                             name = path.to_string_lossy(),

@@ -269,9 +269,11 @@ pub fn execute_plan(
                                 }
                                 Err(e) => {
                                     tracing::warn!(
-                                        "Download attempt {}/3 failed: {} - {e:#}",
-                                        attempt + 1,
-                                        entry.url
+                                        attempt = attempt + 1,
+                                        max_attempts = 3,
+                                        url = %entry.url,
+                                        err = ?e,
+                                        "download attempt failed",
                                     );
                                     last_err = Some(e);
                                 }

@@ -61,9 +61,7 @@ impl App {
             }
             PrepMessage::Failed(e) => {
                 self.download_prep = None;
-                tracing::error!(
-                    "Failed to do something while trying to start a download for a version... {e}"
-                );
+                tracing::error!(?e, "failed to prep version install");
                 self.toaster
                     .push(error_toast!(t!("download_prep.failed", err = e)));
             }

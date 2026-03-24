@@ -106,8 +106,8 @@ impl InstanceSettings {
         let instance_settings = InstanceSettings::default();
 
         match instance_settings.save(path) {
-            Ok(_) => tracing::debug!("Successfully saved default instance settings!"),
-            Err(e) => tracing::error!("Failed to save default instance settings, error: {:?}", e),
+            Ok(_) => tracing::debug!("successfully saved default instance settings!"),
+            Err(e) => tracing::error!(?e, "failed to save default instance settings"),
         }
 
         instance_settings

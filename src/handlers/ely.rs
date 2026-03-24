@@ -32,7 +32,7 @@ impl App {
                     |result| match result {
                         Ok(response) => Message::OAuth(OAuthMessage::CodeEnd(response)),
                         Err(e) => {
-                            tracing::error!("Device code request failed: {e:#}");
+                            tracing::error!(?e, "device code request failed");
                             Message::OAuth(OAuthMessage::CodeEnd(DeviceCodeResponse::EdgeCase(
                                 format!("{e:#}"),
                             )))
@@ -82,7 +82,7 @@ impl App {
                             |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::PollEnd(val)),
                                 Err(e) => {
-                                    tracing::error!("Polling failed: {e:#}");
+                                    tracing::error!(?e, "token polling failed");
                                     Message::OAuth(OAuthMessage::PollEnd(OAuthResponse::EdgeCase(
                                         format!("{e:#}"),
                                     )))
@@ -91,13 +91,14 @@ impl App {
                         );
                     }
                     DeviceCodeResponse::FetchFail => {
-                        tracing::error!("Failed to fetch device code for {prefix}...");
+                        tracing::error!(provider = %prefix, "failed to fetch device code");
                         self.toaster
                             .push(error_toast!(t!("auth_toasters.code_fail", web = prefix)));
                     }
                     DeviceCodeResponse::InvalidData => {
                         tracing::error!(
-                            "Received invalid data while trying to fetch device code for {prefix}..."
+                            provider = %prefix,
+                            "received invalid data while trying to fetch device code"
                         );
                         self.toaster.push(error_toast!(t!(
                             "auth_toasters.invalid_data_code",
@@ -133,7 +134,7 @@ impl App {
                             move |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::AuthEnd(val)),
                                 Err(err) => {
-                                    tracing::error!("Failed to poll for token for {prefix}...");
+                                    tracing::error!(provider = %prefix, "failed to poll token");
                                     Message::OAuth(OAuthMessage::AuthEnd(AuthResult::EdgeCase(
                                         format!("{err:#}"),
                                     )))
@@ -142,7 +143,7 @@ impl App {
                         );
                     }
                     OAuthResponse::PollingFailure(err) => {
-                        tracing::error!("OAuth polling failed for {prefix}: {err}");
+                        tracing::error!(provider = %prefix, error = ?err, "oauth token polling failed");
                         self.toaster.push(error_toast!(t!(
                             "auth_toasters.polling_failure",
                             web = prefix,
@@ -150,7 +151,7 @@ impl App {
                         )));
                     }
                     OAuthResponse::InvalidData => {
-                        tracing::error!("Received invalid data during OAuth for {prefix}");
+                        tracing::error!(provider = %prefix, "received invalid data during oauth");
                         self.toaster.push(error_toast!(t!(
                             "auth_toasters.invalid_data_token",
                             web = prefix
@@ -190,13 +191,14 @@ impl App {
                         )));
                     }
                     AuthResult::InfoFetchFailure => {
-                        tracing::error!("Failed to fetch info for account with {prefix}...");
+                        tracing::error!(provider = %prefix, "failed to fetch account info");
                         self.toaster
                             .push(error_toast!(t!("auth_toasters.info_fail", web = prefix)));
                     }
                     AuthResult::InvalidData => {
                         tracing::error!(
-                            "Received invalid data while fetching info for account with {prefix}..."
+                            provider = %prefix,
+                            "received invalid data while fetching account info"
                         );
                         self.toaster.push(error_toast!(t!(
                             "auth_toasters.invalid_data_account",

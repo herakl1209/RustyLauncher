@@ -111,7 +111,7 @@ impl App {
         match self.settings.save(&self.data_path) {
             Ok(_) => {}
             Err(e) => {
-                tracing::error!("Failed to save settings: {e}");
+                tracing::error!(?e, "failed to save settings");
                 self.toaster
                     .push(error_toast!(t!("try_save.settings", error = e)));
             }
@@ -122,7 +122,7 @@ impl App {
         match self.account_store.save(&self.data_path) {
             Ok(_) => {}
             Err(e) => {
-                tracing::error!("Failed to save accounts: {e}");
+                tracing::error!(?e, "failed to save accounts");
                 self.toaster
                     .push(error_toast!(t!("try_save.accounts", error = e)));
             }
