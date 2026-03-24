@@ -55,7 +55,7 @@ impl App {
                 self.download_popup_cancel.store(true, Ordering::Relaxed);
                 self.download_progress = None;
                 self.toaster
-                    .push(info_toast!("download_msg.cancelled_download"));
+                    .push(info_toast!(t!("download_msg.cancelled_download")));
             }
         }
         Task::none()
