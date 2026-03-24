@@ -1,6 +1,8 @@
 use iced::{
+    Font,
     Length::Fill,
-    widget::{Space, text_input, toggler},
+    font, never,
+    widget::{Space, rich_text, span, text::Wrapping, text_input, toggler},
 };
 use iced_aw::Spinner;
 
@@ -199,6 +201,12 @@ impl App {
         error: bool,
     ) -> Element<'_, Message> {
         // The Gate
+        let name = self
+            .instance_settings_popup
+            .selected_instance
+            .as_ref()
+            .map(|i| i.metadata.display_name.as_str())
+            .unwrap_or("something has internally failed...");
 
         let err_element: Element<'_, Message> = match error {
             true => tr("instance_settings_menu.invalid_profile_name").into(),
@@ -207,13 +215,27 @@ impl App {
 
         column![
             ui_utils::page_title(t!("instance_settings_menu.delete_title")),
-            ui_utils::sub_title(t!("instance_settings_menu.delete_subtitle")),
+            container(
+                rich_text![
+                    span(t!("instance_settings_menu.delete_subtitle")),
+                    span(name).font(Font {
+                        weight: font::Weight::Bold,
+                        ..Font::default()
+                    }),
+                    span(t!("instance_settings_menu.delete_subtitle_2"))
+                ]
+                .wrapping(Wrapping::Word)
+                .on_link_click(never)
+            )
+            .max_height(150)
+            .max_width(350),
             text_input(&trs("instance_settings_menu.delete_text_input"), &input)
                 .on_input(|s| Message::InstanceConf(InstanceConfMsg::DeleteInput(s))),
             row![
                 button(tr("misc.cancel")).on_press(Message::InstanceConf(InstanceConfMsg::Close)),
                 button(tr("misc.delete"))
-                    .on_press(Message::InstanceConf(InstanceConfMsg::DeleteConfirm)),
+                    .on_press(Message::InstanceConf(InstanceConfMsg::DeleteConfirm))
+                    .style(button::danger),
                 err_element
             ]
             .spacing(4)

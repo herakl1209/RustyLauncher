@@ -19,10 +19,6 @@ impl App {
                 }));
             }
             InstanceMsg::HoveredInstance(inst) => self.hovered_instance = inst,
-            InstanceMsg::Delete => {
-                // delete stuff idk
-                todo!()
-            }
         }
         Task::none()
     }

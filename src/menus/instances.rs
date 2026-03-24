@@ -196,7 +196,7 @@ impl App {
             )
             .title(t!("instance_settings_menu.title", value = title))
             .on_press(Message::InstanceConf(InstanceConfMsg::Close))
-            .max_width(size.width * 0.6)
+            .max_width(size.width * 0.8)
             .max_height(size.height * 0.8)
             .into()
         })

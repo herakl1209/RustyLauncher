@@ -1,9 +1,9 @@
 use iced::Task;
-use iced_toaster::error_toast;
+use iced_toaster::{error_toast, success_toast};
 
 use crate::{
     App, InstanceConfMsg, Message,
-    types::{InstConfPage, JavaMsg, JavaRam},
+    types::{InstConfPage, InstanceMsg, JavaMsg, JavaRam},
 };
 
 impl App {
@@ -13,6 +13,7 @@ impl App {
             InstanceConfMsg::Open(inst) => {
                 self.instance_settings_popup.selected_instance = Some(inst);
                 self.instance_settings_popup.open = true;
+                self.instance_settings_popup.page = InstConfPage::Java;
             }
             InstanceConfMsg::OpenDelete(inst) => {
                 self.instance_settings_popup.selected_instance = Some(inst);
@@ -62,7 +63,51 @@ impl App {
                     error: false,
                 }
             }
-            InstanceConfMsg::DeleteConfirm => todo!(),
+            InstanceConfMsg::DeleteConfirm => {
+                let input = match &self.instance_settings_popup.page {
+                    InstConfPage::Delete { input, .. } => input.clone(),
+                    _ => return Task::none(),
+                };
+
+                let err = self
+                    .instance_settings_popup
+                    .selected_instance
+                    .as_ref()
+                    .is_some_and(|i| i.metadata.display_name != input);
+
+                match err {
+                    true => {
+                        self.instance_settings_popup.page = InstConfPage::Delete {
+                            input: input,
+                            error: true,
+                        }
+                    }
+                    false => {
+                        let Some(inst) = self.instance_settings_popup.selected_instance.take()
+                        else {
+                            tracing::warn!("tried to call delete on a non-selected instance");
+                            return Task::none();
+                        };
+
+                        if let Err(e) = std::fs::remove_dir_all(&inst.path) {
+                            tracing::error!("failed to delete instance, error: {e}");
+                            self.toaster.push(error_toast!(t!(
+                                "instance_settings_menu.delete_fail",
+                                error = e
+                            )));
+                            return Task::none();
+                        }
+
+                        self.toaster
+                            .push(success_toast!(t!("instance_settings_menu.delete_success")));
+                        if let Some(instances) = self.cached_instances.as_mut() {
+                            instances.retain(|i| i.path != inst.path);
+                        }
+                        self.instance_settings_popup.open = false;
+                        self.instance_settings_popup.selected_instance = None;
+                    }
+                }
+            }
             InstanceConfMsg::Close => {
                 let Some(inst) = &self.instance_settings_popup.selected_instance else {
                     // The edge case of all edge cases

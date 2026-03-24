@@ -74,7 +74,6 @@ pub(crate) enum InstanceConfMsg {
 pub(crate) enum InstanceMsg {
     Play,
     HoveredInstance(Option<Instance>),
-    Delete,
 }
 
 #[derive(Debug, Clone)]

@@ -19,9 +19,13 @@ waiting_java = "Loading Java installs..."
 no_java = "No Java installs, one will be automatically installed when you try to play with the Profile."
 spawn_term = "Real time logging"
 delete_title = "Delete profile"
-delete_subtitle = "Deleting a Profile will delete the worlds, mods, shaderpacks, resourcepacks and everything else you have installed on that Profile. This action CANNOT be undone. Type in the name of your Profile to continue."
+# yeah, the subtitles here are for bolding... sadly no inline bolding on Iced :(
+delete_subtitle = "This will PERMANENTLY delete all worlds, mods, shaderpacks, resourcepacks and other data in this Profile. Type in "
+delete_subtitle_2 = " to confirm."
 delete_text_input = "Enter Profile name here..."
 invalid_profile_name = "Entered incorrect Profile name!"
+delete_fail = "Failed to delete profile, error: %{error}"
+delete_success = "Successfully deleted Profile!"
 
 # sidebar
 java = "Java"
