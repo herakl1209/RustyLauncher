@@ -39,7 +39,7 @@ impl App {
 
                         let game_dir = instance_path.join(".minecraft");
                         let (plan, detail) =
-                            moyang::build_download_plan(&url, &data_path, &game_dir)?;
+                            moyang::build_download_plan(&url, &data_path, &game_dir, true)?;
 
                         // cache version detail
                         let json = serde_json::to_string_pretty(&detail)?;

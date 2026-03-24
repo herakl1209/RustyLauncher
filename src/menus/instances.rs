@@ -49,7 +49,7 @@ impl App {
             // Return early with a loading menu...
             return center(
                 column![
-                    Spinner::new().width(100).height(100).circle_radius(10.0),
+                    Spinner::new().width(64).height(64).circle_radius(15.0),
                     tr("instances_menu.waiting_profiles").size(32)
                 ]
                 .align_x(Center)
@@ -163,8 +163,8 @@ impl App {
                 dialog(true, self.view_instance_base(), self.view_download_prep())
                     .title(t!("download_prep.title"))
                     .on_press(Message::Dummy)
-                    .max_width(size.width * 0.7)
-                    .max_height(size.height * 0.7)
+                    .max_width(size.width * 0.3)
+                    .max_height(size.height * 0.3)
                     .into()
             })
             .into();

@@ -264,6 +264,7 @@ pub(crate) fn build_download_plan(
     version_url: &str,
     data_path: &Path,
     instance_path: &Path,
+    download_java: bool,
 ) -> anyhow::Result<(DownloadPlan, VersionDetail)> {
     let detail: VersionDetail = ureq::get(version_url)
         .call()
@@ -399,26 +400,29 @@ pub(crate) fn build_download_plan(
         .map(|j| j.major_version)
         .unwrap_or(8);
 
-    let plan = DownloadPlan {
-        batches: vec![
-            Batch {
-                label: BatchLabel::Libraries,
-                entries: lib_entries,
-                max_parallel: 8,
-            },
-            make_adoptium_plan(major, data_path)?,
-            Batch {
-                label: BatchLabel::Client,
-                entries: vec![client_entry],
-                max_parallel: 1,
-            },
-            Batch {
-                label: BatchLabel::Assets,
-                entries: asset_entries,
-                max_parallel: 16,
-            },
-        ],
-    };
+    let mut batches = vec![Batch {
+        label: BatchLabel::Libraries,
+        entries: lib_entries,
+        max_parallel: 8,
+    }];
+
+    if download_java {
+        batches.push(make_adoptium_plan(major, data_path)?);
+    }
+
+    batches.push(Batch {
+        label: BatchLabel::Client,
+        entries: vec![client_entry],
+        max_parallel: 1,
+    });
+
+    batches.push(Batch {
+        label: BatchLabel::Assets,
+        entries: asset_entries,
+        max_parallel: 16,
+    });
+
+    let plan = DownloadPlan { batches };
 
     Ok((plan, detail))
 }

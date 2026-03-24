@@ -42,7 +42,7 @@ impl App {
             }
         } else {
             version_column =
-                version_column.push(Spinner::new().width(32).height(32).circle_radius(5.0))
+                version_column.push(Spinner::new().width(64).height(64).circle_radius(15.0))
         }
 
         let refresh_button = button(tr("misc.refresh"))

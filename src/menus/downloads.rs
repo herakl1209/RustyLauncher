@@ -5,16 +5,16 @@ use crate::{
     utils::{tr, trs, ui_utils},
 };
 use iced::{
-    Alignment::Center,
-    Element,
-    widget::{Column, Space, button, column, progress_bar, row, scrollable, text},
+    Center, Element,
+    Length::Fill,
+    widget::{Column, Space, button, column, container, progress_bar, row, scrollable, text},
 };
 use iced_aw::Spinner;
 
 impl App {
     pub(crate) fn view_downloads_popup(&self) -> (Element<'_, Message>, String) {
         let updater =
-            column![Spinner::new().width(70).height(70).circle_radius(7.0)].align_x(Center);
+            column![Spinner::new().width(64).height(64).circle_radius(15.0)].align_x(Center);
 
         let Some(ref progress) = self.download_progress else {
             return (updater.into(), t!("misc.loading").to_string());
@@ -110,12 +110,15 @@ impl App {
             None => Space::new().into(),
         };
 
-        column![
-            Spinner::new().width(150).height(150).circle_radius(15.0),
-            download_text
-        ]
-        .spacing(8)
-        .align_x(Center)
+        container(
+            column![
+                Spinner::new().width(48).height(48).circle_radius(10.0),
+                download_text
+            ]
+            .spacing(8),
+        )
+        .center_x(Fill)
+        .center_y(Fill)
         .into()
     }
 }

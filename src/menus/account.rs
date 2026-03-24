@@ -20,7 +20,7 @@ impl App {
         if self.pending_refreshes > 0 {
             return center(
                 column![
-                    Spinner::new().width(100).height(100).circle_radius(10.0),
+                    Spinner::new().width(64).height(64).circle_radius(15.0),
                     tr("account_menu.updating_accounts").size(32)
                 ]
                 .align_x(Center)
@@ -134,23 +134,23 @@ impl App {
         )]
         .spacing(8);
 
-        match env!("ELYBY_ENABLED") {
-            "TRUE" => {
-                content = content.push(self.create_sidebar_button(
-                    t!("account_menu.add_ely"),
-                    crate::icons::plus(),
-                    Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
-                ))
-            }
-            _ => {}
-        }
-
         match env!("MSA_ENABLED") {
             "TRUE" => {
                 content = content.push(self.create_sidebar_button(
                     t!("account_menu.add_msa"),
                     crate::icons::plus(),
                     Message::OAuth(OAuthMessage::CodeStart(OAuthType::MSA)),
+                ))
+            }
+            _ => {}
+        }
+
+        match env!("ELYBY_ENABLED") {
+            "TRUE" => {
+                content = content.push(self.create_sidebar_button(
+                    t!("account_menu.add_ely"),
+                    crate::icons::plus(),
+                    Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
                 ))
             }
             _ => {}

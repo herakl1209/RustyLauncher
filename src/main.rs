@@ -67,14 +67,23 @@ fn main() -> iced::Result {
         Err(e) => crash(&format!("Failed to create directory: {e}")),
     }
 
+    // instance lock because for some reason nothing else works
+    let _lock = std::net::TcpListener::bind("127.0.0.1:29170")
+        .unwrap_or_else(|_| crash("RustyLauncher is already running!"));
+
     let log_filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("RustyLauncher=debug"));
-    let file_appender = rolling::daily(data_dir.join("rusty_logs"), "rustylauncher.log");
+    let file_appender = rolling::Builder::new()
+        .filename_prefix("rustylauncher")
+        .filename_suffix("log")
+        .rotation(rolling::Rotation::DAILY)
+        .build(data_dir.join("rusty_logs"))
+        .unwrap();
 
     tracing_subscriber::registry()
         .with(log_filter)
         .with(fmt::layer())
-        .with(fmt::layer().with_writer(file_appender))
+        .with(fmt::layer().with_writer(file_appender).with_ansi(false))
         .init();
 
     let data_dir_arc = Arc::new(data_dir);

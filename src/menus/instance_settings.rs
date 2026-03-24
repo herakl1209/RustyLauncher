@@ -19,7 +19,7 @@ impl App {
         let Some(inst) = self.instance_settings_popup.selected_instance.as_ref() else {
             return (
                 column![
-                    Spinner::new().width(70).height(70).circle_radius(7.0),
+                    Spinner::new().width(64).height(64).circle_radius(15.0),
                     tr("instance_settings_menu.waiting_instance")
                 ]
                 .into(),
