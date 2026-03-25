@@ -177,7 +177,7 @@ impl App {
         &self,
         addon_type: InstConfAddon,
     ) -> Element<'_, Message> {
-        let Some(inst) = self.instance_settings_popup.selected_instance.as_ref() else {
+        let Some(_) = self.instance_settings_popup.selected_instance.as_ref() else {
             return text(
                 "What do you want from me?! No instance is selected, you shouldn't be seeing this...",
             )

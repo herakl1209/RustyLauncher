@@ -2,9 +2,7 @@ use crate::ferris::SillyIcon;
 use crate::types::SettingsMsg;
 use crate::utils::{tr, ui_utils};
 use crate::{App, DeleteSomething, Message, SettingsPage};
-use iced::widget::{
-    button, column, container, markdown, pick_list, row, scrollable, toggler, tooltip,
-};
+use iced::widget::{button, column, markdown, pick_list, row, scrollable};
 use iced::{Element, Fill, Theme};
 use rust_i18n::t;
 

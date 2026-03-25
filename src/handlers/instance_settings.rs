@@ -3,7 +3,7 @@ use iced_toaster::{error_toast, success_toast};
 
 use crate::{
     App, InstanceConfMsg, Message,
-    types::{InstConfPage, InstanceMsg, JavaMsg, JavaRam},
+    types::{InstConfPage, JavaMsg, JavaRam},
 };
 
 impl App {

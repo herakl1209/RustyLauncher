@@ -167,7 +167,7 @@ fn download_one(
     }
 
     let mut response = agent.get(&entry.url).call()?;
-    let mut data = Vec::with_capacity(entry.size.unwrap_or(0) as usize);
+    let mut data = Vec::with_capacity(entry.size.unwrap_or(1024 * 64) as usize);
     let mut buf = [0u8; 8192];
     let mut reader = response.body_mut().as_reader();
 
@@ -209,12 +209,17 @@ fn download_one(
     Ok(())
 }
 
+const DOWNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 pub fn execute_plan(
     plan: DownloadPlan,
     progress: Arc<Mutex<DownloadProgress>>,
     cancel: Arc<AtomicBool>,
 ) {
-    let agent = ureq::agent();
+    let agent = ureq::Agent::config_builder()
+        .timeout_global(Some(DOWNLOAD_TIMEOUT))
+        .build()
+        .new_agent();
 
     let total_files: usize = plan.batches.iter().map(|b| b.entries.len()).sum();
     let total_bytes: u64 = plan
