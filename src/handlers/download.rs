@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, atomic::Ordering};
 
 use iced::Task;
-use iced_toaster::{info_toast, success_toast};
+use iced_toaster::{error_toast, info_toast, success_toast};
 
 use crate::{
     App, DownloadMessage, Message,
@@ -11,8 +11,8 @@ use crate::{
 impl App {
     pub(crate) fn download_message_handler(&mut self, msg: DownloadMessage) -> Task<Message> {
         match msg {
-            DownloadMessage::Start(plan) => {
-                let progress = Arc::new(Mutex::new(DownloadProgress::new()));
+            DownloadMessage::Start { plan, target } => {
+                let progress = Arc::new(Mutex::new(DownloadProgress::new(target)));
                 let p = progress.clone();
                 self.download_progress = Some(progress);
                 self.download_popup_cancel.store(false, Ordering::Relaxed);
@@ -39,11 +39,30 @@ impl App {
                 }
             }
             DownloadMessage::Finished => {
-                if let Some(ref progress) = self.download_progress {
-                    let p = progress.lock().unwrap();
+                if let Some(ref progress) = self.download_progress.as_mut() {
+                    let mut p = progress.lock().unwrap();
                     if p.failed.is_empty() {
-                        self.toaster
-                            .push(success_toast!(t!("download_msg.success")));
+                        p.instance_target.metadata.is_downloaded = true;
+                        match p.instance_target.metadata.save(&p.instance_target.path) {
+                            Ok(_) => {
+                                self.toaster
+                                    .push(success_toast!(t!("download_msg.success")));
+                            }
+                            Err(e) => {
+                                tracing::error!(?e, "failed to save downloaded status");
+                                self.toaster
+                                    .push(error_toast!(t!("download_msg.error_save", err = e)));
+                            }
+                        }
+
+                        // Update cache
+                        if let Some(ref mut cache) = self.cached_instances.as_mut() {
+                            if let Some(i) =
+                                cache.iter_mut().find(|i| i.path == p.instance_target.path)
+                            {
+                                i.metadata.is_downloaded = true;
+                            }
+                        }
                     } else {
                         self.download_error_popup.open = true;
                         self.download_error_popup.failures = p.failed.clone();

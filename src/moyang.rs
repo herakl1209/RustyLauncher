@@ -251,7 +251,7 @@ pub(crate) struct AssetManifest {
 // Here comes the FUNCTIONS!
 
 // "org.lwjgl:lwjgl:2.9.0" -> "org/lwjgl/lwjgl/2.9.0/lwjgl-2.9.0.jar"
-fn maven_to_path(name: &str) -> String {
+pub(crate) fn maven_to_path(name: &str) -> String {
     let parts: Vec<&str> = name.splitn(3, ':').collect();
     let (group, artifact, version) = (parts[0], parts[1], parts[2]);
     format!(

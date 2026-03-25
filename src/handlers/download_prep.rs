@@ -15,14 +15,12 @@ use anyhow::Context;
 impl App {
     pub(crate) fn prep_message_handler(&mut self, msg: PrepMessage) -> Task<Message> {
         match msg {
-            PrepMessage::Start {
-                instance_path,
-                version,
-            } => {
+            PrepMessage::Start(inst) => {
                 self.download_prep = Some(trs("download_prep.version_manifest"));
 
                 let data_path = self.data_path.clone();
                 let cached_vm = self.cached_vm.clone();
+                let target = inst.clone();
 
                 return Task::perform(
                     blocking::unblock(move || -> anyhow::Result<(DownloadPlan, VersionDetail)> {
@@ -33,31 +31,31 @@ impl App {
                         let url = vm
                             .versions
                             .iter()
-                            .find(|v| v.id == version)
+                            .find(|v| v.id == inst.metadata.version)
                             .map(|v| v.url.clone())
                             .context("Version not found in version manifest")?;
 
-                        let game_dir = instance_path.join(".minecraft");
+                        let game_dir = inst.path.join(".minecraft");
                         let (plan, detail) =
                             moyang::build_download_plan(&url, &data_path, &game_dir, true)?;
 
                         // cache version detail
                         let json = serde_json::to_string_pretty(&detail)?;
-                        std::fs::write(instance_path.join("version_detail.json"), &json)?;
+                        std::fs::write(inst.path.join("version_detail.json"), &json)?;
 
                         Ok((plan, detail))
                     }),
-                    |result| match result {
-                        Ok((plan, detail)) => {
-                            Message::PrepMessage(PrepMessage::Ready(plan, detail))
+                    move |result| match result {
+                        Ok((plan, _detail)) => {
+                            Message::PrepMessage(PrepMessage::Ready { plan, target })
                         }
                         Err(e) => Message::PrepMessage(PrepMessage::Failed(e.to_string())),
                     },
                 );
             }
-            PrepMessage::Ready(plan, _detail) => {
+            PrepMessage::Ready { plan, target } => {
                 self.download_prep = None;
-                return Task::done(Message::Download(DownloadMessage::Start(plan)));
+                return Task::done(Message::Download(DownloadMessage::Start { plan, target }));
             }
             PrepMessage::Failed(e) => {
                 self.download_prep = None;

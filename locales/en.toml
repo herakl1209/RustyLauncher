@@ -154,6 +154,7 @@ client = "Client"
 
 [download_msg]
 success = "Downloads complete!"
+error_save = "Failed to save download status, error: %{err}"
 errors = "%{number} files failed to download"
 error_title = "Downloads failed :("
 cancelled_download = "Download cancelled."

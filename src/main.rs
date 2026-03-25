@@ -8,6 +8,7 @@ mod icons;
 mod instances;
 mod io;
 mod jarva;
+mod launch;
 mod menus;
 mod moyang;
 mod settings;

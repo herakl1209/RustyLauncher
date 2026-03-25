@@ -78,7 +78,10 @@ pub(crate) enum InstanceMsg {
 
 #[derive(Debug, Clone)]
 pub(crate) enum DownloadMessage {
-    Start(DownloadPlan),
+    Start {
+        plan: DownloadPlan,
+        target: Instance,
+    },
     Tick,
     Finished,
     Cancel,
@@ -86,11 +89,11 @@ pub(crate) enum DownloadMessage {
 
 #[derive(Debug, Clone)]
 pub(crate) enum PrepMessage {
-    Start {
-        instance_path: PathBuf,
-        version: String,
+    Start(Instance),
+    Ready {
+        plan: DownloadPlan,
+        target: Instance,
     },
-    Ready(DownloadPlan, VersionDetail),
     Failed(String),
 }
 

@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex};
 
 use sha2::Digest;
 
+use crate::instances::Instance;
+
 #[derive(Debug, Clone)]
 pub enum BatchLabel {
     Libraries,
@@ -68,10 +70,11 @@ pub struct DownloadProgress {
     pub current_file: String,
     pub failed: Vec<DownloadFailure>,
     pub finished: bool,
+    pub instance_target: Instance,
 }
 
 impl DownloadProgress {
-    pub fn new() -> Self {
+    pub fn new(target: Instance) -> Self {
         Self {
             current_batch: BatchLabel::Empty,
             batch_index: 0,
@@ -86,6 +89,7 @@ impl DownloadProgress {
             current_file: String::new(),
             failed: Vec::new(),
             finished: false,
+            instance_target: target,
         }
     }
 }
