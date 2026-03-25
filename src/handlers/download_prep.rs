@@ -57,7 +57,7 @@ impl App {
             }
             PrepMessage::Ready(plan, _detail) => {
                 self.download_prep = None;
-                return self.download_message_handler(DownloadMessage::Start(plan));
+                return Task::done(Message::Download(DownloadMessage::Start(plan)));
             }
             PrepMessage::Failed(e) => {
                 self.download_prep = None;
