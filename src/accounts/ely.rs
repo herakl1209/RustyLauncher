@@ -49,7 +49,7 @@ pub fn ely_device_code() -> anyhow::Result<DeviceCodeResponse> {
     Ok(DeviceCodeResponse::Success(code_json))
 }
 
-pub async fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OAuthResponse> {
+pub fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OAuthResponse> {
     let client_id = env!("ELYBY_CLIENT_ID");
 
     let interval = std::time::Duration::from_secs(5);
@@ -62,50 +62,37 @@ pub async fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Res
     let token_post = loop {
         if cancel.load(Ordering::Relaxed) {
             return Ok(OAuthResponse::Cancel);
-        }
+        };
 
-        smol::Timer::after(interval).await;
-        let agent_clone = agent.clone();
-        let dc = device_code.to_string();
+        std::thread::sleep(interval);
+        match agent
+            .post("https://account.ely.by/api/oauth2/v1/token")
+            .send_form([
+                ("client_id", &*client_id),
+                ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                ("device_code", device_code),
+            ]) {
+            Ok(mut resp) => {
+                let body: serde_json::Value = resp
+                    .body_mut()
+                    .read_json()
+                    .context("Failed to parse token exchange JSON for Ely.by")?;
 
-        let result: Option<Result<serde_json::Value, serde_json::Value>> =
-            blocking::unblock(move || -> anyhow::Result<_> {
-                let response = agent_clone
-                    .post("https://account.ely.by/api/oauth2/v1/token")
-                    .send_form([
-                        ("client_id", &*client_id),
-                        ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
-                        ("device_code", &dc),
-                    ]);
-
-                match response {
-                    Ok(mut resp) => {
-                        let body: serde_json::Value = resp
-                            .body_mut()
-                            .read_json()
-                            .context("Failed to parse token exchange JSON for Ely.by")?;
-
-                        if !resp.status().is_success() {
-                            match body["error"].as_str().unwrap_or("") {
-                                "authorization_pending" | "slow_down" => Ok(None),
-                                _ => {
-                                    tracing::error!(%body, "Device code polling failed");
-                                    Ok(Some(Err(body)))
-                                }
-                            }
-                        } else {
-                            Ok(Some(Ok(body)))
+                if !resp.status().is_success() {
+                    match body["error"].as_str().unwrap_or("") {
+                        "authorization_pending" | "slow_down" => {}
+                        _ => {
+                            tracing::error!(%body, "device code polling failed for ely.by");
                         }
                     }
-                    Err(_) => Ok(None), // network error, retry
+                } else {
+                    break body;
                 }
-            })
-            .await?;
-
-        match result {
-            Some(Ok(body)) => break body,
-            Some(Err(body)) => return Ok(OAuthResponse::PollingFailure(body.to_string())),
-            None => continue,
+            }
+            Err(err) => {
+                tracing::error!(?err, "fatal error while polling token for ely.by");
+                break serde_json::json!([]);
+            }
         }
     };
 

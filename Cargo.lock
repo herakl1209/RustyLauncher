@@ -27,7 +27,6 @@ dependencies = [
  "sha1_smol",
  "sha2",
  "slug",
- "smol",
  "sys-locale",
  "tar",
  "toml 0.9.12+spec-1.1.0",

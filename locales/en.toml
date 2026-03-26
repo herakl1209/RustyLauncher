@@ -28,6 +28,7 @@ delete_text_input = "Enter Profile name here..."
 invalid_profile_name = "Entered incorrect Profile name!"
 delete_fail = "Failed to delete profile, error: %{error}"
 delete_success = "Successfully deleted Profile!"
+fail_to_save = "Failed to save Profile settings, error: %{err}"
 
 # sidebar
 java = "Java"
@@ -64,6 +65,13 @@ success = "Successfully created profile!"
 manifest_fail = "Failed to fetch Minecraft versions, error: %{error}"
 creation_fail = "Failed to create profile, error: %{error}"
 already_exists = "That profile already exists!"
+
+[instance_launch_toasts]
+no_account = "No account selected!"
+account_not_found = "Selected account not found!"
+no_version_detail = "Failed to load version detail, error: %{err}"
+no_javas = "No Java installation compatible with this version found :("
+autoselecting_java = "Autoselecting Java %{major}..."
 
 [offline_account_popup]
 title = "Offline account creation"

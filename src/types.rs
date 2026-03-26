@@ -1,17 +1,14 @@
-use std::{
-    path::PathBuf,
-    sync::{Arc, atomic::AtomicBool},
-};
+use std::sync::{Arc, atomic::AtomicBool};
 
 use iced::{Theme, theme::Mode, widget::qr_code};
 
 use crate::{
     accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
-    downloads::{DownloadFailure, DownloadPlan},
+    downloads::{DownloadFailure, DownloadPlan, DownloadRequest},
     ferris::SillyIcon,
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
-    moyang::{VersionDetail, VersionManifest, VersionType},
+    moyang::{VersionManifest, VersionType},
 };
 
 // Extra enums for Messages and structs for Popups for main.rs
@@ -81,7 +78,7 @@ pub(crate) enum InstanceMsg {
 pub(crate) enum DownloadMessage {
     Start {
         plan: DownloadPlan,
-        target: Instance,
+        request: DownloadRequest,
     },
     Tick,
     Finished,
@@ -90,10 +87,10 @@ pub(crate) enum DownloadMessage {
 
 #[derive(Debug, Clone)]
 pub(crate) enum PrepMessage {
-    Start(Instance),
+    Start(DownloadRequest),
     Ready {
         plan: DownloadPlan,
-        target: Instance,
+        request: DownloadRequest,
     },
     Failed(String),
 }

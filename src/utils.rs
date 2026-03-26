@@ -1,7 +1,10 @@
 // UI utilities...
 
+use std::path::Path;
+
 use crate::ferris::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
 use crate::icons::Icon;
+use crate::instances::Instance;
 use crate::{App, Message};
 use iced::widget::{Space, button, container, row, svg};
 use iced::{Border, Color, Element, Fill, Theme};
@@ -125,6 +128,14 @@ impl App {
                 tracing::error!(?e, "failed to save accounts");
                 self.toaster
                     .push(error_toast!(t!("try_save.accounts", error = e)));
+            }
+        }
+    }
+
+    pub(crate) fn update_cached_instance(&mut self, path: &Path, f: impl FnOnce(&mut Instance)) {
+        if let Some(ref mut instances) = self.cached_instances {
+            if let Some(cached) = instances.iter_mut().find(|i| i.path == path) {
+                f(cached);
             }
         }
     }

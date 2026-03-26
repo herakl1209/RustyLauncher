@@ -5,14 +5,14 @@ use iced_toaster::{error_toast, info_toast, success_toast};
 
 use crate::{
     App, DownloadMessage, Message,
-    downloads::{DownloadProgress, execute_plan},
+    downloads::{DownloadProgress, DownloadRequest, execute_plan},
 };
 
 impl App {
     pub(crate) fn download_message_handler(&mut self, msg: DownloadMessage) -> Task<Message> {
         match msg {
-            DownloadMessage::Start { plan, target } => {
-                let progress = Arc::new(Mutex::new(DownloadProgress::new(target)));
+            DownloadMessage::Start { plan, request } => {
+                let progress = Arc::new(Mutex::new(DownloadProgress::new(request)));
                 let p = progress.clone();
                 self.download_progress = Some(progress);
                 self.download_popup_cancel.store(false, Ordering::Relaxed);
@@ -39,28 +39,26 @@ impl App {
                 }
             }
             DownloadMessage::Finished => {
-                if let Some(ref progress) = self.download_progress.as_mut() {
-                    let mut p = progress.lock().unwrap();
+                if let Some(progress) = self.download_progress.take() {
+                    let p = progress.lock().unwrap();
                     if p.failed.is_empty() {
-                        p.instance_target.metadata.is_downloaded = true;
-                        match p.instance_target.metadata.save(&p.instance_target.path) {
-                            Ok(_) => {
-                                self.toaster
-                                    .push(success_toast!(t!("download_msg.success")));
-                            }
-                            Err(e) => {
-                                tracing::error!(?e, "failed to save downloaded status");
-                                self.toaster
-                                    .push(error_toast!(t!("download_msg.error_save", err = e)));
-                            }
-                        }
-
-                        // Update cache
-                        if let Some(ref mut cache) = self.cached_instances.as_mut() {
-                            if let Some(i) =
-                                cache.iter_mut().find(|i| i.path == p.instance_target.path)
-                            {
-                                i.metadata.is_downloaded = true;
+                        match &p.request {
+                            DownloadRequest::Game(inst) => {
+                                if let Err(e) = inst.metadata.save(&inst.path) {
+                                    tracing::error!(?e, "failed to save downloaded status");
+                                    self.toaster
+                                        .push(error_toast!(t!("download_msg.error_save", err = e)));
+                                } else {
+                                    self.toaster
+                                        .push(success_toast!(t!("download_msg.success")));
+                                }
+                                self.update_cached_instance(&inst.path, |c| {
+                                    c.metadata.is_downloaded = true;
+                                    match c.metadata.save(&c.path) {
+                                        Ok(_) => {},
+                                        Err(e) => tracing::error!(?e, "failed to save metadata for instance, to set is_downloaded=true")
+                                    }
+                                });
                             }
                         }
                     } else {
@@ -68,7 +66,6 @@ impl App {
                         self.download_error_popup.failures = p.failed.clone();
                     }
                 }
-                self.download_progress = None;
             }
             DownloadMessage::Cancel => {
                 self.download_popup_cancel.store(true, Ordering::Relaxed);

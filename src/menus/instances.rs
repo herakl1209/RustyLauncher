@@ -66,13 +66,17 @@ impl App {
                     .as_ref()
                     .is_some_and(|h| h.path == path);
                 let display_name = instance.metadata.display_name.clone();
+                let green_button_icon = match instance.metadata.is_downloaded {
+                    true => crate::icons::play(),
+                    false => crate::icons::download(),
+                };
 
                 let card = if is_hovered {
                     container(
                         column![
                             ellipsized_text(display_name).size(12).height(16),
                             row![
-                                button(crate::icons::play())
+                                button(green_button_icon)
                                     .on_press(Message::InstanceMsg(InstanceMsg::Play))
                                     .style(button::success)
                                     .width(Fill),

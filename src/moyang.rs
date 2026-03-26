@@ -264,7 +264,7 @@ pub(crate) fn build_download_plan(
     version_url: &str,
     data_path: &Path,
     instance_path: &Path,
-    download_java: bool,
+    available_majors: Vec<u32>,
 ) -> anyhow::Result<(DownloadPlan, VersionDetail)> {
     let detail: VersionDetail = ureq::get(version_url)
         .call()
@@ -406,7 +406,7 @@ pub(crate) fn build_download_plan(
         max_parallel: 8,
     }];
 
-    if download_java {
+    if !available_majors.contains(&major) {
         batches.push(make_adoptium_plan(major, data_path)?);
     }
 

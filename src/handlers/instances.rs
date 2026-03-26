@@ -1,50 +1,107 @@
 use crate::{
     App, Message,
+    downloads::DownloadRequest,
+    jarva::find_all_javas,
     launch::launch,
     moyang::VersionDetail,
     types::{InstanceMsg, PrepMessage},
 };
 use iced::Task;
+use iced_toaster::{error_toast, info_toast};
 
 impl App {
     pub(crate) fn instance_msg_handler(&mut self, msg: InstanceMsg) -> Task<Message> {
         match msg {
             InstanceMsg::Play => {
-                let Some(ref inst) = self.hovered_instance else {
+                let Some(mut inst) = self.hovered_instance.take() else {
                     return Task::none();
                 };
 
-                if inst.metadata.is_downloaded {
-                    //agauin, temporary solution
-                    let Some(active_account) = self.account_store.active_account.clone() else {
-                        return Task::none();
-                    };
-                    let Some(account) = self
-                        .account_store
-                        .accounts
-                        .iter()
-                        .find(|a| a.uuid == active_account)
-                    else {
-                        return Task::none();
-                    };
-                    let Some(ref install) = inst.settings.java_install else {
-                        return Task::none();
-                    };
-                    let version_detail_path = inst.path.join("version_detail.json");
-                    let version_detail_read = std::fs::read_to_string(version_detail_path).unwrap();
-                    let parse: VersionDetail = serde_json::from_str(&version_detail_read).unwrap();
-
-                    launch(
-                        &parse,
-                        inst,
-                        account,
-                        &install.clone(),
-                        &self.data_path.clone(),
-                    )
-                    .unwrap();
-                } else {
-                    return Task::done(Message::PrepMessage(PrepMessage::Start(inst.clone())));
+                if !inst.metadata.is_downloaded {
+                    self.hovered_instance = Some(inst.clone());
+                    return Task::done(Message::PrepMessage(PrepMessage::Start(
+                        DownloadRequest::Game(inst),
+                    )));
                 }
+
+                let Some(ref active_uuid) = self.account_store.active_account else {
+                    self.toaster
+                        .push(error_toast!(t!("instance_launch_toasts.no_account")));
+                    return Task::none();
+                };
+
+                let Some(account) = self
+                    .account_store
+                    .accounts
+                    .iter()
+                    .find(|a| a.uuid == *active_uuid)
+                else {
+                    self.toaster
+                        .push(error_toast!("instance_launch_toasts.account_not_found"));
+                    return Task::none();
+                };
+
+                let detail_path = inst.path.join("version_detail.json");
+                let detail: VersionDetail = match std::fs::read_to_string(&detail_path)
+                    .map_err(anyhow::Error::from)
+                    .and_then(|s| serde_json::from_str(&s).map_err(Into::into))
+                {
+                    Ok(d) => d,
+                    Err(e) => {
+                        tracing::error!(?e, "failed to load version detail from file");
+                        self.toaster.push(error_toast!(t!(
+                            "instance_launch_toasts.no_version_detail",
+                            err = e
+                        )));
+                        return Task::none();
+                    }
+                };
+
+                // Since we have version detail, now we can set a Java :)
+                let needed = detail
+                    .java_version
+                    .as_ref()
+                    .map(|j| j.major_version)
+                    .unwrap_or(8);
+                let cached_javas = self.cached_javas.take();
+                let javas = match cached_javas {
+                    Some(j) => j,
+                    None => find_all_javas(),
+                };
+                self.cached_javas = Some(javas.clone());
+
+                let java = inst.settings.java_install.as_ref().or_else(|| {
+                    self.toaster.push(info_toast!(t!(
+                        "instance_launch_toasts.autoselecting_java",
+                        major = needed
+                    )));
+                    javas.iter().find(|j| j.major == needed)
+                });
+
+                let Some(java) = java.clone() else {
+                    self.toaster
+                        .push(error_toast!(t!("instance_launch_toasts.no_javas")));
+                    return Task::none();
+                };
+
+                match launch(&detail, &inst.clone(), account, java, &self.data_path) {
+                    Ok(_) => {}
+                    Err(e) => {
+                        tracing::error!(?e, "failed to launch instance");
+                    }
+                }
+
+                self.update_cached_instance(&inst.path, |c| {
+                    c.settings.java_install = Some(java.clone());
+
+                    match c.settings.save(&c.path) {
+                        Ok(_) => {}
+                        Err(e) => {
+                            tracing::warn!(?e, "failed to save cached instance settings");
+                        }
+                    }
+                });
+                self.hovered_instance = Some(inst);
             }
             InstanceMsg::HoveredInstance(inst) => self.hovered_instance = inst,
         }

@@ -110,7 +110,7 @@ impl App {
                 }
             }
             InstanceConfMsg::Close => {
-                let Some(inst) = &self.instance_settings_popup.selected_instance else {
+                let Some(inst) = &self.instance_settings_popup.selected_instance.take() else {
                     // The edge case of all edge cases
                     tracing::error!("failed to save instance settings, instance not selected");
                     return Task::none();
@@ -118,22 +118,15 @@ impl App {
 
                 if let Err(e) = inst.settings.save(&inst.path) {
                     tracing::error!(?e, "failed to save instance settings");
-                    self.toaster.push(error_toast!(format!(
-                        "Failed to save instance settings, error: {e}"
+                    self.toaster.push(error_toast!(t!(
+                        "instance_settings_menu.fail_to_save",
+                        err = e
                     )));
                 }
 
-                // To update the cache...
-                if let Some(cached) = self
-                    .cached_instances
-                    .as_mut()
-                    .and_then(|insts| insts.iter_mut().find(|i| i.path == inst.path))
-                {
-                    *cached = inst.clone();
-                }
+                self.update_cached_instance(&inst.path, |c| *c = inst.clone());
                 // Just close and remove the instance
                 self.instance_settings_popup.open = false;
-                self.instance_settings_popup.selected_instance = None;
             }
         }
         Task::none()

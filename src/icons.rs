@@ -73,3 +73,4 @@ icon!(resourcepacks = 57590);
 icon!(folder = 57559);
 icon!(arrow_up = 57456);
 icon!(arrow_down = 57453);
+icon!(download = 57522);

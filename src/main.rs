@@ -450,12 +450,14 @@ impl App {
         // another match...
         match target {
             MenuInstances::Instance => {
-                let instances_dir = self.data_path.clone().join("instances");
                 self.menu = Menu::InstanceMenu;
-                return Task::perform(
-                    blocking::unblock(move || scan_instances(&instances_dir)),
-                    |i| Message::InstancesScanned(i),
-                );
+                if self.cached_instances.is_none() {
+                    let instances_dir = self.data_path.clone().join("instances");
+                    return Task::perform(
+                        blocking::unblock(move || scan_instances(&instances_dir)),
+                        |i| Message::InstancesScanned(i),
+                    );
+                }
             }
             MenuInstances::Settings => {
                 self.menu = Menu::SettingsMenu {

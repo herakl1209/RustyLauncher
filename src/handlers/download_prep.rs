@@ -3,59 +3,69 @@ use iced_toaster::error_toast;
 
 use crate::{
     App, Message,
-    downloads::DownloadPlan,
-    moyang::{self, VersionDetail},
+    downloads::{DownloadPlan, DownloadRequest},
+    moyang::{self},
     types::{DownloadMessage, PrepMessage},
     utils::trs,
 };
 use anyhow::Context;
 
-// minecraft download prep, so we dont have to reference the original download stuff 100 times
-
 impl App {
     pub(crate) fn prep_message_handler(&mut self, msg: PrepMessage) -> Task<Message> {
         match msg {
-            PrepMessage::Start(inst) => {
+            PrepMessage::Start(request) => {
                 self.download_prep = Some(trs("download_prep.version_manifest"));
 
                 let data_path = self.data_path.clone();
                 let cached_vm = self.cached_vm.clone();
-                let target = inst.clone();
+                let request_clone = request.clone();
+
+                let available_majors: Vec<u32> = self
+                    .cached_javas
+                    .as_ref()
+                    .map(|j| j.iter().map(|j| j.major).collect())
+                    .unwrap_or_default();
 
                 return Task::perform(
-                    blocking::unblock(move || -> anyhow::Result<(DownloadPlan, VersionDetail)> {
-                        let vm = match cached_vm {
-                            Some(vm) => vm,
-                            None => moyang::fetch_version_manifest()?,
-                        };
-                        let url = vm
-                            .versions
-                            .iter()
-                            .find(|v| v.id == inst.metadata.version)
-                            .map(|v| v.url.clone())
-                            .context("Version not found in version manifest")?;
+                    blocking::unblock(move || -> anyhow::Result<DownloadPlan> {
+                        match &request_clone {
+                            DownloadRequest::Game(inst) => {
+                                let vm = match cached_vm {
+                                    Some(vm) => vm,
+                                    None => moyang::fetch_version_manifest()?,
+                                };
+                                let url = vm
+                                    .versions
+                                    .iter()
+                                    .find(|v| v.id == inst.metadata.version)
+                                    .map(|v| v.url.clone())
+                                    .context("Version not found in version manifest")?;
 
-                        let game_dir = inst.path.join(".minecraft");
-                        let (plan, detail) =
-                            moyang::build_download_plan(&url, &data_path, &game_dir, true)?;
+                                let game_dir = inst.path.join(".minecraft");
+                                let (plan, detail) = moyang::build_download_plan(
+                                    &url,
+                                    &data_path,
+                                    &game_dir,
+                                    available_majors,
+                                )?;
 
-                        // cache version detail
-                        let json = serde_json::to_string_pretty(&detail)?;
-                        std::fs::write(inst.path.join("version_detail.json"), &json)?;
+                                // cache version detail
+                                let json = serde_json::to_string_pretty(&detail)?;
+                                std::fs::write(inst.path.join("version_detail.json"), &json)?;
 
-                        Ok((plan, detail))
+                                Ok(plan)
+                            }
+                        }
                     }),
                     move |result| match result {
-                        Ok((plan, _detail)) => {
-                            Message::PrepMessage(PrepMessage::Ready { plan, target })
-                        }
+                        Ok(plan) => Message::PrepMessage(PrepMessage::Ready { plan, request }),
                         Err(e) => Message::PrepMessage(PrepMessage::Failed(e.to_string())),
                     },
                 );
             }
-            PrepMessage::Ready { plan, target } => {
+            PrepMessage::Ready { plan, request } => {
                 self.download_prep = None;
-                return Task::done(Message::Download(DownloadMessage::Start { plan, target }));
+                return Task::done(Message::Download(DownloadMessage::Start { plan, request }));
             }
             PrepMessage::Failed(e) => {
                 self.download_prep = None;

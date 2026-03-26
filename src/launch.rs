@@ -167,7 +167,7 @@ pub fn launch(
     match account.kind {
         AccountType::MSA => {}
         AccountType::Ely => todo!(),
-        AccountType::Offline => todo!(),
+        AccountType::Offline => {}
     };
     let game_dir = instance.path.join(".minecraft");
     let classpath = build_classpath(detail, data_path, &game_dir);
@@ -182,7 +182,13 @@ pub fn launch(
         .token
         .as_ref()
         .map(|t| t.access_token.as_str())
-        .context("Failed to get access token from account")?;
+        .unwrap_or("0");
+
+    let user_type = match account.kind {
+        AccountType::MSA => "msa",
+        AccountType::Ely => "msa",
+        AccountType::Offline => "offline",
+    };
 
     let natives_dir = game_dir.join("natives");
 
@@ -194,7 +200,7 @@ pub fn launch(
         ("${assets_index_name}", asset_index),
         ("${auth_uuid}", account.uuid.as_str()),
         ("${auth_access_token}", token),
-        ("${user_type}", "msa"),
+        ("${user_type}", user_type),
         ("${version_type}", "release"),
         ("${natives_directory}", natives_dir.to_str().unwrap_or(".")),
         ("${launcher_name}", "RustyLauncher"),
@@ -236,45 +242,47 @@ pub fn launch(
     ];
 
     // Load optimized defaults
-    match java.major {
-        8..=16 => {
-            // G1GC + Aikar flags
-            final_jvm_args.extend(
-                vec![
-                    "-XX:+UseG1GC",
-                    "-XX:+ParallelRefProcEnabled",
-                    "-XX:MaxGCPauseMillis=200",
-                    "-XX:+UnlockExperimentalVMOptions",
-                    "-XX:+DisableExplicitGC",
-                    "-XX:G1NewSizePercent=30",
-                    "-XX:G1MaxNewSizePercent=40",
-                    "-XX:G1HeapRegionSize=8M",
-                    "-XX:G1ReservePercent=20",
-                    "-XX:G1MixedGCCountTarget=4",
-                    "-XX:InitiatingHeapOccupancyPercent=15",
-                    "-XX:G1MixedGCLiveThresholdPercent=90",
-                    "-XX:G1RSetUpdatingPauseTimePercent=5",
-                    "-XX:SurvivorRatio=32",
-                    "-XX:+PerfDisableSharedMem",
-                    "-XX:MaxTenuringThreshold=1",
-                ]
-                .into_iter()
-                .map(String::from),
-            );
-        }
-        17..=20 | 24.. => {
-            // ZGC (java 21 through 23 had generational, so we enabled this, but then generational became the only option)
-            final_jvm_args.extend(vec!["-XX:+UseZGC"].into_iter().map(String::from));
-        }
-        21..=23 => {
-            // Generational ZGC
-            final_jvm_args.extend(
-                vec!["-XX:+UseZGC", "-XX:+ZGenerational"]
+    if instance.settings.java_settings.optimized_defaults {
+        match java.major {
+            8..=16 => {
+                // G1GC + Aikar flags
+                final_jvm_args.extend(
+                    vec![
+                        "-XX:+UseG1GC",
+                        "-XX:+ParallelRefProcEnabled",
+                        "-XX:MaxGCPauseMillis=200",
+                        "-XX:+UnlockExperimentalVMOptions",
+                        "-XX:+DisableExplicitGC",
+                        "-XX:G1NewSizePercent=30",
+                        "-XX:G1MaxNewSizePercent=40",
+                        "-XX:G1HeapRegionSize=8M",
+                        "-XX:G1ReservePercent=20",
+                        "-XX:G1MixedGCCountTarget=4",
+                        "-XX:InitiatingHeapOccupancyPercent=15",
+                        "-XX:G1MixedGCLiveThresholdPercent=90",
+                        "-XX:G1RSetUpdatingPauseTimePercent=5",
+                        "-XX:SurvivorRatio=32",
+                        "-XX:+PerfDisableSharedMem",
+                        "-XX:MaxTenuringThreshold=1",
+                    ]
                     .into_iter()
                     .map(String::from),
-            )
+                );
+            }
+            17..=20 | 24.. => {
+                // ZGC (java 21 through 23 had generational, so we enabled this, but then generational became the only option)
+                final_jvm_args.extend(vec!["-XX:+UseZGC"].into_iter().map(String::from));
+            }
+            21..=23 => {
+                // Generational ZGC
+                final_jvm_args.extend(
+                    vec!["-XX:+UseZGC", "-XX:+ZGenerational"]
+                        .into_iter()
+                        .map(String::from),
+                )
+            }
+            _ => {}
         }
-        _ => {}
     }
 
     final_jvm_args.extend(jvm_args);

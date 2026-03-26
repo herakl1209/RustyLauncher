@@ -28,6 +28,7 @@ delete_text_input = "Введите имя Профиля здесь..."
 invalid_profile_name = "Введено неправильное имя Профиля!"
 delete_fail = "Не удалось удалить Профиль, ошибка: %{error}"
 delete_success = "Успешно удалён Профиль!"
+fail_to_save = "Не удалось сохранить Настройки профиля, ошибка: %{err}"
 
 # sidebar
 java = "Джава"
@@ -64,6 +65,13 @@ success = "Успешно создали профиль!"
 manifest_fail = "Не удалось получить майнкрафт версии, ошибка: %{error}"
 creation_fail = "Не удалось создать профиль, ошибка: %{error}"
 already_exists = "Этот профиль уже существует!"
+
+[instance_launch_toasts]
+no_account = "Не выбран аккаунт!"
+account_not_found = "Выбранный аккаунт не найден!"
+no_version_detail = "Не удалось загрузить информацию о версии, ошибка: %{err}"
+no_javas = "Не найдена установка Джавы совместимая с этой версией :("
+autoselecting_java = "Подбираем Джаву %{major}..."
 
 [offline_account_popup]
 title = "Создание оффлайн аккаунта"

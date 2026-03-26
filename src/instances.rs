@@ -33,6 +33,8 @@ pub struct InstanceMetadata {
     pub is_downloaded: bool,
     #[serde(default = "jiff::Timestamp::now")]
     pub created_at: jiff::Timestamp,
+    #[serde(default)]
+    pub java_major: Option<u32>,
 }
 
 impl InstanceMetadata {
@@ -44,6 +46,7 @@ impl InstanceMetadata {
             java_args: String::new(),
             is_downloaded: false,
             created_at: jiff::Timestamp::now(),
+            java_major: None,
         }
     }
 

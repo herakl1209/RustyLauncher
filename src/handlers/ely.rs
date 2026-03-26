@@ -69,16 +69,10 @@ impl App {
                         let provider = self.oauth_popup.provider;
 
                         return Task::perform(
-                            async move {
-                                match provider {
-                                    OAuthType::Ely => {
-                                        accounts::ely::ely_flow(&device_code, cancel).await
-                                    }
-                                    OAuthType::MSA => {
-                                        accounts::msa::msa_flow(&device_code, cancel).await
-                                    }
-                                }
-                            },
+                            blocking::unblock(move || match provider {
+                                OAuthType::Ely => accounts::ely::ely_flow(&device_code, cancel),
+                                OAuthType::MSA => accounts::msa::msa_flow(&device_code, cancel),
+                            }),
                             |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::PollEnd(val)),
                                 Err(e) => {
