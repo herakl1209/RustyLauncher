@@ -126,6 +126,7 @@ pub(crate) struct App {
     readme_markdown: Vec<markdown::Item>,
     custom_themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
+    hovered_account: Option<String>,
     splash_text: DiffusedText,
     pending_refreshes: usize,
     system_theme: Option<Theme>,
@@ -176,6 +177,8 @@ pub(crate) enum Message {
     OpenInstancesFolder,
     DownloadErrors(DownloadErrorMsg),
     PrepMessage(PrepMessage),
+    HoverAccount(Option<String>),
+    SelectAccount,
 }
 
 impl App {
@@ -258,6 +261,7 @@ impl App {
             readme_markdown: markdown::parse(readme_raw).collect(),
             custom_themes: themes::load_custom_themes(&data_dir),
             hovered_instance: None,
+            hovered_account: None,
             pending_refreshes: pending_refreshes,
             splash_text: splash,
             system_theme: None,
@@ -429,6 +433,15 @@ impl App {
                 DownloadErrorMsg::Cancel => self.download_error_popup = DownloadErrorPopup::new(),
             },
             Message::PrepMessage(msg) => return self.prep_message_handler(msg),
+            Message::HoverAccount(acc) => self.hovered_account = acc,
+            Message::SelectAccount => {
+                let Some(ref uuid) = self.hovered_account else {
+                    tracing::warn!("tried to set primary account while none was hovered");
+                    return Task::none();
+                };
+                self.account_store.active_account = Some(uuid.clone());
+                self.try_save_accounts();
+            }
         }
         Task::none() // return if not already
     }

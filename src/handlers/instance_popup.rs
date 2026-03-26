@@ -41,11 +41,15 @@ impl App {
             }
             InstancePopupMessage::VersionChange(ver) => {
                 self.instance_popup.meta.version = ver.clone();
+                if !self.instance_popup.name_changed {
+                    self.instance_popup.name = ver.clone();
+                }
             }
             InstancePopupMessage::ManifestsLoaded(result) => match result {
                 Ok(m) => {
                     if self.instance_popup.meta.version.is_empty() {
                         self.instance_popup.meta.version = m.latest.release.clone();
+                        self.instance_popup.name_changed = false;
                         self.instance_popup.name = m.latest.release.clone();
                     }
                     self.cached_vm = Some(m);
@@ -59,6 +63,7 @@ impl App {
                 }
             },
             InstancePopupMessage::NameChange(name) => {
+                self.instance_popup.name_changed = true;
                 self.instance_popup.name = name;
             }
             InstancePopupMessage::LoaderChange(modloader) => {

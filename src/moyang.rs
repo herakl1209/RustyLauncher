@@ -302,7 +302,7 @@ pub(crate) fn build_download_plan(
                     extract_to: None,
                 });
             } else if lib.natives.is_none() {
-                // Legacy library with no downloads block and no natives — maven fallback
+                // maven fallback
                 let path = maven_to_path(&lib.name);
                 let base = lib
                     .url

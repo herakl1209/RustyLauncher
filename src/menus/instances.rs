@@ -74,15 +74,19 @@ impl App {
                             row![
                                 button(crate::icons::play())
                                     .on_press(Message::InstanceMsg(InstanceMsg::Play))
-                                    .style(button::success),
-                                button(crate::icons::settings()).on_press(Message::InstanceConf(
-                                    InstanceConfMsg::Open(instance.clone())
-                                )),
+                                    .style(button::success)
+                                    .width(Fill),
+                                button(crate::icons::settings())
+                                    .on_press(Message::InstanceConf(InstanceConfMsg::Open(
+                                        instance.clone()
+                                    )))
+                                    .width(Fill),
                                 button(crate::icons::delete())
                                     .on_press(Message::InstanceConf(InstanceConfMsg::OpenDelete(
                                         instance.clone()
                                     )))
                                     .style(button::danger)
+                                    .width(Fill)
                             ]
                             .spacing(2)
                         ]
@@ -96,7 +100,7 @@ impl App {
                     ))
                 }
                 .style(themed_container(is_hovered, 0.0)) // specific niche
-                .width(150)
+                .width(Fill)
                 .height(100);
 
                 let wrapped = mouse_area(card)

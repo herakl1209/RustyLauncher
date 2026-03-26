@@ -102,18 +102,26 @@ pub fn find_all_javas() -> Vec<JavaInstall> {
     results
 }
 
-// /// Returns a HashMap of major version → JavaInstall (first found wins)
-// pub fn find_javas_by_version() -> BTreeMap<u32, JavaInstall> {
-//     let mut map = BTreeMap::new();
-
-//     for install in find_all_javas() {
-//         if install.major > 0 {
-//             map.entry(install.major).or_insert(install);
-//         }
-//     }
-
-//     map
-// }
+pub fn recommended_java(mc_ver: &str) -> u32 {
+    if !mc_ver.starts_with("1.") {
+        // HANDLE OLD EDGE CASES HERE
+        let year = mc_ver.split('.').next().and_then(|s| s.parse::<u32>().ok());
+        return match year {
+            Some(26..) => 25,
+            _ => 8, // ancient version
+        };
+    }
+    let minor = mc_ver
+        .split('.')
+        .nth(1)
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(0);
+    match minor {
+        ..=16 => 8,
+        17..=20 => 17,
+        21.. => 21,
+    }
+}
 
 fn java_binary_name() -> &'static str {
     if cfg!(windows) { "javaw.exe" } else { "java" }

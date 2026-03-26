@@ -4,10 +4,10 @@ use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::{
-    button, center, column, container, qr_code, responsive, rich_text, row, rule, scrollable, span,
-    svg, text, text_input, tooltip,
+    button, center, column, container, mouse_area, qr_code, responsive, rich_text, row, rule,
+    scrollable, span, svg, text, text_input, tooltip,
 };
-use iced::{Alignment, Element, Fill};
+use iced::{Alignment, Element, Fill, mouse};
 use iced_aw::Spinner;
 use iced_dialog::dialog;
 use rust_i18n::t;
@@ -78,7 +78,7 @@ impl App {
         };
 
         let username = &account.name;
-        let uuid = &account.uuid;
+        let uuid = account.uuid.clone();
 
         let hint = tooltip(
             button("?").on_press(Message::Dummy),
@@ -98,18 +98,37 @@ impl App {
             AccountType::Offline => crate::icons::offline().size(24.0).into(),
         };
 
-        container(
-            row![
-                head_widget,
-                row![text(username.clone()), icon].spacing(4),
-                hint
-            ]
-            .spacing(10)
-            .align_y(Alignment::Center)
+        let selected = self.hovered_account.as_ref().is_some_and(|u| *u == uuid);
+        let is_active = self.account_store.active_account.as_deref() == Some(uuid.as_str());
+
+        mouse_area(
+            container(
+                row![
+                    head_widget,
+                    row![text(username.clone()), icon].spacing(4),
+                    hint
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center)
+                .width(Fill),
+            )
+            .style(if is_active {
+                container::rounded_box
+            } else if selected {
+                container::secondary
+            } else {
+                container::transparent
+            })
             .width(Fill),
         )
-        .style(themed_container(false, 0.0)) // again, specific themed_container niche i have
-        .width(Fill)
+        .on_enter(Message::HoverAccount(Some(uuid)))
+        .on_exit(Message::HoverAccount(None))
+        .on_press(Message::SelectAccount)
+        .interaction(if is_active {
+            mouse::Interaction::None
+        } else {
+            mouse::Interaction::Pointer
+        })
         .into()
     }
 

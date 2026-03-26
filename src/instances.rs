@@ -82,6 +82,7 @@ impl InstanceSettings {
                 min_mb: 512,
                 max_mb: 4096,
                 spawn_term: false,
+                optimized_defaults: true,
             },
             java_install: None,
         }

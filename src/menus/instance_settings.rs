@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use iced::{
     Font,
     Length::Fill,
@@ -8,6 +10,7 @@ use iced_aw::Spinner;
 
 use crate::{
     App, Element, InstanceConfMsg, Message,
+    jarva::{JavaInstall, recommended_java},
     types::{InstConfAddon, InstConfPage, JavaMsg, JavaRam},
     utils::{tr, trs, ui_utils},
 };
@@ -101,12 +104,16 @@ impl App {
             if javas.is_empty() {
                 java_wrap = java_wrap.push(tr("instance_settings_menu.no_java"))
             } else {
-                for install in javas.iter() {
-                    let selected = inst
-                        .settings
-                        .java_install
-                        .as_ref()
-                        .is_some_and(|j| j.java_bin == install.java_bin);
+                let show_all = true;
+                let recommended_java = recommended_java(&inst.metadata.version);
+                let selected = inst.settings.java_install.as_ref().map(|j| &j.java_bin);
+                let is_selected = |j: &JavaInstall| selected == Some(&j.java_bin);
+
+                for install in javas
+                    .iter()
+                    .filter(|j| show_all || j.major == recommended_java || is_selected(j))
+                {
+                    let selected = selected == Some(&install.java_bin);
 
                     let btn: Tooltip<'static, Message> = tooltip(
                         button(text(t!("java_manager.java", major = install.major)))
@@ -160,6 +167,19 @@ impl App {
             ),
             ui_utils::sub_title_sized(t!("java_manager.title"), 18.0),
             java_wrap.wrap(),
+            tooltip(
+                row![
+                    tr("instance_settings_menu.optimized_defaults"),
+                    toggler(inst.settings.java_settings.optimized_defaults).on_toggle(|t| {
+                        Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::OptimizedDefaults(t)))
+                    })
+                ]
+                .spacing(4),
+                container(tr("instance_settings_menu.optimized_default_tooltip"))
+                    .max_width(250)
+                    .style(container::bordered_box),
+                tooltip::Position::FollowCursor
+            ),
             row![
                 tr("instance_settings_menu.spawn_term"),
                 toggler(inst.settings.java_settings.spawn_term).on_toggle(|t| {

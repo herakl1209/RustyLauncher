@@ -18,6 +18,8 @@ max_ram = "Max"
 waiting_java = "Loading Java installs..."
 no_java = "No Java installs, one will be automatically installed when you try to play with the Profile."
 spawn_term = "Real time logging"
+optimized_defaults = "Load recommended defaults"
+optimized_default_tooltip = "Loads G1GC with Aikar flags for Java 8-16, ZGC for Java 17-20, ZGC (Generational) for Java 21 and above."
 delete_title = "Delete profile"
 # yeah, the subtitles here are for bolding... sadly no inline bolding on Iced :(
 delete_subtitle = "This will PERMANENTLY delete all worlds, mods, shaderpacks, resourcepacks and other data in this Profile. Type in "

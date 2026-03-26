@@ -45,6 +45,9 @@ impl App {
                     JavaMsg::Term(toggle) => {
                         inst.settings.java_settings.spawn_term = toggle;
                     }
+                    JavaMsg::OptimizedDefaults(toggle) => {
+                        inst.settings.java_settings.optimized_defaults = toggle;
+                    }
                 }
 
                 // We're done for now.

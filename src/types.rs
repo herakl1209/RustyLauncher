@@ -50,6 +50,7 @@ pub(crate) enum JavaMsg {
     MemChange(u32, JavaRam),
     JavaChange(JavaInstall),
     Term(bool),
+    OptimizedDefaults(bool),
 }
 
 #[derive(Debug, Clone)]
@@ -143,6 +144,7 @@ pub struct OfflinePopup {
 pub struct InstanceCreationPopup {
     pub open: bool,
     pub name: String,
+    pub name_changed: bool, // default version name = version, if the user doesn't change the name then it shall keep changing for each version
     pub meta: InstanceMetadata,
     pub ver_type: VersionType,
     pub ver_search: String,
@@ -174,6 +176,7 @@ impl InstanceCreationPopup {
         Self {
             open: false,
             name: "My profile".to_string(),
+            name_changed: true,
             meta: InstanceMetadata::default(),
             ver_type: VersionType::Release,
             ver_search: String::new(),

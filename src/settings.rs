@@ -39,6 +39,7 @@ pub struct JavaSettings {
     pub min_mb: u32,
     pub max_mb: u32,
     pub spawn_term: bool,
+    pub optimized_defaults: bool,
 }
 
 impl Default for JavaSettings {
@@ -47,6 +48,7 @@ impl Default for JavaSettings {
             min_mb: 512,
             max_mb: 4096,
             spawn_term: false,
+            optimized_defaults: true,
         }
     }
 }
