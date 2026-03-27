@@ -18,6 +18,12 @@ impl App {
     pub(crate) fn view_instance_creation(&self) -> Element<'_, Message> {
         let mut version_column: Column<'_, Message> = column![].spacing(6);
 
+        let loader_versions = match self.instance_popup.meta.loader {
+            Loader::Fabric => self.cached_fabric_versions.as_deref(),
+            Loader::Quilt => self.cached_quilt_versions.as_deref(),
+            _ => None,
+        };
+
         if let Some(vm) = &self.cached_vm {
             for version in vm
                 .versions
@@ -27,13 +33,29 @@ impl App {
             {
                 let id = version.id.clone();
                 let selected = id == self.instance_popup.meta.version;
+                let supported = match loader_versions {
+                    Some(lv) => lv.iter().any(|fv| fv.version == id),
+                    None => true,
+                };
+                let element: Element<'_, Message> = if supported {
+                    text(id.clone()).into()
+                } else {
+                    text(t!(
+                        "instance_creation_popup.modl_not_supported",
+                        version = id.clone()
+                    ))
+                    .into()
+                };
+
                 version_column = version_column.push(
-                    button(text(id.clone()))
+                    button(element)
                         .width(Fill)
-                        .on_press(Message::InstancePopup(InstancePopupMessage::VersionChange(
-                            id,
-                        )))
-                        .style(if selected {
+                        .on_press_maybe(supported.then(|| {
+                            Message::InstancePopup(InstancePopupMessage::VersionChange(id))
+                        }))
+                        .style(if !supported {
+                            button::subtle
+                        } else if selected {
                             button::primary
                         } else {
                             button::secondary
@@ -95,7 +117,6 @@ impl App {
                 ))
             });
 
-        // this will be useful later when we actually start checking if the loaders are available for that version
         let loader_type = [
             (
                 Loader::Vanilla,

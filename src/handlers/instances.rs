@@ -13,7 +13,7 @@ impl App {
     pub(crate) fn instance_msg_handler(&mut self, msg: InstanceMsg) -> Task<Message> {
         match msg {
             InstanceMsg::Play => {
-                let Some(mut inst) = self.hovered_instance.take() else {
+                let Some(inst) = self.hovered_instance.take() else {
                     return Task::none();
                 };
 
@@ -63,11 +63,8 @@ impl App {
                     .as_ref()
                     .map(|j| j.major_version)
                     .unwrap_or(8);
-                let cached_javas = self.cached_javas.take();
-                let javas = match cached_javas {
-                    Some(j) => j,
-                    None => find_all_javas(),
-                };
+
+                let javas = find_all_javas(); // CALL A REFRESH
                 self.cached_javas = Some(javas.clone());
 
                 let java = inst.settings.java_install.as_ref().or_else(|| {

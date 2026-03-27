@@ -1,15 +1,12 @@
 // We're launching
 
-use std::path::Path;
-
-use anyhow::Context;
-
 use crate::{
     accounts::base::{Account, AccountType},
     instances::Instance,
     jarva::JavaInstall,
     moyang::{self, Argument, ArgumentValue, Rule, RuleAction, VersionDetail},
 };
+use std::path::Path;
 
 fn evaluate_rules(rules: &[Rule]) -> bool {
     if rules.is_empty() {

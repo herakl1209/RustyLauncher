@@ -52,6 +52,7 @@ fabric_description = "One of the most popular modloaders for optimization mods. 
 quilt_description = "Fork of Fabric with additional features."
 neoforge_description = "Modernized Forge. Recommended as a replacement for Forge, if your mods are compatible with NeoForge."
 forge_description = "The oldest modloader of all that were listed here, but with the largest mod catalog of any of them."
+modl_not_supported = "%{version} (unsupported by your chosen modloader!)"
 
 [instance_creation_errors]
 empty = "Profile name cannot be empty!"
@@ -65,6 +66,7 @@ success = "Successfully created profile!"
 manifest_fail = "Failed to fetch Minecraft versions, error: %{error}"
 creation_fail = "Failed to create profile, error: %{error}"
 already_exists = "That profile already exists!"
+modl_fetch_fail = "Failed to fetch %{modloader}, error: %{err}"
 
 [instance_launch_toasts]
 no_account = "No account selected!"
@@ -157,10 +159,10 @@ accounts = "Failed to save account data, error: %{error}"
 
 [download_progress]
 downloading = "Downloading %{name}..."
-libraries = "Libraries"
-assets = "Assets"
+libraries = "libraries"
+assets = "assets"
 injector = "Ely.by skin system"
-client = "Client"
+client = "client"
 
 [download_msg]
 success = "Downloads complete!"

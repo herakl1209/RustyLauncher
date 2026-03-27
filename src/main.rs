@@ -23,6 +23,7 @@ use crate::icons::LUCIDE_BYTES;
 use crate::instances::{Instance, initialize_required_dirs, scan_instances};
 use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_all_javas};
+use crate::modloaders::fabrquil::FabricVersion;
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::*;
@@ -117,6 +118,8 @@ pub(crate) struct App {
     cached_javas: Option<Vec<JavaInstall>>,
     cached_vm: Option<VersionManifest>,
     cached_instances: Option<Vec<Instance>>,
+    cached_fabric_versions: Option<Vec<FabricVersion>>,
+    cached_quilt_versions: Option<Vec<FabricVersion>>,
     offline_popup: OfflinePopup,
     oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
@@ -220,7 +223,11 @@ impl App {
             iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
             Task::perform(
                 blocking::unblock(|| moyang::fetch_version_manifest().map_err(|e| e.to_string())),
-                |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
+                |r| {
+                    Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                        CachedManifest::Mojang(r),
+                    ))
+                },
             ), // cache version manifest ; )
         ];
 
@@ -252,6 +259,8 @@ impl App {
             cached_javas: None,
             cached_vm: None,
             cached_instances: None,
+            cached_fabric_versions: None,
+            cached_quilt_versions: None,
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),

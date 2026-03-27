@@ -2,8 +2,10 @@
 
 use crate::{
     App, InstanceCreationPopup, InstancePopupMessage, Message,
-    instances::{CreateResponse, create_instance, scan_instances},
+    instances::{CreateResponse, Loader, create_instance, scan_instances},
+    modloaders::fabrquil::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
     moyang,
+    types::CachedManifest,
     utils::trs,
 };
 use iced::Task;
@@ -15,29 +17,95 @@ impl App {
         match msg {
             InstancePopupMessage::Open => {
                 self.instance_popup.open = true;
-                if let Some(ref cache) = self.cached_vm.as_ref() {
+
+                let mut tasks = vec![];
+
+                if let Some(cache) = self.cached_vm.as_ref() {
                     self.instance_popup.meta.version = cache.latest.release.clone();
-                    return Task::none();
+                } else {
+                    tasks.push(Task::perform(
+                        blocking::unblock(|| {
+                            moyang::fetch_version_manifest().map_err(|e| e.to_string())
+                        }),
+                        |r| {
+                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                                CachedManifest::Mojang(r),
+                            ))
+                        },
+                    ))
+                };
+
+                if self.cached_fabric_versions.is_none() {
+                    tasks.push(Task::perform(
+                        blocking::unblock(|| {
+                            fabrquil::get_fabrquil_versions(FABRIC_VERSION_LIST)
+                                .map_err(|e| e.to_string())
+                        }),
+                        |r| {
+                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                                CachedManifest::Fabric(r),
+                            ))
+                        },
+                    ))
                 }
 
-                return Task::perform(
-                    blocking::unblock(|| {
-                        moyang::fetch_version_manifest().map_err(|e| e.to_string())
-                    }),
-                    |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
-                );
+                if self.cached_quilt_versions.is_none() {
+                    tasks.push(Task::perform(
+                        blocking::unblock(|| {
+                            fabrquil::get_fabrquil_versions(QUILT_VERSION_LIST)
+                                .map_err(|e| e.to_string())
+                        }),
+                        |r| {
+                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                                CachedManifest::Quilt(r),
+                            ))
+                        },
+                    ))
+                }
+
+                return Task::batch(tasks);
             }
             InstancePopupMessage::Refresh => {
                 // explicit refresh message requested by user
 
                 self.cached_vm = None;
+                self.cached_fabric_versions = None;
+                self.cached_quilt_versions = None;
 
-                return Task::perform(
+                let quilt_task = Task::perform(
+                    blocking::unblock(|| {
+                        fabrquil::get_fabrquil_versions(QUILT_VERSION_LIST)
+                            .map_err(|e| e.to_string())
+                    }),
+                    |r| {
+                        Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                            CachedManifest::Quilt(r),
+                        ))
+                    },
+                );
+                let fabric_task = Task::perform(
+                    blocking::unblock(|| {
+                        fabrquil::get_fabrquil_versions(FABRIC_VERSION_LIST)
+                            .map_err(|e| e.to_string())
+                    }),
+                    |r| {
+                        Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                            CachedManifest::Fabric(r),
+                        ))
+                    },
+                );
+                let moyang_task = Task::perform(
                     blocking::unblock(|| {
                         moyang::fetch_version_manifest().map_err(|e| e.to_string())
                     }),
-                    |r| Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(r)),
+                    |r| {
+                        Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                            CachedManifest::Mojang(r),
+                        ))
+                    },
                 );
+
+                return Task::batch(vec![moyang_task, fabric_task, quilt_task]);
             }
             InstancePopupMessage::VersionChange(ver) => {
                 self.instance_popup.meta.version = ver.clone();
@@ -45,22 +113,50 @@ impl App {
                     self.instance_popup.name = ver.clone();
                 }
             }
-            InstancePopupMessage::ManifestsLoaded(result) => match result {
-                Ok(m) => {
-                    if self.instance_popup.meta.version.is_empty() {
-                        self.instance_popup.meta.version = m.latest.release.clone();
-                        self.instance_popup.name_changed = false;
-                        self.instance_popup.name = m.latest.release.clone();
+            InstancePopupMessage::ManifestsLoaded(manifest) => match manifest {
+                CachedManifest::Mojang(r) => match r {
+                    Ok(m) => {
+                        if self.instance_popup.meta.version.is_empty() {
+                            self.instance_popup.meta.version = m.latest.release.clone();
+                            self.instance_popup.name_changed = false;
+                            self.instance_popup.name = m.latest.release.clone();
+                        }
+                        self.cached_vm = Some(m);
                     }
-                    self.cached_vm = Some(m);
-                }
-                Err(e) => {
-                    tracing::error!(?e, "failed to load main mojang version manifest");
-                    self.toaster.push(
-                        error_toast!(t!("instance_creation_toasts.manifest_fail", error = e))
-                            .title(t!("instance_creation_popup.manager")),
-                    );
-                }
+                    Err(e) => {
+                        tracing::error!(?e, "failed to load main mojang version manifest");
+                        self.toaster.push(
+                            error_toast!(t!("instance_creation_toasts.manifest_fail", error = e))
+                                .title(t!("instance_creation_popup.manager")),
+                        );
+                    }
+                },
+                CachedManifest::Fabric(r) => match r {
+                    Ok(m) => {
+                        self.cached_fabric_versions = Some(m);
+                    }
+                    Err(e) => {
+                        tracing::error!(?e, "failed to load fabric version list");
+                        self.toaster.push(error_toast!(t!(
+                            "instance_creation_toasts.modl_fetch_fail",
+                            modloader = "Fabric",
+                            err = e
+                        )));
+                    }
+                },
+                CachedManifest::Quilt(r) => match r {
+                    Ok(m) => {
+                        self.cached_quilt_versions = Some(m);
+                    }
+                    Err(e) => {
+                        tracing::error!(?e, "failed to load quilt version list");
+                        self.toaster.push(error_toast!(t!(
+                            "instance_creation_toasts.modl_fetch_fail",
+                            modloader = "Quilt",
+                            err = e
+                        )));
+                    }
+                },
             },
             InstancePopupMessage::NameChange(name) => {
                 self.instance_popup.name_changed = true;
@@ -68,6 +164,27 @@ impl App {
             }
             InstancePopupMessage::LoaderChange(modloader) => {
                 self.instance_popup.meta.loader = modloader;
+
+                let loader_versions = match modloader {
+                    Loader::Fabric => self.cached_fabric_versions.as_deref(),
+                    Loader::Quilt => self.cached_quilt_versions.as_deref(),
+                    _ => None,
+                };
+
+                if let Some(lv) = loader_versions {
+                    if !lv
+                        .iter()
+                        .any(|fv| fv.version == self.instance_popup.meta.version)
+                    {
+                        let fallback = lv.iter().find(|v| v.stable).or(lv.first());
+                        if let Some(v) = fallback {
+                            self.instance_popup.meta.version = v.version.clone();
+                            if !self.instance_popup.name_changed {
+                                self.instance_popup.name = v.version.clone();
+                            }
+                        }
+                    }
+                }
             }
             InstancePopupMessage::VersionTypeChange(ver_type) => {
                 self.instance_popup.ver_type = ver_type;

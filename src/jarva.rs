@@ -227,7 +227,7 @@ struct AdoptiumPackage {
 }
 
 const VENDOR: &'static str = "eclipse";
-const IMAGE_TYPE: &'static str = "jre";
+const IMAGE_TYPE: &'static str = "jdk";
 const JVM_IMPL: &'static str = "hotspot";
 
 pub fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch> {

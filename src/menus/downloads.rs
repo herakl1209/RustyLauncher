@@ -49,10 +49,21 @@ impl App {
                     progress_bar(
                         0.0..=100.0,
                         p.bytes_downloaded as f32 / p.bytes_total as f32 * 100.0
-                    ),
+                    )
+                    .girth(8)
+                    .style(|theme: &iced::Theme| {
+                        let mut style = progress_bar::primary(theme);
+                        style.border = iced::Border {
+                            color: iced::Color::TRANSPARENT,
+                            width: 0.0,
+                            radius: 6.0.into(),
+                        };
+                        style
+                    }),
                     text(format!("{} / {}", p.files_done, p.files_total))
                 ]
-                .spacing(4),
+                .spacing(4)
+                .align_y(Center),
                 iced_dialog::button(
                     t!("misc.cancel"),
                     Message::Download(DownloadMessage::Cancel)

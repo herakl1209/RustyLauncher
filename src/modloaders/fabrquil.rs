@@ -176,3 +176,23 @@ pub fn apply_fabrquil(
         max_parallel: 8,
     }
 }
+
+pub const FABRIC_VERSION_LIST: &str = "https://meta.fabricmc.net/v2/versions/game";
+pub const QUILT_VERSION_LIST: &str = "https://meta.quiltmc.org/v3/versions/game";
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct FabricVersion {
+    pub stable: bool,
+    pub version: String,
+}
+
+pub fn get_fabrquil_versions(url: &str) -> anyhow::Result<Vec<FabricVersion>> {
+    let list = ureq::get(url)
+        .call()
+        .context("failed to fetch fabric available versions")?
+        .body_mut()
+        .read_json()
+        .context("failed to read fabric available versions json")?;
+
+    Ok(list)
+}

@@ -8,6 +8,7 @@ use crate::{
     ferris::SillyIcon,
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
+    modloaders::fabrquil::FabricVersion,
     moyang::{VersionManifest, VersionType},
 };
 
@@ -29,9 +30,16 @@ pub(crate) enum OAuthMessage {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) enum CachedManifest {
+    Mojang(Result<VersionManifest, String>),
+    Fabric(Result<Vec<FabricVersion>, String>),
+    Quilt(Result<Vec<FabricVersion>, String>),
+}
+
+#[derive(Debug, Clone)]
 pub(crate) enum InstancePopupMessage {
     Open,
-    ManifestsLoaded(Result<VersionManifest, String>),
+    ManifestsLoaded(CachedManifest),
     NameChange(String),
     LoaderChange(Loader),
     VersionChange(String),
@@ -146,6 +154,8 @@ pub struct InstanceCreationPopup {
     pub ver_type: VersionType,
     pub ver_search: String,
     pub errors: String,
+    pub quilt_versions: Option<Vec<FabricVersion>>,
+    pub fabric_versions: Option<Vec<FabricVersion>>,
 }
 
 #[derive(Debug, Clone)]
@@ -178,6 +188,8 @@ impl InstanceCreationPopup {
             ver_type: VersionType::Release,
             ver_search: String::new(),
             errors: String::new(),
+            quilt_versions: None,
+            fabric_versions: None,
         }
     }
 }

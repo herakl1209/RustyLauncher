@@ -155,22 +155,22 @@ impl App {
 
         match env!("MSA_ENABLED") {
             "TRUE" => {
-                content = content.push(self.create_sidebar_button(
+                content = content.push(Element::from(self.create_sidebar_button(
                     t!("account_menu.add_msa"),
                     crate::icons::plus(),
                     Message::OAuth(OAuthMessage::CodeStart(OAuthType::MSA)),
-                ))
+                )))
             }
             _ => {}
         }
 
         match env!("ELYBY_ENABLED") {
             "TRUE" => {
-                content = content.push(self.create_sidebar_button(
+                content = content.push(Element::from(self.create_sidebar_button(
                     t!("account_menu.add_ely"),
                     crate::icons::plus(),
                     Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
-                ))
+                )))
             }
             _ => {}
         }

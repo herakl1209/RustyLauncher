@@ -6,7 +6,7 @@ use crate::ferris::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
 use crate::icons::Icon;
 use crate::instances::Instance;
 use crate::{App, Message};
-use iced::widget::{Space, button, container, row, svg};
+use iced::widget::{Button, Space, button, container, row, svg};
 use iced::{Border, Color, Element, Fill, Theme};
 use iced_palace::widget::ellipsized_text;
 use iced_toaster::error_toast;
@@ -145,7 +145,7 @@ impl App {
         human_readable_text: impl ToString,
         icon: Icon,
         message: impl Into<Option<Message>>,
-    ) -> Element<'static, Message> {
+    ) -> Button<'static, Message> {
         button(
             row![
                 icon.size(16.0),
@@ -157,7 +157,6 @@ impl App {
         )
         .width(Fill)
         .on_press_maybe(message.into())
-        .into()
     }
 
     pub(crate) fn get_silly_icon(&self) -> Element<'_, Message> {

@@ -8,6 +8,7 @@ use iced_aw::Spinner;
 
 use crate::{
     App, Element, InstanceConfMsg, Message,
+    instances::Loader,
     jarva::{JavaInstall, recommended_java},
     types::{InstConfAddon, InstConfPage, JavaMsg, JavaRam},
     utils::{tr, trs, ui_utils},
@@ -38,6 +39,10 @@ impl App {
 
         let display_name = inst.metadata.display_name.clone();
         let version_name = inst.metadata.version.clone();
+        let is_modded = match inst.metadata.loader {
+            Loader::Vanilla => false,
+            _ => true,
+        };
 
         (
             column![row![
@@ -46,7 +51,9 @@ impl App {
                         self.create_sidebar_button(
                             trs("minecraft_terms.mods"),
                             crate::icons::mods(),
-                            Message::InstanceConf(InstanceConfMsg::AddonPage(InstConfAddon::Mods))
+                            is_modded.then(|| Message::InstanceConf(InstanceConfMsg::AddonPage(
+                                InstConfAddon::Mods
+                            )))
                         ),
                         self.create_sidebar_button(
                             trs("minecraft_terms.resourcepacks"),
