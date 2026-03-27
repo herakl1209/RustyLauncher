@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use iced::{
     Font,
     Length::Fill,

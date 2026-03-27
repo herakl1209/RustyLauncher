@@ -90,11 +90,10 @@ impl App {
                 .align_y(Center)
                 .spacing(4),
         ]
-        .spacing(8)
-        .height(150);
+        .spacing(8);
 
         if self.download_error_popup.show_details {
-            col = col.push(scrollable(details));
+            col = col.push(scrollable(details).height(150));
         }
 
         col = col.push(iced_dialog::button(

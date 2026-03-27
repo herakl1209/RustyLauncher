@@ -1,5 +1,5 @@
 use crate::accounts::base::{Account, AccountType, OAuthType};
-use crate::utils::{themed_container, tr};
+use crate::utils::tr;
 use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
 use iced::Alignment::Center;
 use iced::Length::Shrink;

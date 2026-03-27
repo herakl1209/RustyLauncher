@@ -4,6 +4,8 @@ use iced_toaster::error_toast;
 use crate::{
     App, Message,
     downloads::{DownloadPlan, DownloadRequest},
+    instances::Loader,
+    modloaders::fabrquil,
     moyang::{self},
     types::{DownloadMessage, PrepMessage},
     utils::trs,
@@ -42,12 +44,44 @@ impl App {
                                     .context("Version not found in version manifest")?;
 
                                 let game_dir = inst.path.join(".minecraft");
-                                let (plan, detail) = moyang::build_download_plan(
+                                let (mut plan, mut detail) = moyang::build_download_plan(
                                     &url,
                                     &data_path,
                                     &game_dir,
                                     available_majors,
                                 )?;
+
+                                match inst.metadata.loader {
+                                    Loader::Vanilla => {}
+                                    Loader::Fabric => {
+                                        let fabric_entry = fabrquil::fetch_latest_stable(
+                                            &inst.metadata.version,
+                                            fabrquil::FABRIC_META,
+                                        )?;
+                                        let fabric_batch = fabrquil::apply_fabrquil(
+                                            &fabric_entry,
+                                            &mut detail,
+                                            &data_path,
+                                            fabrquil::FABRIC_MAVEN,
+                                        );
+                                        plan.batches.insert(0, fabric_batch);
+                                    }
+                                    Loader::Quilt => {
+                                        let quilt_entry = fabrquil::fetch_latest_stable(
+                                            &inst.metadata.version,
+                                            fabrquil::QUILT_META,
+                                        )?;
+                                        let quilt_batch = fabrquil::apply_fabrquil(
+                                            &quilt_entry,
+                                            &mut detail,
+                                            &data_path,
+                                            fabrquil::QUILT_MAVEN,
+                                        );
+                                        plan.batches.insert(0, quilt_batch);
+                                    }
+                                    Loader::Forge => todo!(),
+                                    Loader::NeoForge => todo!(),
+                                }
 
                                 // cache version detail
                                 let json = serde_json::to_string_pretty(&detail)?;

@@ -10,6 +10,7 @@ mod io;
 mod jarva;
 mod launch;
 mod menus;
+mod modloaders;
 mod moyang;
 mod settings;
 mod themes;
