@@ -28,7 +28,7 @@ impl App {
                     .map(|j| j.iter().map(|j| j.major).collect())
                     .unwrap_or_default();
 
-                return Task::perform(
+                let (task, handle) = Task::abortable(Task::perform(
                     blocking::unblock(move || -> anyhow::Result<DownloadPlan> {
                         match &request_clone {
                             DownloadRequest::Game(inst) => {
@@ -95,7 +95,9 @@ impl App {
                         Ok(plan) => Message::PrepMessage(PrepMessage::Ready { plan, request }),
                         Err(e) => Message::PrepMessage(PrepMessage::Failed(e.to_string())),
                     },
-                );
+                ));
+                self.download_prep_handle = Some(handle);
+                return task;
             }
             PrepMessage::Ready { plan, request } => {
                 self.download_prep = None;
@@ -106,6 +108,23 @@ impl App {
                 tracing::error!(?e, "failed to prep version install");
                 self.toaster
                     .push(error_toast!(t!("download_prep.failed", err = e)));
+            }
+            PrepMessage::Cancel => {
+                let Some(handle) = self.download_prep_handle.take() else {
+                    tracing::warn!("tried to cancel download preparation when there was no handle");
+                    return Task::none();
+                };
+
+                if handle.is_aborted() {
+                    tracing::warn!(
+                        "tried to cancel download preparation when it was already aborted"
+                    );
+                    self.download_prep = None;
+                    return Task::none();
+                }
+
+                handle.abort();
+                self.download_prep = None;
             }
         }
         Task::none()

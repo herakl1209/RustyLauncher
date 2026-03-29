@@ -101,6 +101,7 @@ pub(crate) enum PrepMessage {
         request: DownloadRequest,
     },
     Failed(String),
+    Cancel
 }
 
 #[derive(Debug, Clone)]
@@ -154,8 +155,6 @@ pub struct InstanceCreationPopup {
     pub ver_type: VersionType,
     pub ver_search: String,
     pub errors: String,
-    pub quilt_versions: Option<Vec<FabricVersion>>,
-    pub fabric_versions: Option<Vec<FabricVersion>>,
 }
 
 #[derive(Debug, Clone)]
@@ -188,8 +187,6 @@ impl InstanceCreationPopup {
             ver_type: VersionType::Release,
             ver_search: String::new(),
             errors: String::new(),
-            quilt_versions: None,
-            fabric_versions: None,
         }
     }
 }

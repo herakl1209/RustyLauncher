@@ -1,7 +1,7 @@
 use crate::{
     App, Message,
     downloads::BatchLabel,
-    types::{DownloadErrorMsg, DownloadMessage},
+    types::{DownloadErrorMsg, DownloadMessage, PrepMessage},
     utils::{tr, trs, ui_utils},
 };
 use iced::{
@@ -120,10 +120,16 @@ impl App {
             None => Space::new().into(),
         };
 
+        let cancel_element: Element<'_, Message> = match self.download_prep_handle {
+            Some(_) => iced_dialog::button(t!("misc.cancel"), Message::PrepMessage(PrepMessage::Cancel)).into(),
+            None => Space::new().into()
+        };
+
         container(
             column![
                 Spinner::new().width(48).height(48).circle_radius(10.0),
-                download_text
+                download_text,
+                cancel_element
             ]
             .spacing(8),
         )

@@ -139,6 +139,7 @@ pub(crate) struct App {
     base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
     download_error_popup: DownloadErrorPopup,
     download_prep: Option<String>,
+    download_prep_handle: Option<iced::task::Handle>,
 }
 
 impl Drop for App {
@@ -280,6 +281,7 @@ impl App {
             base64_cache: RefCell::new(HashMap::new()),
             download_error_popup: DownloadErrorPopup::new(),
             download_prep: None,
+            download_prep_handle: None,
         };
 
         (app, Task::batch(tasks))
@@ -382,7 +384,7 @@ impl App {
                 }
             }
             Message::InstancesScanned(mut instances) => {
-                instances.sort_by(|a, b| a.metadata.created_at.cmp(&b.metadata.created_at));
+                instances.sort_by(|a, b| a.metadata.index.cmp(&b.metadata.index));
                 self.cached_instances = Some(instances);
             }
             Message::JavasRefreshed(javas) => {

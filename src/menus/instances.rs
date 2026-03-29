@@ -171,8 +171,8 @@ impl App {
                 dialog(true, self.view_instance_base(), self.view_download_prep())
                     .title(t!("download_prep.title"))
                     .on_press(Message::Dummy)
-                    .max_width(size.width * 0.3)
-                    .max_height(size.height * 0.3)
+                    .max_width(size.width * 0.4)
+                    .max_height(size.height * 0.4)
                     .into()
             })
             .into();

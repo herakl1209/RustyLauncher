@@ -19,9 +19,9 @@ impl App {
 
                 if !inst.metadata.is_downloaded {
                     self.hovered_instance = Some(inst.clone());
-                    return Task::done(Message::PrepMessage(PrepMessage::Start(
-                        DownloadRequest::Game(inst),
-                    )));
+                    let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(PrepMessage::Start(DownloadRequest::Game(inst)))));
+                    self.download_prep_handle = Some(handle);
+                    return task;
                 }
 
                 let Some(ref active_uuid) = self.account_store.active_account else {

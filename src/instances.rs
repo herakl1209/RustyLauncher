@@ -31,8 +31,7 @@ pub struct InstanceMetadata {
     pub loader: Loader,
     pub java_args: String,
     pub is_downloaded: bool,
-    #[serde(default = "jiff::Timestamp::now")]
-    pub created_at: jiff::Timestamp,
+    pub index: i32,
     #[serde(default)]
     pub java_major: Option<u32>,
 }
@@ -45,7 +44,7 @@ impl InstanceMetadata {
             loader: Loader::Vanilla,
             java_args: String::new(),
             is_downloaded: false,
-            created_at: jiff::Timestamp::now(),
+            index: -1,
             java_major: None,
         }
     }
@@ -141,7 +140,7 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
         Err(_) => return instances,
     };
 
-    for entry in entries.flatten() {
+    for (id, entry) in entries.flatten().enumerate() {
         let path = entry.path();
 
         if !path.is_dir() {
@@ -150,9 +149,13 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
 
         let loaded_metadata = InstanceMetadata::load(&path);
 
-        let Some(metadata) = loaded_metadata else {
+        let Some(mut metadata) = loaded_metadata else {
             continue;
         };
+
+        if metadata.index == -1 {
+            metadata.index = id as i32;
+        }
 
         instances.push(Instance {
             metadata: metadata,
