@@ -35,46 +35,31 @@ pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> 
 
 // helper utilities for text
 // wrap in a mod for dead code, some of these are unused...
+// Removed old font stuff, caused the fonts to be weird on some OS's.
 #[allow(dead_code)]
 pub mod ui_utils {
     use crate::Message;
-    use iced::{Element, Font, font, widget::text};
+    use iced::{Element, widget::text};
     pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
         text(title.to_string())
-            .font(Font {
-                weight: font::Weight::Black,
-                ..Font::default()
-            })
             .size(32.0)
             .into()
     }
 
     pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
         text(title.to_string())
-            .font(Font {
-                weight: font::Weight::Black,
-                ..Font::default()
-            })
             .size(size)
             .into()
     }
 
     pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
         text(title.to_string())
-            .font(Font {
-                weight: font::Weight::Semibold,
-                ..Font::default()
-            })
             .size(16.0)
             .into()
     }
 
     pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
         text(title.to_string())
-            .font(Font {
-                weight: font::Weight::Semibold,
-                ..Font::default()
-            })
             .size(size)
             .into()
     }
