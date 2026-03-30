@@ -1,4 +1,4 @@
-[![Made with Iced](https://iced.rs/badge.svg)](https://iced.rs)
+[![Made with Iced](https://img.shields.io/badge/0.14-blue?logo=iced&style=for-the-badge)](https://github.com/iced-rs/iced)
 
 # RustyLauncher
 A **lightweight Minecraft launcher**, built with *Rust* using the *Iced* toolkit. Simple for light users and flexible enough for power users. Supports Microsoft, Ely.by and offline accounts, with full theming support and cross platform rendering via *wgpu*.
@@ -43,5 +43,5 @@ export MSA_CLIENT_ID=your_msa_client_id # can be empty if you don't need MSA fun
 ```
 > All four variables must be present at compile time, if they are not - your build will fail.
 
-# License [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+# License [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0)
 RustyLauncher is licensed with the [GNU General Public License v3.0](LICENSE).
