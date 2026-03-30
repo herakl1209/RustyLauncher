@@ -46,3 +46,4 @@ flate2 = "1.1.9"
 tar = "0.4.45"
 zip = { version = "8.3.1", default-features = false, features = ["deflate"] }
 sweeten = "0.14.0"
+parking_lot = "0.12.5"

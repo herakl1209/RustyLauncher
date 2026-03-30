@@ -8,7 +8,7 @@ use iced_aw::Spinner;
 
 use crate::{
     App, Element, InstanceConfMsg, Message,
-    instances::Loader,
+    instances::{Instance, Loader},
     jarva::{JavaInstall, recommended_java},
     types::{InstConfAddon, InstConfPage, JavaMsg, JavaRam},
     utils::{tr, trs, ui_utils},
@@ -17,24 +17,17 @@ use iced::widget::{Tooltip, button, column, container, row, scrollable, text, to
 use iced_palace::widget::labeled_slider;
 
 impl App {
-    pub(crate) fn view_instance_settings(&self) -> (Element<'_, Message>, String) {
-        let Some(inst) = self.instance_settings_popup.selected_instance.as_ref() else {
-            return (
-                column![
-                    Spinner::new().width(64).height(64).circle_radius(15.0),
-                    tr("instance_settings_menu.waiting_instance")
-                ]
-                .into(),
-                String::new(),
-            );
-        };
-
-        let element = match &self.instance_settings_popup.page {
-            InstConfPage::Java => self.view_instance_settings_java(),
-            InstConfPage::Addons(addon) => self.view_instance_settings_addon(*addon),
-            InstConfPage::Delete { input, error } => {
-                self.view_instance_settings_delete_menu(input, *error)
-            }
+    pub(crate) fn view_instance_settings(
+        &self,
+        page: &InstConfPage,
+        inst: &Option<Instance>,
+    ) -> Element<'_, Message> {
+        let Some(inst) = inst else {
+            return column![
+                Spinner::new().width(64).height(64).circle_radius(15.0),
+                tr("instance_settings_menu.waiting_instance")
+            ]
+            .into();
         };
 
         let display_name = inst.metadata.display_name.clone();
@@ -44,8 +37,17 @@ impl App {
             _ => true,
         };
 
-        (
-            column![row![
+        let element = match page {
+            InstConfPage::Java => self.view_instance_settings_java(inst),
+            InstConfPage::Addons(addon) => self.view_instance_settings_addon(addon, inst),
+            InstConfPage::Delete { input, error } => {
+                self.view_instance_settings_delete_menu(&input, *error, inst)
+            }
+        };
+
+        column![
+            ui_utils::page_title(format!("{}, {}", display_name, version_name)),
+            row![
                 container(Element::<Message>::from(
                     column![
                         self.create_sidebar_button(
@@ -85,17 +87,13 @@ impl App {
                 .width(180)
                 .height(Fill),
                 scrollable(element)
-            ],]
-            .into(),
-            format!("{}, {}", display_name, version_name),
-        )
+            ],
+        ]
+        .padding(10)
+        .into()
     }
 
-    pub(crate) fn view_instance_settings_java(&self) -> Element<'static, Message> {
-        let Some(inst) = self.instance_settings_popup.selected_instance.as_ref() else {
-            return text("What do you want from me?! No instance is selected, you shouldn't be seeing this...").into();
-        };
-
+    pub(crate) fn view_instance_settings_java(&self, inst: &Instance) -> Element<'static, Message> {
         let (min, max) = (
             inst.settings.java_settings.min_mb,
             inst.settings.java_settings.max_mb,
@@ -200,15 +198,9 @@ impl App {
 
     pub(crate) fn view_instance_settings_addon(
         &self,
-        addon_type: InstConfAddon,
+        addon_type: &InstConfAddon,
+        inst: &Instance,
     ) -> Element<'_, Message> {
-        let Some(_) = self.instance_settings_popup.selected_instance.as_ref() else {
-            return text(
-                "What do you want from me?! No instance is selected, you shouldn't be seeing this...",
-            )
-            .into();
-        };
-
         let label = match addon_type {
             InstConfAddon::Mods => ui_utils::page_title(t!("minecraft_terms.mods")),
             InstConfAddon::Resourcepacks => {
@@ -224,14 +216,10 @@ impl App {
         &self,
         input: &str,
         error: bool,
+        inst: &Instance,
     ) -> Element<'_, Message> {
         // The Gate
-        let name = self
-            .instance_settings_popup
-            .selected_instance
-            .as_ref()
-            .map(|i| i.metadata.display_name.as_str())
-            .unwrap_or("something has internally failed...");
+        let name = inst.metadata.display_name.clone();
 
         let err_element: Element<'_, Message> = match error {
             true => tr("instance_settings_menu.invalid_profile_name").into(),

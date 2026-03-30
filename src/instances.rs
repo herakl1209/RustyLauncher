@@ -192,7 +192,7 @@ pub fn initialize_required_dirs(data_path: &Path) -> anyhow::Result<()> {
 
 #[derive(Debug, Clone)]
 pub enum CreateResponse {
-    Success(PathBuf),
+    Success,
     AlreadyExists,
 }
 
@@ -220,5 +220,5 @@ pub fn create_instance(
     let minecraft_dir = real_dir.join(".minecraft");
     std::fs::create_dir(minecraft_dir)?;
 
-    Ok(CreateResponse::Success(real_dir))
+    Ok(CreateResponse::Success)
 }

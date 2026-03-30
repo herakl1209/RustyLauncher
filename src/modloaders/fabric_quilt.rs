@@ -18,7 +18,7 @@ pub struct FabricLoaderEntry {
 
 #[derive(Deserialize, Debug)]
 pub struct FabricLoader {
-    pub version: String,
+    // pub version: String,
     #[serde(default)]
     pub stable: bool,
     pub maven: String,
@@ -27,12 +27,12 @@ pub struct FabricLoader {
 #[derive(Deserialize, Debug)]
 pub struct FabricIntermediary {
     pub maven: String,
-    pub version: String,
+    // pub version: String,
 }
 
 #[derive(Deserialize, Debug)]
 pub struct LauncherMeta {
-    pub version: u32,
+    // pub version: u32,
     pub libraries: LauncherMetaLibraries,
     #[serde(rename = "mainClass")]
     pub main_class: LauncherMetaMainClass,
@@ -89,7 +89,7 @@ pub fn fetch_latest_stable(game_version: &str, url: &str) -> anyhow::Result<Fabr
 pub const FABRIC_MAVEN: &str = "https://maven.fabricmc.net";
 pub const QUILT_MAVEN: &str = "https://maven.quiltmc.org/repository/release";
 
-pub fn apply_fabrquil(
+pub fn apply_loader(
     entry: &FabricLoaderEntry,
     detail: &mut VersionDetail,
     data_path: &Path,
@@ -186,7 +186,7 @@ pub struct FabricVersion {
     pub version: String,
 }
 
-pub fn get_fabrquil_versions(url: &str) -> anyhow::Result<Vec<FabricVersion>> {
+pub fn get_versions(url: &str) -> anyhow::Result<Vec<FabricVersion>> {
     let list = ureq::get(url)
         .call()
         .context("failed to fetch fabric available versions")?

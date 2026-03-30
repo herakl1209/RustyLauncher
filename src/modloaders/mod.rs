@@ -1,1 +1,1 @@
-pub mod fabrquil;
+pub mod fabric_quilt;

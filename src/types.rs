@@ -9,7 +9,7 @@ use crate::{
     ferris::SillyIcon,
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
-    modloaders::fabrquil::FabricVersion,
+    modloaders::fabric_quilt::FabricVersion,
     moyang::{VersionManifest, VersionType},
 };
 
@@ -137,9 +137,15 @@ pub enum MenuInstances {
 }
 
 pub enum Menu {
-    SettingsMenu { page: SettingsPage },
+    SettingsMenu {
+        page: SettingsPage,
+    },
     InstanceMenu,
     AccountMenu,
+    InstanceSettingsMenu {
+        page: InstConfPage,
+        instance: Option<Instance>,
+    },
 }
 
 #[derive(Default)]
@@ -173,11 +179,6 @@ pub enum InstConfAddon {
     Resourcepacks,
 }
 
-pub struct InstanceSettingsPopup {
-    pub open: bool,
-    pub selected_instance: Option<Instance>,
-    pub page: InstConfPage,
-}
 
 impl InstanceCreationPopup {
     pub fn new() -> Self {
@@ -193,15 +194,6 @@ impl InstanceCreationPopup {
     }
 }
 
-impl InstanceSettingsPopup {
-    pub fn new() -> Self {
-        Self {
-            open: false,
-            selected_instance: None,
-            page: InstConfPage::Java,
-        }
-    }
-}
 
 impl OfflinePopup {
     pub fn check_errors(&mut self, username: &str) -> bool {

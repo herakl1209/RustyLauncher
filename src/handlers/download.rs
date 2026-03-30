@@ -1,4 +1,5 @@
-use std::sync::{Arc, Mutex, atomic::Ordering};
+use parking_lot::Mutex;
+use std::sync::{Arc, atomic::Ordering};
 
 use iced::{Task, window};
 use iced_toaster::{error_toast, info_toast, success_toast};
@@ -19,15 +20,17 @@ impl App {
 
                 let cancel = self.download_popup_cancel.clone();
 
-                return Task::perform(
+                let plan_task = Task::perform(
                     blocking::unblock(move || execute_plan(plan, p, cancel)),
                     |_| Message::Download(DownloadMessage::Finished),
                 );
+
+                return plan_task;
             }
             DownloadMessage::Tick => {
                 // tick tock, do download speed
                 if let Some(ref progress) = self.download_progress {
-                    let mut p = progress.lock().unwrap();
+                    let mut p = progress.lock();
                     let now = std::time::Instant::now();
                     let elapsed = now.duration_since(p.last_speed_time).as_secs_f64();
                     if elapsed > 0.5 {
@@ -40,7 +43,7 @@ impl App {
             }
             DownloadMessage::Finished => {
                 if let Some(progress) = self.download_progress.take() {
-                    let p = progress.lock().unwrap();
+                    let p = progress.lock();
                     if p.failed.is_empty() {
                         match &p.request {
                             DownloadRequest::Game(inst) => {

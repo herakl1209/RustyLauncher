@@ -3,9 +3,7 @@ use crate::utils::{themed_container, tr, ui_utils};
 use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
 use iced::Alignment::Center;
 use iced::widget::text::Wrapping;
-use iced::widget::{
-    button, center, column, container, grid, mouse_area, responsive, row, scrollable,
-};
+use iced::widget::{button, center, column, container, mouse_area, responsive, row, scrollable};
 use iced::{Element, Fill};
 use iced_aw::Spinner;
 use iced_dialog::dialog;
@@ -37,10 +35,6 @@ impl App {
 
     // Move over the instance grid to a separate function, I don't like the view being so cluttered
     pub(crate) fn view_instance_grid(&self) -> Element<'_, Message> {
-        // let mut instances = grid![]
-        //     .spacing(8)
-        //     .fluid(150)
-        //     .height(grid::aspect_ratio(150, 100));
         let mut instances = sweeten::widget::row![]
             .spacing(8)
             .on_drag(|drag| Message::InstanceMsg(InstanceMsg::ReorderInstances(drag)));
@@ -181,36 +175,18 @@ impl App {
             .into();
         }
 
-        // Return early with instance popup if it's open
-        if self.instance_popup.open {
-            return responsive(|size| {
-                dialog(
-                    true,
-                    self.view_instance_base(),
-                    self.view_instance_creation(),
-                )
-                .title(t!("instance_creation_popup.profile_creation_title"))
-                .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
-                .max_width(size.width * 0.6)
-                .max_height(size.height * 1.0)
-                .into()
-            })
-            .into();
-        }
-
-        responsive(|size| {
-            let (element, title) = self.view_instance_settings();
+        return responsive(|size| {
             dialog(
-                self.instance_settings_popup.open,
+                self.instance_popup.open,
                 self.view_instance_base(),
-                element,
+                self.view_instance_creation(),
             )
-            .title(t!("instance_settings_menu.title", value = title))
-            .on_press(Message::InstanceConf(InstanceConfMsg::Close))
-            .max_width(size.width * 0.8)
-            .max_height(size.height * 0.8)
+            .title(t!("instance_creation_popup.profile_creation_title"))
+            .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
+            .max_width(size.width * 0.6)
+            .max_height(size.height * 1.0)
             .into()
         })
-        .into()
+        .into();
     }
 }

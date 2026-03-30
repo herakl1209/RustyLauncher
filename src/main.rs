@@ -23,7 +23,7 @@ use crate::icons::LUCIDE_BYTES;
 use crate::instances::{Instance, initialize_required_dirs, scan_instances};
 use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_all_javas};
-use crate::modloaders::fabrquil::FabricVersion;
+use crate::modloaders::fabric_quilt;
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::*;
@@ -33,12 +33,13 @@ use iced::{Element, Fill, Subscription, Task, Theme, clipboard, window};
 use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use native_dialog::{DialogBuilder, MessageLevel};
+use parking_lot::Mutex;
 use rust_i18n::t;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
 use tracing_appender::rolling;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -118,12 +119,11 @@ pub(crate) struct App {
     cached_javas: Option<Vec<JavaInstall>>,
     cached_vm: Option<VersionManifest>,
     cached_instances: Option<Vec<Instance>>,
-    cached_fabric_versions: Option<Vec<FabricVersion>>,
-    cached_quilt_versions: Option<Vec<FabricVersion>>,
+    cached_fabric_versions: Option<Vec<fabric_quilt::FabricVersion>>,
+    cached_quilt_versions: Option<Vec<fabric_quilt::FabricVersion>>,
     offline_popup: OfflinePopup,
     oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
-    instance_settings_popup: InstanceSettingsPopup,
     account_store: AccountStore,
     toaster: Toaster<Message>,
     startup_errors: Vec<String>,
@@ -265,7 +265,6 @@ impl App {
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
-            instance_settings_popup: InstanceSettingsPopup::new(),
             account_store: account_store,
             toaster: toaster,
             startup_errors: errors,
@@ -523,13 +522,30 @@ impl App {
         )
         .width(Fill);
 
-        let content = match &self.menu {
-            Menu::InstanceMenu => self.view_instance_menu(),
-            Menu::SettingsMenu { page } => self.view_mod_menu(*page),
-            Menu::AccountMenu => self.view_account_menu(),
+        let back_btn: Element<'_, Message> = button(
+            row![crate::icons::back(), tr("misc.back")]
+                .spacing(5)
+                .align_y(iced::Center),
+        )
+        .on_press(Message::InstanceConf(InstanceConfMsg::Close))
+        .into();
+
+        let (content, show_nav) = match &self.menu {
+            Menu::InstanceMenu => (self.view_instance_menu(), true),
+            Menu::SettingsMenu { page } => (self.view_mod_menu(*page), true),
+            Menu::AccountMenu => (self.view_account_menu(), true),
+            Menu::InstanceSettingsMenu { page, instance } => {
+                (self.view_instance_settings(page, instance), false)
+            }
         };
 
-        let main = column!(nav, content).height(Fill);
+        let top_element: Element<'_, Message> = if show_nav {
+            nav.into()
+        } else {
+            container(back_btn).padding(10).width(Fill).into()
+        };
+
+        let main = column![top_element, content].height(Fill);
         self.toaster
             .view(main, Message::DismissToast, Message::HoverToast)
     }

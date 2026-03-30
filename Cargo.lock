@@ -21,6 +21,7 @@ dependencies = [
  "jiff",
  "native-dialog",
  "open",
+ "parking_lot",
  "rust-i18n",
  "serde",
  "serde_json",

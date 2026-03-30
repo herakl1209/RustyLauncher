@@ -59,7 +59,7 @@ pub fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OA
         .build()
         .new_agent();
 
-    let token_post = loop {
+    let (token_post, is_ok): (serde_json::Value, String) = loop {
         if cancel.load(Ordering::Relaxed) {
             return Ok(OAuthResponse::Cancel);
         };
@@ -86,14 +86,18 @@ pub fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OA
                         }
                     }
                 } else {
-                    break body;
+                    break (body, String::new());
                 }
             }
             Err(err) => {
                 tracing::error!(?err, "fatal error while polling token for ely.by");
-                break serde_json::json!([]);
+                break (serde_json::json!([]), err.to_string());
             }
         }
+    };
+
+    if !is_ok.is_empty() {
+        return Ok(OAuthResponse::PollingFailure(is_ok));
     };
 
     let Some(token) = token_post["access_token"].as_str() else {

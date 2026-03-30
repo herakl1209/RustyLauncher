@@ -202,8 +202,12 @@ impl App {
                 .link(link_url)
             ]
             .on_link_click(|link| Message::LinkClicked(link)),
-            iced_dialog::button(t!("misc.cancel"), Message::OAuth(OAuthMessage::CancelPopup))
-                .width(Shrink)
+            row![
+                button(crate::icons::clipboard())
+                    .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone())),
+                iced_dialog::button(t!("misc.cancel"), Message::OAuth(OAuthMessage::CancelPopup))
+                    .width(Shrink)
+            ]
         ]
         .spacing(10)
         .into()

@@ -2,8 +2,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
+use parking_lot::Mutex;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 
 use sha2::Digest;
 
@@ -137,7 +138,7 @@ fn download_one(
     // Also check if extracts_to exists, if it does - check if it exists and thats it, since checksums will be different
     if let Some(ref real_extract) = entry.extract_to.as_ref() {
         if real_extract.exists() {
-            let mut p = progress.lock().unwrap();
+            let mut p = progress.lock();
             p.files_done += 1;
             p.bytes_downloaded += entry.size.unwrap_or(0);
             return Ok(());
@@ -153,7 +154,7 @@ fn download_one(
                 };
 
                 if file_hash == *expected {
-                    let mut p = progress.lock().unwrap();
+                    let mut p = progress.lock();
                     p.files_done += 1;
                     p.bytes_downloaded += entry.size.unwrap_or(0);
                     return Ok(());
@@ -172,7 +173,7 @@ fn download_one(
             .file_name()
             .map(|f| f.to_string_lossy().to_string())
             .unwrap_or_else(|| entry.url.clone());
-        progress.lock().unwrap().current_file = name;
+        progress.lock().current_file = name;
     }
 
     let mut response = agent.get(&entry.url).call()?;
@@ -188,7 +189,7 @@ fn download_one(
                     anyhow::bail!("Download cancelled");
                 }
                 data.extend_from_slice(&buf[..n]);
-                progress.lock().unwrap().bytes_downloaded += n as u64;
+                progress.lock().bytes_downloaded += n as u64;
             }
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(e) => return Err(e.into()),
@@ -213,7 +214,7 @@ fn download_one(
         extract_archive(&entry.path, extract_to)?;
     }
 
-    progress.lock().unwrap().files_done += 1;
+    progress.lock().files_done += 1;
 
     Ok(())
 }
@@ -239,7 +240,7 @@ pub fn execute_plan(
         .sum();
 
     {
-        let mut p = progress.lock().unwrap();
+        let mut p = progress.lock();
         p.files_total = total_files;
         p.bytes_total = total_bytes;
         p.total_batches = plan.batches.len();
@@ -250,7 +251,7 @@ pub fn execute_plan(
             break;
         }
         {
-            let mut p = progress.lock().unwrap();
+            let mut p = progress.lock();
             p.current_batch = batch.label.clone();
             p.batch_index = idx;
         }
@@ -271,7 +272,7 @@ pub fn execute_plan(
                         if cancel_clone.load(Ordering::Relaxed) {
                             break;
                         }
-                        let entry = work.lock().unwrap().next();
+                        let entry = work.lock().next();
                         let Some(entry) = entry else { break };
 
                         let mut last_err = None;
@@ -295,7 +296,7 @@ pub fn execute_plan(
                         }
 
                         if let Some(e) = last_err {
-                            failures.lock().unwrap().push(DownloadFailure {
+                            failures.lock().push(DownloadFailure {
                                 url: entry.url.clone(),
                                 error: format!("{e:#}"),
                             })
@@ -305,9 +306,9 @@ pub fn execute_plan(
             }
         });
 
-        let batch_failures = Arc::try_unwrap(failures).unwrap().into_inner().unwrap();
-        progress.lock().unwrap().failed.extend(batch_failures);
+        let batch_failures = Arc::try_unwrap(failures).unwrap().into_inner();
+        progress.lock().failed.extend(batch_failures);
     }
 
-    progress.lock().unwrap().finished = true;
+    progress.lock().finished = true;
 }

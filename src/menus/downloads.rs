@@ -20,9 +20,7 @@ impl App {
             return (updater.into(), t!("misc.loading").to_string());
         };
 
-        let Ok(p) = progress.lock() else {
-            return (updater.into(), t!("misc.loading").to_string());
-        };
+        let p = progress.lock();
 
         let label = match p.current_batch {
             BatchLabel::Libraries => trs("download_progress.libraries"),
@@ -121,8 +119,11 @@ impl App {
         };
 
         let cancel_element: Element<'_, Message> = match self.download_prep_handle {
-            Some(_) => iced_dialog::button(t!("misc.cancel"), Message::PrepMessage(PrepMessage::Cancel)).into(),
-            None => Space::new().into()
+            Some(_) => {
+                iced_dialog::button(t!("misc.cancel"), Message::PrepMessage(PrepMessage::Cancel))
+                    .into()
+            }
+            None => Space::new().into(),
         };
 
         container(

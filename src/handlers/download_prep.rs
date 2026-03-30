@@ -5,7 +5,7 @@ use crate::{
     App, Message,
     downloads::{DownloadPlan, DownloadRequest},
     instances::Loader,
-    modloaders::fabrquil,
+    modloaders::fabric_quilt,
     moyang::{self},
     types::{DownloadMessage, PrepMessage},
     utils::trs,
@@ -54,28 +54,28 @@ impl App {
                                 match inst.metadata.loader {
                                     Loader::Vanilla => {}
                                     Loader::Fabric => {
-                                        let fabric_entry = fabrquil::fetch_latest_stable(
+                                        let fabric_entry = fabric_quilt::fetch_latest_stable(
                                             &inst.metadata.version,
-                                            fabrquil::FABRIC_META,
+                                            fabric_quilt::FABRIC_META,
                                         )?;
-                                        let fabric_batch = fabrquil::apply_fabrquil(
+                                        let fabric_batch = fabric_quilt::apply_loader(
                                             &fabric_entry,
                                             &mut detail,
                                             &data_path,
-                                            fabrquil::FABRIC_MAVEN,
+                                            fabric_quilt::FABRIC_MAVEN,
                                         );
                                         plan.batches.insert(0, fabric_batch);
                                     }
                                     Loader::Quilt => {
-                                        let quilt_entry = fabrquil::fetch_latest_stable(
+                                        let quilt_entry = fabric_quilt::fetch_latest_stable(
                                             &inst.metadata.version,
-                                            fabrquil::QUILT_META,
+                                            fabric_quilt::QUILT_META,
                                         )?;
-                                        let quilt_batch = fabrquil::apply_fabrquil(
+                                        let quilt_batch = fabric_quilt::apply_loader(
                                             &quilt_entry,
                                             &mut detail,
                                             &data_path,
-                                            fabrquil::QUILT_MAVEN,
+                                            fabric_quilt::QUILT_MAVEN,
                                         );
                                         plan.batches.insert(0, quilt_batch);
                                     }

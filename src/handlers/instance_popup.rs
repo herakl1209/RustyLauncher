@@ -3,7 +3,7 @@
 use crate::{
     App, InstanceCreationPopup, InstancePopupMessage, Message,
     instances::{CreateResponse, Loader, create_instance, scan_instances},
-    modloaders::fabrquil::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
+    modloaders::fabric_quilt::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
     moyang,
     types::CachedManifest,
     utils::trs,
@@ -38,7 +38,7 @@ impl App {
                 if self.cached_fabric_versions.is_none() {
                     tasks.push(Task::perform(
                         blocking::unblock(|| {
-                            fabrquil::get_fabrquil_versions(FABRIC_VERSION_LIST)
+                            fabric_quilt::get_versions(FABRIC_VERSION_LIST)
                                 .map_err(|e| e.to_string())
                         }),
                         |r| {
@@ -52,7 +52,7 @@ impl App {
                 if self.cached_quilt_versions.is_none() {
                     tasks.push(Task::perform(
                         blocking::unblock(|| {
-                            fabrquil::get_fabrquil_versions(QUILT_VERSION_LIST)
+                            fabric_quilt::get_versions(QUILT_VERSION_LIST)
                                 .map_err(|e| e.to_string())
                         }),
                         |r| {
@@ -74,8 +74,7 @@ impl App {
 
                 let quilt_task = Task::perform(
                     blocking::unblock(|| {
-                        fabrquil::get_fabrquil_versions(QUILT_VERSION_LIST)
-                            .map_err(|e| e.to_string())
+                        fabric_quilt::get_versions(QUILT_VERSION_LIST).map_err(|e| e.to_string())
                     }),
                     |r| {
                         Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
@@ -85,8 +84,7 @@ impl App {
                 );
                 let fabric_task = Task::perform(
                     blocking::unblock(|| {
-                        fabrquil::get_fabrquil_versions(FABRIC_VERSION_LIST)
-                            .map_err(|e| e.to_string())
+                        fabric_quilt::get_versions(FABRIC_VERSION_LIST).map_err(|e| e.to_string())
                     }),
                     |r| {
                         Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
@@ -165,7 +163,7 @@ impl App {
             InstancePopupMessage::LoaderChange(modloader) => {
                 self.instance_popup.meta.loader = modloader;
 
-                let loader_versions = match modloader {
+                let loader_versions: Option<&[fabric_quilt::FabricVersion]> = match modloader {
                     Loader::Fabric => self.cached_fabric_versions.as_deref(),
                     Loader::Quilt => self.cached_quilt_versions.as_deref(),
                     _ => None,
@@ -248,7 +246,7 @@ impl App {
                     self.instance_popup.meta.clone(),
                     &normalized_name,
                 ) {
-                    Ok(CreateResponse::Success(_)) => {
+                    Ok(CreateResponse::Success) => {
                         self.toaster.push(
                             success_toast!(t!("instance_creation_toasts.success"))
                                 .title(t!("instance_creation_popup.manager")),
