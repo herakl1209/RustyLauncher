@@ -21,7 +21,7 @@ impl App {
                 let cancel = self.download_popup_cancel.clone();
 
                 let plan_task = Task::perform(
-                    blocking::unblock(move || execute_plan(plan, p, cancel)),
+                    execute_plan(plan, p, cancel),
                     |_| Message::Download(DownloadMessage::Finished),
                 );
 

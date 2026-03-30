@@ -74,5 +74,5 @@ icon!(folder = 57559);
 icon!(arrow_up = 57456);
 icon!(arrow_down = 57453);
 icon!(download = 57522);
-icon!(clipboard = 57477);
+icon!(clipboard = 57893);
 icon!(back = 57454);

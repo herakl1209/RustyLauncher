@@ -51,12 +51,13 @@ pub(crate) struct VersionManifest {
 }
 
 // https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
-pub(crate) fn fetch_version_manifest() -> anyhow::Result<VersionManifest> {
+pub(crate) async fn fetch_version_manifest() -> anyhow::Result<VersionManifest> {
     Ok(
-        ureq::get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
-            .call()?
-            .body_mut()
-            .read_json()?,
+        reqwest::get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+            .await?
+            .error_for_status()?
+            .json()
+            .await?,
     )
 }
 
@@ -260,18 +261,20 @@ pub(crate) fn maven_to_path(name: &str) -> String {
     )
 }
 
-pub(crate) fn build_download_plan(
+pub(crate) async fn build_download_plan(
     version_url: &str,
     data_path: &Path,
     instance_path: &Path,
     available_majors: Vec<u32>,
 ) -> anyhow::Result<(DownloadPlan, VersionDetail)> {
-    let detail: VersionDetail = ureq::get(version_url)
-        .call()
+    let detail: VersionDetail = reqwest::get(version_url)
+        .await
         .context("Failed to GET version manifest")?
-        .body_mut()
-        .read_json()
-        .context("Failed to GET/turn to JSON version manifest")?;
+        .error_for_status()
+        .context("Failed to GET version manifest")?
+        .json()
+        .await
+        .context("Failed to parse JSON from version manifest")?;
 
     let native_os_key = if cfg!(target_os = "linux") {
         "linux"
@@ -368,12 +371,14 @@ pub(crate) fn build_download_plan(
         extract_to: None,
     };
 
-    let manifest: AssetManifest = ureq::get(&ai.url)
-        .call()
+    let manifest: AssetManifest = reqwest::get(&ai.url)
+        .await
         .context("Failed to GET asset manifest")?
-        .body_mut()
-        .read_json()
-        .context("Failed to READ json from asset manifest")?;
+        .error_for_status()
+        .context("Failed to GET asset manifest")?
+        .json()
+        .await
+        .context("Failed to parse JSON from asset manifest")?;
 
     let mut asset_entries: Vec<DownloadEntry> = manifest
         .objects
@@ -407,7 +412,7 @@ pub(crate) fn build_download_plan(
     }];
 
     if !available_majors.contains(&major) {
-        batches.push(make_adoptium_plan(major, data_path)?);
+        batches.push(make_adoptium_plan(major, data_path).await?);
     }
 
     batches.push(Batch {

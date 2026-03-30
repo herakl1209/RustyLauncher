@@ -29,12 +29,12 @@ impl App {
                     .unwrap_or_default();
 
                 let (task, handle) = Task::abortable(Task::perform(
-                    blocking::unblock(move || -> anyhow::Result<DownloadPlan> {
+                    async move {
                         match &request_clone {
                             DownloadRequest::Game(inst) => {
                                 let vm = match cached_vm {
                                     Some(vm) => vm,
-                                    None => moyang::fetch_version_manifest()?,
+                                    None => moyang::fetch_version_manifest().await?,
                                 };
                                 let url = vm
                                     .versions
@@ -49,7 +49,8 @@ impl App {
                                     &data_path,
                                     &game_dir,
                                     available_majors,
-                                )?;
+                                )
+                                .await?;
 
                                 match inst.metadata.loader {
                                     Loader::Vanilla => {}
@@ -57,7 +58,8 @@ impl App {
                                         let fabric_entry = fabric_quilt::fetch_latest_stable(
                                             &inst.metadata.version,
                                             fabric_quilt::FABRIC_META,
-                                        )?;
+                                        )
+                                        .await?;
                                         let fabric_batch = fabric_quilt::apply_loader(
                                             &fabric_entry,
                                             &mut detail,
@@ -70,7 +72,8 @@ impl App {
                                         let quilt_entry = fabric_quilt::fetch_latest_stable(
                                             &inst.metadata.version,
                                             fabric_quilt::QUILT_META,
-                                        )?;
+                                        )
+                                        .await?;
                                         let quilt_batch = fabric_quilt::apply_loader(
                                             &quilt_entry,
                                             &mut detail,
@@ -90,8 +93,8 @@ impl App {
                                 Ok(plan)
                             }
                         }
-                    }),
-                    move |result| match result {
+                    },
+                    move |result: anyhow::Result<DownloadPlan>| match result {
                         Ok(plan) => Message::PrepMessage(PrepMessage::Ready { plan, request }),
                         Err(e) => Message::PrepMessage(PrepMessage::Failed(e.to_string())),
                     },

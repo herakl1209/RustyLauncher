@@ -215,15 +215,24 @@ impl App {
         let tasks = vec![
             Task::done(Message::RefreshTick), // refresh accounts
             Task::perform(
-                blocking::unblock(move || scan_instances(&instances_dir)),
+                async move {
+                    tokio::task::spawn_blocking(move || scan_instances(&instances_dir))
+                        .await
+                        .unwrap()
+                },
                 |i| Message::InstancesScanned(i),
             ), // scan instances
-            Task::perform(blocking::unblock(move || find_all_javas()), |j| {
-                Message::JavasRefreshed(j)
-            }), // find javas
+            Task::perform(
+                async { tokio::task::spawn_blocking(find_all_javas).await.unwrap() },
+                |j| Message::JavasRefreshed(j),
+            ), // find javas
             iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
             Task::perform(
-                blocking::unblock(|| moyang::fetch_version_manifest().map_err(|e| e.to_string())),
+                async {
+                    moyang::fetch_version_manifest()
+                        .await
+                        .map_err(|e| e.to_string())
+                },
                 |r| {
                     Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                         CachedManifest::Mojang(r),
@@ -465,7 +474,11 @@ impl App {
                 if self.cached_instances.is_none() {
                     let instances_dir = self.data_path.clone().join("instances");
                     return Task::perform(
-                        blocking::unblock(move || scan_instances(&instances_dir)),
+                        async move {
+                            tokio::task::spawn_blocking(move || scan_instances(&instances_dir))
+                                .await
+                                .unwrap()
+                        },
                         |i| Message::InstancesScanned(i),
                     );
                 }

@@ -1,7 +1,7 @@
-use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
+use iced::futures::stream::{self, StreamExt};
 use parking_lot::Mutex;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -128,37 +128,35 @@ fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn download_one(
-    agent: &ureq::Agent,
+async fn download_one(
+    client: &reqwest::Client,
     entry: &DownloadEntry,
     progress: &Arc<Mutex<DownloadProgress>>,
     cancel: &Arc<AtomicBool>,
 ) -> anyhow::Result<()> {
     // Check if file already exists, and if it does - verify hash...
     // Also check if extracts_to exists, if it does - check if it exists and thats it, since checksums will be different
-    if let Some(ref real_extract) = entry.extract_to.as_ref() {
+    if let Some(ref real_extract) = entry.extract_to {
         if real_extract.exists() {
             let mut p = progress.lock();
             p.files_done += 1;
             p.bytes_downloaded += entry.size.unwrap_or(0);
             return Ok(());
         }
-    } else {
-        if entry.path.exists() {
-            if let Some(ref checksum) = entry.checksum {
-                let data = std::fs::read(&entry.path)?;
+    } else if entry.path.exists() {
+        if let Some(ref checksum) = entry.checksum {
+            let data = std::fs::read(&entry.path)?;
 
-                let (file_hash, expected) = match checksum {
-                    Checksum::Sha1(h) => (sha1_smol::Sha1::from(&data).digest().to_string(), h),
-                    Checksum::Sha256(h) => (format!("{:x}", sha2::Sha256::digest(&data)), h),
-                };
+            let (file_hash, expected) = match checksum {
+                Checksum::Sha1(h) => (sha1_smol::Sha1::from(&data).digest().to_string(), h),
+                Checksum::Sha256(h) => (format!("{:x}", sha2::Sha256::digest(&data)), h),
+            };
 
-                if file_hash == *expected {
-                    let mut p = progress.lock();
-                    p.files_done += 1;
-                    p.bytes_downloaded += entry.size.unwrap_or(0);
-                    return Ok(());
-                }
+            if file_hash == *expected {
+                let mut p = progress.lock();
+                p.files_done += 1;
+                p.bytes_downloaded += entry.size.unwrap_or(0);
+                return Ok(());
             }
         }
     }
@@ -176,24 +174,20 @@ fn download_one(
         progress.lock().current_file = name;
     }
 
-    let mut response = agent.get(&entry.url).call()?;
-    let mut data = Vec::with_capacity(entry.size.unwrap_or(1024 * 64) as usize);
-    let mut buf = [0u8; 8192];
-    let mut reader = response.body_mut().as_reader();
+    let mut response = client
+        .get(&entry.url)
+        .send()
+        .await?
+        .error_for_status()?;
 
-    loop {
-        match reader.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => {
-                if cancel.load(Ordering::Relaxed) {
-                    anyhow::bail!("Download cancelled");
-                }
-                data.extend_from_slice(&buf[..n]);
-                progress.lock().bytes_downloaded += n as u64;
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(e.into()),
+    let mut data = Vec::with_capacity(entry.size.unwrap_or(1024 * 64) as usize);
+
+    while let Some(chunk) = response.chunk().await? {
+        if cancel.load(Ordering::Relaxed) {
+            anyhow::bail!("Download cancelled");
         }
+        data.extend_from_slice(&chunk);
+        progress.lock().bytes_downloaded += chunk.len() as u64;
     }
 
     if let Some(ref checksum) = entry.checksum {
@@ -210,8 +204,10 @@ fn download_one(
     std::fs::write(&entry.path, &data)?;
 
     // Extract if there's an extract to
-    if let Some(ref extract_to) = entry.extract_to.as_ref() {
-        extract_archive(&entry.path, extract_to)?;
+    if let Some(ref extract_to) = entry.extract_to {
+        let archive = entry.path.clone();
+        let dest = extract_to.clone();
+        tokio::task::spawn_blocking(move || extract_archive(&archive, &dest)).await??;
     }
 
     progress.lock().files_done += 1;
@@ -221,15 +217,15 @@ fn download_one(
 
 const DOWNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
-pub fn execute_plan(
+pub async fn execute_plan(
     plan: DownloadPlan,
     progress: Arc<Mutex<DownloadProgress>>,
     cancel: Arc<AtomicBool>,
 ) {
-    let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(DOWNLOAD_TIMEOUT))
+    let client = reqwest::Client::builder()
+        .timeout(DOWNLOAD_TIMEOUT)
         .build()
-        .new_agent();
+        .unwrap();
 
     let total_files: usize = plan.batches.iter().map(|b| b.entries.len()).sum();
     let total_bytes: u64 = plan
@@ -257,54 +253,48 @@ pub fn execute_plan(
         }
 
         let failures: Arc<Mutex<Vec<DownloadFailure>>> = Arc::new(Mutex::new(Vec::new()));
-        let work = Arc::new(Mutex::new(batch.entries.into_iter()));
 
-        std::thread::scope(|s| {
-            for _ in 0..batch.max_parallel {
-                let work = work.clone();
+        stream::iter(batch.entries)
+            .for_each_concurrent(batch.max_parallel, |entry| {
+                let client = client.clone();
                 let progress = progress.clone();
-                let cancel_clone = cancel.clone();
-                let agent = &agent;
+                let cancel = cancel.clone();
                 let failures = failures.clone();
 
-                let _ = s.spawn(move || {
-                    loop {
-                        if cancel_clone.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        let entry = work.lock().next();
-                        let Some(entry) = entry else { break };
+                async move {
+                    if cancel.load(Ordering::Relaxed) {
+                        return;
+                    }
 
-                        let mut last_err = None;
-                        for attempt in 0..3 {
-                            match download_one(agent, &entry, &progress, &cancel_clone) {
-                                Ok(()) => {
-                                    last_err = None;
-                                    break;
-                                }
-                                Err(e) => {
-                                    tracing::warn!(
-                                        attempt = attempt + 1,
-                                        max_attempts = 3,
-                                        url = %entry.url,
-                                        err = ?e,
-                                        "download attempt failed",
-                                    );
-                                    last_err = Some(e);
-                                }
+                    let mut last_err = None;
+                    for attempt in 0..3u32 {
+                        match download_one(&client, &entry, &progress, &cancel).await {
+                            Ok(()) => {
+                                last_err = None;
+                                break;
+                            }
+                            Err(e) => {
+                                tracing::warn!(
+                                    attempt = attempt + 1,
+                                    max_attempts = 3,
+                                    url = %entry.url,
+                                    err = ?e,
+                                    "download attempt failed",
+                                );
+                                last_err = Some(e);
                             }
                         }
-
-                        if let Some(e) = last_err {
-                            failures.lock().push(DownloadFailure {
-                                url: entry.url.clone(),
-                                error: format!("{e:#}"),
-                            })
-                        }
                     }
-                });
-            }
-        });
+
+                    if let Some(e) = last_err {
+                        failures.lock().push(DownloadFailure {
+                            url: entry.url.clone(),
+                            error: format!("{e:#}"),
+                        });
+                    }
+                }
+            })
+            .await;
 
         let batch_failures = Arc::try_unwrap(failures).unwrap().into_inner();
         progress.lock().failed.extend(batch_failures);

@@ -62,13 +62,15 @@ pub struct LauncherMetaMainClass {
 pub const FABRIC_META: &str = "https://meta.fabricmc.net/v2/versions/loader";
 pub const QUILT_META: &str = "https://meta.quiltmc.org/v3/versions/loader";
 
-pub fn fetch_latest_stable(game_version: &str, url: &str) -> anyhow::Result<FabricLoaderEntry> {
+pub async fn fetch_latest_stable(game_version: &str, url: &str) -> anyhow::Result<FabricLoaderEntry> {
     let url = format!("{url}/{game_version}");
-    let raw: Vec<serde_json::Value> = ureq::get(&url)
-        .call()
+    let raw: Vec<serde_json::Value> = reqwest::get(&url)
+        .await
         .context("Failed to fetch loader list")?
-        .body_mut()
-        .read_json()
+        .error_for_status()
+        .context("Failed to fetch loader list")?
+        .json()
+        .await
         .context("Failed to read loader list")?;
 
     // Only keep v2 launcher meta entries (v1 has a different schema)
@@ -186,12 +188,14 @@ pub struct FabricVersion {
     pub version: String,
 }
 
-pub fn get_versions(url: &str) -> anyhow::Result<Vec<FabricVersion>> {
-    let list = ureq::get(url)
-        .call()
+pub async fn get_versions(url: &str) -> anyhow::Result<Vec<FabricVersion>> {
+    let list = reqwest::get(url)
+        .await
         .context("failed to fetch fabric available versions")?
-        .body_mut()
-        .read_json()
+        .error_for_status()
+        .context("failed to fetch fabric available versions")?
+        .json()
+        .await
         .context("failed to read fabric available versions json")?;
 
     Ok(list)

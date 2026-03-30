@@ -24,9 +24,11 @@ impl App {
                     self.instance_popup.meta.version = cache.latest.release.clone();
                 } else {
                     tasks.push(Task::perform(
-                        blocking::unblock(|| {
-                            moyang::fetch_version_manifest().map_err(|e| e.to_string())
-                        }),
+                        async {
+                            moyang::fetch_version_manifest()
+                                .await
+                                .map_err(|e| e.to_string())
+                        },
                         |r| {
                             Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                                 CachedManifest::Mojang(r),
@@ -37,10 +39,11 @@ impl App {
 
                 if self.cached_fabric_versions.is_none() {
                     tasks.push(Task::perform(
-                        blocking::unblock(|| {
+                        async {
                             fabric_quilt::get_versions(FABRIC_VERSION_LIST)
+                                .await
                                 .map_err(|e| e.to_string())
-                        }),
+                        },
                         |r| {
                             Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                                 CachedManifest::Fabric(r),
@@ -51,10 +54,11 @@ impl App {
 
                 if self.cached_quilt_versions.is_none() {
                     tasks.push(Task::perform(
-                        blocking::unblock(|| {
+                        async {
                             fabric_quilt::get_versions(QUILT_VERSION_LIST)
+                                .await
                                 .map_err(|e| e.to_string())
-                        }),
+                        },
                         |r| {
                             Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                                 CachedManifest::Quilt(r),
@@ -73,9 +77,11 @@ impl App {
                 self.cached_quilt_versions = None;
 
                 let quilt_task = Task::perform(
-                    blocking::unblock(|| {
-                        fabric_quilt::get_versions(QUILT_VERSION_LIST).map_err(|e| e.to_string())
-                    }),
+                    async {
+                        fabric_quilt::get_versions(QUILT_VERSION_LIST)
+                            .await
+                            .map_err(|e| e.to_string())
+                    },
                     |r| {
                         Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                             CachedManifest::Quilt(r),
@@ -83,9 +89,11 @@ impl App {
                     },
                 );
                 let fabric_task = Task::perform(
-                    blocking::unblock(|| {
-                        fabric_quilt::get_versions(FABRIC_VERSION_LIST).map_err(|e| e.to_string())
-                    }),
+                    async {
+                        fabric_quilt::get_versions(FABRIC_VERSION_LIST)
+                            .await
+                            .map_err(|e| e.to_string())
+                    },
                     |r| {
                         Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                             CachedManifest::Fabric(r),
@@ -93,9 +101,11 @@ impl App {
                     },
                 );
                 let moyang_task = Task::perform(
-                    blocking::unblock(|| {
-                        moyang::fetch_version_manifest().map_err(|e| e.to_string())
-                    }),
+                    async {
+                        moyang::fetch_version_manifest()
+                            .await
+                            .map_err(|e| e.to_string())
+                    },
                     |r| {
                         Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                             CachedManifest::Mojang(r),
@@ -256,7 +266,11 @@ impl App {
                         let instances_dir = self.data_path.clone().join("instances");
 
                         return Task::perform(
-                            blocking::unblock(move || scan_instances(&instances_dir)),
+                            async move {
+                                tokio::task::spawn_blocking(move || scan_instances(&instances_dir))
+                                    .await
+                                    .unwrap()
+                            },
                             |i| Message::InstancesScanned(i),
                         );
                     }

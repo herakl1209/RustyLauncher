@@ -11,7 +11,9 @@ use anyhow::Context;
 // The main Microsoft auth chain. Made to be used in other functions so they don't have to go through
 // the gruesome API
 // XBL -> XSTS -> MC token
-pub fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
+pub async fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
+    let client = reqwest::Client::new();
+
     // MSA -> XBL
     let xbl_body = serde_json::json!({
         "Properties": {
@@ -23,14 +25,18 @@ pub fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
         "TokenType": "JWT"
     });
 
-    let mut msa_to_xbl = ureq::post("https://user.auth.xboxlive.com/user/authenticate")
-        .send_json(&xbl_body)
-        .context("Failed to send JSON data to MSA -> XBL auth")?;
-
-    let xbl_json: serde_json::Value = msa_to_xbl
-        .body_mut()
-        .read_json()
+    let xbl_json: serde_json::Value = client
+        .post("https://user.auth.xboxlive.com/user/authenticate")
+        .json(&xbl_body)
+        .send()
+        .await
+        .context("Failed to send JSON data to MSA -> XBL auth")?
+        .error_for_status()
+        .context("MSA -> XBL auth returned error status")?
+        .json()
+        .await
         .context("Failed to read JSON from MSA -> XBL auth")?;
+
     let (xbl_token, uhs) = (
         xbl_json["Token"]
             .as_str()
@@ -50,13 +56,16 @@ pub fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
         "TokenType": "JWT"
     });
 
-    let mut xbl_to_xsts = ureq::post("https://xsts.auth.xboxlive.com/xsts/authorize")
-        .send_json(&xsts_body)
-        .context("Failed to send JSON data to XBL -> XSTS auth")?;
-
-    let xsts_json: serde_json::Value = xbl_to_xsts
-        .body_mut()
-        .read_json()
+    let xsts_json: serde_json::Value = client
+        .post("https://xsts.auth.xboxlive.com/xsts/authorize")
+        .json(&xsts_body)
+        .send()
+        .await
+        .context("Failed to send JSON data to XBL -> XSTS auth")?
+        .error_for_status()
+        .context("XBL -> XSTS auth returned error status")?
+        .json()
+        .await
         .context("Failed to read JSON from XBL -> XSTS auth")?;
 
     let xsts_token = xsts_json["Token"]
@@ -68,14 +77,16 @@ pub fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
         "identityToken": format!("XBL3.0 x={uhs};{xsts_token}")
     });
 
-    let mut xsts_to_mc =
-        ureq::post("https://api.minecraftservices.com/authentication/login_with_xbox")
-            .send_json(&mc_body)
-            .context("Failed to send JSON data to XSTS -> Minecraft auth")?;
-
-    let mc_json: serde_json::Value = xsts_to_mc
-        .body_mut()
-        .read_json()
+    let mc_json: serde_json::Value = client
+        .post("https://api.minecraftservices.com/authentication/login_with_xbox")
+        .json(&mc_body)
+        .send()
+        .await
+        .context("Failed to send JSON data to XSTS -> Minecraft auth")?
+        .error_for_status()
+        .context("XSTS -> Minecraft auth returned error status")?
+        .json()
+        .await
         .context("Failed to read JSON from XSTS -> MC auth")?;
 
     let (mc_token, expires_at) = (
@@ -96,33 +107,30 @@ pub fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
 }
 
 // Standard OAuth
-pub fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
+pub async fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
     let client_id = env!("MSA_CLIENT_ID");
 
     if client_id.is_empty() {
         crash("Tried to call msa_device_code() while MSA_CLIENT_ID is empty.")
     }
 
-    let agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .build()
-        .new_agent();
-
-    let mut code_request = agent
+    let response = reqwest::Client::new()
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
-        .send_form([
+        .form(&[
             ("client_id", &*client_id),
             ("scope", "XboxLive.signin offline_access"),
         ])
+        .send()
+        .await
         .context("Failed code request")?;
 
-    if !code_request.status().is_success() {
+    if !response.status().is_success() {
         return Ok(DeviceCodeResponse::FetchFail);
     }
 
-    let code_json: serde_json::Value = code_request
-        .body_mut()
-        .read_json()
+    let code_json: serde_json::Value = response
+        .json()
+        .await
         .context("Failed to parse device code JSON from Microsoft")?;
 
     if code_json["device_code"].is_null() || code_json["user_code"].is_null() {
@@ -132,37 +140,38 @@ pub fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
     Ok(DeviceCodeResponse::Success(code_json))
 }
 
-pub fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
+pub async fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
     let client_id = env!("MSA_CLIENT_ID");
 
     let interval = std::time::Duration::from_secs(5);
 
-    let agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        .build()
-        .new_agent();
+    let client = reqwest::Client::new();
 
     let (token_post, is_ok): (serde_json::Value, String) = loop {
-        std::thread::sleep(interval);
+        tokio::time::sleep(interval).await;
 
-        match agent
+        match client
             .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
-            .send_form([
+            .form(&[
                 ("client_id", &*client_id),
                 ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
                 ("device_code", device_code),
-            ]) {
-            Ok(mut resp) => {
+            ])
+            .send()
+            .await
+        {
+            Ok(resp) => {
+                let status = resp.status();
                 let body: serde_json::Value = resp
-                    .body_mut()
-                    .read_json()
-                    .context("Failed to parse token exchange JSON for Ely.by")?;
+                    .json()
+                    .await
+                    .context("Failed to parse token exchange JSON for MSA")?;
 
-                if !resp.status().is_success() {
+                if !status.is_success() {
                     match body["error"].as_str().unwrap_or("") {
                         "authorization_pending" | "slow_down" => {}
                         _ => {
-                            tracing::error!(%body, "device code polling failed for ely.by");
+                            tracing::error!(%body, "device code polling failed for MSA");
                         }
                     }
                 } else {
@@ -170,8 +179,8 @@ pub fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
                 }
             }
             Err(err) => {
-                tracing::error!(?err, "fatal error while polling token for ely.by");
-                break (serde_json::json!([]), String::new());
+                tracing::error!(?err, "fatal error while polling token for MSA");
+                break (serde_json::json!([]), err.to_string());
             }
         };
     };
@@ -188,21 +197,23 @@ pub fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
         return Ok(OAuthResponse::InvalidData);
     };
 
-    let mut mc_token = msa_chain(token)?;
+    let mut mc_token = msa_chain(token).await?;
     mc_token.refresh_token = Some(refresh_token.into());
 
     Ok(OAuthResponse::Success(mc_token))
 }
 
-pub fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
-    let mut profile_response = ureq::get("https://api.minecraftservices.com/minecraft/profile")
+pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
+    let profile: serde_json::Value = reqwest::Client::new()
+        .get("https://api.minecraftservices.com/minecraft/profile")
         .header("Authorization", &format!("Bearer {}", token.access_token))
-        .call()
-        .context("Failed to fetch MC profile")?;
-
-    let profile: serde_json::Value = profile_response
-        .body_mut()
-        .read_json()
+        .send()
+        .await
+        .context("Failed to fetch MC profile")?
+        .error_for_status()
+        .context("MC profile request returned error status")?
+        .json()
+        .await
         .context("Failed to parse MC profile JSON")?;
 
     let Some(username) = profile["name"].as_str() else {
@@ -213,7 +224,7 @@ pub fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
         return Ok(AuthResult::InvalidData);
     };
 
-    let skin = match Skin::from_mojang(&profile) {
+    let skin = match Skin::from_mojang(&profile).await {
         Ok(skin) => skin,
         Err(e) => {
             tracing::error!(?e, "Failed to get Microsoft skin");
@@ -232,21 +243,24 @@ pub fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
 }
 
 // For account refreshing. This is why we need a separate MSA chain function...
-pub fn msa_refresh(refresh_token: &str) -> anyhow::Result<AuthResult> {
+pub async fn msa_refresh(refresh_token: &str) -> anyhow::Result<AuthResult> {
     let client_id = env!("MSA_CLIENT_ID");
 
-    let mut response = ureq::post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
-        .send_form([
+    let body: serde_json::Value = reqwest::Client::new()
+        .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
+        .form(&[
             ("client_id", &*client_id),
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh_token),
             ("scope", "XboxLive.signin offline_access"),
         ])
-        .context("MSA refresh token request failed")?;
-
-    let body: serde_json::Value = response
-        .body_mut()
-        .read_json()
+        .send()
+        .await
+        .context("MSA refresh token request failed")?
+        .error_for_status()
+        .context("MSA refresh returned error status")?
+        .json()
+        .await
         .context("Failed to parse MSA refresh response")?;
 
     let new_msa_token = body["access_token"]
@@ -256,9 +270,9 @@ pub fn msa_refresh(refresh_token: &str) -> anyhow::Result<AuthResult> {
         .as_str()
         .context("No refresh_token in refresh response")?;
 
-    let mut mc_token = msa_chain(new_msa_token)?;
+    let mut mc_token = msa_chain(new_msa_token).await?;
     mc_token.refresh_token = Some(new_refresh.into());
 
     // Fetch an account
-    fetch_msa_account(mc_token)
+    fetch_msa_account(mc_token).await
 }

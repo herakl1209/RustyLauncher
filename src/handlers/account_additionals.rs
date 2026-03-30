@@ -28,7 +28,7 @@ impl App {
                             if let Some(ref refresh) = token.refresh_token {
                                 let refresh = refresh.clone();
                                 tasks.push(Task::perform(
-                                    blocking::unblock(move || accounts::msa::msa_refresh(&refresh)),
+                                    async move { accounts::msa::msa_refresh(&refresh).await },
                                     move |r| match r {
                                         Ok(result) => Message::RefreshResult(uuid.clone(), result),
                                         Err(e) => {
@@ -44,9 +44,9 @@ impl App {
                         } else {
                             let token_clone = token.clone();
                             tasks.push(Task::perform(
-                                blocking::unblock(move || {
-                                    accounts::msa::fetch_msa_account(token_clone)
-                                }),
+                                async move {
+                                    accounts::msa::fetch_msa_account(token_clone).await
+                                },
                                 move |r| match r {
                                     Ok(response) => Message::RefreshResult(uuid.clone(), response),
                                     Err(e) => {
@@ -65,7 +65,7 @@ impl App {
                     if let Some(ref token) = account.token {
                         let token = token.clone();
                         tasks.push(Task::perform(
-                            blocking::unblock(move || accounts::ely::fetch_ely_account(token)),
+                            async move { accounts::ely::fetch_ely_account(token).await },
                             move |r| match r {
                                 Ok(result) => Message::RefreshResult(uuid.clone(), result),
                                 Err(e) => {

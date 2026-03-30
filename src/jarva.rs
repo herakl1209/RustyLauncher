@@ -230,7 +230,7 @@ const VENDOR: &'static str = "eclipse";
 const IMAGE_TYPE: &'static str = "jdk";
 const JVM_IMPL: &'static str = "hotspot";
 
-pub fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch> {
+pub async fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch> {
     let arch = match std::env::consts::ARCH {
         "x86_64" => "x64",
         "x86" => "x86",
@@ -249,12 +249,14 @@ pub fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch> {
         "https://api.adoptium.net/v3/assets/latest/{major}/{JVM_IMPL}?architecture={arch}&image_type={IMAGE_TYPE}&os={os}&vendor={VENDOR}"
     );
 
-    let data: serde_json::Value = ureq::get(full_url)
-        .call()
+    let data: serde_json::Value = reqwest::get(full_url)
+        .await
         .context("Failed to GET adoptium manifest")?
-        .body_mut()
-        .read_json()
-        .context("Failed to READ JSON from adoptium manifest")?;
+        .error_for_status()
+        .context("Failed to GET adoptium manifest")?
+        .json()
+        .await
+        .context("Failed to parse JSON from adoptium manifest")?;
 
     let real_data = data
         .get(0)

@@ -23,10 +23,12 @@ impl App {
                 self.oauth_popup.provider = kind;
 
                 let (task, handle) = Task::abortable(Task::perform(
-                    blocking::unblock(move || match kind {
-                        OAuthType::Ely => accounts::ely::ely_device_code(),
-                        OAuthType::MSA => accounts::msa::msa_device_code(),
-                    }),
+                    async move {
+                        match kind {
+                            OAuthType::Ely => accounts::ely::ely_device_code().await,
+                            OAuthType::MSA => accounts::msa::msa_device_code().await,
+                        }
+                    },
                     |result| match result {
                         Ok(response) => Message::OAuth(OAuthMessage::CodeEnd(response)),
                         Err(e) => {
@@ -62,10 +64,12 @@ impl App {
                         let provider = self.oauth_popup.provider;
 
                         let (task, handle) = Task::abortable(Task::perform(
-                            blocking::unblock(move || match provider {
-                                OAuthType::Ely => accounts::ely::ely_flow(&device_code),
-                                OAuthType::MSA => accounts::msa::msa_flow(&device_code),
-                            }),
+                            async move {
+                                match provider {
+                                    OAuthType::Ely => accounts::ely::ely_flow(&device_code).await,
+                                    OAuthType::MSA => accounts::msa::msa_flow(&device_code).await,
+                                }
+                            },
                             |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::PollEnd(val)),
                                 Err(e) => {
@@ -119,14 +123,20 @@ impl App {
                     OAuthResponse::Success(token) => {
                         // Start the actual info fetch
                         return Task::perform(
-                            blocking::unblock(move || match provider {
-                                OAuthType::Ely => accounts::ely::fetch_ely_account(token.clone()),
-                                OAuthType::MSA => accounts::msa::fetch_msa_account(token.clone()),
-                            }),
+                            async move {
+                                match provider {
+                                    OAuthType::Ely => {
+                                        accounts::ely::fetch_ely_account(token.clone()).await
+                                    }
+                                    OAuthType::MSA => {
+                                        accounts::msa::fetch_msa_account(token.clone()).await
+                                    }
+                                }
+                            },
                             move |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::AuthEnd(val)),
                                 Err(err) => {
-                                    tracing::error!(provider = %prefix, "failed to poll token");
+                                    tracing::error!(provider = %prefix, "failed to fetch account info");
                                     Message::OAuth(OAuthMessage::AuthEnd(AuthResult::EdgeCase(
                                         format!("{err:#}"),
                                     )))
