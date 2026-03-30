@@ -3,7 +3,7 @@
 use crate::{
     App, InstanceCreationPopup, InstancePopupMessage, Message,
     instances::{CreateResponse, Loader, create_instance, scan_instances},
-    modloaders::fabric_quilt::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
+    loaders::fabric_quilt::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
     moyang,
     types::CachedManifest,
     utils::trs,

@@ -7,7 +7,7 @@ use crate::{
     ferris::SillyIcon,
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
-    modloaders::fabric_quilt::FabricVersion,
+    loaders::fabric_quilt::FabricVersion,
     moyang::{VersionManifest, VersionType},
 };
 

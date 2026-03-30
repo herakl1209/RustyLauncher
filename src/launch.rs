@@ -161,11 +161,6 @@ pub fn launch(
     java: &JavaInstall,
     data_path: &Path,
 ) -> anyhow::Result<std::process::Child> {
-    match account.kind {
-        AccountType::MSA => {}
-        AccountType::Ely => todo!(),
-        AccountType::Offline => {}
-    };
     let game_dir = instance.path.join(".minecraft");
     let classpath = build_classpath(detail, data_path, &game_dir);
     let assets_dir = data_path.join("assets");
@@ -181,10 +176,10 @@ pub fn launch(
         .map(|t| t.access_token.as_str())
         .unwrap_or("0");
 
-    let user_type = match account.kind {
-        AccountType::MSA => "msa",
-        AccountType::Ely => "msa",
-        AccountType::Offline => "offline",
+    let (user_type, authlib) = match account.kind {
+        AccountType::MSA => ("msa", String::new()),
+        AccountType::Ely => ("msa", "ely.by".into()),
+        AccountType::Offline => ("offline", String::new()),
     };
 
     let natives_dir = game_dir.join("natives");
@@ -237,6 +232,17 @@ pub fn launch(
         format!("-Xmx{}M", instance.settings.java_settings.max_mb),
         format!("-Xms{}M", instance.settings.java_settings.min_mb),
     ];
+
+    if !authlib.is_empty() {
+        let agent = data_path.join("libraries").join("authlib-injector.jar");
+        if agent.exists() {
+            final_jvm_args.extend(vec![format!(
+                "-javaagent:{}={}",
+                agent.to_string_lossy(),
+                authlib
+            )])
+        }
+    }
 
     // Load optimized defaults
     if instance.settings.java_settings.optimized_defaults {

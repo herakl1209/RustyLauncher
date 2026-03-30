@@ -5,7 +5,7 @@ use crate::{
     App, Message,
     downloads::{DownloadPlan, DownloadRequest},
     instances::Loader,
-    modloaders::fabric_quilt,
+    loaders::{authlib_injector, fabric_quilt},
     moyang::{self},
     types::{DownloadMessage, PrepMessage},
     utils::trs,
@@ -85,6 +85,10 @@ impl App {
                                     Loader::Forge => todo!(),
                                     Loader::NeoForge => todo!(),
                                 }
+
+                                // authlib injector
+                                let authlib_batch = authlib_injector::get_batch(&data_path).await?;
+                                plan.batches.push(authlib_batch);
 
                                 // cache version detail
                                 let json = serde_json::to_string_pretty(&detail)?;
