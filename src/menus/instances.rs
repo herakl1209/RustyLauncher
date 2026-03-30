@@ -37,10 +37,13 @@ impl App {
 
     // Move over the instance grid to a separate function, I don't like the view being so cluttered
     pub(crate) fn view_instance_grid(&self) -> Element<'_, Message> {
-        let mut instances = grid![]
+        // let mut instances = grid![]
+        //     .spacing(8)
+        //     .fluid(150)
+        //     .height(grid::aspect_ratio(150, 100));
+        let mut instances = sweeten::widget::row![]
             .spacing(8)
-            .fluid(150)
-            .height(grid::aspect_ratio(150, 100));
+            .on_drag(|drag| Message::InstanceMsg(InstanceMsg::ReorderInstances(drag)));
         let no_instances = center(ui_utils::page_title(t!("instances_menu.no_profiles")))
             .width(Fill)
             .height(Fill);
@@ -104,7 +107,7 @@ impl App {
                     ))
                 }
                 .style(themed_container(is_hovered, 0.0)) // specific niche
-                .width(Fill)
+                .width(150)
                 .height(100);
 
                 let wrapped = mouse_area(card)
@@ -119,7 +122,7 @@ impl App {
 
         match scanned_instances.is_empty() {
             true => no_instances.into(),
-            false => instances.into(),
+            false => instances.wrap().into(),
         }
     }
 

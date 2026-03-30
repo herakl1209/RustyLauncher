@@ -133,6 +133,7 @@ pub struct Instance {
 }
 
 pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
+    // instances
     let mut instances = Vec::new();
 
     let entries = match std::fs::read_dir(instances_dir) {
@@ -140,28 +141,35 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
         Err(_) => return instances,
     };
 
-    for (id, entry) in entries.flatten().enumerate() {
+    for entry in entries.flatten() {
         let path = entry.path();
-
         if !path.is_dir() {
             continue;
         }
-
-        let loaded_metadata = InstanceMetadata::load(&path);
-
-        let Some(mut metadata) = loaded_metadata else {
+        let Some(metadata) = InstanceMetadata::load(&path) else {
             continue;
         };
-
-        if metadata.index == -1 {
-            metadata.index = id as i32;
-        }
-
         instances.push(Instance {
-            metadata: metadata,
+            metadata,
             settings: InstanceSettings::load(&path),
-            path: path,
-        });
+            path,
+        })
+    }
+
+    let max_index = instances
+        .iter()
+        .map(|i| i.metadata.index)
+        .filter(|&i| i >= 0)
+        .max()
+        .unwrap_or(-1);
+
+    let mut next = max_index + 1;
+    for inst in &mut instances {
+        if inst.metadata.index == -1 {
+            inst.metadata.index = next;
+            inst.metadata.save(&inst.path).ok();
+            next += 1;
+        }
     }
 
     instances

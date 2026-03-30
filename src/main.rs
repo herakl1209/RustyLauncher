@@ -29,7 +29,7 @@ use crate::settings::{AccountStore, Settings};
 use crate::types::*;
 use crate::utils::tr;
 use iced::widget::{Space, button, center, column, container, markdown, row, text};
-use iced::{Element, Fill, Subscription, Task, Theme, clipboard};
+use iced::{Element, Fill, Subscription, Task, Theme, clipboard, window};
 use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use native_dialog::{DialogBuilder, MessageLevel};
@@ -99,7 +99,7 @@ fn main() -> iced::Result {
     .title("RustyLauncher")
     .theme(App::theme)
     .subscription(App::subscription)
-    .window(iced::window::Settings {
+    .window(window::Settings {
         min_size: Some(iced::Size::new(700.0, 500.0)),
         ..Default::default()
     })
@@ -384,7 +384,7 @@ impl App {
                 }
             }
             Message::InstancesScanned(mut instances) => {
-                instances.sort_by(|a, b| a.metadata.index.cmp(&b.metadata.index));
+                instances.sort_by_key(|i| i.metadata.index);
                 self.cached_instances = Some(instances);
             }
             Message::JavasRefreshed(javas) => {

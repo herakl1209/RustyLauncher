@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex, atomic::Ordering};
 
-use iced::Task;
+use iced::{Task, window};
 use iced_toaster::{error_toast, info_toast, success_toast};
 
 use crate::{
@@ -66,6 +66,16 @@ impl App {
                         self.download_error_popup.failures = p.failed.clone();
                     }
                 }
+                return window::oldest().then(|id| {
+                    if let Some(id) = id {
+                        window::request_user_attention(
+                            id,
+                            Some(window::UserAttention::Informational),
+                        )
+                    } else {
+                        Task::none()
+                    }
+                });
             }
             DownloadMessage::Cancel => {
                 self.download_popup_cancel.store(true, Ordering::Relaxed);

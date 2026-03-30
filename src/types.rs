@@ -1,6 +1,7 @@
 use std::sync::{Arc, atomic::AtomicBool};
 
 use iced::{Theme, theme::Mode, widget::qr_code};
+use sweeten::widget::drag::DragEvent;
 
 use crate::{
     accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
@@ -80,6 +81,7 @@ pub(crate) enum InstanceConfMsg {
 pub(crate) enum InstanceMsg {
     Play,
     HoveredInstance(Option<Instance>),
+    ReorderInstances(DragEvent),
 }
 
 #[derive(Debug, Clone)]
@@ -101,7 +103,7 @@ pub(crate) enum PrepMessage {
         request: DownloadRequest,
     },
     Failed(String),
-    Cancel
+    Cancel,
 }
 
 #[derive(Debug, Clone)]

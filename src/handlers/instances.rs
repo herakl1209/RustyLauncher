@@ -8,6 +8,7 @@ use crate::{
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
+use sweeten::widget::drag::DragEvent;
 
 impl App {
     pub(crate) fn instance_msg_handler(&mut self, msg: InstanceMsg) -> Task<Message> {
@@ -19,7 +20,9 @@ impl App {
 
                 if !inst.metadata.is_downloaded {
                     self.hovered_instance = Some(inst.clone());
-                    let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(PrepMessage::Start(DownloadRequest::Game(inst)))));
+                    let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
+                        PrepMessage::Start(DownloadRequest::Game(inst)),
+                    )));
                     self.download_prep_handle = Some(handle);
                     return task;
                 }
@@ -101,6 +104,26 @@ impl App {
                 self.hovered_instance = Some(inst);
             }
             InstanceMsg::HoveredInstance(inst) => self.hovered_instance = inst,
+            InstanceMsg::ReorderInstances(dragger) => match dragger {
+                DragEvent::Picked { .. } => {}
+                DragEvent::Dropped {
+                    index,
+                    target_index,
+                } => {
+                    if let Some(instances) = self.cached_instances.as_mut() {
+                        if index < instances.len() && target_index < instances.len() {
+                            let item = instances.remove(index);
+                            instances.insert(target_index, item);
+
+                            for (i, inst) in instances.iter_mut().enumerate() {
+                                inst.metadata.index = i as i32;
+                                inst.metadata.save(&inst.path).ok();
+                            }
+                        }
+                    }
+                }
+                DragEvent::Canceled { .. } => {}
+            },
         }
         Task::none()
     }

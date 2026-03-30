@@ -1,4 +1,4 @@
-use iced::Task;
+use iced::{Task, window};
 use iced_toaster::error_toast;
 
 use crate::{
@@ -108,6 +108,14 @@ impl App {
                 tracing::error!(?e, "failed to prep version install");
                 self.toaster
                     .push(error_toast!(t!("download_prep.failed", err = e)));
+
+                return window::oldest().then(|id| {
+                    if let Some(id) = id {
+                        window::request_user_attention(id, Some(window::UserAttention::Critical))
+                    } else {
+                        Task::none()
+                    }
+                });
             }
             PrepMessage::Cancel => {
                 let Some(handle) = self.download_prep_handle.take() else {

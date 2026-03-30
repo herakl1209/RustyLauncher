@@ -232,13 +232,23 @@ impl App {
                     return Task::none();
                 }
                 self.instance_popup.meta.display_name = self.instance_popup.name.clone();
+
+                // Calculate index
+
+                let next_index = self
+                    .cached_instances
+                    .as_ref()
+                    .map(|insts| insts.iter().map(|i| i.metadata.index).max().unwrap_or(-1) + 1)
+                    .unwrap_or(0);
+                self.instance_popup.meta.index = next_index;
+
                 // Create the instance
                 match create_instance(
                     &self.data_path.join("instances"),
                     self.instance_popup.meta.clone(),
                     &normalized_name,
                 ) {
-                    Ok(CreateResponse::Success(path)) => {
+                    Ok(CreateResponse::Success(_)) => {
                         self.toaster.push(
                             success_toast!(t!("instance_creation_toasts.success"))
                                 .title(t!("instance_creation_popup.manager")),

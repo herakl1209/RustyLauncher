@@ -103,6 +103,12 @@ impl App {
                             .push(success_toast!(t!("instance_settings_menu.delete_success")));
                         if let Some(instances) = self.cached_instances.as_mut() {
                             instances.retain(|i| i.path != inst.path);
+
+                            // reindex
+                            for (i, inst) in instances.iter_mut().enumerate() {
+                                inst.metadata.index = i as i32;
+                                inst.metadata.save(&inst.path).ok();
+                            }
                         }
                         self.instance_settings_popup.open = false;
                         self.instance_settings_popup.selected_instance = None;
