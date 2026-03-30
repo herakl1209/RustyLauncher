@@ -122,7 +122,7 @@ add_msa = "Добавить аккаунт Microsoft"
 manager = "Менеджер аккаунтов"
 oauth_text = "Нажмите сюда, и введите код: %{code}"
 updating_accounts = "Обновляем данные о аккаунтах, пожалуйста подождите..."
-loading_qr = "Загружаем QR код..."
+# loading_qr = "Загружаем QR код..."
 
 [java_manager]
 java = "Джава %{major}"

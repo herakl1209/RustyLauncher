@@ -4,8 +4,8 @@ use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::{
-    button, center, column, container, mouse_area, qr_code, responsive, rich_text, row, rule,
-    scrollable, span, svg, text, text_input, tooltip,
+    button, center, column, container, mouse_area, responsive, rich_text, row, rule, scrollable,
+    span, svg, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Fill, mouse};
 use iced_aw::Spinner;
@@ -186,14 +186,7 @@ impl App {
             OAuthType::MSA => "https://www.microsoft.com/link",
         };
 
-        let qr_element: Element<'_, Message> = if let Some(qr_data) = &self.oauth_popup.qr_code {
-            qr_code(&qr_data).cell_size(8).into()
-        } else {
-            tr("account_menu.loading_qr").into()
-        };
-
         column![
-            qr_element,
             rich_text![
                 span(t!(
                     "account_menu.oauth_text",
@@ -204,10 +197,12 @@ impl App {
             .on_link_click(|link| Message::LinkClicked(link)),
             row![
                 button(crate::icons::clipboard())
-                    .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone())),
+                    .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))
+                    .height(32),
                 iced_dialog::button(t!("misc.cancel"), Message::OAuth(OAuthMessage::CancelPopup))
                     .width(Shrink)
             ]
+            .spacing(4)
         ]
         .spacing(10)
         .into()

@@ -1,9 +1,9 @@
 // Offline account creation popup handling
 
 use crate::accounts::offline::create_offline_account;
+use crate::types::OAuthPopup;
 use crate::{App, Message, OfflinePopup, OfflinePopupMessage, success_toast};
 use iced::Task;
-use std::sync::atomic::Ordering;
 
 impl App {
     pub(crate) fn offline_handler(&mut self, msg: OfflinePopupMessage) -> Task<Message> {
@@ -12,9 +12,7 @@ impl App {
                 self.offline_popup.open = true;
 
                 if self.oauth_popup.open {
-                    self.oauth_popup.open = false;
-                    self.oauth_popup.cancel.store(true, Ordering::Relaxed);
-                    self.oauth_popup.user_code = String::new();
+                    self.oauth_popup = OAuthPopup::default();
                 }
             }
             OfflinePopupMessage::Username(nick) => self.offline_popup.username = nick,

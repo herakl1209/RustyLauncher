@@ -1,10 +1,4 @@
 // i hate this
-
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-
 use crate::{
     accounts::{
         base::{Account, AccountToken, AccountType, AuthResult, DeviceCodeResponse, OAuthResponse},
@@ -138,7 +132,7 @@ pub fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
     Ok(DeviceCodeResponse::Success(code_json))
 }
 
-pub fn msa_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OAuthResponse> {
+pub fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
     let client_id = env!("MSA_CLIENT_ID");
 
     let interval = std::time::Duration::from_secs(5);
@@ -149,11 +143,8 @@ pub fn msa_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OA
         .new_agent();
 
     let (token_post, is_ok): (serde_json::Value, String) = loop {
-        if cancel.load(Ordering::Relaxed) {
-            return Ok(OAuthResponse::Cancel);
-        };
-
         std::thread::sleep(interval);
+
         match agent
             .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
             .send_form([
@@ -236,6 +227,7 @@ pub fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
         uuid: uuid.into(),
         name: username.into(),
         kind: AccountType::MSA,
+        index: -1,
     }))
 }
 

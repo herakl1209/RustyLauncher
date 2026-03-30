@@ -23,7 +23,6 @@ pub enum OAuthResponse {
     Success(AccountToken),
     PollingFailure(String),
     InvalidData,
-    Cancel,
     EdgeCase(String),
 }
 
@@ -58,4 +57,5 @@ pub struct Account {
     pub uuid: String,
     pub name: String,
     pub kind: AccountType,
+    pub index: i32,
 }

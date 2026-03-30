@@ -1,7 +1,4 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+// Ely.by uses standard protocols for OAuth :)
 
 use anyhow::Context;
 
@@ -49,7 +46,7 @@ pub fn ely_device_code() -> anyhow::Result<DeviceCodeResponse> {
     Ok(DeviceCodeResponse::Success(code_json))
 }
 
-pub fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OAuthResponse> {
+pub fn ely_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
     let client_id = env!("ELYBY_CLIENT_ID");
 
     let interval = std::time::Duration::from_secs(5);
@@ -60,11 +57,9 @@ pub fn ely_flow(device_code: &str, cancel: Arc<AtomicBool>) -> anyhow::Result<OA
         .new_agent();
 
     let (token_post, is_ok): (serde_json::Value, String) = loop {
-        if cancel.load(Ordering::Relaxed) {
-            return Ok(OAuthResponse::Cancel);
-        };
-
         std::thread::sleep(interval);
+
+        tracing::info!("polling...");
         match agent
             .post("https://account.ely.by/api/oauth2/v1/token")
             .send_form([
@@ -162,6 +157,7 @@ pub fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult> {
         uuid: uuid.into(),
         name: username.into(),
         kind: AccountType::Ely,
+        index: -1,
     };
 
     Ok(AuthResult::Success(my_client))

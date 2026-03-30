@@ -1,6 +1,4 @@
-use std::sync::{Arc, atomic::AtomicBool};
-
-use iced::{Theme, theme::Mode, widget::qr_code};
+use iced::{Theme, theme::Mode};
 use sweeten::widget::drag::DragEvent;
 
 use crate::{
@@ -179,7 +177,6 @@ pub enum InstConfAddon {
     Resourcepacks,
 }
 
-
 impl InstanceCreationPopup {
     pub fn new() -> Self {
         Self {
@@ -193,7 +190,6 @@ impl InstanceCreationPopup {
         }
     }
 }
-
 
 impl OfflinePopup {
     pub fn check_errors(&mut self, username: &str) -> bool {
@@ -218,8 +214,7 @@ pub struct OAuthPopup {
     pub open: bool,
     pub provider: OAuthType,
     pub user_code: String,
-    pub qr_code: Option<qr_code::Data>,
-    pub cancel: Arc<AtomicBool>,
+    pub cancel: Option<iced::task::Handle>,
 }
 
 impl Default for OAuthPopup {
@@ -228,8 +223,7 @@ impl Default for OAuthPopup {
             open: false,
             provider: OAuthType::Ely,
             user_code: String::new(),
-            qr_code: None,
-            cancel: Arc::new(AtomicBool::new(false)),
+            cancel: None,
         }
     }
 }

@@ -1,9 +1,7 @@
 // Rewrite from the ground up ;)
 // Made to be rigid and expect different providers.
 
-use std::sync::atomic::Ordering;
-
-use iced::{Task, widget::qr_code};
+use iced::Task;
 use iced_toaster::{error_toast, info_toast, success_toast};
 
 use crate::{
@@ -24,7 +22,7 @@ impl App {
                 }
                 self.oauth_popup.provider = kind;
 
-                Task::perform(
+                let (task, handle) = Task::abortable(Task::perform(
                     blocking::unblock(move || match kind {
                         OAuthType::Ely => accounts::ely::ely_device_code(),
                         OAuthType::MSA => accounts::msa::msa_device_code(),
@@ -38,13 +36,18 @@ impl App {
                             )))
                         }
                     },
-                )
+                ));
+
+                self.oauth_popup.cancel = Some(handle);
+
+                return task;
             }
             OAuthMessage::CodeEnd(result) => {
                 let prefix = match self.oauth_popup.provider {
                     OAuthType::Ely => "Ely.by",
                     OAuthType::MSA => "Microsoft",
                 };
+                self.oauth_popup.cancel = None;
 
                 match result {
                     DeviceCodeResponse::Success(val) => {
@@ -52,26 +55,16 @@ impl App {
                         let device_code = val["device_code"].as_str().unwrap().to_string();
                         let user_code = val["user_code"].as_str().unwrap().to_string();
 
-                        let url = match self.oauth_popup.provider {
-                            OAuthType::Ely => "https://account.ely.by/code",
-                            OAuthType::MSA => {
-                                &format!("https://microsoft.com/link?otc={user_code}")
-                            }
-                        };
-
                         self.oauth_popup.open = true;
                         self.offline_popup = OfflinePopup::default();
                         self.oauth_popup.user_code = user_code;
-                        self.oauth_popup.qr_code = Some(qr_code::Data::new(url).unwrap());
-                        self.oauth_popup.cancel.store(false, Ordering::Relaxed);
 
-                        let cancel = self.oauth_popup.cancel.clone();
                         let provider = self.oauth_popup.provider;
 
-                        return Task::perform(
+                        let (task, handle) = Task::abortable(Task::perform(
                             blocking::unblock(move || match provider {
-                                OAuthType::Ely => accounts::ely::ely_flow(&device_code, cancel),
-                                OAuthType::MSA => accounts::msa::msa_flow(&device_code, cancel),
+                                OAuthType::Ely => accounts::ely::ely_flow(&device_code),
+                                OAuthType::MSA => accounts::msa::msa_flow(&device_code),
                             }),
                             |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::PollEnd(val)),
@@ -82,7 +75,11 @@ impl App {
                                     )))
                                 }
                             },
-                        );
+                        ));
+
+                        self.oauth_popup.cancel = Some(handle);
+
+                        return task;
                     }
                     DeviceCodeResponse::FetchFail => {
                         tracing::error!(provider = %prefix, "failed to fetch device code");
@@ -116,6 +113,7 @@ impl App {
                     OAuthType::MSA => "Microsoft".to_string(),
                 };
                 self.oauth_popup.open = false;
+                self.oauth_popup.cancel = None;
 
                 match result {
                     OAuthResponse::Success(token) => {
@@ -157,10 +155,6 @@ impl App {
                             web = prefix,
                             err = err
                         )));
-                    }
-                    OAuthResponse::Cancel => {
-                        self.toaster
-                            .push(info_toast!(t!("auth_toasters.cancel", web = prefix)));
                     }
                 }
                 Task::none()
@@ -211,9 +205,30 @@ impl App {
                 Task::none()
             }
             OAuthMessage::CancelPopup => {
-                self.oauth_popup.cancel.store(true, Ordering::Relaxed);
                 self.oauth_popup.open = false;
                 self.oauth_popup.user_code = String::new();
+
+                let prefix = match self.oauth_popup.provider {
+                    OAuthType::Ely => "Ely.by",
+                    OAuthType::MSA => "Microsoft",
+                };
+
+                let Some(handle) = self.oauth_popup.cancel.take() else {
+                    tracing::warn!("tried to cancel oauth popup with no handle");
+                    return Task::none();
+                };
+
+                if handle.is_aborted() {
+                    tracing::warn!("tried to cancel oauth popup when it was already aborted");
+                    return Task::none();
+                };
+
+                // edge cases above should REALLY never happen
+                handle.abort();
+
+                self.toaster
+                    .push(info_toast!(t!("auth_toasters.cancel", web = prefix)));
+
                 Task::none()
             }
         }

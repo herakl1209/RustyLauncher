@@ -122,7 +122,7 @@ add_msa = "Add Microsoft account"
 manager = "Account manager"
 oauth_text = "Click this, and enter the code: %{code}"
 updating_accounts = "Updating account data, please wait..."
-loading_qr = "Loading QR code, please wait..."
+# loading_qr = "Loading QR code, please wait..."
 
 [java_manager]
 java = "Java %{major}"
