@@ -30,7 +30,6 @@ impl App {
             .spacing(8)
             .into(),
         )
-        .into()
     }
 
     // Move over the instance grid to a separate function, I don't like the view being so cluttered
@@ -175,7 +174,7 @@ impl App {
             .into();
         }
 
-        return responsive(|size| {
+        responsive(|size| {
             dialog(
                 self.instance_popup.open,
                 self.view_instance_base(),
@@ -187,6 +186,6 @@ impl App {
             .max_height(size.height * 1.0)
             .into()
         })
-        .into();
+        .into()
     }
 }

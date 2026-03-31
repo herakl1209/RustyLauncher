@@ -53,7 +53,7 @@ pub(crate) fn crash(message: &str) -> ! {
     let _ = DialogBuilder::message()
         .set_level(MessageLevel::Error)
         .set_title("RustyLauncher")
-        .set_text(&message)
+        .set_text(message)
         .alert()
         .show();
     std::process::exit(1);
@@ -189,8 +189,8 @@ pub(crate) enum Message {
 impl App {
     fn new(data_dir: PathBuf) -> (Self, Task<Message>) {
         // create settings
-        let (settings, settings_load_response) = Settings::load(&data_dir.as_path());
-        let (account_store, account_load_response) = AccountStore::load(&data_dir.as_path());
+        let (settings, settings_load_response) = Settings::load(data_dir.as_path());
+        let (account_store, account_load_response) = AccountStore::load(data_dir.as_path());
 
         let mut errors = Vec::new();
 
@@ -220,11 +220,11 @@ impl App {
                         .await
                         .unwrap()
                 },
-                |i| Message::InstancesScanned(i),
+                Message::InstancesScanned,
             ), // scan instances
             Task::perform(
                 async { tokio::task::spawn_blocking(find_all_javas).await.unwrap() },
-                |j| Message::JavasRefreshed(j),
+                Message::JavasRefreshed,
             ), // find javas
             iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
             Task::perform(
@@ -263,9 +263,9 @@ impl App {
         };
 
         let app = Self {
-            menu: Menu::InstanceMenu,
+            menu: Menu::Instance,
             data_path: data_dir.clone(),
-            settings: settings,
+            settings,
             cached_javas: None,
             cached_vm: None,
             cached_instances: None,
@@ -274,14 +274,14 @@ impl App {
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
-            account_store: account_store,
-            toaster: toaster,
+            account_store,
+            toaster,
             startup_errors: errors,
             readme_markdown: markdown::parse(readme_raw).collect(),
             custom_themes: themes::load_custom_themes(&data_dir),
             hovered_instance: None,
             hovered_account: None,
-            pending_refreshes: pending_refreshes,
+            pending_refreshes,
             splash_text: splash,
             system_theme: None,
             download_progress: None,
@@ -470,7 +470,7 @@ impl App {
         // another match...
         match target {
             MenuInstances::Instance => {
-                self.menu = Menu::InstanceMenu;
+                self.menu = Menu::Instance;
                 if self.cached_instances.is_none() {
                     let instances_dir = self.data_path.clone().join("instances");
                     return Task::perform(
@@ -484,11 +484,11 @@ impl App {
                 }
             }
             MenuInstances::Settings => {
-                self.menu = Menu::SettingsMenu {
+                self.menu = Menu::Settings {
                     page: SettingsPage::Theming,
                 };
             }
-            MenuInstances::Accounts => self.menu = Menu::AccountMenu,
+            MenuInstances::Accounts => self.menu = Menu::Account,
         }
         Task::none()
     }
@@ -544,10 +544,10 @@ impl App {
         .into();
 
         let (content, show_nav) = match &self.menu {
-            Menu::InstanceMenu => (self.view_instance_menu(), true),
-            Menu::SettingsMenu { page } => (self.view_mod_menu(*page), true),
-            Menu::AccountMenu => (self.view_account_menu(), true),
-            Menu::InstanceSettingsMenu { page, instance } => {
+            Menu::Instance => (self.view_instance_menu(), true),
+            Menu::Settings { page } => (self.view_mod_menu(*page), true),
+            Menu::Account => (self.view_account_menu(), true),
+            Menu::InstanceSettings { page, instance } => {
                 (self.view_instance_settings(page, instance), false)
             }
         };
@@ -568,6 +568,6 @@ impl App {
             return Theme::Light;
         };
 
-        self.settings.resolve_theme(&self.custom_themes, &fallback)
+        self.settings.resolve_theme(&self.custom_themes, fallback)
     }
 }

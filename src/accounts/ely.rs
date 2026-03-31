@@ -20,7 +20,7 @@ pub async fn ely_device_code() -> anyhow::Result<DeviceCodeResponse> {
     let response = reqwest::Client::new()
         .post("https://account.ely.by/api/oauth2/v1/devicecode")
         .form(&[
-            ("client_id", &*client_id),
+            ("client_id", client_id),
             ("scope", "minecraft_server_session account_info"),
         ])
         .send()
@@ -56,7 +56,7 @@ pub async fn ely_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
         match client
             .post("https://account.ely.by/api/oauth2/v1/token")
             .form(&[
-                ("client_id", &*client_id),
+                ("client_id", client_id),
                 ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
                 ("device_code", device_code),
             ])
@@ -112,7 +112,7 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
         .header("Authorization", &format!("Bearer {access_token}"))
         .send()
         .await
-        .context("Failed to fetch account info from Ely.by")?;
+        .context("failed to fetch account info from Ely.by")?;
 
     if !response.status().is_success() {
         return Ok(AuthResult::InfoFetchFailure);
@@ -121,7 +121,7 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
     let info_json: serde_json::Value = response
         .json()
         .await
-        .context("Failed to parse JSON from received account info (Ely.by)")?;
+        .context("failed to parse JSON from received account info (Ely.by)")?;
 
     let Some(username) = info_json["username"].as_str() else {
         return Ok(AuthResult::InvalidData);
@@ -134,7 +134,7 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
     let skin = match Skin::from_ely(username).await {
         Ok(skin) => skin,
         Err(e) => {
-            tracing::error!(?e, "Failed to get Ely.by skin");
+            tracing::error!(?e, "failed to get Ely.by skin");
             Skin::default()
         }
     };
@@ -142,11 +142,11 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
     let my_client = Account {
         token: Some(AccountToken {
             token_type: "Bearer".into(),
-            access_token: access_token.into(),
+            access_token,
             refresh_token: None,
             expires_at: None,
         }),
-        skin: skin,
+        skin,
         uuid: uuid.into(),
         name: username.into(),
         kind: AccountType::Ely,

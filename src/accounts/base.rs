@@ -14,7 +14,7 @@ pub enum DeviceCodeResponse {
 
 #[derive(Debug, Clone, Copy)]
 pub enum OAuthType {
-    MSA,
+    Msa,
     Ely,
 }
 
@@ -37,7 +37,7 @@ pub enum AuthResult {
 #[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
 pub enum AccountType {
     Ely,
-    MSA,
+    Msa,
     Offline,
 }
 

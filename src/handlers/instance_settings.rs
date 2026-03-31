@@ -9,7 +9,7 @@ use crate::{
 impl App {
     fn instance_settings_mut(&mut self) -> Option<&mut crate::instances::Instance> {
         match &mut self.menu {
-            Menu::InstanceSettingsMenu { instance, .. } => instance.as_mut(),
+            Menu::InstanceSettings { instance, .. } => instance.as_mut(),
             _ => None,
         }
     }
@@ -17,13 +17,13 @@ impl App {
     pub(crate) fn instance_settings_msg_handler(&mut self, msg: InstanceConfMsg) -> Task<Message> {
         match msg {
             InstanceConfMsg::Open(inst) => {
-                self.menu = Menu::InstanceSettingsMenu {
+                self.menu = Menu::InstanceSettings {
                     page: InstConfPage::Java,
                     instance: Some(inst),
                 };
             }
             InstanceConfMsg::OpenDelete(inst) => {
-                self.menu = Menu::InstanceSettingsMenu {
+                self.menu = Menu::InstanceSettings {
                     page: InstConfPage::Delete {
                         input: String::new(),
                         error: false,
@@ -59,17 +59,17 @@ impl App {
                 }
             }
             InstanceConfMsg::Page(page) => {
-                if let Menu::InstanceSettingsMenu { page: p, .. } = &mut self.menu {
+                if let Menu::InstanceSettings { page: p, .. } = &mut self.menu {
                     *p = page;
                 }
             }
             InstanceConfMsg::AddonPage(addon_type) => {
-                if let Menu::InstanceSettingsMenu { page, .. } = &mut self.menu {
+                if let Menu::InstanceSettings { page, .. } = &mut self.menu {
                     *page = InstConfPage::Addons(addon_type);
                 }
             }
             InstanceConfMsg::DeleteInput(input) => {
-                if let Menu::InstanceSettingsMenu { page, .. } = &mut self.menu {
+                if let Menu::InstanceSettings { page, .. } = &mut self.menu {
                     *page = InstConfPage::Delete {
                         input,
                         error: false,
@@ -77,7 +77,7 @@ impl App {
                 }
             }
             InstanceConfMsg::DeleteConfirm => {
-                let Menu::InstanceSettingsMenu { page, instance } = &mut self.menu else {
+                let Menu::InstanceSettings { page, instance } = &mut self.menu else {
                     return Task::none();
                 };
 
@@ -119,11 +119,11 @@ impl App {
                     }
                 }
 
-                self.menu = Menu::InstanceMenu;
+                self.menu = Menu::Instance;
             }
             InstanceConfMsg::Close => {
                 // Save and go back
-                let Menu::InstanceSettingsMenu { instance, .. } = &self.menu else {
+                let Menu::InstanceSettings { instance, .. } = &self.menu else {
                     return Task::none();
                 };
 
@@ -143,7 +143,7 @@ impl App {
                 let path = inst.path.clone();
                 let inst_clone = inst.clone();
                 self.update_cached_instance(&path, |c| *c = inst_clone);
-                self.menu = Menu::InstanceMenu;
+                self.menu = Menu::Instance;
             }
         }
         Task::none()

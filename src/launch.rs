@@ -22,10 +22,10 @@ fn evaluate_rules(rules: &[Rule]) -> bool {
         let os_matches = match &rule.os {
             None => true,
             Some(os) => {
-                let name_ok = os.name.as_deref().map_or(true, |n| {
+                let name_ok = os.name.as_deref().is_none_or(|n| {
                     n == std::env::consts::OS || (n == "osx" && cfg!(target_os = "macos"))
                 });
-                let arch_ok = os.arch.as_deref().map_or(true, |a| {
+                let arch_ok = os.arch.as_deref().is_none_or(|a| {
                     a == std::env::consts::ARCH || (a == "x86" && cfg!(target_pointer_width = "32"))
                 });
                 name_ok && arch_ok
@@ -67,7 +67,7 @@ fn build_classpath(detail: &VersionDetail, data_path: &Path, game_dir: &Path) ->
         .libraries
         .iter()
         .filter(|lib| lib.natives.is_none()) // natives aren't on the classpath
-        .filter(|lib| lib.rules.as_ref().map_or(true, |r| evaluate_rules(r)))
+        .filter(|lib| lib.rules.as_ref().is_none_or(|r| evaluate_rules(r)))
         .map(|lib| {
             if let Some(art) = lib.downloads.as_ref().and_then(|d| d.artifact.as_ref()) {
                 data_path.join("libraries").join(&art.path)
@@ -177,7 +177,7 @@ pub fn launch(
         .unwrap_or("0");
 
     let (user_type, authlib) = match account.kind {
-        AccountType::MSA => ("msa", String::new()),
+        AccountType::Msa => ("msa", String::new()),
         AccountType::Ely => ("msa", "ely.by".into()),
         AccountType::Offline => ("offline", String::new()),
     };

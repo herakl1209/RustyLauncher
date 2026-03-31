@@ -179,17 +179,16 @@ impl App {
                     _ => None,
                 };
 
-                if let Some(lv) = loader_versions {
-                    if !lv
+                if let Some(lv) = loader_versions
+                    && !lv
                         .iter()
                         .any(|fv| fv.version == self.instance_popup.meta.version)
-                    {
-                        let fallback = lv.iter().find(|v| v.stable).or(lv.first());
-                        if let Some(v) = fallback {
-                            self.instance_popup.meta.version = v.version.clone();
-                            if !self.instance_popup.name_changed {
-                                self.instance_popup.name = v.version.clone();
-                            }
+                {
+                    let fallback = lv.iter().find(|v| v.stable).or(lv.first());
+                    if let Some(v) = fallback {
+                        self.instance_popup.meta.version = v.version.clone();
+                        if !self.instance_popup.name_changed {
+                            self.instance_popup.name = v.version.clone();
                         }
                     }
                 }
@@ -271,7 +270,7 @@ impl App {
                                     .await
                                     .unwrap()
                             },
-                            |i| Message::InstancesScanned(i),
+                            Message::InstancesScanned,
                         );
                     }
                     Ok(CreateResponse::AlreadyExists) => {

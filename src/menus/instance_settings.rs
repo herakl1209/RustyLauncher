@@ -32,16 +32,13 @@ impl App {
 
         let display_name = inst.metadata.display_name.clone();
         let version_name = inst.metadata.version.clone();
-        let is_modded = match inst.metadata.loader {
-            Loader::Vanilla => false,
-            _ => true,
-        };
+        let is_modded = !matches!(inst.metadata.loader, Loader::Vanilla);
 
         let element = match page {
             InstConfPage::Java => self.view_instance_settings_java(inst),
             InstConfPage::Addons(addon) => self.view_instance_settings_addon(addon, inst),
             InstConfPage::Delete { input, error } => {
-                self.view_instance_settings_delete_menu(&input, *error, inst)
+                self.view_instance_settings_delete_menu(input, *error, inst)
             }
         };
 
@@ -53,7 +50,7 @@ impl App {
                         self.create_sidebar_button(
                             trs("minecraft_terms.mods"),
                             crate::icons::mods(),
-                            is_modded.then(|| Message::InstanceConf(InstanceConfMsg::AddonPage(
+                            is_modded.then_some(Message::InstanceConf(InstanceConfMsg::AddonPage(
                                 InstConfAddon::Mods
                             )))
                         ),
@@ -242,7 +239,7 @@ impl App {
             )
             .max_height(150)
             .max_width(350),
-            text_input(&trs("instance_settings_menu.delete_text_input"), &input)
+            text_input(&trs("instance_settings_menu.delete_text_input"), input)
                 .on_input(|s| Message::InstanceConf(InstanceConfMsg::DeleteInput(s))),
             row![
                 button(tr("misc.cancel")).on_press(Message::InstanceConf(InstanceConfMsg::Close)),

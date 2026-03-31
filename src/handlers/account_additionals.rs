@@ -17,7 +17,7 @@ impl App {
             let uuid = account.uuid.clone();
 
             match account.kind {
-                AccountType::MSA => {
+                AccountType::Msa => {
                     if let Some(ref token) = account.token {
                         let is_expired = token
                             .expires_at
@@ -44,9 +44,7 @@ impl App {
                         } else {
                             let token_clone = token.clone();
                             tasks.push(Task::perform(
-                                async move {
-                                    accounts::msa::fetch_msa_account(token_clone).await
-                                },
+                                async move { accounts::msa::fetch_msa_account(token_clone).await },
                                 move |r| match r {
                                     Ok(response) => Message::RefreshResult(uuid.clone(), response),
                                     Err(e) => {

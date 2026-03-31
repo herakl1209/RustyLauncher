@@ -26,7 +26,7 @@ impl App {
                     async move {
                         match kind {
                             OAuthType::Ely => accounts::ely::ely_device_code().await,
-                            OAuthType::MSA => accounts::msa::msa_device_code().await,
+                            OAuthType::Msa => accounts::msa::msa_device_code().await,
                         }
                     },
                     |result| match result {
@@ -42,12 +42,12 @@ impl App {
 
                 self.oauth_popup.cancel = Some(handle);
 
-                return task;
+                task
             }
             OAuthMessage::CodeEnd(result) => {
                 let prefix = match self.oauth_popup.provider {
                     OAuthType::Ely => "Ely.by",
-                    OAuthType::MSA => "Microsoft",
+                    OAuthType::Msa => "Microsoft",
                 };
                 self.oauth_popup.cancel = None;
 
@@ -67,7 +67,7 @@ impl App {
                             async move {
                                 match provider {
                                     OAuthType::Ely => accounts::ely::ely_flow(&device_code).await,
-                                    OAuthType::MSA => accounts::msa::msa_flow(&device_code).await,
+                                    OAuthType::Msa => accounts::msa::msa_flow(&device_code).await,
                                 }
                             },
                             |result| match result {
@@ -111,10 +111,10 @@ impl App {
                 Task::none()
             }
             OAuthMessage::PollEnd(result) => {
-                let provider = self.oauth_popup.provider.clone();
+                let provider = self.oauth_popup.provider;
                 let prefix = match provider {
                     OAuthType::Ely => "Ely.by".to_string(),
-                    OAuthType::MSA => "Microsoft".to_string(),
+                    OAuthType::Msa => "Microsoft".to_string(),
                 };
                 self.oauth_popup.open = false;
                 self.oauth_popup.cancel = None;
@@ -128,7 +128,7 @@ impl App {
                                     OAuthType::Ely => {
                                         accounts::ely::fetch_ely_account(token.clone()).await
                                     }
-                                    OAuthType::MSA => {
+                                    OAuthType::Msa => {
                                         accounts::msa::fetch_msa_account(token.clone()).await
                                     }
                                 }
@@ -172,7 +172,7 @@ impl App {
             OAuthMessage::AuthEnd(result) => {
                 let prefix = match self.oauth_popup.provider {
                     OAuthType::Ely => "Ely.by",
-                    OAuthType::MSA => "Microsoft",
+                    OAuthType::Msa => "Microsoft",
                 };
 
                 match result {
@@ -220,7 +220,7 @@ impl App {
 
                 let prefix = match self.oauth_popup.provider {
                     OAuthType::Ely => "Ely.by",
-                    OAuthType::MSA => "Microsoft",
+                    OAuthType::Msa => "Microsoft",
                 };
 
                 let Some(handle) = self.oauth_popup.cancel.take() else {

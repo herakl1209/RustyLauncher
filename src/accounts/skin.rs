@@ -54,7 +54,7 @@ impl Skin {
 
         let head = crop_head(&skin_bytes)?;
 
-        Ok(Self { head: head })
+        Ok(Self { head })
     }
 
     // we require the profile from mojang
@@ -73,6 +73,6 @@ impl Skin {
 
         let head = crop_head(&skin_bytes)?;
 
-        Ok(Self { head: head })
+        Ok(Self { head })
     }
 }

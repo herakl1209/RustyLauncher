@@ -95,7 +95,7 @@ impl DownloadProgress {
             current_file: String::new(),
             failed: Vec::new(),
             finished: false,
-            request: request,
+            request,
         }
     }
 }
@@ -143,21 +143,21 @@ async fn download_one(
             p.bytes_downloaded += entry.size.unwrap_or(0);
             return Ok(());
         }
-    } else if entry.path.exists() {
-        if let Some(ref checksum) = entry.checksum {
-            let data = std::fs::read(&entry.path)?;
+    } else if entry.path.exists()
+        && let Some(ref checksum) = entry.checksum
+    {
+        let data = std::fs::read(&entry.path)?;
 
-            let (file_hash, expected) = match checksum {
-                Checksum::Sha1(h) => (sha1_smol::Sha1::from(&data).digest().to_string(), h),
-                Checksum::Sha256(h) => (format!("{:x}", sha2::Sha256::digest(&data)), h),
-            };
+        let (file_hash, expected) = match checksum {
+            Checksum::Sha1(h) => (sha1_smol::Sha1::from(&data).digest().to_string(), h),
+            Checksum::Sha256(h) => (format!("{:x}", sha2::Sha256::digest(&data)), h),
+        };
 
-            if file_hash == *expected {
-                let mut p = progress.lock();
-                p.files_done += 1;
-                p.bytes_downloaded += entry.size.unwrap_or(0);
-                return Ok(());
-            }
+        if file_hash == *expected {
+            let mut p = progress.lock();
+            p.files_done += 1;
+            p.bytes_downloaded += entry.size.unwrap_or(0);
+            return Ok(());
         }
     }
 
@@ -174,11 +174,7 @@ async fn download_one(
         progress.lock().current_file = name;
     }
 
-    let mut response = client
-        .get(&entry.url)
-        .send()
-        .await?
-        .error_for_status()?;
+    let mut response = client.get(&entry.url).send().await?.error_for_status()?;
 
     let mut data = Vec::with_capacity(entry.size.unwrap_or(1024 * 64) as usize);
 

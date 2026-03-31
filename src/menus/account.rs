@@ -44,12 +44,12 @@ impl App {
         // Return early if offline popup is open...
         if self.offline_popup.open {
             return responsive(|size| {
-                return dialog(true, self.view_account_base(), self.view_offline_popup())
+                dialog(true, self.view_account_base(), self.view_offline_popup())
                     .title(t!("account_menu.manager"))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.6)
                     .max_height(size.height * 0.4)
-                    .into();
+                    .into()
             })
             .into();
         }
@@ -91,7 +91,7 @@ impl App {
                 .width(24)
                 .height(24)
                 .into(),
-            AccountType::MSA => svg::Svg::new(svg::Handle::from_memory(MOJANG_ICON))
+            AccountType::Msa => svg::Svg::new(svg::Handle::from_memory(MOJANG_ICON))
                 .width(24)
                 .height(24)
                 .into(),
@@ -153,37 +153,31 @@ impl App {
         )]
         .spacing(8);
 
-        match env!("MSA_ENABLED") {
-            "TRUE" => {
-                content = content.push(Element::from(self.create_sidebar_button(
-                    t!("account_menu.add_msa"),
-                    crate::icons::plus(),
-                    Message::OAuth(OAuthMessage::CodeStart(OAuthType::MSA)),
-                )))
-            }
-            _ => {}
+        if env!("MSA_ENABLED") == "TRUE" {
+            content = content.push(Element::from(self.create_sidebar_button(
+                t!("account_menu.add_msa"),
+                crate::icons::plus(),
+                Message::OAuth(OAuthMessage::CodeStart(OAuthType::Msa)),
+            )))
         }
 
-        match env!("ELYBY_ENABLED") {
-            "TRUE" => {
-                content = content.push(Element::from(self.create_sidebar_button(
-                    t!("account_menu.add_ely"),
-                    crate::icons::plus(),
-                    Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
-                )))
-            }
-            _ => {}
+        if env!("ELYBY_ENABLED") == "TRUE" {
+            content = content.push(Element::from(self.create_sidebar_button(
+                t!("account_menu.add_ely"),
+                crate::icons::plus(),
+                Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
+            )))
         }
 
         content = content.push(self.spacer()).push(self.get_silly_icon());
 
-        self.view_sidebar(content.into()).into()
+        self.view_sidebar(content.into())
     }
 
     pub(crate) fn view_oauth_card(&self) -> Element<'_, Message> {
         let link_url = match self.oauth_popup.provider {
             OAuthType::Ely => "https://account.ely.by/code",
-            OAuthType::MSA => "https://www.microsoft.com/link",
+            OAuthType::Msa => "https://www.microsoft.com/link",
         };
 
         column![
@@ -194,7 +188,7 @@ impl App {
                 ))
                 .link(link_url)
             ]
-            .on_link_click(|link| Message::LinkClicked(link)),
+            .on_link_click(Message::LinkClicked),
             row![
                 button(crate::icons::clipboard())
                     .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))
@@ -213,7 +207,7 @@ impl App {
             row![
                 text(t!("offline_account_popup.username")),
                 text_input(
-                    &*t!("offline_account_popup.username_input"),
+                    &t!("offline_account_popup.username_input"),
                     &self.offline_popup.username
                 )
                 .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))

@@ -41,27 +41,19 @@ pub mod ui_utils {
     use crate::Message;
     use iced::{Element, widget::text};
     pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
-        text(title.to_string())
-            .size(32.0)
-            .into()
+        text(title.to_string()).size(32.0).into()
     }
 
     pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
-        text(title.to_string())
-            .size(size)
-            .into()
+        text(title.to_string()).size(size).into()
     }
 
     pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
-        text(title.to_string())
-            .size(16.0)
-            .into()
+        text(title.to_string()).size(16.0).into()
     }
 
     pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
-        text(title.to_string())
-            .size(size)
-            .into()
+        text(title.to_string()).size(size).into()
     }
 }
 
@@ -118,10 +110,10 @@ impl App {
     }
 
     pub(crate) fn update_cached_instance(&mut self, path: &Path, f: impl FnOnce(&mut Instance)) {
-        if let Some(ref mut instances) = self.cached_instances {
-            if let Some(cached) = instances.iter_mut().find(|i| i.path == path) {
-                f(cached);
-            }
+        if let Some(ref mut instances) = self.cached_instances
+            && let Some(cached) = instances.iter_mut().find(|i| i.path == path)
+        {
+            f(cached);
         }
     }
 

@@ -52,12 +52,11 @@ impl InstanceMetadata {
     pub fn load(path: &Path) -> Option<Self> {
         let instance_meta_path = path.join("instance.json");
 
-        if instance_meta_path.exists() {
-            if let Ok(instance_meta) = std::fs::read_to_string(&instance_meta_path) {
-                if let Ok(metadata) = serde_json::from_str::<InstanceMetadata>(&instance_meta) {
-                    return metadata.into();
-                }
-            }
+        if instance_meta_path.exists()
+            && let Ok(instance_meta) = std::fs::read_to_string(&instance_meta_path)
+            && let Ok(metadata) = serde_json::from_str::<InstanceMetadata>(&instance_meta)
+        {
+            return metadata.into();
         }
 
         None
@@ -96,10 +95,10 @@ impl InstanceSettings {
         if instance_settings_path.exists() {
             let toml_str = std::fs::read_to_string(instance_settings_path.clone()).ok();
 
-            if let Some(toml_str) = toml_str {
-                if let Ok(instance_settings) = toml::from_str::<InstanceSettings>(&toml_str) {
-                    return instance_settings;
-                }
+            if let Some(toml_str) = toml_str
+                && let Ok(instance_settings) = toml::from_str::<InstanceSettings>(&toml_str)
+            {
+                return instance_settings;
             }
 
             let backup = path.join("settings.toml.bak");

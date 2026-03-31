@@ -135,12 +135,12 @@ pub enum MenuInstances {
 }
 
 pub enum Menu {
-    SettingsMenu {
+    Settings {
         page: SettingsPage,
     },
-    InstanceMenu,
-    AccountMenu,
-    InstanceSettingsMenu {
+    Instance,
+    Account,
+    InstanceSettings {
         page: InstConfPage,
         instance: Option<Instance>,
     },

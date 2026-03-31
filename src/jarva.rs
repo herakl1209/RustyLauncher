@@ -226,9 +226,9 @@ struct AdoptiumPackage {
     pub size: u64,
 }
 
-const VENDOR: &'static str = "eclipse";
-const IMAGE_TYPE: &'static str = "jdk";
-const JVM_IMPL: &'static str = "hotspot";
+const VENDOR: &str = "eclipse";
+const IMAGE_TYPE: &str = "jdk";
+const JVM_IMPL: &str = "hotspot";
 
 pub async fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch> {
     let arch = match std::env::consts::ARCH {
@@ -282,7 +282,7 @@ pub async fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch
 
     Ok(Batch {
         label: BatchLabel::Java,
-        entries: entries,
+        entries,
         max_parallel: 1,
     })
 }

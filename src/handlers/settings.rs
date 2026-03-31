@@ -53,7 +53,7 @@ impl App {
                     }
                 }
             },
-            SettingsMsg::PageSwitch(page) => self.menu = Menu::SettingsMenu { page },
+            SettingsMsg::PageSwitch(page) => self.menu = Menu::Settings { page },
             SettingsMsg::SystemMode(mode) => {
                 let theme = match mode {
                     iced::theme::Mode::Dark => Theme::Dark,

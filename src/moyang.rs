@@ -321,24 +321,24 @@ pub(crate) async fn build_download_plan(
             }
 
             // Native classifier for current OS
-            if let Some(natives) = &lib.natives {
-                if let Some(classifier_key) = natives.get(native_os_key) {
-                    let classifier_key = classifier_key.replace("${arch}", arch_bits);
+            if let Some(natives) = &lib.natives
+                && let Some(classifier_key) = natives.get(native_os_key)
+            {
+                let classifier_key = classifier_key.replace("${arch}", arch_bits);
 
-                    if let Some(art) = lib
-                        .downloads
-                        .as_ref()
-                        .and_then(|d| d.classifiers.as_ref())
-                        .and_then(|c| c.get(&classifier_key))
-                    {
-                        entries.push(DownloadEntry {
-                            url: art.url.clone(),
-                            path: data_path.join("libraries").join(&art.path),
-                            checksum: Some(Checksum::Sha1(art.sha1.clone())),
-                            size: Some(art.size),
-                            extract_to: None,
-                        });
-                    }
+                if let Some(art) = lib
+                    .downloads
+                    .as_ref()
+                    .and_then(|d| d.classifiers.as_ref())
+                    .and_then(|c| c.get(&classifier_key))
+                {
+                    entries.push(DownloadEntry {
+                        url: art.url.clone(),
+                        path: data_path.join("libraries").join(&art.path),
+                        checksum: Some(Checksum::Sha1(art.sha1.clone())),
+                        size: Some(art.size),
+                        extract_to: None,
+                    });
                 }
             }
 

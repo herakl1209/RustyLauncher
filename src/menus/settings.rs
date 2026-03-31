@@ -131,6 +131,5 @@ impl App {
             .spacing(8)
             .into(),
         )
-        .into()
     }
 }

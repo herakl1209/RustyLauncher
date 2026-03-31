@@ -50,9 +50,9 @@ impl App {
                 version_column = version_column.push(
                     button(element)
                         .width(Fill)
-                        .on_press_maybe(supported.then(|| {
-                            Message::InstancePopup(InstancePopupMessage::VersionChange(id))
-                        }))
+                        .on_press_maybe(supported.then_some(Message::InstancePopup(
+                            InstancePopupMessage::VersionChange(id),
+                        )))
                         .style(if !supported {
                             button::subtle
                         } else if selected {

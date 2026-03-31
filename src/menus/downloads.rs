@@ -114,7 +114,7 @@ impl App {
 
     pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
         let download_text: Element<'_, Message> = match &self.download_prep {
-            Some(translation_key) => ui_utils::sub_title(trs(translation_key)).into(),
+            Some(translation_key) => ui_utils::sub_title(trs(translation_key)),
             None => Space::new().into(),
         };
 

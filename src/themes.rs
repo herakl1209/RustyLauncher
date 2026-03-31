@@ -75,7 +75,7 @@ pub fn import_theme(data_path: &Path) -> Option<Theme> {
     use native_dialog::DialogBuilder;
 
     let path = DialogBuilder::file()
-        .add_filter("Theme", &["toml"])
+        .add_filter("Theme", ["toml"])
         .open_single_file()
         .show()
         .ok()??;

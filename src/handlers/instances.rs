@@ -20,6 +20,7 @@ impl App {
 
                 if !inst.metadata.is_downloaded {
                     self.hovered_instance = Some(inst.clone());
+
                     let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
                         PrepMessage::Start(DownloadRequest::Game(inst)),
                     )));
@@ -78,7 +79,7 @@ impl App {
                     javas.iter().find(|j| j.major == needed)
                 });
 
-                let Some(java) = java.clone() else {
+                let Some(java) = java else {
                     self.toaster
                         .push(error_toast!(t!("instance_launch_toasts.no_javas")));
                     return Task::none();
@@ -110,15 +111,16 @@ impl App {
                     index,
                     target_index,
                 } => {
-                    if let Some(instances) = self.cached_instances.as_mut() {
-                        if index < instances.len() && target_index < instances.len() {
-                            let item = instances.remove(index);
-                            instances.insert(target_index, item);
+                    if let Some(instances) = self.cached_instances.as_mut()
+                        && index < instances.len()
+                        && target_index < instances.len()
+                    {
+                        let item = instances.remove(index);
+                        instances.insert(target_index, item);
 
-                            for (i, inst) in instances.iter_mut().enumerate() {
-                                inst.metadata.index = i as i32;
-                                inst.metadata.save(&inst.path).ok();
-                            }
+                        for (i, inst) in instances.iter_mut().enumerate() {
+                            inst.metadata.index = i as i32;
+                            inst.metadata.save(&inst.path).ok();
                         }
                     }
                 }
