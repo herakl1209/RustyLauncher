@@ -20,10 +20,9 @@ impl App {
 
                 let cancel = self.download_popup_cancel.clone();
 
-                let plan_task = Task::perform(
-                    execute_plan(plan, p, cancel),
-                    |_| Message::Download(DownloadMessage::Finished),
-                );
+                let plan_task = Task::perform(execute_plan(plan, p, cancel), |_| {
+                    Message::Download(DownloadMessage::Finished)
+                });
 
                 return plan_task;
             }
@@ -63,6 +62,7 @@ impl App {
                                     }
                                 });
                             }
+                            DownloadRequest::Injector => {}
                         }
                     } else {
                         self.download_error_popup.open = true;

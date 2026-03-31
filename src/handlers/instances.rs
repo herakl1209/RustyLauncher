@@ -1,5 +1,6 @@
 use crate::{
     App, Message,
+    accounts::base::AccountType,
     downloads::DownloadRequest,
     jarva::find_all_javas,
     launch::launch,
@@ -23,6 +24,24 @@ impl App {
 
                     let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
                         PrepMessage::Start(DownloadRequest::Game(inst)),
+                    )));
+                    self.download_prep_handle = Some(handle);
+                    return task;
+                }
+
+                let needs_authlib = self
+                    .account_store
+                    .accounts
+                    .iter()
+                    .any(|a| a.kind == AccountType::Ely);
+                let authlib_path = self
+                    .data_path
+                    .join("libraries")
+                    .join("authlib-injector.jar");
+
+                if needs_authlib && !authlib_path.exists() {
+                    let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
+                        PrepMessage::Start(DownloadRequest::Injector),
                     )));
                     self.download_prep_handle = Some(handle);
                     return task;

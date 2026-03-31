@@ -3,6 +3,7 @@ use iced_toaster::error_toast;
 
 use crate::{
     App, Message,
+    accounts::base::AccountType,
     downloads::{DownloadPlan, DownloadRequest},
     instances::Loader,
     loaders::{authlib_injector, fabric_quilt},
@@ -27,6 +28,12 @@ impl App {
                     .as_ref()
                     .map(|j| j.iter().map(|j| j.major).collect())
                     .unwrap_or_default();
+
+                let needs_authlib = self
+                    .account_store
+                    .accounts
+                    .iter()
+                    .any(|a| a.kind == AccountType::Ely);
 
                 let (task, handle) = Task::abortable(Task::perform(
                     async move {
@@ -86,15 +93,24 @@ impl App {
                                     Loader::NeoForge => todo!(),
                                 }
 
-                                // authlib injector
-                                let authlib_batch = authlib_injector::get_batch(&data_path).await?;
-                                plan.batches.push(authlib_batch);
+                                if needs_authlib {
+                                    // authlib injector
+                                    let authlib_batch =
+                                        authlib_injector::get_batch(&data_path).await?;
+                                    plan.batches.push(authlib_batch);
+                                }
 
                                 // cache version detail
                                 let json = serde_json::to_string_pretty(&detail)?;
                                 std::fs::write(inst.path.join("version_detail.json"), &json)?;
 
                                 Ok(plan)
+                            }
+                            DownloadRequest::Injector => {
+                                let authlib_batch = authlib_injector::get_batch(&data_path).await?;
+                                Ok(DownloadPlan {
+                                    batches: vec![authlib_batch],
+                                })
                             }
                         }
                     },

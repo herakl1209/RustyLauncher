@@ -35,7 +35,7 @@ pub async fn get_batch(data_path: &Path) -> anyhow::Result<Batch> {
     let latest = fetch_latest().await?;
 
     Ok(Batch {
-        label: BatchLabel::Libraries,
+        label: BatchLabel::Injector,
         entries: vec![DownloadEntry {
             url: latest.download_url,
             path: data_path.join("libraries").join("authlib-injector.jar"),

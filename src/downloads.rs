@@ -32,6 +32,7 @@ pub enum Checksum {
 #[derive(Debug, Clone)]
 pub enum DownloadRequest {
     Game(Instance),
+    Injector,
 }
 
 #[derive(Debug, Clone)]
