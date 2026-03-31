@@ -106,23 +106,15 @@ danger_zone = "ОСТОРОЖНО"
 reset_settings = "Сбросить настройки"
 delete_account_data = "Удалить данные о аккаунтах"
 
-# About
-about_subtitle = "Сделано с любовью на языке Rust используя библиотеку Iced!"
-version = "Версия: %{version} %{codename}"
-repo_hosted_on = "Репозиторий на %{link}"
-
 [account_menu]
 
 # Sidebar
-add_offline = "Добавить оффлайн аккаунт"
-add_ely = "Добавить аккаунт Ely.by"
-add_msa = "Добавить аккаунт Microsoft"
+add = "Добавить %{kind} аккаунт"
 
 # General
 manager = "Менеджер аккаунтов"
 oauth_text = "Нажмите сюда, и введите код: %{code}"
 updating_accounts = "Обновляем данные о аккаунтах, пожалуйста подождите..."
-# loading_qr = "Загружаем QR код..."
 
 [java_manager]
 java = "Джава %{major}"

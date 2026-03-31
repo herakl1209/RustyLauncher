@@ -147,7 +147,7 @@ impl App {
 
     pub(crate) fn view_account_menu_sidebar(&self) -> Element<'_, Message> {
         let mut content = column![self.create_sidebar_button(
-            t!("account_menu.add_offline"),
+            t!("account_menu.add", kind = "offline"),
             crate::icons::plus(),
             Message::OfflinePopup(OfflinePopupMessage::Open)
         )]
@@ -155,7 +155,7 @@ impl App {
 
         if env!("MSA_ENABLED") == "TRUE" {
             content = content.push(Element::from(self.create_sidebar_button(
-                t!("account_menu.add_msa"),
+                t!("account_menu.add", kind = "Microsoft"),
                 crate::icons::plus(),
                 Message::OAuth(OAuthMessage::CodeStart(OAuthType::Msa)),
             )))
@@ -163,7 +163,7 @@ impl App {
 
         if env!("ELYBY_ENABLED") == "TRUE" {
             content = content.push(Element::from(self.create_sidebar_button(
-                t!("account_menu.add_ely"),
+                t!("account_menu.add", kind = "Ely.by"),
                 crate::icons::plus(),
                 Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
             )))

@@ -106,23 +106,15 @@ danger_zone = "DANGER ZONE"
 reset_settings = "Reset settings to defaults"
 delete_account_data = "Delete account data"
 
-# About
-about_subtitle = "Made with love with Rust using the Iced toolkit!"
-version = "Version: %{version} %{codename}"
-repo_hosted_on = "Repository hosted on %{link}"
-
 [account_menu]
 
 # Sidebar
-add_offline = "Add offline account"
-add_ely = "Add Ely.by account"
-add_msa = "Add Microsoft account"
+add = "Add %{kind} account"
 
 # General
 manager = "Account manager"
 oauth_text = "Click this, and enter the code: %{code}"
 updating_accounts = "Updating account data, please wait..."
-# loading_qr = "Loading QR code, please wait..."
 
 [java_manager]
 java = "Java %{major}"
