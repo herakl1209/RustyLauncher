@@ -1,5 +1,6 @@
 use crate::jarva::JavaInstall;
 use crate::settings::JavaSettings;
+use ron::ser::PrettyConfig;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -90,18 +91,18 @@ impl InstanceSettings {
     }
 
     pub fn load(path: &Path) -> Self {
-        let instance_settings_path = path.join("settings.toml");
+        let instance_settings_path = path.join("settings.ron");
 
         if instance_settings_path.exists() {
-            let toml_str = std::fs::read_to_string(instance_settings_path.clone()).ok();
+            let ron_str = std::fs::read_to_string(instance_settings_path.clone()).ok();
 
-            if let Some(toml_str) = toml_str
-                && let Ok(instance_settings) = toml::from_str::<InstanceSettings>(&toml_str)
+            if let Some(ron_str) = ron_str
+                && let Ok(instance_settings) = ron::from_str::<InstanceSettings>(&ron_str)
             {
                 return instance_settings;
             }
 
-            let backup = path.join("settings.toml.bak");
+            let backup = path.join("settings.ron.bak");
             let _ = std::fs::rename(&instance_settings_path, backup);
         }
 
@@ -116,9 +117,9 @@ impl InstanceSettings {
     }
 
     pub fn save(&self, path: &Path) -> anyhow::Result<()> {
-        let instance_settings_path = path.join("settings.toml");
-        let toml_str = toml::to_string_pretty(&self)?;
-        std::fs::write(instance_settings_path, toml_str)?;
+        let instance_settings_path = path.join("settings.ron");
+        let ron_str = ron::ser::to_string_pretty(&self, PrettyConfig::default())?;
+        std::fs::write(instance_settings_path, ron_str)?;
 
         Ok(())
     }

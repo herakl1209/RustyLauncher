@@ -1,4 +1,4 @@
-use crate::io::{load_json, load_toml, save_json, save_toml};
+use crate::io::{load_json, load_ron, save_json, save_ron};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -11,7 +11,6 @@ use crate::ferris::SillyIcon;
 #[serde(default)]
 pub struct Settings {
     pub theming: ThemingSettings,
-    pub java: JavaSettings,
     pub locale: String,
 }
 
@@ -57,7 +56,6 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theming: ThemingSettings::default(),
-            java: JavaSettings::default(),
             locale: detect_locale(),
         }
     }
@@ -74,11 +72,11 @@ pub enum LoadResponse {
 // Loading and saving Settings. Before, this had code but now this has been replaced by the functions from misc/utilities.rs
 impl Settings {
     pub fn load(data_path: &Path) -> (Self, LoadResponse) {
-        load_toml::<Settings>(data_path, "settings.toml")
+        load_ron::<Settings>(data_path, "settings.ron")
     }
 
     pub fn save(&self, data_path: &Path) -> anyhow::Result<()> {
-        save_toml(&self, data_path, "settings.toml")
+        save_ron(&self, data_path, "settings.ron")
     }
 
     pub fn resolve_theme(&self, custom_themes: &[Theme], fallback: &Theme) -> Theme {

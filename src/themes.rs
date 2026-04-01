@@ -1,42 +1,36 @@
-use iced::Color;
-use iced::Theme;
-use iced::theme::Palette;
-use serde::Deserialize;
 use std::path::Path;
+
+use iced::Color;
+use iced::{Theme, theme::Palette};
+use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 pub struct ThemeFile {
     pub name: String,
-    pub background: String,
-    pub text: String,
-    pub primary: String,
-    pub success: String,
-    pub warning: String,
-    pub danger: String,
+    pub background: (f32, f32, f32, f32),
+    pub text: (f32, f32, f32, f32),
+    pub primary: (f32, f32, f32, f32),
+    pub success: (f32, f32, f32, f32),
+    pub warning: (f32, f32, f32, f32),
+    pub danger: (f32, f32, f32, f32),
 }
 
-fn parse_hex(hex: &str) -> Option<Color> {
-    let hex = hex.trim_start_matches('#');
-    if hex.len() != 6 {
-        return None;
-    }
-    let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
-    let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
-    let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-    Some(Color::from_rgb8(r, g, b))
+pub fn color_map((r, g, b, a): (f32, f32, f32, f32)) -> Color {
+    Color::from_rgba(r, g, b, a)
 }
 
 impl ThemeFile {
-    pub fn to_theme(&self) -> Option<Theme> {
+    pub fn convert(&self) -> Theme {
         let palette = Palette {
-            background: parse_hex(&self.background)?,
-            text: parse_hex(&self.text)?,
-            primary: parse_hex(&self.primary)?,
-            success: parse_hex(&self.success)?,
-            warning: parse_hex(&self.warning)?,
-            danger: parse_hex(&self.danger)?,
+            background: color_map(self.background),
+            text: color_map(self.text),
+            primary: color_map(self.primary),
+            success: color_map(self.success),
+            warning: color_map(self.warning),
+            danger: color_map(self.danger),
         };
-        Some(Theme::custom(self.name.clone(), palette))
+
+        Theme::custom(self.name.clone(), palette)
     }
 }
 
@@ -44,26 +38,31 @@ pub fn load_custom_themes(data_path: &Path) -> Vec<Theme> {
     let themes_dir = data_path.join("themes");
     let mut themes = Vec::new();
 
-    let entries = match std::fs::read_dir(&themes_dir) {
+    let entries = match std::fs::read_dir(themes_dir) {
         Ok(e) => e,
-        Err(_) => return themes,
+        Err(e) => {
+            tracing::warn!(?e, "failed to read custom themes");
+            return themes;
+        }
     };
 
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().is_some_and(|ext| ext == "toml") {
-            match std::fs::read_to_string(&path) {
-                Ok(content) => match toml::from_str::<ThemeFile>(&content) {
-                    Ok(theme_file) => {
-                        if let Some(theme) = theme_file.to_theme() {
-                            themes.push(theme);
-                        } else {
-                            tracing::warn!(?path, "invalid hex colors");
-                        }
-                    }
-                    Err(e) => tracing::warn!(path = ?path, error = ?e, "Ffailed to parse theme"),
-                },
-                Err(e) => tracing::warn!(path = ?path, error = ?e, "failed to read theme"),
+
+        if !path.extension().is_some_and(|ext| ext == "ron") {
+            tracing::warn!(?path, "wrong file extension detected in themes folder");
+            continue;
+        }
+
+        match std::fs::read_to_string(&path) {
+            Ok(s) => {
+                if let Ok(theme) = ron::from_str::<ThemeFile>(&s) {
+                    themes.push(theme.convert());
+                }
+            }
+            Err(e) => {
+                tracing::warn!(?path, ?e, "failed to read theme file");
+                continue;
             }
         }
     }
@@ -75,18 +74,37 @@ pub fn import_theme(data_path: &Path) -> Option<Theme> {
     use native_dialog::DialogBuilder;
 
     let path = DialogBuilder::file()
-        .add_filter("Theme", ["toml"])
+        .add_filter("Theme", ["ron"])
         .open_single_file()
         .show()
         .ok()??;
 
-    let content = std::fs::read_to_string(&path).ok()?;
-    let theme_file: ThemeFile = toml::from_str(&content).ok()?;
-    let theme = theme_file.to_theme()?;
+    let read = match std::fs::read_to_string(&path) {
+        Ok(h) => h,
+        Err(e) => {
+            tracing::warn!(?e, ?path, "failed to read theme file");
+            return None;
+        }
+    };
 
-    // Copy to themes dir
+    let theme_file: ThemeFile = match ron::from_str(&read) {
+        Ok(h) => h,
+        Err(e) => {
+            tracing::warn!(?e, ?path, "failed to parse theme file");
+            return None;
+        }
+    };
+
+    let theme = theme_file.convert();
+
     let dest = data_path.join("themes").join(path.file_name()?);
-    let _ = std::fs::copy(&path, &dest);
+    let _ = match std::fs::copy(&path, &dest) {
+        Ok(_) => {}
+        Err(e) => {
+            tracing::warn!(?e, ?path, "failed to copy theme file");
+            return None;
+        }
+    };
 
     Some(theme)
 }
