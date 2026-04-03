@@ -28,9 +28,22 @@ pub async fn fetch_latest_stable(game_version: &str) -> anyhow::Result<Batch> {
         .context("failed to turn forge promotions into JSON")?;
 
     if let Some(version) = promotions.promos.get(&format!("{game_version}-latest")) {
-        let url = format!(
+        let modern = format!(
             "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{version}/forge-{game_version}-{version}-installer.jar"
         );
+
+        let legacy = format!(
+            "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{version}/forge-{game_version}-{version}-{game_version}-installer.jar"
+        );
+
+        // send a little request to check if it exists, as version format changed sometimes
+        let response = reqwest::Client::new().head(&modern).send().await?;
+
+        let url = if response.status().is_success() {
+            modern
+        } else {
+            legacy
+        };
 
         Ok(Batch {
             label: BatchLabel::Libraries,
