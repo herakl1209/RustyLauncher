@@ -30,6 +30,7 @@ pub struct InstanceMetadata {
     pub display_name: String,
     pub version: String,
     pub loader: Loader,
+    pub loader_version: Option<String>, // forge/neoforge only
     pub java_args: String,
     pub is_downloaded: bool,
     pub index: i32,
@@ -43,6 +44,7 @@ impl InstanceMetadata {
             display_name: String::new(),
             version: String::new(),
             loader: Loader::Vanilla,
+            loader_version: None,
             java_args: String::new(),
             is_downloaded: false,
             index: -1,
@@ -187,6 +189,9 @@ pub fn initialize_required_dirs(data_path: &Path) -> anyhow::Result<()> {
     ] {
         std::fs::create_dir_all(path)?;
     }
+
+    // create launcher_profiles.json so Forge's installer is satisfied
+    std::fs::write(&data_path.join("launcher_profiles.json"), "{}")?;
 
     Ok(())
 }

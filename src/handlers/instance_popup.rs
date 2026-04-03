@@ -3,7 +3,10 @@
 use crate::{
     App, InstanceCreationPopup, InstancePopupMessage, Message,
     instances::{CreateResponse, Loader, create_instance, scan_instances},
-    loaders::fabric_quilt::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
+    loaders::{
+        fabric_quilt::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
+        forge,
+    },
     moyang,
     types::CachedManifest,
     utils::trs,
@@ -62,6 +65,17 @@ impl App {
                         |r| {
                             Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                                 CachedManifest::Quilt(r),
+                            ))
+                        },
+                    ))
+                }
+
+                if self.cached_forge_versions.is_none() {
+                    tasks.push(Task::perform(
+                        async { forge::get_versions().await.map_err(|e| e.to_string()) },
+                        |r| {
+                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                                CachedManifest::Forge(r),
                             ))
                         },
                     ))
@@ -161,6 +175,19 @@ impl App {
                         self.toaster.push(error_toast!(t!(
                             "instance_creation_toasts.modl_fetch_fail",
                             modloader = "Quilt",
+                            err = e
+                        )));
+                    }
+                },
+                CachedManifest::Forge(r) => match r {
+                    Ok(m) => {
+                        self.cached_forge_versions = Some(m);
+                    }
+                    Err(e) => {
+                        tracing::error!(?e, "failed to load forge version list");
+                        self.toaster.push(error_toast!(t!(
+                            "instance_creation_toasts.modl_fetch_fail",
+                            modloader = "Forge",
                             err = e
                         )));
                     }

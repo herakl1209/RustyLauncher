@@ -18,11 +18,11 @@ impl App {
     pub(crate) fn view_instance_creation(&self) -> Element<'_, Message> {
         let mut version_column: Column<'_, Message> = column![].spacing(6);
 
-        let loader_versions = match self.instance_popup.meta.loader {
-            Loader::Fabric => self.cached_fabric_versions.as_deref(),
-            Loader::Quilt => self.cached_quilt_versions.as_deref(),
-            _ => None,
-        };
+        // let loader_versions = match self.instance_popup.meta.loader {
+        //     Loader::Fabric => self.cached_fabric_versions.as_deref(),
+        //     Loader::Quilt => self.cached_quilt_versions.as_deref(),
+        //     _ => None,
+        // };
 
         if let Some(vm) = &self.cached_vm {
             for version in vm
@@ -33,9 +33,23 @@ impl App {
             {
                 let id = version.id.clone();
                 let selected = id == self.instance_popup.meta.version;
-                let supported = match loader_versions {
-                    Some(lv) => lv.iter().any(|fv| fv.version == id),
-                    None => true,
+                let supported = match self.instance_popup.meta.loader {
+                    Loader::Fabric => self
+                        .cached_fabric_versions
+                        .as_ref()
+                        .map(|lv| lv.iter().any(|fv| fv.version == id))
+                        .unwrap_or(true),
+                    Loader::Quilt => self
+                        .cached_quilt_versions
+                        .as_ref()
+                        .map(|lv| lv.iter().any(|fv| fv.version == id))
+                        .unwrap_or(true),
+                    Loader::Forge => self
+                        .cached_forge_versions
+                        .as_ref()
+                        .map(|lv| lv.contains(&id))
+                        .unwrap_or(true),
+                    _ => true,
                 };
                 let element: Element<'_, Message> = if supported {
                     text(id.clone()).into()

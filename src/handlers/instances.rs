@@ -2,6 +2,7 @@ use crate::{
     App, Message,
     accounts::base::AccountType,
     downloads::DownloadRequest,
+    instances::Loader,
     jarva::find_all_javas,
     launch::launch,
     moyang::VersionDetail,
@@ -27,6 +28,21 @@ impl App {
                     )));
                     self.download_prep_handle = Some(handle);
                     return task;
+                }
+
+                // check neoforge/forge
+
+                if inst.metadata.loader == Loader::Forge || inst.metadata.loader == Loader::NeoForge
+                {
+                    if inst.metadata.loader_version.is_none() {
+                        // neoforge/forge isnt downloaded defo
+
+                        let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
+                            PrepMessage::Start(DownloadRequest::Forge(inst)),
+                        )));
+                        self.download_prep_handle = Some(handle);
+                        return task;
+                    }
                 }
 
                 let needs_authlib = self

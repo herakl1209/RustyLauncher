@@ -7,6 +7,8 @@ use iced_toaster::{error_toast, info_toast, success_toast};
 use crate::{
     App, DownloadMessage, Message,
     downloads::{DownloadProgress, DownloadRequest, execute_plan},
+    loaders::forge,
+    moyang::VersionDetail,
 };
 
 impl App {
@@ -63,6 +65,78 @@ impl App {
                                 });
                             }
                             DownloadRequest::Injector => {}
+                            DownloadRequest::Forge(inst) => {
+                                let forge_task = (|| -> Option<Task<Message>> {
+                                    let installer_path = std::env::temp_dir()
+                                        .join(format!("forge-{}.jar", &inst.metadata.version));
+
+                                    if !installer_path.exists() {
+                                        tracing::error!("forge installer not found in temp dir");
+                                        self.toaster
+                                            .push(error_toast!("Forge installer download failed"));
+                                        return None;
+                                    }
+
+                                    let detail_path = self
+                                        .data_path
+                                        .join("versions")
+                                        .join(&inst.metadata.version)
+                                        .join(format!("{}.json", &inst.metadata.version));
+
+                                    let detail: VersionDetail =
+                                        std::fs::read_to_string(&detail_path)
+                                            .map_err(anyhow::Error::from)
+                                            .and_then(|s| {
+                                                serde_json::from_str(&s).map_err(Into::into)
+                                            })
+                                            .map_err(|e| {
+                                                tracing::error!(
+                                                    ?e,
+                                                    "failed to read version detail for forge"
+                                                );
+                                                self.toaster.push(error_toast!(
+                                                    "Failed to read version detail"
+                                                ));
+                                            })
+                                            .ok()?;
+
+                                    let needed = detail
+                                        .java_version
+                                        .as_ref()
+                                        .map(|j| j.major_version)
+                                        .unwrap_or(8);
+
+                                    let java = self
+                                        .cached_javas
+                                        .as_ref()
+                                        .and_then(|c| c.iter().find(|j| j.major == needed).cloned())
+                                        .or_else(|| {
+                                            self.toaster.push(error_toast!(format!(
+                                                "No Java {needed} found for Forge installer"
+                                            )));
+                                            None
+                                        })?;
+
+                                    let data_path = self.data_path.clone();
+                                    let inst_path = inst.path.clone();
+                                    Some(Task::perform(
+                                        async move {
+                                            forge::patch(installer_path, java, data_path).await
+                                        },
+                                        move |result| match result {
+                                            Ok(()) => Message::Dummy,
+                                            Err(e) => {
+                                                tracing::error!(?e, "forge patch failed");
+                                                Message::Dummy
+                                            }
+                                        },
+                                    ))
+                                })();
+
+                                if let Some(task) = forge_task {
+                                    return task;
+                                }
+                            }
                         }
                     } else {
                         self.download_error_popup.open = true;

@@ -33,6 +33,7 @@ pub(crate) enum CachedManifest {
     Mojang(Result<VersionManifest, String>),
     Fabric(Result<Vec<FabricVersion>, String>),
     Quilt(Result<Vec<FabricVersion>, String>),
+    Forge(Result<Vec<String>, String>),
 }
 
 #[derive(Debug, Clone)]

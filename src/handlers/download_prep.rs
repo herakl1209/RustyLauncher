@@ -6,7 +6,7 @@ use crate::{
     accounts::base::AccountType,
     downloads::{DownloadPlan, DownloadRequest},
     instances::Loader,
-    loaders::{authlib_injector, fabric_quilt},
+    loaders::{authlib_injector, fabric_quilt, forge},
     moyang::{self},
     types::{DownloadMessage, PrepMessage},
     utils::trs,
@@ -46,7 +46,7 @@ impl App {
                                 let url = vm
                                     .versions
                                     .iter()
-                                    .find(|v| v.id == inst.metadata.version)
+                                    .find(|v| &v.id == &inst.metadata.version)
                                     .map(|v| v.url.clone())
                                     .context("Version not found in version manifest")?;
 
@@ -88,7 +88,7 @@ impl App {
                                         );
                                         plan.batches.insert(0, quilt_batch);
                                     }
-                                    Loader::Forge => todo!(),
+                                    Loader::Forge => {}
                                     Loader::NeoForge => todo!(),
                                 }
 
@@ -99,9 +99,16 @@ impl App {
                                     plan.batches.push(authlib_batch);
                                 }
 
-                                // // cache version detail
-                                // let json = serde_json::to_string_pretty(&detail)?;
-                                // std::fs::write(inst.path.join("version_detail.json"), &json)?;
+                                // cache version detail here because we mutate it
+                                let version_folder =
+                                    &data_path.join("versions").join(&inst.metadata.version);
+                                std::fs::create_dir_all(version_folder)?;
+
+                                let json = serde_json::to_string_pretty(&detail)?;
+                                std::fs::write(
+                                    version_folder.join(format!("{}.json", inst.metadata.version)),
+                                    &json,
+                                )?;
 
                                 Ok(plan)
                             }
@@ -109,6 +116,14 @@ impl App {
                                 let authlib_batch = authlib_injector::get_batch(&data_path).await?;
                                 Ok(DownloadPlan {
                                     batches: vec![authlib_batch],
+                                })
+                            }
+                            DownloadRequest::Forge(inst) => {
+                                let forge_latest =
+                                    forge::fetch_latest_stable(&inst.metadata.version).await?;
+
+                                Ok(DownloadPlan {
+                                    batches: vec![forge_latest],
                                 })
                             }
                         }

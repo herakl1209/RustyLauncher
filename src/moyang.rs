@@ -361,14 +361,6 @@ pub(crate) async fn build_download_plan(
         extract_to: None,
     };
 
-    // save the version detail
-    std::fs::create_dir_all(&version_folder)?;
-
-    let json = serde_json::to_string_pretty(&detail)
-        .context("failed to turn version detail JSON into pretty string")?;
-    std::fs::write(version_folder.join(format!("{game_version}.json")), &json)
-        .context("failed to write version detail JSON")?;
-
     let ai = detail
         .asset_index
         .as_ref()
