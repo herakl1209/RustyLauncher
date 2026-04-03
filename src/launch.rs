@@ -60,7 +60,7 @@ fn collect_args(args: &[Argument]) -> Vec<String> {
         .collect()
 }
 
-fn build_classpath(detail: &VersionDetail, data_path: &Path, game_dir: &Path) -> String {
+fn build_classpath(detail: &VersionDetail, data_path: &Path, game_version: &str) -> String {
     let sep = if cfg!(windows) { ";" } else { ":" };
 
     let mut paths: Vec<String> = detail
@@ -82,7 +82,13 @@ fn build_classpath(detail: &VersionDetail, data_path: &Path, game_dir: &Path) ->
         })
         .collect();
 
-    paths.push(game_dir.join("client.jar").to_string_lossy().into_owned());
+    let versions = data_path.join("versions");
+
+    let client = versions
+        .join(game_version)
+        .join(format!("{game_version}.jar"));
+
+    paths.push(client.to_string_lossy().into_owned());
     paths.join(sep)
 }
 
@@ -162,7 +168,7 @@ pub fn launch(
     data_path: &Path,
 ) -> anyhow::Result<std::process::Child> {
     let game_dir = instance.path.join(".minecraft");
-    let classpath = build_classpath(detail, data_path, &game_dir);
+    let classpath = build_classpath(detail, data_path, &instance.metadata.version);
     let assets_dir = data_path.join("assets");
     let asset_index = detail
         .asset_index

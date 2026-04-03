@@ -64,7 +64,8 @@ impl App {
                     return Task::none();
                 };
 
-                let detail_path = inst.path.join("version_detail.json");
+                let version_folder = self.data_path.join("versions").join(&inst.metadata.version);
+                let detail_path = version_folder.join(format!("{}.json", inst.metadata.version));
                 let detail: VersionDetail = match std::fs::read_to_string(&detail_path)
                     .map_err(anyhow::Error::from)
                     .and_then(|s| serde_json::from_str(&s).map_err(Into::into))

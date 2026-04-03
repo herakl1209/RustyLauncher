@@ -264,7 +264,7 @@ pub(crate) fn maven_to_path(name: &str) -> String {
 pub(crate) async fn build_download_plan(
     version_url: &str,
     data_path: &Path,
-    instance_path: &Path,
+    game_version: &str,
     available_majors: Vec<u32>,
 ) -> anyhow::Result<(DownloadPlan, VersionDetail)> {
     let detail: VersionDetail = reqwest::get(version_url)
@@ -346,6 +346,8 @@ pub(crate) async fn build_download_plan(
         })
         .collect();
 
+    let version_folder = data_path.join("versions").join(game_version);
+
     let client = &detail
         .downloads
         .as_ref()
@@ -353,11 +355,19 @@ pub(crate) async fn build_download_plan(
         .client;
     let client_entry = DownloadEntry {
         url: client.url.clone(),
-        path: instance_path.join("client.jar"),
+        path: version_folder.join(format!("{game_version}.jar")),
         checksum: Some(Checksum::Sha1(client.sha1.clone())),
         size: Some(client.size),
         extract_to: None,
     };
+
+    // save the version detail
+    std::fs::create_dir_all(&version_folder)?;
+
+    let json = serde_json::to_string_pretty(&detail)
+        .context("failed to turn version detail JSON into pretty string")?;
+    std::fs::write(version_folder.join(format!("{game_version}.json")), &json)
+        .context("failed to write version detail JSON")?;
 
     let ai = detail
         .asset_index

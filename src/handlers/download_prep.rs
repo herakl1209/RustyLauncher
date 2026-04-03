@@ -50,11 +50,10 @@ impl App {
                                     .map(|v| v.url.clone())
                                     .context("Version not found in version manifest")?;
 
-                                let game_dir = inst.path.join(".minecraft");
                                 let (mut plan, mut detail) = moyang::build_download_plan(
                                     &url,
                                     &data_path,
-                                    &game_dir,
+                                    &inst.metadata.version,
                                     available_majors,
                                 )
                                 .await?;
@@ -100,9 +99,9 @@ impl App {
                                     plan.batches.push(authlib_batch);
                                 }
 
-                                // cache version detail
-                                let json = serde_json::to_string_pretty(&detail)?;
-                                std::fs::write(inst.path.join("version_detail.json"), &json)?;
+                                // // cache version detail
+                                // let json = serde_json::to_string_pretty(&detail)?;
+                                // std::fs::write(inst.path.join("version_detail.json"), &json)?;
 
                                 Ok(plan)
                             }

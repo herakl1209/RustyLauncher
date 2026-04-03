@@ -4,28 +4,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::path::Path;
 
-// Loading TOML/json/ron files
-// pub(crate) fn load_toml<T: DeserializeOwned + Default>(
-//     path: &Path,
-//     filename: &str,
-// ) -> (T, LoadResponse) {
-//     let file_path = path.join(filename);
-
-//     if !file_path.exists() {
-//         return (T::default(), LoadResponse::FileDoesNotExist);
-//     }
-
-//     let Ok(content) = std::fs::read_to_string(&file_path) else {
-//         let _ = std::fs::rename(&file_path, path.join(format!("{filename}.bak")));
-//         return (T::default(), LoadResponse::FailedToReadFile);
-//     };
-
-//     let Ok(val) = toml::from_str::<T>(&content) else {
-//         return (T::default(), LoadResponse::FailedToConvert);
-//     };
-
-//     (val, LoadResponse::Success)
-// }
+// Loading JSON/Ron files
 
 pub(crate) fn load_json<T: DeserializeOwned + Default>(
     path: &Path,
@@ -71,19 +50,7 @@ pub(crate) fn load_ron<T: DeserializeOwned + Default>(
     (val, LoadResponse::Success)
 }
 
-// Saving TOML/json/ron files
-// pub(crate) fn save_toml<T: Serialize>(
-//     value: &T,
-//     path: &Path,
-//     filename: &str,
-// ) -> anyhow::Result<()> {
-//     let file_path = path.join(filename);
-
-//     let toml_str = toml::to_string_pretty(value)?;
-//     std::fs::write(file_path, toml_str)?;
-
-//     Ok(())
-// }
+// Saving JSON/Ron files
 
 pub(crate) fn save_json<T: Serialize>(
     value: &T,

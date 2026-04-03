@@ -183,6 +183,7 @@ pub fn initialize_required_dirs(data_path: &Path) -> anyhow::Result<()> {
         &data_path.join("instances"),
         &data_path.join("rusty_logs"),
         &data_path.join("themes"),
+        &data_path.join("versions"),
     ] {
         std::fs::create_dir_all(path)?;
     }
