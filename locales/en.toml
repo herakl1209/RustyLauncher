@@ -162,6 +162,12 @@ error_save = "Failed to save download status, error: %{err}"
 errors = "%{number} files failed to download"
 error_title = "Downloads failed :("
 cancelled_download = "Download cancelled."
+forge_fail = "Forge patching failed, error: %{err}"
+forge_success = "Forge installed successfully!"
+
+[log4r]
+title = "Logs for %{name}"
+cancelled = "Successfully cancelled."
 
 [download_prep]
 title = "Download preparation..."

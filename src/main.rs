@@ -125,6 +125,7 @@ pub(crate) struct App {
     offline_popup: OfflinePopup,
     oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
+    log4r_popup: LoggingPopup,
     account_store: AccountStore,
     toaster: Toaster<Message>,
     startup_errors: Vec<String>,
@@ -185,6 +186,7 @@ pub(crate) enum Message {
     PrepMessage(PrepMessage),
     HoverAccount(Option<String>),
     SelectAccount,
+    Logger(Log4R),
 }
 
 impl App {
@@ -276,6 +278,7 @@ impl App {
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
+            log4r_popup: LoggingPopup::new(),
             account_store,
             toaster,
             startup_errors: errors,
@@ -344,6 +347,7 @@ impl App {
             Message::SettingMsg(msg) => return self.settings_msg_handler(msg),
             Message::Dummy => {}
             Message::OfflinePopup(msg) => return self.offline_handler(msg),
+            Message::Logger(msg) => return self.log4r_message_handler(msg),
             Message::DismissToast(id) => {
                 self.toaster.dismiss(id);
             }

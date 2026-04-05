@@ -190,9 +190,12 @@ pub fn launch(
 
     let natives_dir = game_dir.join("natives");
 
+    let library_directory = data_path.join("libraries").to_string_lossy().into_owned();
+    let classpath_separator = if cfg!(windows) { ";" } else { ":" };
+
     let vars = [
         ("${auth_player_name}", account.name.as_str()),
-        ("${version_name}", detail.id.as_str()),
+        ("${version_name}", &instance.metadata.version),
         ("${game_directory}", game_dir.to_str().unwrap_or(".")),
         ("${assets_root}", assets_dir.to_str().unwrap_or(".")),
         ("${assets_index_name}", asset_index),
@@ -205,6 +208,9 @@ pub fn launch(
         ("${launcher_version}", "1.0"),
         ("${classpath}", &classpath),
         ("${user_properties}", "{}"), // 1.7.10
+        // forge bs
+        ("${library_directory}", library_directory.as_str()),
+        ("${classpath_separator}", classpath_separator),
     ];
 
     let (jvm_args, game_args): (Vec<String>, Vec<String>) =

@@ -204,7 +204,7 @@ pub(crate) struct LoggingConfig {
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub(crate) struct Logging {
-    pub client: LoggingConfig,
+    pub client: Option<LoggingConfig>,
 }
 
 // Finally, the version detail...
@@ -230,6 +230,37 @@ pub(crate) struct VersionDetail {
     pub time: Option<String>,
     #[serde(rename = "type")]
     pub version_type: Option<VersionType>,
+}
+
+impl VersionDetail {
+    // merge a forge/neoforge version manifest onto vanilla
+    // fair warning, i dont really understand how this works
+    pub fn merge_with_base(mut self, base: VersionDetail) -> VersionDetail {
+        self.libraries.extend(base.libraries);
+
+        if let Some(base_args) = base.arguments {
+            if let Some(ref mut forge_args) = self.arguments {
+                forge_args.game.extend(base_args.game);
+                forge_args.jvm.extend(base_args.jvm);
+            } else {
+                self.arguments = Some(base_args);
+            }
+        }
+
+        if self.minecraft_arguments.is_none() {
+            self.minecraft_arguments = base.minecraft_arguments;
+        }
+
+        self.asset_index = self.asset_index.or(base.asset_index);
+        self.assets = self.assets.or(base.assets);
+        self.downloads = self.downloads.or(base.downloads);
+        self.java_version = self.java_version.or(base.java_version);
+        self.logging = self.logging.or(base.logging);
+        self.main_class = self.main_class.or(base.main_class);
+        self.compliance_level = self.compliance_level.or(base.compliance_level);
+
+        self
+    }
 }
 
 // asset index

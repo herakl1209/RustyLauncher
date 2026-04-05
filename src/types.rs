@@ -1,3 +1,5 @@
+use std::{collections::VecDeque, path::PathBuf};
+
 use iced::{Theme, theme::Mode};
 use sweeten::widget::drag::DragEvent;
 
@@ -47,6 +49,15 @@ pub(crate) enum InstancePopupMessage {
     SearchChange(String),
     Refresh,
     Create,
+    Cancel,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum Log4R {
+    Forging(String),
+    ForgingError(String),
+    ForgingEnd(String),
+    Details(bool),
     Cancel,
 }
 
@@ -261,4 +272,54 @@ pub struct DiffusedText {
     pub resolved: bool,
     pub linger: u64, // ticks to wait after resolving
     pub done: bool,
+}
+
+pub enum LogLevel {
+    Info,
+    Warn,
+    Error,
+    Unknown,
+}
+
+pub(crate) struct LoggingPopup {
+    pub open: bool,
+    pub title: String,
+    pub lines: VecDeque<String>,
+    pub capacity: usize,
+    pub detailed: bool,
+    pub target_instance: Option<PathBuf>,
+    pub cancel_handle: Option<iced::task::Handle>,
+}
+
+impl LoggingPopup {
+    pub fn new() -> Self {
+        Self {
+            open: false,
+            title: "".into(),
+            lines: VecDeque::new(),
+            capacity: 1000, // capped limit for now
+            detailed: false,
+            target_instance: None,
+            cancel_handle: None,
+        }
+    }
+
+    pub fn parse_level(line: &str) -> LogLevel {
+        if line.contains("/ERROR]") {
+            LogLevel::Error
+        } else if line.contains("/WARN]") {
+            LogLevel::Warn
+        } else if line.contains("/INFO]") {
+            LogLevel::Info
+        } else {
+            LogLevel::Unknown
+        }
+    }
+
+    pub fn push(&mut self, line: String) {
+        if self.lines.len() == self.capacity {
+            self.lines.pop_front();
+        }
+        self.lines.push_back(line);
+    }
 }

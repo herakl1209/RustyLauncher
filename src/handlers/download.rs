@@ -1,5 +1,9 @@
+use anyhow::Context;
 use parking_lot::Mutex;
-use std::sync::{Arc, atomic::Ordering};
+use std::{
+    path::PathBuf,
+    sync::{Arc, atomic::Ordering},
+};
 
 use iced::{Task, window};
 use iced_toaster::{error_toast, info_toast, success_toast};
@@ -7,6 +11,7 @@ use iced_toaster::{error_toast, info_toast, success_toast};
 use crate::{
     App, DownloadMessage, Message,
     downloads::{DownloadProgress, DownloadRequest, execute_plan},
+    jarva::JavaInstall,
     loaders::forge,
     moyang::VersionDetail,
 };
@@ -65,77 +70,26 @@ impl App {
                                 });
                             }
                             DownloadRequest::Injector => {}
-                            DownloadRequest::Forge(inst) => {
-                                let forge_task = (|| -> Option<Task<Message>> {
-                                    let installer_path = std::env::temp_dir()
-                                        .join(format!("forge-{}.jar", &inst.metadata.version));
+                            DownloadRequest::Forge(locked_inst) => {
+                                // Entirely rewrite Forge handling to actually be robust...
+                                // oh yeah also spawn logging UI
 
-                                    if !installer_path.exists() {
-                                        tracing::error!("forge installer not found in temp dir");
-                                        self.toaster
-                                            .push(error_toast!("Forge installer download failed"));
-                                        return None;
-                                    }
+                                self.log4r_popup.open = true;
+                                self.log4r_popup.title = t!("log4r.title", name = "Forge").into();
 
-                                    let detail_path = self
-                                        .data_path
-                                        .join("versions")
-                                        .join(&inst.metadata.version)
-                                        .join(format!("{}.json", &inst.metadata.version));
+                                let inst = locked_inst.clone();
 
-                                    let detail: VersionDetail =
-                                        std::fs::read_to_string(&detail_path)
-                                            .map_err(anyhow::Error::from)
-                                            .and_then(|s| {
-                                                serde_json::from_str(&s).map_err(Into::into)
-                                            })
-                                            .map_err(|e| {
-                                                tracing::error!(
-                                                    ?e,
-                                                    "failed to read version detail for forge"
-                                                );
-                                                self.toaster.push(error_toast!(
-                                                    "Failed to read version detail"
-                                                ));
-                                            })
-                                            .ok()?;
+                                self.log4r_popup.target_instance = Some(inst.path);
 
-                                    let needed = detail
-                                        .java_version
-                                        .as_ref()
-                                        .map(|j| j.major_version)
-                                        .unwrap_or(8);
+                                let (task, handle) = Task::abortable(forge::patch_stream(
+                                    inst.metadata.version,
+                                    self.cached_javas.clone(),
+                                    self.data_path.clone(),
+                                ));
 
-                                    let java = self
-                                        .cached_javas
-                                        .as_ref()
-                                        .and_then(|c| c.iter().find(|j| j.major == needed).cloned())
-                                        .or_else(|| {
-                                            self.toaster.push(error_toast!(format!(
-                                                "No Java {needed} found for Forge installer"
-                                            )));
-                                            None
-                                        })?;
+                                self.log4r_popup.cancel_handle = Some(handle);
 
-                                    let data_path = self.data_path.clone();
-                                    let inst_path = inst.path.clone();
-                                    Some(Task::perform(
-                                        async move {
-                                            forge::patch(installer_path, java, data_path).await
-                                        },
-                                        move |result| match result {
-                                            Ok(()) => Message::Dummy,
-                                            Err(e) => {
-                                                tracing::error!(?e, "forge patch failed");
-                                                Message::Dummy
-                                            }
-                                        },
-                                    ))
-                                })();
-
-                                if let Some(task) = forge_task {
-                                    return task;
-                                }
+                                return task;
                             }
                         }
                     } else {
@@ -143,16 +97,6 @@ impl App {
                         self.download_error_popup.failures = p.failed.clone();
                     }
                 }
-                return window::oldest().then(|id| {
-                    if let Some(id) = id {
-                        window::request_user_attention(
-                            id,
-                            Some(window::UserAttention::Informational),
-                        )
-                    } else {
-                        Task::none()
-                    }
-                });
             }
             DownloadMessage::Cancel => {
                 self.download_popup_cancel.store(true, Ordering::Relaxed);

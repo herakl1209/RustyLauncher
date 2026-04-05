@@ -7,5 +7,6 @@ mod ely;
 mod instance_popup;
 mod instance_settings;
 mod instances;
+mod log4r;
 mod offline;
 mod settings;
