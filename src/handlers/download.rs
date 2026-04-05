@@ -14,6 +14,7 @@ use crate::{
     jarva::JavaInstall,
     loaders::forge,
     moyang::VersionDetail,
+    types::LoggingPopup,
 };
 
 impl App {
@@ -74,12 +75,12 @@ impl App {
                                 // Entirely rewrite Forge handling to actually be robust...
                                 // oh yeah also spawn logging UI
 
-                                self.log4r_popup.open = true;
-                                self.log4r_popup.title = t!("log4r.title", name = "Forge").into();
-
                                 let inst = locked_inst.clone();
 
-                                self.log4r_popup.target_instance = Some(inst.path);
+                                let (id, open_task) = self
+                                    .log4r_popup
+                                    .start(t!("log4r.title", name = "Forge").into(), inst.path);
+                                self.log_window_id = Some(id);
 
                                 let (task, handle) = Task::abortable(forge::patch_stream(
                                     inst.metadata.version,
@@ -89,7 +90,7 @@ impl App {
 
                                 self.log4r_popup.cancel_handle = Some(handle);
 
-                                return task;
+                                return Task::batch([task, open_task]);
                             }
                         }
                     } else {

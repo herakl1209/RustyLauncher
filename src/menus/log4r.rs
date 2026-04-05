@@ -15,7 +15,7 @@ use iced_palace::widget::ellipsized_text;
 
 impl App {
     pub(crate) fn view_log4r_popup(&self) -> Element<'_, Message> {
-        let theme = self.theme();
+        let theme = self.current_theme();
         let palette = theme.extended_palette();
         let text_color = theme.palette().text;
         let danger = palette.danger.strong.color;
@@ -38,10 +38,12 @@ impl App {
                         })
                 }))
                 .anchor_bottom()
-                .width(Fill),
+                .width(Fill)
+                .height(Fill),
             )
             .style(container::dark)
             .width(Fill)
+            .height(Fill)
             .into()
         } else {
             row![
@@ -68,7 +70,9 @@ impl App {
         .on_press(Message::Logger(Log4R::Details(!self.log4r_popup.detailed)));
 
         let cancel_button: Element<'_, Message> = if self.log4r_popup.cancel_handle.is_some() {
-            iced_dialog::button(t!("misc.cancel"), Message::Logger(Log4R::Cancel)).into()
+            button(tr("misc.cancel"))
+                .on_press(Message::Logger(Log4R::Cancel))
+                .into()
         } else {
             Space::new().into()
         };
@@ -81,7 +85,10 @@ impl App {
             logs,
             cancel_button
         ]
+        .width(Fill)
+        .height(Fill)
         .spacing(8)
+        .padding(8)
         .into()
     }
 }

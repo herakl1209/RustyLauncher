@@ -1,9 +1,10 @@
 use std::{collections::VecDeque, path::PathBuf};
 
-use iced::{Theme, theme::Mode};
+use iced::{Task, Theme, theme::Mode, window};
 use sweeten::widget::drag::DragEvent;
 
 use crate::{
+    Message,
     accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
     downloads::{DownloadFailure, DownloadPlan, DownloadRequest},
     ferris::SillyIcon,
@@ -282,7 +283,6 @@ pub enum LogLevel {
 }
 
 pub(crate) struct LoggingPopup {
-    pub open: bool,
     pub title: String,
     pub lines: VecDeque<String>,
     pub capacity: usize,
@@ -294,7 +294,6 @@ pub(crate) struct LoggingPopup {
 impl LoggingPopup {
     pub fn new() -> Self {
         Self {
-            open: false,
             title: "".into(),
             lines: VecDeque::new(),
             capacity: 1000, // capped limit for now
@@ -302,6 +301,19 @@ impl LoggingPopup {
             target_instance: None,
             cancel_handle: None,
         }
+    }
+
+    pub fn start(&mut self, title: String, target: PathBuf) -> (window::Id, Task<Message>) {
+        self.title = title;
+        self.target_instance = Some(target);
+        self.lines.clear();
+        self.detailed = false;
+
+        let (id, task) = window::open(window::Settings {
+            size: iced::Size::new(600.0, 400.0),
+            ..Default::default()
+        });
+        (id, task.discard())
     }
 
     pub fn parse_level(line: &str) -> LogLevel {

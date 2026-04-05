@@ -35,7 +35,11 @@ pub async fn fetch_latest_stable(game_version: &str) -> anyhow::Result<Batch> {
         .await
         .context("failed to turn forge promotions into JSON")?;
 
-    if let Some(version) = promotions.promos.get(&format!("{game_version}-latest")) {
+    if let Some(version) = promotions
+        .promos
+        .get(&format!("{game_version}-recommended"))
+        .or_else(|| promotions.promos.get(&format!("{game_version}-latest")))
+    {
         let modern = format!(
             "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{version}/forge-{game_version}-{version}-installer.jar"
         );
@@ -68,23 +72,6 @@ pub async fn fetch_latest_stable(game_version: &str) -> anyhow::Result<Batch> {
         anyhow::bail!("no latest version found for your version :(")
     }
 }
-
-// pub async fn patch(patcher: PathBuf, java: JavaInstall, data_path: PathBuf) -> anyhow::Result<()> {
-//     let status = Command::new(&java.java_bin)
-//         .arg("-jar")
-//         .arg(&patcher)
-//         .arg("--installClient")
-//         .arg(&data_path)
-//         .status()
-//         .await
-//         .context("failed to launch Forge installer")?;
-
-//     match status.code() {
-//         Some(0) => Ok(()),
-//         Some(code) => anyhow::bail!("forge installer exited with code {code}"),
-//         None => anyhow::bail!("forge installer was killed"),
-//     }
-// }
 
 pub fn patch_stream(
     inst_version: String,

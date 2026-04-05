@@ -41,7 +41,12 @@ pub fn to_hex(c: Color) -> String {
 
 impl App {
     pub(crate) fn theme_svg(&self, raw: &str) -> svg::Handle {
-        let fg = self.theme().extended_palette().background.base.color;
+        let fg = self
+            .current_theme()
+            .extended_palette()
+            .background
+            .base
+            .color;
         self.theme_svg_fg(raw, fg)
     }
 

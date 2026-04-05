@@ -92,20 +92,42 @@ fn main() -> iced::Result {
 
     let data_dir_arc = Arc::new(data_dir);
 
-    iced::application(
-        move || App::new((*data_dir_arc).clone()),
+    // iced::application(
+    //     move || App::new((*data_dir_arc).clone()),
+    //     App::update,
+    //     App::view,
+    // )
+    // .title("RustyLauncher")
+    // .theme(App::theme)
+    // .subscription(App::subscription)
+    // .window(window::Settings {
+    //     min_size: Some(iced::Size::new(700.0, 500.0)),
+    //     ..Default::default()
+    // })
+    // .window_size(iced::Size::new(900.0, 600.0))
+    // .centered()
+    // .antialiasing(true)
+    // .font(LUCIDE_BYTES)
+    // .font(iced_aw::ICED_AW_FONT_BYTES)
+    // .run()
+    iced::daemon(
+        move || {
+            let (mut app, task) = App::new((*data_dir_arc).clone());
+            // open main window on boot
+            let (id, open) = window::open(window::Settings {
+                min_size: Some(iced::Size::new(700.0, 500.0)),
+                size: iced::Size::new(900.0, 600.0),
+                ..Default::default()
+            });
+            app.main_window_id = Some(id);
+            (app, Task::batch([task, open.discard()]))
+        },
         App::update,
-        App::view,
+        App::view, // fn view(&self, id: window::Id) -> Element<Message>
     )
     .title("RustyLauncher")
     .theme(App::theme)
     .subscription(App::subscription)
-    .window(window::Settings {
-        min_size: Some(iced::Size::new(700.0, 500.0)),
-        ..Default::default()
-    })
-    .window_size(iced::Size::new(900.0, 600.0))
-    .centered()
     .antialiasing(true)
     .font(LUCIDE_BYTES)
     .font(iced_aw::ICED_AW_FONT_BYTES)
@@ -142,6 +164,8 @@ pub(crate) struct App {
     download_error_popup: DownloadErrorPopup,
     download_prep: Option<String>,
     download_prep_handle: Option<iced::task::Handle>,
+    log_window_id: Option<window::Id>,
+    main_window_id: Option<window::Id>,
 }
 
 impl Drop for App {
@@ -187,6 +211,7 @@ pub(crate) enum Message {
     HoverAccount(Option<String>),
     SelectAccount,
     Logger(Log4R),
+    WindowCloseRequested(window::Id),
 }
 
 impl App {
@@ -295,6 +320,8 @@ impl App {
             download_error_popup: DownloadErrorPopup::new(),
             download_prep: None,
             download_prep_handle: None,
+            log_window_id: None,
+            main_window_id: None,
         };
 
         (app, Task::batch(tasks))
@@ -323,6 +350,8 @@ impl App {
                 .map(|_| Message::UpdateSplash);
             subs.push(splasher);
         }
+
+        subs.push(window::close_events().map(Message::WindowCloseRequested));
 
         Subscription::batch(subs)
     }
@@ -468,6 +497,15 @@ impl App {
                 self.account_store.active_account = Some(uuid.clone());
                 self.try_save_accounts();
             }
+            Message::WindowCloseRequested(id) => {
+                if self.log_window_id == Some(id) {
+                    return self.close_log_window();
+                }
+                if self.main_window_id == Some(id) {
+                    return iced::exit();
+                }
+                return Task::none();
+            }
         }
         Task::none() // return if not already
     }
@@ -501,79 +539,87 @@ impl App {
 
     // MAIN
 
-    fn view(&self) -> Element<'_, Message> {
-        if !self.splash_text.done {
-            return center(
-                text(&self.splash_text.current)
-                    .font(Font {
-                        family: font::Family::Monospace,
-                        ..Font::default()
-                    })
-                    .size(64),
-            )
-            .into();
-        }
-
-        let nav = container(
-            row![
-                button(
-                    row![crate::icons::instances(), tr("navbar.instances")]
-                        .spacing(5)
-                        .align_y(iced::Center)
-                )
-                .on_press(Message::MenuSwitch(MenuInstances::Instance)),
-                button(
-                    row![crate::icons::settings(), tr("navbar.settings")]
-                        .spacing(5)
-                        .align_y(iced::Center)
-                )
-                .on_press(Message::MenuSwitch(MenuInstances::Settings)),
-                Space::new().width(Fill),
-                button(
-                    row![crate::icons::user(), tr("navbar.accounts")]
-                        .spacing(5)
-                        .align_y(iced::Center)
-                )
-                .on_press(Message::MenuSwitch(MenuInstances::Accounts))
-            ]
-            .spacing(10)
-            .padding(10),
-        )
-        .width(Fill);
-
-        let back_btn: Element<'_, Message> = button(
-            row![crate::icons::back(), tr("misc.back")]
-                .spacing(5)
-                .align_y(iced::Center),
-        )
-        .on_press(Message::InstanceConf(InstanceConfMsg::Close))
-        .into();
-
-        let (content, show_nav) = match &self.menu {
-            Menu::Instance => (self.view_instance_menu(), true),
-            Menu::Settings { page } => (self.view_mod_menu(*page), true),
-            Menu::Account => (self.view_account_menu(), true),
-            Menu::InstanceSettings { page, instance } => {
-                (self.view_instance_settings(page, instance), false)
-            }
-        };
-
-        let top_element: Element<'_, Message> = if show_nav {
-            nav.into()
+    fn view(&self, id: window::Id) -> Element<'_, Message> {
+        if self.log_window_id == Some(id) {
+            self.view_log4r_popup()
         } else {
-            container(back_btn).padding(10).width(Fill).into()
-        };
+            if !self.splash_text.done {
+                return center(
+                    text(&self.splash_text.current)
+                        .font(Font {
+                            family: font::Family::Monospace,
+                            ..Font::default()
+                        })
+                        .size(64),
+                )
+                .into();
+            }
 
-        let main = column![top_element, content].height(Fill);
-        self.toaster
-            .view(main, Message::DismissToast, Message::HoverToast)
+            let nav = container(
+                row![
+                    button(
+                        row![crate::icons::instances(), tr("navbar.instances")]
+                            .spacing(5)
+                            .align_y(iced::Center)
+                    )
+                    .on_press(Message::MenuSwitch(MenuInstances::Instance)),
+                    button(
+                        row![crate::icons::settings(), tr("navbar.settings")]
+                            .spacing(5)
+                            .align_y(iced::Center)
+                    )
+                    .on_press(Message::MenuSwitch(MenuInstances::Settings)),
+                    Space::new().width(Fill),
+                    button(
+                        row![crate::icons::user(), tr("navbar.accounts")]
+                            .spacing(5)
+                            .align_y(iced::Center)
+                    )
+                    .on_press(Message::MenuSwitch(MenuInstances::Accounts))
+                ]
+                .spacing(10)
+                .padding(10),
+            )
+            .width(Fill);
+
+            let back_btn: Element<'_, Message> = button(
+                row![crate::icons::back(), tr("misc.back")]
+                    .spacing(5)
+                    .align_y(iced::Center),
+            )
+            .on_press(Message::InstanceConf(InstanceConfMsg::Close))
+            .into();
+
+            let (content, show_nav) = match &self.menu {
+                Menu::Instance => (self.view_instance_menu(), true),
+                Menu::Settings { page } => (self.view_mod_menu(*page), true),
+                Menu::Account => (self.view_account_menu(), true),
+                Menu::InstanceSettings { page, instance } => {
+                    (self.view_instance_settings(page, instance), false)
+                }
+            };
+
+            let top_element: Element<'_, Message> = if show_nav {
+                nav.into()
+            } else {
+                container(back_btn).padding(10).width(Fill).into()
+            };
+
+            let main = column![top_element, content].height(Fill);
+            self.toaster
+                .view(main, Message::DismissToast, Message::HoverToast)
+        }
     }
 
-    fn theme(&self) -> Theme {
+    fn current_theme(&self) -> Theme {
         let Some(ref fallback) = self.system_theme else {
             return Theme::Light;
         };
 
         self.settings.resolve_theme(&self.custom_themes, fallback)
+    }
+
+    fn theme(&self, _: window::Id) -> Theme {
+        self.current_theme()
     }
 }

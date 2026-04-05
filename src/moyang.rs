@@ -117,6 +117,7 @@ pub(crate) enum Argument {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub(crate) struct Arguments {
     pub game: Vec<Argument>,
+    #[serde(default)]
     pub jvm: Vec<Argument>,
     #[serde(rename = "default-user-jvm")]
     pub default_user_jvm: Option<Vec<Argument>>,

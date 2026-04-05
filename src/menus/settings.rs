@@ -106,8 +106,10 @@ impl App {
     }
 
     fn view_about(&self) -> Element<'_, Message> {
-        scrollable(markdown::view(&self.readme_markdown, self.theme()).map(Message::LinkClicked))
-            .into()
+        scrollable(
+            markdown::view(&self.readme_markdown, self.current_theme()).map(Message::LinkClicked),
+        )
+        .into()
     }
 
     fn view_mod_menu_sidebar(&self) -> Element<'_, Message> {

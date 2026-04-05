@@ -174,18 +174,18 @@ impl App {
             .into();
         }
 
-        // return if there is logging
-        if self.log4r_popup.open {
-            return responsive(|size| {
-                dialog(true, self.view_instance_base(), self.view_log4r_popup())
-                    .title(&self.log4r_popup.title)
-                    .on_press(Message::Dummy)
-                    .max_width(size.width * 0.5)
-                    .max_height(size.height * 0.5)
-                    .into()
-            })
-            .into();
-        }
+        // // return if there is logging
+        // if self.log4r_popup.open {
+        //     return responsive(|size| {
+        //         dialog(true, self.view_instance_base(), self.view_log4r_popup())
+        //             .title(&self.log4r_popup.title)
+        //             .on_press(Message::Dummy)
+        //             .max_width(size.width * 0.5)
+        //             .max_height(size.height * 0.5)
+        //             .into()
+        //     })
+        //     .into();
+        // }
 
         responsive(|size| {
             dialog(
