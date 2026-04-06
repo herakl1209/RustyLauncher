@@ -92,8 +92,10 @@ impl App {
             Ok(_) => {}
             Err(e) => {
                 tracing::error!(?e, "failed to save settings");
-                self.toaster
-                    .push(error_toast!(t!("try_save.settings", error = e)));
+                self.toaster.push(error_toast!(t!(
+                    "try_save.settings",
+                    error = format!("{e:#}")
+                )));
             }
         }
     }
@@ -103,8 +105,10 @@ impl App {
             Ok(_) => {}
             Err(e) => {
                 tracing::error!(?e, "failed to save accounts");
-                self.toaster
-                    .push(error_toast!(t!("try_save.accounts", error = e)));
+                self.toaster.push(error_toast!(t!(
+                    "try_save.accounts",
+                    error = format!("{e:#}")
+                )));
             }
         }
     }

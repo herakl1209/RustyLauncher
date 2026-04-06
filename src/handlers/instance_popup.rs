@@ -8,12 +8,24 @@ use crate::{
         forge, neoforge,
     },
     moyang,
-    types::CachedManifest,
+    types::ManifestKind,
     utils::trs,
 };
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
 use slug::slugify;
+
+fn fetch_manifest<T: Send + 'static>(
+    future: impl Future<Output = anyhow::Result<T>> + Send + 'static,
+    wrap: impl FnOnce(T) -> ManifestKind + Send + 'static,
+) -> Task<Message> {
+    Task::perform(
+        async move { future.await.map_err(|e| format!("{e:#}")) },
+        move |result| {
+            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(result.map(wrap)))
+        },
+    )
+}
 
 impl App {
     pub(crate) fn instance_handler(&mut self, msg: InstancePopupMessage) -> Task<Message> {
@@ -21,74 +33,37 @@ impl App {
             InstancePopupMessage::Open => {
                 self.instance_popup.open = true;
 
-                let mut tasks = vec![];
-
                 if let Some(cache) = self.cached_vm.as_ref() {
                     self.instance_popup.meta.version = cache.latest.release.clone();
-                } else {
-                    tasks.push(Task::perform(
-                        async {
-                            moyang::fetch_version_manifest()
-                                .await
-                                .map_err(|e| e.to_string())
-                        },
-                        |r| {
-                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                                CachedManifest::Mojang(r),
-                            ))
-                        },
-                    ))
-                };
+                }
 
+                let mut tasks = vec![];
+
+                if self.cached_vm.is_none() {
+                    tasks.push(fetch_manifest(
+                        moyang::fetch_version_manifest(),
+                        ManifestKind::Mojang,
+                    ))
+                }
                 if self.cached_fabric_versions.is_none() {
-                    tasks.push(Task::perform(
-                        async {
-                            fabric_quilt::get_versions(FABRIC_VERSION_LIST)
-                                .await
-                                .map_err(|e| e.to_string())
-                        },
-                        |r| {
-                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                                CachedManifest::Fabric(r),
-                            ))
-                        },
+                    tasks.push(fetch_manifest(
+                        fabric_quilt::get_versions(FABRIC_VERSION_LIST),
+                        ManifestKind::Fabric,
                     ))
                 }
-
                 if self.cached_quilt_versions.is_none() {
-                    tasks.push(Task::perform(
-                        async {
-                            fabric_quilt::get_versions(QUILT_VERSION_LIST)
-                                .await
-                                .map_err(|e| e.to_string())
-                        },
-                        |r| {
-                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                                CachedManifest::Quilt(r),
-                            ))
-                        },
+                    tasks.push(fetch_manifest(
+                        fabric_quilt::get_versions(QUILT_VERSION_LIST),
+                        ManifestKind::Quilt,
                     ))
                 }
-
                 if self.cached_forge_versions.is_none() {
-                    tasks.push(Task::perform(
-                        async { forge::get_versions().await.map_err(|e| e.to_string()) },
-                        |r| {
-                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                                CachedManifest::Forge(r),
-                            ))
-                        },
-                    ))
+                    tasks.push(fetch_manifest(forge::get_versions(), ManifestKind::Forge))
                 }
-
                 if self.cached_neoforge_versions.is_none() {
-                    tasks.push(Task::perform(
-                        async { neoforge::get_versions().await.map_err(|e| e.to_string()) },
-                        |r| {
-                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                                CachedManifest::NeoForge(r),
-                            ))
-                        },
+                    tasks.push(fetch_manifest(
+                        neoforge::get_versions(),
+                        ManifestKind::NeoForge,
                     ))
                 }
 
@@ -100,45 +75,22 @@ impl App {
                 self.cached_vm = None;
                 self.cached_fabric_versions = None;
                 self.cached_quilt_versions = None;
+                self.cached_forge_versions = None;
+                self.cached_neoforge_versions = None;
 
-                let quilt_task = Task::perform(
-                    async {
-                        fabric_quilt::get_versions(QUILT_VERSION_LIST)
-                            .await
-                            .map_err(|e| e.to_string())
-                    },
-                    |r| {
-                        Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                            CachedManifest::Quilt(r),
-                        ))
-                    },
-                );
-                let fabric_task = Task::perform(
-                    async {
-                        fabric_quilt::get_versions(FABRIC_VERSION_LIST)
-                            .await
-                            .map_err(|e| e.to_string())
-                    },
-                    |r| {
-                        Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                            CachedManifest::Fabric(r),
-                        ))
-                    },
-                );
-                let moyang_task = Task::perform(
-                    async {
-                        moyang::fetch_version_manifest()
-                            .await
-                            .map_err(|e| e.to_string())
-                    },
-                    |r| {
-                        Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                            CachedManifest::Mojang(r),
-                        ))
-                    },
-                );
-
-                return Task::batch(vec![moyang_task, fabric_task, quilt_task]);
+                return Task::batch([
+                    fetch_manifest(moyang::fetch_version_manifest(), ManifestKind::Mojang),
+                    fetch_manifest(
+                        fabric_quilt::get_versions(FABRIC_VERSION_LIST),
+                        ManifestKind::Fabric,
+                    ),
+                    fetch_manifest(
+                        fabric_quilt::get_versions(QUILT_VERSION_LIST),
+                        ManifestKind::Quilt,
+                    ),
+                    fetch_manifest(forge::get_versions(), ManifestKind::Forge),
+                    fetch_manifest(neoforge::get_versions(), ManifestKind::NeoForge),
+                ]);
             }
             InstancePopupMessage::VersionChange(ver) => {
                 self.instance_popup.meta.version = ver.clone();
@@ -147,8 +99,8 @@ impl App {
                 }
             }
             InstancePopupMessage::ManifestsLoaded(manifest) => match manifest {
-                CachedManifest::Mojang(r) => match r {
-                    Ok(m) => {
+                Ok(kind) => match kind {
+                    ManifestKind::Mojang(m) => {
                         if self.instance_popup.meta.version.is_empty() {
                             self.instance_popup.meta.version = m.latest.release.clone();
                             self.instance_popup.name_changed = false;
@@ -156,67 +108,18 @@ impl App {
                         }
                         self.cached_vm = Some(m);
                     }
-                    Err(e) => {
-                        tracing::error!(?e, "failed to load main mojang version manifest");
-                        self.toaster.push(
-                            error_toast!(t!("instance_creation_toasts.manifest_fail", error = e))
-                                .title(t!("instance_creation_popup.manager")),
-                        );
-                    }
+                    ManifestKind::Fabric(m) => self.cached_fabric_versions = Some(m),
+                    ManifestKind::Quilt(m) => self.cached_quilt_versions = Some(m),
+                    ManifestKind::Forge(m) => self.cached_forge_versions = Some(m),
+                    ManifestKind::NeoForge(m) => self.cached_neoforge_versions = Some(m),
                 },
-                CachedManifest::Fabric(r) => match r {
-                    Ok(m) => {
-                        self.cached_fabric_versions = Some(m);
-                    }
-                    Err(e) => {
-                        tracing::error!(?e, "failed to load fabric version list");
-                        self.toaster.push(error_toast!(t!(
-                            "instance_creation_toasts.modl_fetch_fail",
-                            modloader = "Fabric",
-                            err = e
-                        )));
-                    }
-                },
-                CachedManifest::Quilt(r) => match r {
-                    Ok(m) => {
-                        self.cached_quilt_versions = Some(m);
-                    }
-                    Err(e) => {
-                        tracing::error!(?e, "failed to load quilt version list");
-                        self.toaster.push(error_toast!(t!(
-                            "instance_creation_toasts.modl_fetch_fail",
-                            modloader = "Quilt",
-                            err = e
-                        )));
-                    }
-                },
-                CachedManifest::Forge(r) => match r {
-                    Ok(m) => {
-                        self.cached_forge_versions = Some(m);
-                    }
-                    Err(e) => {
-                        tracing::error!(?e, "failed to load forge version list");
-                        self.toaster.push(error_toast!(t!(
-                            "instance_creation_toasts.modl_fetch_fail",
-                            modloader = "Forge",
-                            err = e
-                        )));
-                    }
-                },
-                CachedManifest::NeoForge(r) => match r {
-                    Ok(m) => {
-                        tracing::debug!(?m, "NEOFORGE VERSIONS LOADED");
-                        self.cached_neoforge_versions = Some(m);
-                    }
-                    Err(e) => {
-                        tracing::error!(?e, "failed to load neoforge version list");
-                        self.toaster.push(error_toast!(t!(
-                            "instance_creation_toasts.modl_fetch_fail",
-                            modloader = "NeoForge",
-                            err = e
-                        )));
-                    }
-                },
+                Err(err) => {
+                    tracing::error!(?err, "failed to fetch manifest");
+                    self.toaster.push(error_toast!(t!(
+                        "instance_creation_toasts.manifest_fail",
+                        error = err
+                    )));
+                }
             },
             InstancePopupMessage::NameChange(name) => {
                 self.instance_popup.name_changed = true;
@@ -334,8 +237,11 @@ impl App {
                     Err(e) => {
                         tracing::error!(?e, "failed to create instance");
                         self.toaster.push(
-                            error_toast!(t!("instance_creation_toasts.creation_fail", error = e))
-                                .title(t!("instance_creation_popup.manager")),
+                            error_toast!(t!(
+                                "instance_creation_toasts.creation_fail",
+                                error = format!("{e:#}")
+                            ))
+                            .title(t!("instance_creation_popup.manager")),
                         );
                     }
                 }

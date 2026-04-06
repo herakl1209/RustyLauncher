@@ -138,11 +138,11 @@ pub fn patch_stream(
             let mut err_lines = tokio::io::BufReader::new(stderr).lines();
 
             while let Some(line) = lines.next_line().await? {
-                sender.send(Log4R::Forging(line)).await.ok();
+                sender.send(Log4R::Push(line)).await.ok();
             }
 
             while let Some(line) = err_lines.next_line().await? {
-                sender.send(Log4R::Forging(line)).await.ok();
+                sender.send(Log4R::Push(line)).await.ok();
             }
 
             let status = child.wait().await?;

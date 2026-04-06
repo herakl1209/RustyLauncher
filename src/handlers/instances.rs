@@ -4,9 +4,9 @@ use crate::{
     downloads::DownloadRequest,
     instances::Loader,
     jarva::find_all_javas,
-    launch::launch,
+    launch::{launch, launch_stream},
     moyang::VersionDetail,
-    types::{InstanceMsg, PrepMessage},
+    types::{InstanceMsg, PrepMessage, RunningInstance},
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
@@ -101,7 +101,7 @@ impl App {
                         tracing::error!(?e, "failed to load version detail from file");
                         self.toaster.push(error_toast!(t!(
                             "instance_launch_toasts.no_version_detail",
-                            err = e
+                            err = format!("{e:#}")
                         )));
                         return Task::none();
                     }
@@ -123,7 +123,7 @@ impl App {
                             tracing::error!(?e, "failed to load base version detail for merge");
                             self.toaster.push(error_toast!(t!(
                                 "instance_launch_toasts.no_version_detail",
-                                err = e
+                                err = format!("{e:#}")
                             )));
                             return Task::none();
                         }
@@ -156,12 +156,48 @@ impl App {
                     return Task::none();
                 };
 
-                match launch(&detail, &inst.clone(), account, java, &self.data_path) {
-                    Ok(_) => {}
-                    Err(e) => {
-                        tracing::error!(?e, "failed to launch instance");
+                let task = if inst.settings.java_settings.spawn_term {
+                    let (id, open_task) = self.log4r_popup.start(
+                        t!("log4r.title", name = &inst.metadata.display_name).into(),
+                        inst.path.clone(),
+                    );
+                    self.log_window_id = Some(id);
+
+                    match launch_stream(&detail, &inst, account, java, &self.data_path) {
+                        Ok((child, stream_task)) => {
+                            let (real_task, handle) = Task::abortable(stream_task);
+                            self.running_instances.insert(
+                                inst.path.clone(),
+                                RunningInstance::Streaming(child, handle),
+                            );
+                            Task::batch([open_task, real_task])
+                        }
+                        Err(e) => {
+                            tracing::error!(?e, "failed to launch instance");
+                            self.toaster.push(error_toast!(t!(
+                                "log4r.minecraft_error",
+                                err = format!("{e:#}")
+                            )));
+                            self.close_log_window()
+                        }
                     }
-                }
+                } else {
+                    match launch(&detail, &inst, account, java, &self.data_path) {
+                        Ok(child) => {
+                            self.running_instances
+                                .insert(inst.path.clone(), RunningInstance::Silent(child));
+                            Task::none()
+                        }
+                        Err(e) => {
+                            tracing::error!(?e, "failed to launch instance");
+                            self.toaster.push(error_toast!(t!(
+                                "log4r.minecraft_error",
+                                err = format!("{e:#}")
+                            )));
+                            Task::none()
+                        }
+                    }
+                };
 
                 self.update_cached_instance(&inst.path, |c| {
                     c.settings.java_install = Some(java.clone());
@@ -174,6 +210,8 @@ impl App {
                     }
                 });
                 self.hovered_instance = Some(inst);
+
+                return task;
             }
             InstanceMsg::HoveredInstance(inst) => self.hovered_instance = inst,
             InstanceMsg::ReorderInstances(dragger) => match dragger {
@@ -197,6 +235,24 @@ impl App {
                 }
                 DragEvent::Canceled { .. } => {}
             },
+            InstanceMsg::Kill => {
+                let Some(inst) = self.hovered_instance.as_ref() else {
+                    return Task::none();
+                };
+
+                match self.running_instances.remove(&inst.path) {
+                    Some(RunningInstance::Silent(mut c)) => {
+                        c.kill().ok();
+                        return Task::none();
+                    }
+                    Some(RunningInstance::Streaming(mut c, h)) => {
+                        h.abort();
+                        c.start_kill().ok();
+                        return self.close_log_window();
+                    }
+                    None => return Task::none(),
+                }
+            }
         }
         Task::none()
     }

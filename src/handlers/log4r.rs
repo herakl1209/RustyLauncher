@@ -9,7 +9,7 @@ use crate::{
 impl App {
     pub(crate) fn log4r_message_handler(&mut self, msg: Log4R) -> Task<Message> {
         match msg {
-            Log4R::Forging(line) => {
+            Log4R::Push(line) => {
                 self.log4r_popup.push(line);
             }
             Log4R::ForgingError(err) => {
@@ -30,6 +30,19 @@ impl App {
 
                 self.toaster
                     .push(success_toast!(t!("download_msg.forge_success")));
+                return self.close_log_window();
+            }
+            Log4R::MinecraftError(err) => {
+                // fatal error
+
+                tracing::error!(?err, "unexpected error in minecraft launch code");
+                self.toaster.push(error_toast!(t!(
+                    "log4r.minecraft_error",
+                    err = format!("{err:#}")
+                )));
+                return self.close_log_window();
+            }
+            Log4R::MinecraftEnd => {
                 return self.close_log_window();
             }
             Log4R::Details(toggle) => self.log4r_popup.detailed = toggle,

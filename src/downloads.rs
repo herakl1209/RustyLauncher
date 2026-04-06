@@ -1,12 +1,12 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use iced::futures::stream::{self, StreamExt};
 use parking_lot::Mutex;
+use sha2::Digest;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-
-use sha2::Digest;
 
 use crate::instances::Instance;
 
@@ -106,8 +106,9 @@ impl DownloadProgress {
 fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
     std::fs::create_dir_all(dest)?;
 
+    let tmp = tempfile::tempdir()?;
+
     if archive.extension().is_some_and(|e| e == "gz") {
-        let tmp = std::env::temp_dir().join("rustylauncher_java_extract");
         let file = std::fs::File::open(archive)?;
         tar::Archive::new(flate2::read::GzDecoder::new(file)).unpack(&tmp)?;
         let extracted = std::fs::read_dir(&tmp)?
@@ -115,20 +116,40 @@ fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
             .context("empty archive")??
             .path();
         std::fs::rename(extracted, dest)?;
-        std::fs::remove_dir(tmp)?;
     } else {
-        //zip
-        let tmp = std::env::temp_dir().join("rustylauncher_java_zip_extract");
         zip::ZipArchive::new(std::fs::File::open(archive)?)?.extract(&tmp)?;
         let extracted = std::fs::read_dir(&tmp)?
             .next()
             .context("empty archive")??
             .path();
         std::fs::rename(extracted, dest)?;
-        std::fs::remove_dir(tmp)?;
     }
 
     Ok(())
+}
+
+trait StreamHasher: Send {
+    fn update(&mut self, data: &[u8]);
+    fn finalize_hex(self: Box<Self>) -> String;
+}
+
+impl StreamHasher for sha1_smol::Sha1 {
+    fn update(&mut self, data: &[u8]) {
+        self.update(&data);
+    }
+    fn finalize_hex(self: Box<Self>) -> String {
+        self.digest().to_string()
+    }
+}
+
+impl StreamHasher for sha2::Sha256 {
+    fn update(&mut self, data: &[u8]) {
+        <Self as sha2::Digest>::update(self, data);
+    }
+    fn finalize_hex(self: Box<Self>) -> String {
+        let digest = <Self as sha2::Digest>::finalize(*self);
+        format!("{:x}", digest)
+    }
 }
 
 async fn download_one(
@@ -149,11 +170,35 @@ async fn download_one(
     } else if entry.path.exists()
         && let Some(ref checksum) = entry.checksum
     {
-        let data = std::fs::read(&entry.path)?;
-
-        let (file_hash, expected) = match checksum {
-            Checksum::Sha1(h) => (sha1_smol::Sha1::from(&data).digest().to_string(), h),
-            Checksum::Sha256(h) => (format!("{:x}", sha2::Sha256::digest(&data)), h),
+        use std::io::Read;
+        let mut file = std::fs::File::open(&entry.path)?;
+        let mut buf = [0u8; 8192];
+        let file_hash = match checksum {
+            Checksum::Sha1(_) => {
+                let mut h = sha1_smol::Sha1::new();
+                loop {
+                    let n = file.read(&mut buf)?;
+                    if n == 0 {
+                        break;
+                    }
+                    h.update(&buf[..n]);
+                }
+                h.digest().to_string()
+            }
+            Checksum::Sha256(_) => {
+                let mut h = sha2::Sha256::new();
+                loop {
+                    let n = file.read(&mut buf)?;
+                    if n == 0 {
+                        break;
+                    }
+                    sha2::Digest::update(&mut h, &buf[..n]);
+                }
+                format!("{:x}", sha2::Digest::finalize(h))
+            }
+        };
+        let expected = match checksum {
+            Checksum::Sha1(h) | Checksum::Sha256(h) => h,
         };
 
         if file_hash == *expected {
@@ -177,32 +222,37 @@ async fn download_one(
         progress.lock().current_file = name;
     }
 
-    let mut response = client.get(&entry.url).send().await?.error_for_status()?;
+    let mut file = std::fs::File::create(&entry.path)?;
+    let mut hasher: Option<Box<dyn StreamHasher>> = match &entry.checksum {
+        Some(Checksum::Sha1(_)) => Some(Box::new(sha1_smol::Sha1::new())),
+        Some(Checksum::Sha256(_)) => Some(Box::new(sha2::Sha256::new())),
+        None => None,
+    };
 
-    let mut data = Vec::with_capacity(entry.size.unwrap_or(1024 * 64) as usize);
+    let mut response = client.get(&entry.url).send().await?.error_for_status()?;
 
     while let Some(chunk) = response.chunk().await? {
         if cancel.load(Ordering::Relaxed) {
             anyhow::bail!("Download cancelled");
         }
-        data.extend_from_slice(&chunk);
+        file.write_all(&chunk)?;
+        if let Some(ref mut h) = hasher {
+            h.update(&chunk);
+        }
         progress.lock().bytes_downloaded += chunk.len() as u64;
     }
 
-    if let Some(ref checksum) = entry.checksum {
-        let (got, expected) = match checksum {
-            Checksum::Sha1(h) => (sha1_smol::Sha1::from(&data).digest().to_string(), h),
-            Checksum::Sha256(h) => (format!("{:x}", sha2::Sha256::digest(&data)), h),
+    if let Some(checksum) = &entry.checksum {
+        let got = hasher.unwrap().finalize_hex();
+        let expected = match checksum {
+            Checksum::Sha1(h) | Checksum::Sha256(h) => h,
         };
-
         if got != *expected {
-            anyhow::bail!("Checksum mismatch: expected {expected}, got {got}")
+            std::fs::remove_file(&entry.path)?;
+            anyhow::bail!("checksum mismatch: expected {expected}, got {got}")
         }
     }
 
-    std::fs::write(&entry.path, &data)?;
-
-    // Extract if there's an extract to
     if let Some(ref extract_to) = entry.extract_to {
         let archive = entry.path.clone();
         let dest = extract_to.clone();

@@ -103,7 +103,7 @@ impl App {
                     tracing::error!("failed to delete instance, error: {e}");
                     self.toaster.push(error_toast!(t!(
                         "instance_settings_menu.delete_fail",
-                        error = e
+                        error = format!("{e:#}")
                     )));
                     return Task::none();
                 }
@@ -136,7 +136,7 @@ impl App {
                     tracing::error!(?e, "failed to save instance settings");
                     self.toaster.push(error_toast!(t!(
                         "instance_settings_menu.fail_to_save",
-                        err = e
+                        err = format!("{e:#}")
                     )));
                 }
 

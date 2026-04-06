@@ -1,12 +1,24 @@
 // We're launching
 
+use iced::{
+    Task,
+    futures::{self, SinkExt},
+    stream::try_channel,
+};
+use tokio::io::AsyncBufReadExt;
+
 use crate::{
+    Message,
     accounts::base::{Account, AccountType},
     instances::Instance,
     jarva::JavaInstall,
     moyang::{self, Argument, ArgumentValue, Rule, RuleAction, VersionDetail},
+    types::Log4R,
 };
-use std::path::Path;
+use std::{
+    path::{Path, PathBuf},
+    process::Stdio,
+};
 
 fn evaluate_rules(rules: &[Rule]) -> bool {
     if rules.is_empty() {
@@ -160,13 +172,44 @@ fn substitute(arg: &str, vars: &[(&str, &str)]) -> String {
     result
 }
 
-pub fn launch(
+const AIKAR_FLAGS: [&str; 16] = [
+    "-XX:+UseG1GC",
+    "-XX:+ParallelRefProcEnabled",
+    "-XX:MaxGCPauseMillis=200",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:+DisableExplicitGC",
+    "-XX:G1NewSizePercent=30",
+    "-XX:G1MaxNewSizePercent=40",
+    "-XX:G1HeapRegionSize=8M",
+    "-XX:G1ReservePercent=20",
+    "-XX:G1MixedGCCountTarget=4",
+    "-XX:InitiatingHeapOccupancyPercent=15",
+    "-XX:G1MixedGCLiveThresholdPercent=90",
+    "-XX:G1RSetUpdatingPauseTimePercent=5",
+    "-XX:SurvivorRatio=32",
+    "-XX:+PerfDisableSharedMem",
+    "-XX:MaxTenuringThreshold=1",
+];
+
+const GENERATIONAL_ZGC: [&str; 2] = ["-XX:+UseZGC", "-XX:+ZGenerational"];
+
+const ZGC: [&str; 1] = ["-XX:+UseZGC"];
+
+struct LaunchConfig {
+    jvm_args: Vec<String>,
+    main_class: String,
+    game_args: Vec<String>,
+    game_dir: PathBuf,
+    java_bin: PathBuf,
+}
+
+fn build_launch_config(
     detail: &VersionDetail,
     instance: &Instance,
     account: &Account,
     java: &JavaInstall,
     data_path: &Path,
-) -> anyhow::Result<std::process::Child> {
+) -> anyhow::Result<LaunchConfig> {
     let game_dir = instance.path.join(".minecraft");
     let classpath = build_classpath(detail, data_path, &instance.metadata.version);
     let assets_dir = data_path.join("assets");
@@ -258,46 +301,14 @@ pub fn launch(
 
     // Load optimized defaults
     if instance.settings.java_settings.optimized_defaults {
-        match java.major {
-            8..=16 => {
-                // G1GC + Aikar flags
-                final_jvm_args.extend(
-                    vec![
-                        "-XX:+UseG1GC",
-                        "-XX:+ParallelRefProcEnabled",
-                        "-XX:MaxGCPauseMillis=200",
-                        "-XX:+UnlockExperimentalVMOptions",
-                        "-XX:+DisableExplicitGC",
-                        "-XX:G1NewSizePercent=30",
-                        "-XX:G1MaxNewSizePercent=40",
-                        "-XX:G1HeapRegionSize=8M",
-                        "-XX:G1ReservePercent=20",
-                        "-XX:G1MixedGCCountTarget=4",
-                        "-XX:InitiatingHeapOccupancyPercent=15",
-                        "-XX:G1MixedGCLiveThresholdPercent=90",
-                        "-XX:G1RSetUpdatingPauseTimePercent=5",
-                        "-XX:SurvivorRatio=32",
-                        "-XX:+PerfDisableSharedMem",
-                        "-XX:MaxTenuringThreshold=1",
-                    ]
-                    .into_iter()
-                    .map(String::from),
-                );
-            }
-            17..=20 | 24.. => {
-                // ZGC (java 21 through 23 had generational, so we enabled this, but then generational became the only option)
-                final_jvm_args.extend(vec!["-XX:+UseZGC"].into_iter().map(String::from));
-            }
-            21..=23 => {
-                // Generational ZGC
-                final_jvm_args.extend(
-                    vec!["-XX:+UseZGC", "-XX:+ZGenerational"]
-                        .into_iter()
-                        .map(String::from),
-                )
-            }
-            _ => {}
-        }
+        let flags: &[&str] = match java.major {
+            8..=16 => &AIKAR_FLAGS,
+            17..=20 | 24.. => &ZGC,
+            21..=23 => &GENERATIONAL_ZGC,
+            _ => &[],
+        };
+
+        final_jvm_args.extend(flags.iter().map(|s| s.to_string()));
     }
 
     final_jvm_args.extend(jvm_args);
@@ -309,11 +320,78 @@ pub fn launch(
 
     extract_natives(detail, data_path, &natives_dir)?;
 
-    let mut cmd = std::process::Command::new(&java.java_bin);
-    cmd.args(&final_jvm_args)
-        .arg(main_class)
-        .args(&game_args)
-        .current_dir(&game_dir);
+    Ok(LaunchConfig {
+        jvm_args: final_jvm_args,
+        main_class: main_class.into(),
+        game_args: game_args,
+        game_dir: game_dir,
+        java_bin: java.java_bin.clone(),
+    })
+}
+
+pub fn launch(
+    detail: &VersionDetail,
+    instance: &Instance,
+    account: &Account,
+    java: &JavaInstall,
+    data_path: &Path,
+) -> anyhow::Result<std::process::Child> {
+    let config = build_launch_config(detail, instance, account, java, data_path)?;
+
+    let mut cmd = std::process::Command::new(&config.java_bin);
+    cmd.args(&config.jvm_args)
+        .arg(&config.main_class)
+        .args(&config.game_args)
+        .current_dir(&config.game_dir);
 
     Ok(cmd.spawn()?)
+}
+
+pub fn launch_stream(
+    detail: &VersionDetail,
+    instance: &Instance,
+    account: &Account,
+    java: &JavaInstall,
+    data_path: &Path,
+) -> anyhow::Result<(tokio::process::Child, Task<Message>)> {
+    let config = build_launch_config(detail, instance, account, java, data_path)?;
+
+    let mut child = tokio::process::Command::new(&java.java_bin)
+        .args(&config.jvm_args)
+        .arg(&config.main_class)
+        .args(&config.game_args)
+        .current_dir(&config.game_dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+
+    let stderr = child.stderr.take().unwrap();
+    let stdout = child.stdout.take().unwrap();
+
+    let stream = Task::stream(try_channel::<Log4R, anyhow::Error>(
+        1,
+        |mut sender: futures::channel::mpsc::Sender<Log4R>| async move {
+            let mut sender2 = sender.clone();
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stdout).lines();
+                while let Ok(Some(line)) = lines.next_line().await {
+                    sender2.send(Log4R::Push(line)).await.ok();
+                }
+            });
+
+            let mut lines = tokio::io::BufReader::new(stderr).lines();
+            while let Some(line) = lines.next_line().await? {
+                sender.send(Log4R::Push(line)).await.ok();
+            }
+
+            sender.send(Log4R::MinecraftEnd).await.ok();
+            Ok(())
+        },
+    ))
+    .map(|r| match r {
+        Ok(log) => Message::Logger(log),
+        Err(e) => Message::Logger(Log4R::MinecraftError(e.to_string())),
+    });
+
+    Ok((child, stream))
 }

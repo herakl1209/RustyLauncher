@@ -32,18 +32,18 @@ pub(crate) enum OAuthMessage {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum CachedManifest {
-    Mojang(Result<VersionManifest, String>),
-    Fabric(Result<Vec<FabricVersion>, String>),
-    Quilt(Result<Vec<FabricVersion>, String>),
-    Forge(Result<Vec<String>, String>),
-    NeoForge(Result<Vec<String>, String>),
+pub(crate) enum ManifestKind {
+    Mojang(VersionManifest),
+    Fabric(Vec<FabricVersion>),
+    Quilt(Vec<FabricVersion>),
+    Forge(Vec<String>),
+    NeoForge(Vec<String>),
 }
 
 #[derive(Debug, Clone)]
 pub(crate) enum InstancePopupMessage {
     Open,
-    ManifestsLoaded(CachedManifest),
+    ManifestsLoaded(Result<ManifestKind, String>),
     NameChange(String),
     LoaderChange(Loader),
     VersionChange(String),
@@ -56,9 +56,11 @@ pub(crate) enum InstancePopupMessage {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Log4R {
-    Forging(String),
     ForgingError(String),
     ForgingEnd(String),
+    MinecraftError(String),
+    MinecraftEnd,
+    Push(String),
     Details(bool),
     Cancel,
 }
@@ -94,6 +96,7 @@ pub(crate) enum InstanceMsg {
     Play,
     HoveredInstance(Option<Instance>),
     ReorderInstances(DragEvent),
+    Kill,
 }
 
 #[derive(Debug, Clone)]
@@ -335,4 +338,14 @@ impl LoggingPopup {
         }
         self.lines.push_back(line);
     }
+}
+
+pub(crate) enum RunningInstance {
+    Silent(std::process::Child),
+    Streaming(tokio::process::Child, iced::task::Handle),
+}
+
+pub(crate) enum PipeEvent {
+    Line(String),
+    Done,
 }

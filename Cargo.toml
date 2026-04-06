@@ -50,3 +50,4 @@ zip = { version = "8.3.1", default-features = false, features = ["deflate"] }
 sweeten = "0.14.0"
 parking_lot = "0.12.5"
 ron = "0.12.1"
+tempfile = "3.27.0"

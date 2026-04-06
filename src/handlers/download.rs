@@ -56,8 +56,10 @@ impl App {
                             DownloadRequest::Game(inst) => {
                                 if let Err(e) = inst.metadata.save(&inst.path) {
                                     tracing::error!(?e, "failed to save downloaded status");
-                                    self.toaster
-                                        .push(error_toast!(t!("download_msg.error_save", err = e)));
+                                    self.toaster.push(error_toast!(t!(
+                                        "download_msg.error_save",
+                                        err = format!("{e:#}")
+                                    )));
                                 } else {
                                     self.toaster
                                         .push(success_toast!(t!("download_msg.success")));

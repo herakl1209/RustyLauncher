@@ -76,3 +76,4 @@ icon!(arrow_down = 57453);
 icon!(download = 57522);
 icon!(clipboard = 57893);
 icon!(back = 57454);
+icon!(pause = 57646);

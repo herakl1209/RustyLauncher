@@ -167,6 +167,7 @@ pub(crate) struct App {
     download_prep_handle: Option<iced::task::Handle>,
     log_window_id: Option<window::Id>,
     main_window_id: Option<window::Id>,
+    running_instances: HashMap<PathBuf, RunningInstance>,
 }
 
 impl Drop for App {
@@ -256,18 +257,6 @@ impl App {
                 Message::JavasRefreshed,
             ), // find javas
             iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
-            Task::perform(
-                async {
-                    moyang::fetch_version_manifest()
-                        .await
-                        .map_err(|e| e.to_string())
-                },
-                |r| {
-                    Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
-                        CachedManifest::Mojang(r),
-                    ))
-                },
-            ), // cache version manifest ; )
         ];
 
         let splash_target = "RustyLauncher";
@@ -324,6 +313,7 @@ impl App {
             download_prep_handle: None,
             log_window_id: None,
             main_window_id: None,
+            running_instances: HashMap::new(),
         };
 
         (app, Task::batch(tasks))

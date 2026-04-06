@@ -62,17 +62,32 @@ impl App {
                     .as_ref()
                     .is_some_and(|h| h.path == path);
                 let display_name = instance.metadata.display_name.clone();
-                let green_button_icon = match instance.metadata.is_downloaded {
-                    true => crate::icons::play(),
-                    false => crate::icons::download(),
+
+                let action_icon = if instance.metadata.is_downloaded {
+                    crate::icons::play()
+                } else {
+                    crate::icons::download()
                 };
+
+                let (danger_icon, danger_msg) =
+                    if self.running_instances.contains_key(&instance.path) {
+                        (
+                            crate::icons::pause(),
+                            Message::InstanceMsg(InstanceMsg::Kill),
+                        )
+                    } else {
+                        (
+                            crate::icons::delete(),
+                            Message::InstanceConf(InstanceConfMsg::OpenDelete(instance.clone())),
+                        )
+                    };
 
                 let card = if is_hovered {
                     container(
                         column![
                             ellipsized_text(display_name).size(12).height(16),
                             row![
-                                button(green_button_icon)
+                                button(action_icon)
                                     .on_press(Message::InstanceMsg(InstanceMsg::Play))
                                     .style(button::success)
                                     .width(Fill),
@@ -81,10 +96,8 @@ impl App {
                                         instance.clone()
                                     )))
                                     .width(Fill),
-                                button(crate::icons::delete())
-                                    .on_press(Message::InstanceConf(InstanceConfMsg::OpenDelete(
-                                        instance.clone()
-                                    )))
+                                button(danger_icon)
+                                    .on_press(danger_msg)
                                     .style(button::danger)
                                     .width(Fill)
                             ]
@@ -173,19 +186,6 @@ impl App {
             })
             .into();
         }
-
-        // // return if there is logging
-        // if self.log4r_popup.open {
-        //     return responsive(|size| {
-        //         dialog(true, self.view_instance_base(), self.view_log4r_popup())
-        //             .title(&self.log4r_popup.title)
-        //             .on_press(Message::Dummy)
-        //             .max_width(size.width * 0.5)
-        //             .max_height(size.height * 0.5)
-        //             .into()
-        //     })
-        //     .into();
-        // }
 
         responsive(|size| {
             dialog(

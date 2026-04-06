@@ -63,10 +63,9 @@ no_version = "No version selected!"
 
 [instance_creation_toasts]
 success = "Successfully created profile!"
-manifest_fail = "Failed to fetch Minecraft versions, error: %{error}"
+manifest_fail = "Failed to fetch versions, error: %{error}"
 creation_fail = "Failed to create profile, error: %{error}"
 already_exists = "That profile already exists!"
-modl_fetch_fail = "Failed to fetch %{modloader}, error: %{err}"
 
 [instance_launch_toasts]
 no_account = "No account selected!"
@@ -159,7 +158,7 @@ client = "client"
 [download_msg]
 success = "Downloads complete!"
 error_save = "Failed to save download status, error: %{err}"
-errors = "%{number} files failed to download"
+errors = "Failed to download: %{number} file(s)"
 error_title = "Downloads failed :("
 cancelled_download = "Download cancelled."
 forge_fail = "Forge patching failed, error: %{err}"
@@ -168,6 +167,7 @@ forge_success = "Forge installed successfully!"
 [log4r]
 title = "Logs for %{name}"
 cancelled = "Successfully cancelled."
+minecraft_error = "Fatal error in launcher code for Minecraft, error: %{err}"
 
 [download_prep]
 title = "Download preparation..."

@@ -63,10 +63,9 @@ no_version = "Выберите версию!"
 
 [instance_creation_toasts]
 success = "Успешно создали профиль!"
-manifest_fail = "Не удалось получить майнкрафт версии, ошибка: %{error}"
+manifest_fail = "Не удалось загрузить версии, ошибка: %{error}"
 creation_fail = "Не удалось создать профиль, ошибка: %{error}"
 already_exists = "Этот профиль уже существует!"
-modl_fetch_fail = "Не удалось запросить загрузчик модов %{modloader}, ошибка: %{err}"
 
 [instance_launch_toasts]
 no_account = "Не выбран аккаунт!"
@@ -159,7 +158,7 @@ client = "клиент"
 [download_msg]
 success = "Скачивание завершено!"
 error_save = "Не удалось сохранить статус загрузки, ошибка: %{err}"
-errors = "%{number} файлов не удалось скачать"
+errors = "Не удалось скачать файлов: %{number}"
 error_title = "Не удалось всё скачать :("
 cancelled_download = "Скачивание отменено."
 forge_fail = "Установка Forge не удалась, ошибка: %{err}"
@@ -168,6 +167,7 @@ forge_success = "Успешно установлен Forge!"
 [log4r]
 title = "Логи для %{name}"
 cancelled = "Успешно отменено."
+minecraft_error = "Фатальная ошибка в коде лаунчера при запуске Майнкрафта, ошибка: %{err}"
 
 [download_prep]
 title = "Готовимся к скачиванию..."
