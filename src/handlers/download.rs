@@ -12,7 +12,7 @@ use crate::{
     App, DownloadMessage, Message,
     downloads::{DownloadProgress, DownloadRequest, execute_plan},
     jarva::JavaInstall,
-    loaders::forge,
+    loaders::{forge, neoforge},
     moyang::VersionDetail,
     types::LoggingPopup,
 };
@@ -86,10 +86,29 @@ impl App {
                                     inst.metadata.version,
                                     self.cached_javas.clone(),
                                     self.data_path.clone(),
+                                    "forge".into(),
                                 ));
 
                                 self.log4r_popup.cancel_handle = Some(handle);
 
+                                return Task::batch([task, open_task]);
+                            }
+                            DownloadRequest::NeoForge(locked_inst) => {
+                                let inst = locked_inst.clone();
+
+                                let (id, open_task) = self
+                                    .log4r_popup
+                                    .start(t!("log4r.title", name = "NeoForge").into(), inst.path);
+                                self.log_window_id = Some(id);
+
+                                let (task, handle) = Task::abortable(forge::patch_stream(
+                                    inst.metadata.version,
+                                    self.cached_javas.clone(),
+                                    self.data_path.clone(),
+                                    "neoforge".into(),
+                                ));
+
+                                self.log4r_popup.cancel_handle = Some(handle);
                                 return Task::batch([task, open_task]);
                             }
                         }

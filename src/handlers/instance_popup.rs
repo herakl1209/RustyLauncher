@@ -5,7 +5,7 @@ use crate::{
     instances::{CreateResponse, Loader, create_instance, scan_instances},
     loaders::{
         fabric_quilt::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
-        forge,
+        forge, neoforge,
     },
     moyang,
     types::CachedManifest,
@@ -76,6 +76,17 @@ impl App {
                         |r| {
                             Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
                                 CachedManifest::Forge(r),
+                            ))
+                        },
+                    ))
+                }
+
+                if self.cached_neoforge_versions.is_none() {
+                    tasks.push(Task::perform(
+                        async { neoforge::get_versions().await.map_err(|e| e.to_string()) },
+                        |r| {
+                            Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(
+                                CachedManifest::NeoForge(r),
                             ))
                         },
                     ))
@@ -188,6 +199,20 @@ impl App {
                         self.toaster.push(error_toast!(t!(
                             "instance_creation_toasts.modl_fetch_fail",
                             modloader = "Forge",
+                            err = e
+                        )));
+                    }
+                },
+                CachedManifest::NeoForge(r) => match r {
+                    Ok(m) => {
+                        tracing::debug!(?m, "NEOFORGE VERSIONS LOADED");
+                        self.cached_neoforge_versions = Some(m);
+                    }
+                    Err(e) => {
+                        tracing::error!(?e, "failed to load neoforge version list");
+                        self.toaster.push(error_toast!(t!(
+                            "instance_creation_toasts.modl_fetch_fail",
+                            modloader = "NeoForge",
                             err = e
                         )));
                     }

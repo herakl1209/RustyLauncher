@@ -6,7 +6,10 @@ use crate::{
     accounts::base::AccountType,
     downloads::{DownloadPlan, DownloadRequest},
     instances::Loader,
-    loaders::{authlib_injector, fabric_quilt, forge},
+    loaders::{
+        authlib_injector, fabric_quilt, forge,
+        neoforge::{self},
+    },
     moyang::{self},
     types::{DownloadMessage, PrepMessage},
     utils::trs,
@@ -88,8 +91,7 @@ impl App {
                                         );
                                         plan.batches.insert(0, quilt_batch);
                                     }
-                                    Loader::Forge => {}
-                                    Loader::NeoForge => todo!(),
+                                    Loader::Forge | Loader::NeoForge => {}
                                 }
 
                                 if needs_authlib {
@@ -124,6 +126,14 @@ impl App {
 
                                 Ok(DownloadPlan {
                                     batches: vec![forge_latest],
+                                })
+                            }
+                            DownloadRequest::NeoForge(inst) => {
+                                let neoforge_latest =
+                                    neoforge::fetch_latest_stable(&inst.metadata.version).await?;
+
+                                Ok(DownloadPlan {
+                                    batches: vec![neoforge_latest],
                                 })
                             }
                         }

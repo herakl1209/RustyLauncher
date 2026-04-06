@@ -36,10 +36,14 @@ impl App {
                     || inst.metadata.loader == Loader::NeoForge)
                     && inst.metadata.loader_version.is_none()
                 {
-                    // neoforge/forge isnt downloaded defo
+                    let request = match inst.metadata.loader {
+                        Loader::Forge => DownloadRequest::Forge(inst),
+                        Loader::NeoForge => DownloadRequest::NeoForge(inst),
+                        _ => DownloadRequest::Forge(inst), // THIS SHOULD NEVER HAPPEN
+                    };
 
                     let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
-                        PrepMessage::Start(DownloadRequest::Forge(inst)),
+                        PrepMessage::Start(request),
                     )));
                     self.download_prep_handle = Some(handle);
                     return task;
@@ -80,11 +84,10 @@ impl App {
                     return Task::none();
                 };
 
-                // handle forge/neoforge custom version detail
-
-                let prefix = match inst.metadata.loader_version.as_ref() {
-                    Some(v) => format!("{}-forge-{}", inst.metadata.version, v),
-                    None => format!("{}", inst.metadata.version),
+                let prefix = match (&inst.metadata.loader, inst.metadata.loader_version.as_ref()) {
+                    (Loader::Forge, Some(v)) => format!("{}-forge-{}", inst.metadata.version, v),
+                    (Loader::NeoForge, Some(v)) => format!("neoforge-{v}"),
+                    _ => inst.metadata.version.clone(),
                 };
 
                 let version_folder = self.data_path.join("versions").join(&prefix);

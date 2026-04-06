@@ -18,12 +18,6 @@ impl App {
     pub(crate) fn view_instance_creation(&self) -> Element<'_, Message> {
         let mut version_column: Column<'_, Message> = column![].spacing(6);
 
-        // let loader_versions = match self.instance_popup.meta.loader {
-        //     Loader::Fabric => self.cached_fabric_versions.as_deref(),
-        //     Loader::Quilt => self.cached_quilt_versions.as_deref(),
-        //     _ => None,
-        // };
-
         if let Some(vm) = &self.cached_vm {
             for version in vm
                 .versions
@@ -46,6 +40,11 @@ impl App {
                         .unwrap_or(true),
                     Loader::Forge => self
                         .cached_forge_versions
+                        .as_ref()
+                        .map(|lv| lv.contains(&id))
+                        .unwrap_or(true),
+                    Loader::NeoForge => self
+                        .cached_neoforge_versions
                         .as_ref()
                         .map(|lv| lv.contains(&id))
                         .unwrap_or(true),

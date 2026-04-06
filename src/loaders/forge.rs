@@ -77,6 +77,7 @@ pub fn patch_stream(
     inst_version: String,
     javas: Option<Vec<JavaInstall>>,
     data_path: PathBuf,
+    prefix: String,
 ) -> Task<Message> {
     Task::stream(try_channel::<Log4R, anyhow::Error>(
         1,
@@ -85,21 +86,24 @@ pub fn patch_stream(
                 .filter_map(|e| e.ok())
                 .filter_map(|e| {
                     let name = e.file_name().into_string().ok()?;
-                    name.starts_with(&format!("forge-{}-", &inst_version))
+                    name.starts_with(&format!("{prefix}-{}-", &inst_version))
                         .then_some(e.path())
                 })
                 .next()
-                .context("forge installer not found in temp dir")?;
+                .context("{prefix} installer not found in temp dir")?;
 
             if !installer_path.exists() {
-                anyhow::bail!("forge installer not found at {}", installer_path.display()); // temporary
+                anyhow::bail!(
+                    "{prefix} installer not found at {}",
+                    installer_path.display()
+                ); // temporary
             }
 
             let forge_version = installer_path
                 .file_stem()
                 .and_then(|s| s.to_str())
-                .and_then(|s| s.strip_prefix(&format!("forge-{}-", &inst_version)))
-                .context("couldn't parse forge version")?
+                .and_then(|s| s.strip_prefix(&format!("{prefix}-{}-", &inst_version)))
+                .context("couldn't parse {prefix} version")?
                 .to_string();
 
             let detail_path = data_path
@@ -115,7 +119,7 @@ pub fn patch_stream(
 
             let java = javas
                 .and_then(|c| c.iter().find(|j| j.major == needed_jvm).cloned())
-                .context("no suitable java found for forge, required: {needed_jvm}")?;
+                .context("no suitable java found for {prefix}, required: {needed_jvm}")?;
 
             let mut child = Command::new(&java.java_bin)
                 .arg("-jar")
@@ -143,7 +147,7 @@ pub fn patch_stream(
 
             let status = child.wait().await?;
             if !status.success() {
-                anyhow::bail!("forge exited with code {}", status.code().unwrap_or(-1))
+                anyhow::bail!("{prefix} exited with code {}", status.code().unwrap_or(-1))
             }
             sender.send(Log4R::ForgingEnd(forge_version)).await.ok();
 

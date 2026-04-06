@@ -5,7 +5,7 @@ use iced::{
     widget::{Column, Space, button, column, container, lazy, row, scrollable, text},
 };
 
-use crate::{App, Message, types::Log4R};
+use crate::{App, Message, types::Log4R, utils::ui_utils};
 use crate::{
     types::{LogLevel, LoggingPopup},
     utils::tr,
@@ -79,6 +79,7 @@ impl App {
 
         // temporarily just make this a black container inside with logs
         column![
+            ui_utils::page_title(&self.log4r_popup.title),
             row![tr("misc.show_details"), details_button]
                 .align_y(Center)
                 .spacing(4),

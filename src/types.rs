@@ -37,6 +37,7 @@ pub(crate) enum CachedManifest {
     Fabric(Result<Vec<FabricVersion>, String>),
     Quilt(Result<Vec<FabricVersion>, String>),
     Forge(Result<Vec<String>, String>),
+    NeoForge(Result<Vec<String>, String>),
 }
 
 #[derive(Debug, Clone)]
