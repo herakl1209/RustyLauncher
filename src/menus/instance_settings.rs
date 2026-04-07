@@ -1,10 +1,13 @@
+use crate::widgets::Circular;
 use iced::{
     Font,
     Length::Fill,
     font, never,
-    widget::{Space, rich_text, span, text::Wrapping, text_input, toggler},
+    widget::{
+        Space, Tooltip, button, column, container, rich_text, row, scrollable, span, text,
+        text::Wrapping, text_input, tooltip,
+    },
 };
-use iced_aw::Spinner;
 
 use crate::{
     App, Element, InstanceConfMsg, Message,
@@ -13,8 +16,8 @@ use crate::{
     types::{InstConfAddon, InstConfPage, JavaMsg, JavaRam},
     utils::{tr, trs, ui_utils},
 };
-use iced::widget::{Tooltip, button, column, container, row, scrollable, text, tooltip};
 use iced_palace::widget::labeled_slider;
+use sweeten::widget::toggler;
 
 impl App {
     pub(crate) fn view_instance_settings(
@@ -24,7 +27,7 @@ impl App {
     ) -> Element<'_, Message> {
         let Some(inst) = inst else {
             return column![
-                Spinner::new().width(64).height(64).circle_radius(15.0),
+                Circular::new().size(64.0).bar_height(4.0),
                 tr("instance_settings_menu.waiting_instance")
             ]
             .into();

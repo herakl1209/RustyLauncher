@@ -1,3 +1,4 @@
+use crate::widgets::Circular;
 use crate::{
     App, Message,
     instances::Loader,
@@ -12,7 +13,6 @@ use iced::{
         Column, Row, button, column, container, radio, row, scrollable, text, text_input, tooltip,
     },
 };
-use iced_aw::Spinner;
 
 impl App {
     pub(crate) fn view_instance_creation(&self) -> Element<'_, Message> {
@@ -76,8 +76,7 @@ impl App {
                 )
             }
         } else {
-            version_column =
-                version_column.push(Spinner::new().width(64).height(64).circle_radius(15.0))
+            version_column = version_column.push(Circular::new().size(64.0).bar_height(4.0))
         }
 
         let refresh_button = button(tr("misc.refresh"))

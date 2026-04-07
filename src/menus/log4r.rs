@@ -1,25 +1,24 @@
 use iced::{
     Alignment::Center,
-    Element, Font,
+    Color, Element, Font,
     Length::Fill,
     widget::{Column, button, column, container, lazy, row, scrollable, text},
 };
 
-use crate::{App, Message, types::Log4R, utils::ui_utils};
+use crate::{App, Message, types::Log4R, utils::ui_utils, widgets::Circular};
 use crate::{
     types::{LogLevel, LoggingPopup},
     utils::tr,
 };
-use iced_aw::Spinner;
 use iced_palace::widget::ellipsized_text;
 
 impl App {
     pub(crate) fn view_log4r_popup(&self) -> Element<'_, Message> {
         let theme = self.current_theme();
-        let palette = theme.extended_palette();
-        let text_color = theme.palette().text;
+        let palette = theme.palette();
         let danger = palette.danger.strong.color;
         let warn = palette.warning.strong.color;
+        let text_color = theme.seed().text;
 
         let logs: Element<'_, Message> = if self.log4r_popup.detailed {
             container(
@@ -47,7 +46,7 @@ impl App {
             .into()
         } else {
             row![
-                Spinner::new().width(32).height(32).circle_radius(8.0),
+                Circular::new().size(32.0).bar_height(2.0),
                 ellipsized_text(
                     self.log4r_popup
                         .lines

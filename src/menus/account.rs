@@ -1,5 +1,6 @@
 use crate::accounts::base::{Account, AccountType, OAuthType};
 use crate::utils::tr;
+use crate::widgets::Circular;
 use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
@@ -8,7 +9,6 @@ use iced::widget::{
     span, svg, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Fill, mouse};
-use iced_aw::Spinner;
 use iced_dialog::dialog;
 use rust_i18n::t;
 
@@ -20,7 +20,7 @@ impl App {
         if self.pending_refreshes > 0 {
             return center(
                 column![
-                    Spinner::new().width(64).height(64).circle_radius(15.0),
+                    Circular::new().size(64.0).bar_height(4.0),
                     tr("account_menu.updating_accounts").size(32)
                 ]
                 .align_x(Center)

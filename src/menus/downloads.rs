@@ -1,3 +1,4 @@
+use crate::widgets::Circular;
 use crate::{
     App, Message,
     downloads::BatchLabel,
@@ -9,12 +10,10 @@ use iced::{
     Length::Fill,
     widget::{Column, button, column, container, progress_bar, row, scrollable, text},
 };
-use iced_aw::Spinner;
 
 impl App {
     pub(crate) fn view_downloads_popup(&self) -> (Element<'_, Message>, String) {
-        let updater =
-            column![Spinner::new().width(64).height(64).circle_radius(15.0)].align_x(Center);
+        let updater = column![Circular::new().size(64.0).bar_height(4.0)].align_x(Center);
 
         let Some(ref progress) = self.download_progress else {
             return (updater.into(), t!("misc.loading").to_string());
@@ -111,7 +110,7 @@ impl App {
 
     pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
         container(column![
-            Spinner::new().width(48).height(48).circle_radius(10.0),
+            Circular::new().size(48.0).bar_height(3.5),
             self.download_prep
                 .as_ref()
                 .and_then(|prep| { ui_utils::sub_title(prep.label.resolve()).into() }),

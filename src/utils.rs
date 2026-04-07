@@ -14,7 +14,7 @@ use iced_toaster::error_toast;
 
 pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> container::Style {
     move |theme: &Theme| {
-        let palette = theme.extended_palette();
+        let palette = theme.palette();
         let bg = palette.background.weakest.color;
 
         container::Style {

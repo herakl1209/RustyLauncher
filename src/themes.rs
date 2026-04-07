@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use iced::Color;
-use iced::{Theme, theme::Palette};
+use iced::Theme;
+use iced::theme::palette::Seed;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -21,7 +22,7 @@ pub fn color_map((r, g, b, a): (f32, f32, f32, f32)) -> Color {
 
 impl ThemeFile {
     pub fn convert(&self) -> Theme {
-        let palette = Palette {
+        let palette = Seed {
             background: color_map(self.background),
             text: color_map(self.text),
             primary: color_map(self.primary),

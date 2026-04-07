@@ -1,13 +1,14 @@
 use crate::types::InstanceMsg;
 use crate::utils::{themed_container, tr, ui_utils};
+use crate::widgets::Circular;
 use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
 use iced::Alignment::Center;
-use iced::widget::text::Wrapping;
-use iced::widget::{button, center, column, container, mouse_area, responsive, row, scrollable};
+use iced::widget::text::{Ellipsis, Wrapping};
+use iced::widget::{
+    button, center, column, container, mouse_area, responsive, row, scrollable, text,
+};
 use iced::{Element, Fill};
-use iced_aw::Spinner;
 use iced_dialog::dialog;
-use iced_palace::widget::ellipsized_text;
 
 impl App {
     pub(crate) fn view_instance_menu_sidebar(&self) -> Element<'_, Message> {
@@ -45,7 +46,7 @@ impl App {
             // Return early with a loading menu...
             return center(
                 column![
-                    Spinner::new().width(64).height(64).circle_radius(15.0),
+                    Circular::new().size(64.0).bar_height(4.0),
                     tr("instances_menu.waiting_profiles").size(32)
                 ]
                 .align_x(Center)
@@ -68,7 +69,10 @@ impl App {
                 let card = if is_hovered {
                     container(
                         column![
-                            ellipsized_text(display_name).size(12).height(16),
+                            text(display_name)
+                                .size(12)
+                                .height(16)
+                                .ellipsis(Ellipsis::End),
                             row![
                                 button(if instance.metadata.is_downloaded {
                                     crate::icons::play()
@@ -106,7 +110,9 @@ impl App {
                     .padding(8)
                 } else {
                     container(center(
-                        ellipsized_text(display_name).wrapping(Wrapping::Glyph),
+                        text(display_name)
+                            .wrapping(Wrapping::Word)
+                            .ellipsis(Ellipsis::End),
                     ))
                 }
                 .style(themed_container(is_hovered, 0.0)) // specific niche

@@ -16,6 +16,7 @@ mod settings;
 mod themes;
 mod types;
 mod utils;
+mod widgets;
 
 use crate::accounts::base::AuthResult;
 use crate::downloads::DownloadProgress;
@@ -112,7 +113,6 @@ fn main() -> iced::Result {
     .subscription(App::subscription)
     .antialiasing(true)
     .font(LUCIDE_BYTES)
-    .font(iced_aw::ICED_AW_FONT_BYTES)
     .run()
 }
 
@@ -374,7 +374,7 @@ impl App {
                     }
                 };
             }
-            Message::ClipboardCopy(text) => return clipboard::write(text),
+            Message::ClipboardCopy(text) => return clipboard::write(text).map(|_| Message::Dummy),
             Message::RefreshTick => return self.refresh_accounts(),
             Message::RefreshResult(uuid, result) => {
                 self.pending_refreshes = self.pending_refreshes.saturating_sub(1);

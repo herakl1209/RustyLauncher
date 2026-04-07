@@ -1,4 +1,4 @@
-[![Made with Iced](https://img.shields.io/badge/0.14-blue?style=for-the-badge&logo=iced)](https://github.com/iced-rs/iced)
+[![Made with Iced](https://img.shields.io/badge/0.15-blue?style=for-the-badge&logo=iced)](https://github.com/iced-rs/iced)
 
 # RustyLauncher
 A **lightweight Minecraft launcher**, built with *Rust* using the *Iced* toolkit. Simple for light users and flexible enough for power users. Supports Microsoft, Ely.by and offline accounts, with full theming support and cross platform rendering via *wgpu*.

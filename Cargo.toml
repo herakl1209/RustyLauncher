@@ -7,17 +7,13 @@ license = "MIT"
 description = "A Minecraft launcher built with the Iced toolkit."
 
 [dependencies]
-iced.version = "0.14"
-iced.features = ["svg", "image-without-codecs", "tokio", "markdown", "linux-theme-detection", "lazy"]
-
-iced_aw.version = "0.13"
-iced_aw.default-features = false
-iced_aw.features = ["spinner"]
+iced.version = "0.15.0-dev"
+iced.features = ["svg", "image-without-codecs", "tokio", "markdown", "linux-theme-detection", "lazy", "advanced", "canvas"]
 
 iced_toaster = "0.2"
-iced_dialog = "0.14"
-iced_palace = "0.14"
-sweeten = "0.14"
+iced_dialog = "0.15.0-dev"
+iced_palace = "0.15.0-dev"
+sweeten = "0.15.0-dev"
 
 serde.version = "1"
 serde.features = ["derive"]
@@ -63,3 +59,19 @@ uuid.version = "1"
 uuid.features = ["v3"]
 image.version = "0.25"
 image.features = ["png"]
+lyon_algorithms = "1"
+
+[patch.crates-io]
+iced.git = "https://github.com/iced-rs/iced"
+
+iced_core.git = "https://github.com/iced-rs/iced"
+
+iced_widget.git = "https://github.com/iced-rs/iced"
+
+iced_runtime.git = "https://github.com/iced-rs/iced"
+
+iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
+
+iced_toaster.git = "https://codeberg.org/herakl/iced_toaster.git"
+iced_dialog.git = "git://git.pml68.dev/iced_dialog"
+sweeten.git = "https://github.com/airstrike/sweeten.git"

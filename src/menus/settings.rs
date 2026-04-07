@@ -64,28 +64,29 @@ impl App {
                 // THEMER
                 row![
                     pick_list(
-                        self.all_themes(),
                         Some(self.settings.resolve_theme(
                             &self.custom_themes,
                             self.system_theme.as_ref().unwrap_or(&Theme::Light)
                         )),
-                        |t| Message::SettingMsg(SettingsMsg::ThemeSwitch(t))
+                        self.all_themes(),
+                        |t| t.to_string()
                     )
+                    .on_select(|t| Message::SettingMsg(SettingsMsg::ThemeSwitch(t)))
                     .placeholder(t!("settings_menu.theme_picker")),
                     button(tr("settings_menu.import_theme"))
                         .on_press(Message::SettingMsg(SettingsMsg::ImportTheme))
                 ]
                 .spacing(8),
                 // Yes, this should just have no title, because I can't find one for it. The user finds out themselves.
-                pick_list(SillyIcon::all(), Some(self.settings.theming.icon), |i| {
-                    Message::SettingMsg(SettingsMsg::IconSwitch(i))
+                pick_list(Some(self.settings.theming.icon), SillyIcon::all(), |i| {
+                    i.to_string()
                 })
+                .on_select(|i| Message::SettingMsg(SettingsMsg::IconSwitch(i)))
                 .placeholder(t!("settings_menu.rustacean_picker")),
                 // Locale
                 ui_utils::sub_title_sized(t!("settings_menu.locale"), 18.0),
-                pick_list(Locale::all(), current_locale, |l| Message::SettingMsg(
-                    SettingsMsg::LocaleSwitch(l.code)
-                )),
+                pick_list(current_locale, Locale::all(), |l| l.to_string())
+                    .on_select(|l| Message::SettingMsg(SettingsMsg::LocaleSwitch(l.to_string()))),
                 // Danger zone
                 ui_utils::sub_title_sized(t!("settings_menu.danger_zone"), 18.0),
                 button(tr("settings_menu.reset_settings"))
