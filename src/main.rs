@@ -369,7 +369,7 @@ impl App {
                         self.toaster.push(error_toast!(t!(
                             "misc_errors.link_open",
                             url = uri,
-                            err = err
+                            err = format!("{err:#}")
                         )));
                     }
                 };
@@ -450,7 +450,7 @@ impl App {
                         self.toaster.push(error_toast!(t!(
                             "misc_errors.folder_open",
                             name = path.to_string_lossy(),
-                            error = e
+                            error = format!("{e:#}")
                         )));
                     }
                 }

@@ -119,6 +119,7 @@ pub(crate) enum PrepMessage {
     Ready {
         plan: DownloadPlan,
         request: DownloadRequest,
+        loader_version: Option<String>,
     },
     Failed(String),
     Cancel,

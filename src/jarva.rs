@@ -227,7 +227,8 @@ struct AdoptiumPackage {
 }
 
 const VENDOR: &str = "eclipse";
-const IMAGE_TYPE: &str = "jdk";
+const IMAGE_TYPE: &str = "jre";
+const IMAGE_TYPE_FALLBACK: &str = "jdk";
 const JVM_IMPL: &str = "hotspot";
 
 pub async fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch> {
@@ -258,12 +259,30 @@ pub async fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch
         .await
         .context("Failed to parse JSON from adoptium manifest")?;
 
-    let real_data = data
-        .get(0)
-        .context("Nothing that goes first inside of manifest")?;
+    let mut real_data = data.get(0).cloned();
+
+    if real_data.is_none() {
+        // JRE doesn't exist, fallback to JDK
+
+        let jdk_url = format!(
+            "https://api.adoptium.net/v3/assets/latest/{major}/{JVM_IMPL}?architecture={arch}&image_type={IMAGE_TYPE_FALLBACK}&os={os}&vendor={VENDOR}"
+        );
+
+        let jdk_data: serde_json::Value = reqwest::get(jdk_url)
+            .await
+            .context("Failed to GET adoptium manifest")?
+            .error_for_status()
+            .context("Failed to GET adoptium manifest")?
+            .json()
+            .await
+            .context("Failed to parse JSON from adoptium manifest")?;
+
+        real_data = jdk_data.get(0).cloned();
+    }
 
     let package_data: AdoptiumPackage = serde_json::from_value(
         real_data
+            .context("nothing that goes first inside of adoptium manifest")?
             .get("binary")
             .context("No binary inside of adoptium manifest")?
             .get("package")

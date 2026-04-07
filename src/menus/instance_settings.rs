@@ -1,5 +1,6 @@
 use crate::widgets::Circular;
 use iced::{
+    Alignment::Center,
     Font,
     Length::Fill,
     font, never,
@@ -177,7 +178,8 @@ impl App {
                         Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::OptimizedDefaults(t)))
                     })
                 ]
-                .spacing(4),
+                .spacing(4)
+                .align_y(Center),
                 container(tr("instance_settings_menu.optimized_default_tooltip"))
                     .max_width(250)
                     .style(container::bordered_box),
@@ -189,6 +191,7 @@ impl App {
                     Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::Term(t)))
                 })
             ]
+            .align_y(Center)
             .spacing(4)
         ]
         .padding(10)

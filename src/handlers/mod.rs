@@ -4,7 +4,7 @@ mod account_additionals;
 mod download;
 mod download_prep;
 mod ely;
-mod instance_popup;
+mod instance_creation;
 mod instance_settings;
 mod instances;
 mod log4r;

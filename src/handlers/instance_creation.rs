@@ -116,7 +116,7 @@ impl App {
                     tracing::error!(?err, "failed to fetch manifest");
                     self.toaster.push(error_toast!(t!(
                         "instance_creation_toasts.manifest_fail",
-                        error = err
+                        error = format!("{err:#}")
                     )));
                 }
             },
@@ -188,7 +188,9 @@ impl App {
                         .iter()
                         .any(|r| self.instance_popup.name.eq_ignore_ascii_case(r))
                     {
-                        self.instance_popup.errors.push("instance_creation_errors.reserved_name");
+                        self.instance_popup
+                            .errors
+                            .push("instance_creation_errors.reserved_name");
                     };
                 }
 

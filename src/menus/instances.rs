@@ -9,6 +9,7 @@ use iced::widget::{
 };
 use iced::{Element, Fill};
 use iced_dialog::dialog;
+use iced_palace::widget::ellipsized_text;
 
 impl App {
     pub(crate) fn view_instance_menu_sidebar(&self) -> Element<'_, Message> {
@@ -110,9 +111,7 @@ impl App {
                     .padding(8)
                 } else {
                     container(center(
-                        text(display_name)
-                            .wrapping(Wrapping::Word)
-                            .ellipsis(Ellipsis::End),
+                        ellipsized_text(display_name).wrapping(Wrapping::Word),
                     ))
                 }
                 .style(themed_container(is_hovered, 0.0)) // specific niche

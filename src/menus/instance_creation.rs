@@ -134,32 +134,41 @@ impl App {
                 Loader::Vanilla,
                 "Vanilla",
                 "instance_creation_popup.vanilla_description",
+                self.cached_vm.is_some(),
             ),
             (
                 Loader::Fabric,
                 "Fabric",
                 "instance_creation_popup.fabric_description",
+                self.cached_fabric_versions.is_some(),
             ),
             (
                 Loader::Quilt,
                 "Quilt",
                 "instance_creation_popup.quilt_description",
+                self.cached_quilt_versions.is_some(),
             ),
             (
                 Loader::NeoForge,
                 "NeoForge",
                 "instance_creation_popup.neoforge_description",
+                self.cached_neoforge_versions.is_some(),
             ),
             (
                 Loader::Forge,
                 "Forge",
                 "instance_creation_popup.forge_description",
+                self.cached_forge_versions.is_some(),
             ),
         ];
 
         let loader_row = loader_type.iter().fold(Row::new().spacing(6), |r, l| {
             r.push(tooltip(
-                radio(l.1, l.0, selected, on_loader),
+                if l.3 {
+                    radio(l.1, l.0, selected, on_loader).into()
+                } else {
+                    Element::from(Circular::new().size(32.0).bar_height(2.0))
+                },
                 container(tr(l.2))
                     .max_width(250)
                     .style(container::bordered_box),

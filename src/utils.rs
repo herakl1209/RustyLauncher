@@ -7,9 +7,9 @@ use crate::ferris::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
 use crate::icons::Icon;
 use crate::instances::Instance;
 use crate::{App, Message};
-use iced::widget::{Button, Space, button, container, row, svg};
+use iced::widget::text::Ellipsis;
+use iced::widget::{Button, Space, button, container, row, svg, text};
 use iced::{Border, Color, Element, Fill, Theme};
-use iced_palace::widget::ellipsized_text;
 use iced_toaster::error_toast;
 
 pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> container::Style {
@@ -131,8 +131,9 @@ impl App {
         button(
             row![
                 icon.size(16.0),
-                ellipsized_text(human_readable_text.to_string()) // ellipsized text, just in case
+                text(human_readable_text.to_string()) // ellipsized text, just in case
                     .width(Fill)
+                    .ellipsis(Ellipsis::End)
                     .center(),
             ]
             .align_y(iced::Center),

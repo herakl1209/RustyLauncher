@@ -96,13 +96,14 @@ pub const QUILT_MAVEN: &str = "https://maven.quiltmc.org/repository/release";
 
 pub fn apply_loader(
     entry: &FabricLoaderEntry,
-    detail: &mut VersionDetail,
+    // detail: &mut VersionDetail,
     data_path: &Path,
     url: &str,
-) -> Batch {
-    detail.main_class = Some(entry.launcher_meta.main_class.client.clone());
+) -> (Batch, VersionDetail) {
+    // detail.main_class = Some(entry.launcher_meta.main_class.client.clone());
 
     let mut downloads = vec![];
+    let mut libraries = vec![]; // for the new version detail
 
     let all_libs = entry
         .launcher_meta
@@ -129,14 +130,24 @@ pub fn apply_loader(
             extract_to: None,
         });
 
-        detail.libraries.push(Library {
+        // detail.libraries.push(Library {
+        //     name: lib.name.clone(),
+        //     url: Some(lib.url.clone()),
+        //     downloads: None,
+        //     natives: None,
+        //     extract: None,
+        //     rules: None,
+        // });
+        //
+
+        libraries.push(Library {
             name: lib.name.clone(),
             url: Some(lib.url.clone()),
             downloads: None,
             natives: None,
             extract: None,
             rules: None,
-        });
+        })
     }
 
     let loader_path = moyang::maven_to_path(&entry.loader.maven);
@@ -147,7 +158,16 @@ pub fn apply_loader(
         size: None,
         extract_to: None,
     });
-    detail.libraries.push(Library {
+    // detail.libraries.push(Library {
+    //     name: entry.loader.maven.clone(),
+    //     url: Some(url.into()),
+    //     downloads: None,
+    //     natives: None,
+    //     extract: None,
+    //     rules: None,
+    // });
+
+    libraries.push(Library {
         name: entry.loader.maven.clone(),
         url: Some(url.into()),
         downloads: None,
@@ -166,7 +186,16 @@ pub fn apply_loader(
         extract_to: None,
     });
 
-    detail.libraries.push(Library {
+    // detail.libraries.push(Library {
+    //     name: entry.intermediary.maven.clone(),
+    //     url: Some(FABRIC_MAVEN.into()),
+    //     downloads: None,
+    //     natives: None,
+    //     extract: None,
+    //     rules: None,
+    // });
+
+    libraries.push(Library {
         name: entry.intermediary.maven.clone(),
         url: Some(FABRIC_MAVEN.into()),
         downloads: None,
@@ -175,11 +204,18 @@ pub fn apply_loader(
         rules: None,
     });
 
-    Batch {
-        label: BatchLabel::Libraries,
-        entries: downloads,
-        max_parallel: 8,
-    }
+    (
+        Batch {
+            label: BatchLabel::Libraries,
+            entries: downloads,
+            max_parallel: 8,
+        },
+        VersionDetail {
+            libraries,
+            main_class: Some(entry.launcher_meta.main_class.client.clone()),
+            ..Default::default()
+        },
+    )
 }
 
 pub const FABRIC_VERSION_LIST: &str = "https://meta.fabricmc.net/v2/versions/game";

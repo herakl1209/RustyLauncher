@@ -1,8 +1,8 @@
 use iced::{
     Alignment::Center,
-    Color, Element, Font,
+    Element, Font,
     Length::Fill,
-    widget::{Column, button, column, container, lazy, row, scrollable, text},
+    widget::{Column, button, column, container, lazy, row, scrollable, text, text::Ellipsis},
 };
 
 use crate::{App, Message, types::Log4R, utils::ui_utils, widgets::Circular};
@@ -10,7 +10,6 @@ use crate::{
     types::{LogLevel, LoggingPopup},
     utils::tr,
 };
-use iced_palace::widget::ellipsized_text;
 
 impl App {
     pub(crate) fn view_log4r_popup(&self) -> Element<'_, Message> {
@@ -47,13 +46,14 @@ impl App {
         } else {
             row![
                 Circular::new().size(32.0).bar_height(2.0),
-                ellipsized_text(
+                text(
                     self.log4r_popup
                         .lines
                         .back()
                         .map(|s| s.as_str())
                         .unwrap_or("")
                 )
+                .ellipsis(Ellipsis::End)
                 .size(16.0)
             ]
             .width(Fill)

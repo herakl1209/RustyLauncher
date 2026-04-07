@@ -71,6 +71,16 @@ impl InstanceMetadata {
         std::fs::write(instance_meta_path, json)?;
         Ok(())
     }
+
+    pub fn version_prefix(&self) -> String {
+        match (&self.loader, self.loader_version.as_deref()) {
+            (Loader::Forge, Some(v)) => format!("{}-forge-{}", self.version, v),
+            (Loader::NeoForge, Some(v)) => format!("neoforge-{v}"),
+            (Loader::Fabric, Some(v)) => format!("fabric-loader-{}-{}", v, self.version),
+            (Loader::Quilt, Some(v)) => format!("quilt-loader-{}-{}", v, self.version),
+            _ => self.version.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

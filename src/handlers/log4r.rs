@@ -13,8 +13,10 @@ impl App {
                 // oh no, fatal error!
 
                 tracing::error!(?err, "failed to apply forge patches");
-                self.toaster
-                    .push(error_toast!(t!("download_msg.forge_fail", err = err)));
+                self.toaster.push(error_toast!(t!(
+                    "download_msg.forge_fail",
+                    err = format!("{err:#}")
+                )));
                 return self.close_log_window();
             }
             Log4R::ForgingEnd(forge_version) => {

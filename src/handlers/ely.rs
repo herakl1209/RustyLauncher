@@ -104,7 +104,7 @@ impl App {
                         self.toaster.push(error_toast!(t!(
                             "auth_toasters.code_edge_case",
                             web = prefix,
-                            err = err
+                            err = format!("{err:#}")
                         )));
                     }
                 }
@@ -149,7 +149,7 @@ impl App {
                         self.toaster.push(error_toast!(t!(
                             "auth_toasters.polling_failure",
                             web = prefix,
-                            err = err
+                            err = format!("{err:#}")
                         )));
                     }
                     OAuthResponse::InvalidData => {
@@ -163,7 +163,7 @@ impl App {
                         self.toaster.push(error_toast!(t!(
                             "auth_toasters.polling_edge_case",
                             web = prefix,
-                            err = err
+                            err = format!("{err:#}")
                         )));
                     }
                 }
@@ -207,7 +207,7 @@ impl App {
                         self.toaster.push(error_toast!(t!(
                             "auth_toasters.edge_case_account",
                             web = prefix,
-                            err = err
+                            err = format!("{err:#}")
                         )));
                     }
                 }

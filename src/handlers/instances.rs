@@ -36,16 +36,31 @@ impl App {
                     return task;
                 }
 
-                // check neoforge/forge
+                // check EVERYTHING
+                let prefix = inst.metadata.version_prefix();
+                let version_folder = self.data_path.join("versions").join(&prefix);
+                let detail_path = version_folder.join(format!("{prefix}.json"));
 
-                if (inst.metadata.loader == Loader::Forge
-                    || inst.metadata.loader == Loader::NeoForge)
-                    && inst.metadata.loader_version.is_none()
-                {
-                    let (request, name) = match inst.metadata.loader {
-                        Loader::Forge => (DownloadRequest::Forge(inst), "Forge"),
-                        Loader::NeoForge => (DownloadRequest::NeoForge(inst), "NeoForge"),
-                        _ => (DownloadRequest::Forge(inst), "?!?!?!?!?"), // THIS SHOULD NEVER HAPPEN
+                if inst.metadata.loader != Loader::Vanilla && !detail_path.exists() {
+                    let (request, label) = match inst.metadata.loader {
+                        Loader::Forge => (
+                            DownloadRequest::Forge(inst),
+                            TranslationKey::WithName {
+                                key: "download_prep.forge_download",
+                                var: "Forge".into(),
+                            },
+                        ),
+                        Loader::NeoForge => (
+                            DownloadRequest::NeoForge(inst),
+                            TranslationKey::WithName {
+                                key: "download_prep.forge_download",
+                                var: "NeoForge".into(),
+                            },
+                        ),
+                        _ => (
+                            DownloadRequest::Game(inst),
+                            TranslationKey::Static("download_prep.version_manifest"),
+                        ),
                     };
 
                     let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
@@ -53,10 +68,7 @@ impl App {
                     )));
 
                     self.download_prep = Some(DownloadPrep {
-                        label: TranslationKey::WithName {
-                            key: "download_prep.forge_download",
-                            var: name.into(),
-                        },
+                        label,
                         cancel: Some(handle),
                     });
                     return task;
@@ -101,14 +113,8 @@ impl App {
                     return Task::none();
                 };
 
-                let prefix = match (&inst.metadata.loader, inst.metadata.loader_version.as_ref()) {
-                    (Loader::Forge, Some(v)) => format!("{}-forge-{}", inst.metadata.version, v),
-                    (Loader::NeoForge, Some(v)) => format!("neoforge-{v}"),
-                    _ => inst.metadata.version.clone(),
-                };
-
-                let version_folder = self.data_path.join("versions").join(&prefix);
-                let detail_path = version_folder.join(format!("{}.json", prefix));
+                // let version_folder = self.data_path.join("versions").join(&prefix);
+                // let detail_path = version_folder.join(format!("{}.json", prefix));
                 let detail: VersionDetail = match std::fs::read_to_string(&detail_path)
                     .map_err(anyhow::Error::from)
                     .and_then(|s| serde_json::from_str(&s).map_err(Into::into))
@@ -124,7 +130,6 @@ impl App {
                     }
                 };
 
-                // merge for forge...
                 let detail = if let Some(ref parent) = detail.inherits_from {
                     let base_path = self
                         .data_path
