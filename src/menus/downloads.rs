@@ -7,7 +7,7 @@ use crate::{
 use iced::{
     Center, Element,
     Length::Fill,
-    widget::{Column, Space, button, column, container, progress_bar, row, scrollable, text},
+    widget::{Column, button, column, container, progress_bar, row, scrollable, text},
 };
 use iced_aw::Spinner;
 
@@ -82,58 +82,48 @@ impl App {
                 col.push(text!("{}: {}", f.url, f.error))
             });
 
-        let details_button = button(match self.download_error_popup.show_details {
-            true => crate::icons::arrow_up(),
-            false => crate::icons::arrow_down(),
-        })
-        .on_press(Message::DownloadErrors(DownloadErrorMsg::ShowDetails(
-            !self.download_error_popup.show_details,
-        )));
+        let show_details = self.download_error_popup.show_details;
 
-        let mut col = column![
+        column![
             ui_utils::page_title(t!(
                 "download_msg.errors",
                 number = self.download_error_popup.failures.len()
             )),
-            row![tr("misc.show_details"), details_button]
-                .align_y(Center)
-                .spacing(4),
+            row![
+                tr("misc.show_details"),
+                button(if show_details {
+                    crate::icons::arrow_up()
+                } else {
+                    crate::icons::arrow_down()
+                })
+                .on_press(Message::DownloadErrors(DownloadErrorMsg::ShowDetails(
+                    !show_details
+                )))
+            ]
+            .spacing(4)
+            .align_y(Center),
+            show_details.then(|| scrollable(details).height(150)),
+            iced_dialog::button("OK", Message::DownloadErrors(DownloadErrorMsg::Cancel))
         ]
-        .spacing(8);
-
-        if self.download_error_popup.show_details {
-            col = col.push(scrollable(details).height(150));
-        }
-
-        col = col.push(iced_dialog::button(
-            "OK",
-            Message::DownloadErrors(DownloadErrorMsg::Cancel),
-        ));
-        col.into()
+        .spacing(8)
+        .into()
     }
 
     pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
-        let download_text: Element<'_, Message> = match &self.download_prep {
-            Some(translation_key) => ui_utils::sub_title(trs(translation_key)),
-            None => Space::new().into(),
-        };
-
-        let cancel_element: Element<'_, Message> = match self.download_prep_handle {
-            Some(_) => {
-                iced_dialog::button(t!("misc.cancel"), Message::PrepMessage(PrepMessage::Cancel))
-                    .into()
-            }
-            None => Space::new().into(),
-        };
-
-        container(
-            column![
-                Spinner::new().width(48).height(48).circle_radius(10.0),
-                download_text,
-                cancel_element
-            ]
-            .spacing(8),
-        )
+        container(column![
+            Spinner::new().width(48).height(48).circle_radius(10.0),
+            self.download_prep
+                .as_ref()
+                .and_then(|prep| { ui_utils::sub_title(prep.label.resolve()).into() }),
+            self.download_prep
+                .as_ref()
+                .and_then(|p| p.cancel.as_ref())
+                .and_then(|_| iced_dialog::button(
+                    t!("misc.cancel"),
+                    Message::PrepMessage(PrepMessage::Cancel)
+                )
+                .into())
+        ])
         .center_x(Fill)
         .center_y(Fill)
         .into()

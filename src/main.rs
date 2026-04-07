@@ -92,24 +92,6 @@ fn main() -> iced::Result {
 
     let data_dir_arc = Arc::new(data_dir);
 
-    // iced::application(
-    //     move || App::new((*data_dir_arc).clone()),
-    //     App::update,
-    //     App::view,
-    // )
-    // .title("RustyLauncher")
-    // .theme(App::theme)
-    // .subscription(App::subscription)
-    // .window(window::Settings {
-    //     min_size: Some(iced::Size::new(700.0, 500.0)),
-    //     ..Default::default()
-    // })
-    // .window_size(iced::Size::new(900.0, 600.0))
-    // .centered()
-    // .antialiasing(true)
-    // .font(LUCIDE_BYTES)
-    // .font(iced_aw::ICED_AW_FONT_BYTES)
-    // .run()
     iced::daemon(
         move || {
             let (mut app, task) = App::new((*data_dir_arc).clone());
@@ -163,8 +145,7 @@ pub(crate) struct App {
     download_popup_cancel: Arc<AtomicBool>,
     base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
     download_error_popup: DownloadErrorPopup,
-    download_prep: Option<String>,
-    download_prep_handle: Option<iced::task::Handle>,
+    download_prep: Option<DownloadPrep>,
     log_window_id: Option<window::Id>,
     main_window_id: Option<window::Id>,
     running_instances: HashMap<PathBuf, RunningInstance>,
@@ -310,7 +291,6 @@ impl App {
             base64_cache: RefCell::new(HashMap::new()),
             download_error_popup: DownloadErrorPopup::new(),
             download_prep: None,
-            download_prep_handle: None,
             log_window_id: None,
             main_window_id: None,
             running_instances: HashMap::new(),
@@ -547,6 +527,29 @@ impl App {
                 .into();
             }
 
+            let acc_btn_content: Element<'_, Message> = if let Some(acc) = self.active_account() {
+                row![
+                    if !acc.skin.head.is_empty() {
+                        if let Some(handle) = self.base64_to_image_handle(&acc.skin.head) {
+                            iced::widget::Image::new(handle).width(20).height(20).into()
+                        } else {
+                            self.get_thinking_icon()
+                        }
+                    } else {
+                        self.get_thinking_icon()
+                    },
+                    text(&acc.name)
+                ]
+                .align_y(iced::Center)
+                .spacing(5)
+                .into()
+            } else {
+                row![crate::icons::user(), tr("navbar.accounts")]
+                    .align_y(iced::Center)
+                    .spacing(5)
+                    .into()
+            };
+
             let nav = container(
                 row![
                     button(
@@ -562,12 +565,7 @@ impl App {
                     )
                     .on_press(Message::MenuSwitch(MenuInstances::Settings)),
                     Space::new().width(Fill),
-                    button(
-                        row![crate::icons::user(), tr("navbar.accounts")]
-                            .spacing(5)
-                            .align_y(iced::Center)
-                    )
-                    .on_press(Message::MenuSwitch(MenuInstances::Accounts))
+                    button(acc_btn_content).on_press(Message::MenuSwitch(MenuInstances::Accounts))
                 ]
                 .spacing(10)
                 .padding(10),

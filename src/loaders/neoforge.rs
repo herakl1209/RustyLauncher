@@ -83,7 +83,6 @@ pub async fn get_versions() -> anyhow::Result<Vec<String>> {
     let versions: Vec<String> = manifest
         .versions
         .iter()
-        .filter(|v| !v.contains("-beta"))
         .filter(|v| !v.contains("-beta") && !v.contains("-alpha"))
         .map(|v| neoforge_to_mc(v))
         .collect::<std::collections::HashSet<_>>()

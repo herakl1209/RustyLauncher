@@ -2,7 +2,7 @@ use iced::{
     Alignment::Center,
     Element, Font,
     Length::Fill,
-    widget::{Column, Space, button, column, container, lazy, row, scrollable, text},
+    widget::{Column, button, column, container, lazy, row, scrollable, text},
 };
 
 use crate::{App, Message, types::Log4R, utils::ui_utils};
@@ -63,28 +63,27 @@ impl App {
             .into()
         };
 
-        let details_button = button(match self.log4r_popup.detailed {
-            true => crate::icons::arrow_up(),
-            false => crate::icons::arrow_down(),
-        })
-        .on_press(Message::Logger(Log4R::Details(!self.log4r_popup.detailed)));
-
-        let cancel_button: Element<'_, Message> = if self.log4r_popup.cancel_handle.is_some() {
-            button(tr("misc.cancel"))
-                .on_press(Message::Logger(Log4R::Cancel))
-                .into()
-        } else {
-            Space::new().into()
-        };
+        let detailed = self.log4r_popup.detailed;
 
         // temporarily just make this a black container inside with logs
         column![
             ui_utils::page_title(&self.log4r_popup.title),
-            row![tr("misc.show_details"), details_button]
-                .align_y(Center)
-                .spacing(4),
+            row![
+                tr("misc.show_details"),
+                button(if detailed {
+                    crate::icons::arrow_up()
+                } else {
+                    crate::icons::arrow_down()
+                })
+                .on_press(Message::Logger(Log4R::Details(!detailed)))
+            ]
+            .align_y(Center)
+            .spacing(4),
             logs,
-            cancel_button
+            self.log4r_popup
+                .cancel_handle
+                .is_some()
+                .then(|| button(tr("misc.cancel")).on_press(Message::Logger(Log4R::Cancel)))
         ]
         .width(Fill)
         .height(Fill)

@@ -12,7 +12,6 @@ use crate::{
     },
     moyang::{self},
     types::{DownloadMessage, PrepMessage},
-    utils::trs,
 };
 use anyhow::Context;
 
@@ -20,7 +19,11 @@ impl App {
     pub(crate) fn prep_message_handler(&mut self, msg: PrepMessage) -> Task<Message> {
         match msg {
             PrepMessage::Start(request) => {
-                self.download_prep = Some(trs("download_prep.version_manifest"));
+                // this is now handled outside of the downloadprep
+                // self.download_prep = Some(DownloadPrep {
+                //     label: TranslationKey::Static(""),
+                //     cancel: None,
+                // });
 
                 let data_path = self.data_path.clone();
                 let cached_vm = self.cached_vm.clone();
@@ -143,7 +146,10 @@ impl App {
                         Err(e) => Message::PrepMessage(PrepMessage::Failed(e.to_string())),
                     },
                 ));
-                self.download_prep_handle = Some(handle);
+
+                if let Some(prep) = self.download_prep.as_mut() {
+                    prep.cancel = Some(handle);
+                }
                 return task;
             }
             PrepMessage::Ready { plan, request } => {
@@ -165,7 +171,14 @@ impl App {
                 });
             }
             PrepMessage::Cancel => {
-                let Some(handle) = self.download_prep_handle.take() else {
+                let Some(prep) = self.download_prep.as_mut() else {
+                    tracing::warn!(
+                        "tried to cancel download preparation when there was NO download preparation"
+                    );
+                    return Task::none();
+                };
+
+                let Some(handle) = prep.cancel.take() else {
                     tracing::warn!("tried to cancel download preparation when there was no handle");
                     return Task::none();
                 };
@@ -176,7 +189,7 @@ impl App {
                     );
                     self.download_prep = None;
                     return Task::none();
-                }
+                };
 
                 handle.abort();
                 self.download_prep = None;

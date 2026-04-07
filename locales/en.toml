@@ -123,6 +123,7 @@ java_tooltip = "Version: %{version}\nVendor: %{vendor}\nPath: %{path}"
 [dialogs]
 settings_reset_confirm = "This will reset all settings to their defaults. Are you sure?"
 account_data_reset_confirm = "This will delete all account data. Are you sure?"
+instance_kill_confirm = "This will KILL the Profile, and may CORRUPT it. Only use this when a Profile is FROZEN!"
 
 settings_reset_success = "Settings reset to defaults."
 account_data_reset_success = "Account data deleted."
@@ -166,12 +167,15 @@ forge_success = "Forge installed successfully!"
 
 [log4r]
 title = "Logs for %{name}"
+installing = "Installing %{name}..."
 cancelled = "Successfully cancelled."
 minecraft_error = "Fatal error in launcher code for Minecraft, error: %{err}"
 
 [download_prep]
 title = "Download preparation..."
 version_manifest = "Launching Minecraft download..."
+authlib_download = "Launching Ely.by download..."
+forge_download = "Launching %{var} download..."
 failed = "Failed to start download for Minecraft :( Error: %{err}"
 
 [minecraft_terms]

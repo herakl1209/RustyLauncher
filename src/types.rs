@@ -167,7 +167,25 @@ pub enum Menu {
 pub struct OfflinePopup {
     pub open: bool,
     pub username: String,
-    pub message: String,
+    pub error_key: Option<&'static str>,
+}
+
+impl OfflinePopup {
+    pub fn check_errors(&mut self, username: &str) -> bool {
+        self.error_key = if username.trim().is_empty() {
+            Some("offline_account_popup_toasts.empty")
+        } else if username.len() < 3 {
+            Some("offline_account_popup_toasts.too_short")
+        } else if username.len() > 16 {
+            Some("offline_account_popup_toasts.too_long")
+        } else if !username.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            Some("offline_account_popup_toasts.invalid_character")
+        } else {
+            None
+        };
+
+        self.error_key.is_some()
+    }
 }
 
 pub struct InstanceCreationPopup {
@@ -177,7 +195,7 @@ pub struct InstanceCreationPopup {
     pub meta: InstanceMetadata,
     pub ver_type: VersionType,
     pub ver_search: String,
-    pub errors: String,
+    pub errors: Vec<&'static str>,
 }
 
 #[derive(Debug, Clone)]
@@ -203,27 +221,8 @@ impl InstanceCreationPopup {
             meta: InstanceMetadata::default(),
             ver_type: VersionType::Release,
             ver_search: String::new(),
-            errors: String::new(),
+            errors: Vec::new(),
         }
-    }
-}
-
-impl OfflinePopup {
-    pub fn check_errors(&mut self, username: &str) -> bool {
-        let mut errors = Vec::new();
-
-        if username.trim().is_empty() {
-            errors.push(t!("offline_account_popup_toasts.empty").to_string());
-        } else if username.len() < 3 {
-            errors.push(t!("offline_account_popup_toasts.too_short").to_string());
-        } else if username.len() > 16 {
-            errors.push(t!("offline_account_popup_toasts.too_long").to_string());
-        } else if !username.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            errors.push(t!("offline_account_popup_toasts.invalid_character").to_string());
-        }
-
-        self.message = errors.join("\n");
-        !errors.is_empty()
     }
 }
 
@@ -348,4 +347,24 @@ pub(crate) enum RunningInstance {
 pub(crate) enum PipeEvent {
     Line(String),
     Done,
+}
+
+pub(crate) struct DownloadPrep {
+    pub label: TranslationKey,
+    pub cancel: Option<iced::task::Handle>,
+}
+
+// used for when you need translation but need another variable (only one sadly)
+pub(crate) enum TranslationKey {
+    Static(&'static str),
+    WithName { key: &'static str, var: String },
+}
+
+impl TranslationKey {
+    pub fn resolve(&self) -> String {
+        match *self {
+            Self::Static(k) => t!(k).to_string(),
+            Self::WithName { key, ref var } => t!(key, var = var).to_string(),
+        }
+    }
 }

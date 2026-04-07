@@ -75,6 +75,7 @@ fn collect_args(args: &[Argument]) -> Vec<String> {
 fn build_classpath(detail: &VersionDetail, data_path: &Path, game_version: &str) -> String {
     let sep = if cfg!(windows) { ";" } else { ":" };
 
+    let mut seen = std::collections::HashSet::new();
     let mut paths: Vec<String> = detail
         .libraries
         .iter()
@@ -92,6 +93,7 @@ fn build_classpath(detail: &VersionDetail, data_path: &Path, game_version: &str)
             .to_string_lossy()
             .into_owned()
         })
+        .filter(|p| seen.insert(p.clone()))
         .collect();
 
     let versions = data_path.join("versions");

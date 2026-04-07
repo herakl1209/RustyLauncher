@@ -9,7 +9,6 @@ use crate::{
     },
     moyang,
     types::ManifestKind,
-    utils::trs,
 };
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
@@ -154,19 +153,25 @@ impl App {
             InstancePopupMessage::SearchChange(new) => self.instance_popup.ver_search = new,
             InstancePopupMessage::Create => {
                 // Check errors
-                let mut errors: Vec<String> = Vec::new();
+                self.instance_popup.errors.clear();
 
                 if self.instance_popup.meta.version.is_empty() {
                     // What
-                    errors.push(trs("instance_creation_errors.no_version"))
+                    self.instance_popup
+                        .errors
+                        .push("instance_creation_errors.no_version");
                 }
 
                 if self.instance_popup.name.trim().is_empty() {
-                    errors.push(trs("instance_creation_errors.empty"));
+                    self.instance_popup
+                        .errors
+                        .push("instance_creation_errors.empty");
                 }
 
                 if self.instance_popup.name.len() > 255 {
-                    errors.push(trs("instance_creation_errors.too_long"));
+                    self.instance_popup
+                        .errors
+                        .push("instance_creation_errors.too_long");
                 }
 
                 let normalized_name = slugify(&self.instance_popup.name);
@@ -186,8 +191,6 @@ impl App {
                         errors.push(trs("instance_creation_errors.reserved_name"));
                     };
                 }
-
-                self.instance_popup.errors = errors.join("\n");
 
                 if !self.instance_popup.errors.is_empty() {
                     // Do Nothing

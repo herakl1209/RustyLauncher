@@ -123,6 +123,7 @@ java_tooltip = "Версия: %{version}\nДистрибутор: %{vendor}\nП�
 [dialogs]
 settings_reset_confirm = "Это сбросит все настройки до изначальных. Вы уверены?"
 account_data_reset_confirm = "Это удалит все данные о аккаунтах. Вы уверены?"
+instance_kill_confirm = "Это ОСТАНОВИТ Профиль, и возможно ПОВРЕДИТ сохранению миров. Используйте это только, когда Профиль ЗАВИС!"
 
 settings_reset_success = "Настройки сброшены до изначальных."
 account_data_reset_success = "Данные о аккаунтах удалены."
@@ -166,12 +167,15 @@ forge_success = "Успешно установлен Forge!"
 
 [log4r]
 title = "Логи для %{name}"
+installing = "Устанавливаем %{name}..."
 cancelled = "Успешно отменено."
 minecraft_error = "Фатальная ошибка в коде лаунчера при запуске Майнкрафта, ошибка: %{err}"
 
 [download_prep]
 title = "Готовимся к скачиванию..."
-version_manifest = "Запускаем скачивание Майнкрафт..."
+version_manifest = "Запускаем скачивание Майнкрафта..."
+authlib_download = "Запускаем скачивание Ёлки..."
+forge_download = "Запускаем скачивание %{var}..."
 failed = "Не удалось начать загрузку для Майнкрафт :( Ошибка: %{err}"
 
 [minecraft_terms]

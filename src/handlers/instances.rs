@@ -6,10 +6,11 @@ use crate::{
     jarva::find_all_javas,
     launch::{launch, launch_stream},
     moyang::VersionDetail,
-    types::{InstanceMsg, PrepMessage, RunningInstance},
+    types::{DownloadPrep, InstanceMsg, PrepMessage, RunningInstance, TranslationKey},
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
+use native_dialog::DialogBuilder;
 use sweeten::widget::drag::DragEvent;
 
 impl App {
@@ -26,7 +27,12 @@ impl App {
                     let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
                         PrepMessage::Start(DownloadRequest::Game(inst)),
                     )));
-                    self.download_prep_handle = Some(handle);
+
+                    self.download_prep = Some(DownloadPrep {
+                        label: TranslationKey::Static("download_prep.version_manifest"),
+                        cancel: Some(handle),
+                    });
+
                     return task;
                 }
 
@@ -36,16 +42,23 @@ impl App {
                     || inst.metadata.loader == Loader::NeoForge)
                     && inst.metadata.loader_version.is_none()
                 {
-                    let request = match inst.metadata.loader {
-                        Loader::Forge => DownloadRequest::Forge(inst),
-                        Loader::NeoForge => DownloadRequest::NeoForge(inst),
-                        _ => DownloadRequest::Forge(inst), // THIS SHOULD NEVER HAPPEN
+                    let (request, name) = match inst.metadata.loader {
+                        Loader::Forge => (DownloadRequest::Forge(inst), "Forge"),
+                        Loader::NeoForge => (DownloadRequest::NeoForge(inst), "NeoForge"),
+                        _ => (DownloadRequest::Forge(inst), "?!?!?!?!?"), // THIS SHOULD NEVER HAPPEN
                     };
 
                     let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
                         PrepMessage::Start(request),
                     )));
-                    self.download_prep_handle = Some(handle);
+
+                    self.download_prep = Some(DownloadPrep {
+                        label: TranslationKey::WithName {
+                            key: "download_prep.forge_download",
+                            var: name.into(),
+                        },
+                        cancel: Some(handle),
+                    });
                     return task;
                 }
 
@@ -63,7 +76,11 @@ impl App {
                     let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
                         PrepMessage::Start(DownloadRequest::Injector),
                     )));
-                    self.download_prep_handle = Some(handle);
+
+                    self.download_prep = Some(DownloadPrep {
+                        label: TranslationKey::Static("download_prep.authlib_download"),
+                        cancel: Some(handle),
+                    });
                     return task;
                 }
 
@@ -240,17 +257,28 @@ impl App {
                     return Task::none();
                 };
 
-                match self.running_instances.remove(&inst.path) {
-                    Some(RunningInstance::Silent(mut c)) => {
-                        c.kill().ok();
-                        return Task::none();
+                // YES/NO DIALOG TO PREVENT DESTRUCTIVE ACTIONS!1111!
+
+                let confirmed = DialogBuilder::message()
+                    .set_title("RustyLauncher")
+                    .set_text(t!("dialogs.instance_kill_confirm"))
+                    .confirm()
+                    .show()
+                    .unwrap();
+
+                if confirmed {
+                    match self.running_instances.remove(&inst.path) {
+                        Some(RunningInstance::Silent(mut c)) => {
+                            c.kill().ok();
+                            return Task::none();
+                        }
+                        Some(RunningInstance::Streaming(mut c, h)) => {
+                            h.abort();
+                            c.start_kill().ok();
+                            return self.close_log_window();
+                        }
+                        None => return Task::none(),
                     }
-                    Some(RunningInstance::Streaming(mut c, h)) => {
-                        h.abort();
-                        c.start_kill().ok();
-                        return self.close_log_window();
-                    }
-                    None => return Task::none(),
                 }
             }
         }

@@ -188,7 +188,16 @@ impl App {
                 button(tr("misc.create"))
                     .on_press(Message::InstancePopup(InstancePopupMessage::Create)),
                 refresh_button,
-                text(&self.instance_popup.errors)
+                (!self.instance_popup.errors.is_empty()).then(|| {
+                    let msg = self
+                        .instance_popup
+                        .errors
+                        .iter()
+                        .map(|k| trs(k))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    text(msg)
+                })
             ]
             .spacing(8),
         ]

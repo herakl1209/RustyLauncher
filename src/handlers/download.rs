@@ -1,20 +1,13 @@
-use anyhow::Context;
+use crate::loaders::forge;
 use parking_lot::Mutex;
-use std::{
-    path::PathBuf,
-    sync::{Arc, atomic::Ordering},
-};
+use std::sync::{Arc, atomic::Ordering};
 
-use iced::{Task, window};
+use iced::Task;
 use iced_toaster::{error_toast, info_toast, success_toast};
 
 use crate::{
     App, DownloadMessage, Message,
     downloads::{DownloadProgress, DownloadRequest, execute_plan},
-    jarva::JavaInstall,
-    loaders::{forge, neoforge},
-    moyang::VersionDetail,
-    types::LoggingPopup,
 };
 
 impl App {

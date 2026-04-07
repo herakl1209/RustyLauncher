@@ -63,43 +63,40 @@ impl App {
                     .is_some_and(|h| h.path == path);
                 let display_name = instance.metadata.display_name.clone();
 
-                let action_icon = if instance.metadata.is_downloaded {
-                    crate::icons::play()
-                } else {
-                    crate::icons::download()
-                };
-
-                let (danger_icon, danger_msg) =
-                    if self.running_instances.contains_key(&instance.path) {
-                        (
-                            crate::icons::pause(),
-                            Message::InstanceMsg(InstanceMsg::Kill),
-                        )
-                    } else {
-                        (
-                            crate::icons::delete(),
-                            Message::InstanceConf(InstanceConfMsg::OpenDelete(instance.clone())),
-                        )
-                    };
+                let is_running = self.running_instances.contains_key(&instance.path);
 
                 let card = if is_hovered {
                     container(
                         column![
                             ellipsized_text(display_name).size(12).height(16),
                             row![
-                                button(action_icon)
-                                    .on_press(Message::InstanceMsg(InstanceMsg::Play))
-                                    .style(button::success)
-                                    .width(Fill),
+                                button(if instance.metadata.is_downloaded {
+                                    crate::icons::play()
+                                } else {
+                                    crate::icons::download()
+                                })
+                                .on_press(Message::InstanceMsg(InstanceMsg::Play))
+                                .style(button::success)
+                                .width(Fill),
                                 button(crate::icons::settings())
                                     .on_press(Message::InstanceConf(InstanceConfMsg::Open(
                                         instance.clone()
                                     )))
                                     .width(Fill),
-                                button(danger_icon)
-                                    .on_press(danger_msg)
-                                    .style(button::danger)
-                                    .width(Fill)
+                                button(if is_running {
+                                    crate::icons::pause()
+                                } else {
+                                    crate::icons::delete()
+                                })
+                                .on_press(if is_running {
+                                    Message::InstanceMsg(InstanceMsg::Kill)
+                                } else {
+                                    Message::InstanceConf(InstanceConfMsg::OpenDelete(
+                                        instance.clone(),
+                                    ))
+                                })
+                                .style(button::danger)
+                                .width(Fill)
                             ]
                             .spacing(2)
                         ]

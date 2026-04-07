@@ -224,7 +224,7 @@ impl App {
                 ),
             ]
             .spacing(5),
-            text(&self.offline_popup.message)
+            self.offline_popup.error_key.and_then(|key| tr(key).into())
         ]
         .spacing(10)
         .into()

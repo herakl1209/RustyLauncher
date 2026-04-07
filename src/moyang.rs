@@ -237,7 +237,25 @@ impl VersionDetail {
     // merge a forge/neoforge version manifest onto vanilla
     // fair warning, i dont really understand how this works
     pub fn merge_with_base(mut self, base: VersionDetail) -> VersionDetail {
-        self.libraries.extend(base.libraries);
+        // deduplicate by group:artifact so loader libs take priority over vanilla
+        let existing: std::collections::HashSet<String> = self
+            .libraries
+            .iter()
+            .filter_map(|lib| {
+                let mut parts = lib.name.splitn(3, ':');
+                Some(format!("{}:{}", parts.next()?, parts.next()?))
+            })
+            .collect();
+        self.libraries
+            .extend(base.libraries.into_iter().filter(|lib| {
+                let ga = lib
+                    .name
+                    .splitn(3, ':')
+                    .take(2)
+                    .collect::<Vec<_>>()
+                    .join(":");
+                !existing.contains(&ga)
+            }));
 
         if let Some(base_args) = base.arguments {
             if let Some(ref mut forge_args) = self.arguments {
