@@ -30,7 +30,7 @@ pub struct InstanceMetadata {
     pub display_name: String,
     pub version: String,
     pub loader: Loader,
-    pub loader_version: Option<String>, // forge/neoforge only
+    pub loader_version: Option<String>, // nevermind, this is a necessity for all modloaders for various reasons
     pub java_args: String,
     pub is_downloaded: bool,
     pub index: i32,

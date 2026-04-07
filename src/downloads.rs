@@ -148,7 +148,7 @@ impl StreamHasher for sha2::Sha256 {
     }
     fn finalize_hex(self: Box<Self>) -> String {
         let digest = <Self as sha2::Digest>::finalize(*self);
-        format!("{:x}", digest)
+        digest.iter().map(|b| format!("{b:02x}")).collect()
     }
 }
 
@@ -194,7 +194,7 @@ async fn download_one(
                     }
                     sha2::Digest::update(&mut h, &buf[..n]);
                 }
-                format!("{:x}", sha2::Digest::finalize(h))
+                sha2::Digest::finalize(h).iter().map(|b| format!("{b:02x}")).collect()
             }
         };
         let expected = match checksum {

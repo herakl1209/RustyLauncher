@@ -64,6 +64,8 @@ impl App {
                                 )
                                 .await?;
 
+                                let mut loader_version = None;
+
                                 match inst.metadata.loader {
                                     Loader::Vanilla => {}
                                     Loader::Fabric => {
@@ -79,6 +81,8 @@ impl App {
                                             fabric_quilt::FABRIC_MAVEN,
                                         );
                                         plan.batches.insert(0, fabric_batch);
+
+                                        loader_version = Some(fabric_entry.loader.version);
                                     }
                                     Loader::Quilt => {
                                         let quilt_entry = fabric_quilt::fetch_latest_stable(
@@ -93,6 +97,7 @@ impl App {
                                             fabric_quilt::QUILT_MAVEN,
                                         );
                                         plan.batches.insert(0, quilt_batch);
+                                        loader_version = Some(quilt_entry.loader.version);
                                     }
                                     Loader::Forge | Loader::NeoForge => {}
                                 }

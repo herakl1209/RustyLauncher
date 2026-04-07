@@ -4,50 +4,62 @@ authors = ["herakl"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+description = "A Minecraft launcher built with the Iced toolkit."
 
 [dependencies]
-base64 = "0.22.1"
-dirs = "6.0.0"
-image = { version = "0.25.9", default-features = false, features = ["png"] }
-iced = { version = "0.14.0", features = [
-    'svg',
-    'image-without-codecs',
-    'tokio',
-    'markdown',
-    'linux-theme-detection',
-    'lazy',
-] }
-iced_aw = { version = "0.13.1", default-features = false, features = [
-    'spinner',
-] }
-open = "5.3.3"
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.149"
-reqwest = { version = "0.12", default-features = false, features = [
-    "json",
-    "rustls-tls",
-] }
-uuid = { version = "1.20.0", features = ['v3'] }
-iced_toaster = "0.2.0"
-native-dialog = "0.9.6"
-anyhow = "1.0.102"
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
-tracing-appender = "0.2.4"
-jiff = { version = "0.2.23", features = ["serde"] }
-rust-i18n = "3.1.5"
-sys-locale = "0.3.2"
-iced_palace = "0.14.0"
-tokio = { version = "1", features = ["rt", "time", "process"] }
-fastrand = "2.3.0"
-iced_dialog = "0.14.0"
-sha1_smol = "1.0.1"
-slug = "0.1.6"
-sha2 = "0.10.9"
-flate2 = "1.1.9"
-tar = "0.4.45"
-zip = { version = "8.3.1", default-features = false, features = ["deflate"] }
-sweeten = "0.14.0"
-parking_lot = "0.12.5"
-ron = "0.12.1"
-tempfile = "3.27.0"
+iced.version = "0.14"
+iced.features = ["svg", "image-without-codecs", "tokio", "markdown", "linux-theme-detection", "lazy"]
+
+iced_aw.version = "0.13"
+iced_aw.default-features = false
+iced_aw.features = ["spinner"]
+
+iced_toaster = "0.2"
+iced_dialog = "0.14"
+iced_palace = "0.14"
+sweeten = "0.14"
+
+serde.version = "1"
+serde.features = ["derive"]
+serde_json = "1"
+ron = "0.12"
+
+reqwest.version = "0.13"
+reqwest.default-features = false
+reqwest.features = ["json", "rustls", "form"]
+
+sha1_smol = "1.0"
+sha2 = "0.11"
+
+zip.version = "8"
+zip.default-features = false
+zip.features = ["deflate"]
+flate2 = "1"
+tar = "0.4"
+
+tokio.version = "1"
+tokio.features = ["rt", "time", "process"]
+
+rust-i18n = "3"
+sys-locale = "0.3"
+
+tracing = "0.1"
+tracing-subscriber.version = "0.3"
+tracing-subscriber.features = ["env-filter"]
+tracing-appender = "0.2"
+
+jiff = "0.2"
+
+anyhow = "1"
+parking_lot = "0.12"
+tempfile = "3"
+open = "5"
+slug = "0.1"
+fastrand = "2"
+native-dialog = "0.9"
+base64 = "0.22"
+dirs = "6"
+uuid.version = "1"
+uuid.features = ["v3"]
+image.version = "0.25"
+image.features = ["png"]

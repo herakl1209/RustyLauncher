@@ -18,7 +18,7 @@ pub struct FabricLoaderEntry {
 
 #[derive(Deserialize, Debug)]
 pub struct FabricLoader {
-    // pub version: String,
+    pub version: String,
     #[serde(default)]
     pub stable: bool,
     pub maven: String,
@@ -62,7 +62,10 @@ pub struct LauncherMetaMainClass {
 pub const FABRIC_META: &str = "https://meta.fabricmc.net/v2/versions/loader";
 pub const QUILT_META: &str = "https://meta.quiltmc.org/v3/versions/loader";
 
-pub async fn fetch_latest_stable(game_version: &str, url: &str) -> anyhow::Result<FabricLoaderEntry> {
+pub async fn fetch_latest_stable(
+    game_version: &str,
+    url: &str,
+) -> anyhow::Result<FabricLoaderEntry> {
     let url = format!("{url}/{game_version}");
     let raw: Vec<serde_json::Value> = reqwest::get(&url)
         .await
