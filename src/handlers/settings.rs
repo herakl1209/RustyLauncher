@@ -26,31 +26,69 @@ impl App {
                 }
             }
             SettingsMsg::DeleteThings(stuff) => match stuff {
+                DeleteSomething::SettingsRequest => {
+                    return Task::perform(
+                        async {
+                            DialogBuilder::message()
+                                .set_level(MessageLevel::Warning)
+                                .set_text(t!("dialogs.settings_reset_confirm"))
+                                .set_title("RustyLauncher")
+                                .confirm()
+                                .show()
+                        },
+                        |r| match r {
+                            Ok(resp) => {
+                                if resp {
+                                    Message::SettingMsg(SettingsMsg::DeleteThings(
+                                        DeleteSomething::Settings,
+                                    ))
+                                } else {
+                                    Message::Dummy
+                                }
+                            }
+                            Err(e) => {
+                                tracing::debug!(?e, "failed to spawn native dialog");
+                                Message::Dummy
+                            }
+                        },
+                    );
+                }
                 DeleteSomething::Settings => {
-                    let confirmed = DialogBuilder::message()
-                        .set_level(MessageLevel::Warning)
-                        .set_text(t!("dialogs.settings_reset_confirm"))
-                        .confirm()
-                        .show();
-
-                    if let Ok(true) = confirmed {
-                        self.settings = Settings::default();
-                        self.toaster
-                            .push(success_toast!(t!("dialogs.settings_reset_success")));
-                    }
+                    self.settings = Settings::default();
+                    self.toaster
+                        .push(success_toast!(t!("dialogs.settings_reset_success")));
+                }
+                DeleteSomething::AccountDataRequest => {
+                    return Task::perform(
+                        async {
+                            DialogBuilder::message()
+                                .set_level(MessageLevel::Warning)
+                                .set_text(t!("dialogs.account_data_reset_confirm"))
+                                .set_title("RustyLauncher")
+                                .confirm()
+                                .show()
+                        },
+                        |r| match r {
+                            Ok(resp) => {
+                                if resp {
+                                    Message::SettingMsg(SettingsMsg::DeleteThings(
+                                        DeleteSomething::AccountData,
+                                    ))
+                                } else {
+                                    Message::Dummy
+                                }
+                            }
+                            Err(e) => {
+                                tracing::debug!(?e, "failed to spawn native dialog");
+                                Message::Dummy
+                            }
+                        },
+                    );
                 }
                 DeleteSomething::AccountData => {
-                    let confirmed = DialogBuilder::message()
-                        .set_level(MessageLevel::Warning)
-                        .set_text(t!("dialogs.account_data_reset_confirm"))
-                        .confirm()
-                        .show();
-
-                    if let Ok(true) = confirmed {
-                        self.account_store = AccountStore::default();
-                        self.toaster
-                            .push(success_toast!(t!("dialogs.account_data_reset_success")));
-                    }
+                    self.account_store = AccountStore::default();
+                    self.toaster
+                        .push(success_toast!(t!("dialogs.account_data_reset_success")));
                 }
             },
             SettingsMsg::PageSwitch(page) => self.menu = Menu::Settings { page },

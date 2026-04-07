@@ -89,7 +89,7 @@ impl App {
                                     crate::icons::delete()
                                 })
                                 .on_press(if is_running {
-                                    Message::InstanceMsg(InstanceMsg::Kill)
+                                    Message::InstanceMsg(InstanceMsg::KillRequest)
                                 } else {
                                     Message::InstanceConf(InstanceConfMsg::OpenDelete(
                                         instance.clone(),

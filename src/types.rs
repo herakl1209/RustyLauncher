@@ -75,6 +75,8 @@ pub(crate) enum JavaMsg {
 
 #[derive(Debug, Clone)]
 pub(crate) enum DeleteSomething {
+    AccountDataRequest,
+    SettingsRequest,
     AccountData,
     Settings,
 }
@@ -96,7 +98,8 @@ pub(crate) enum InstanceMsg {
     Play,
     HoveredInstance(Option<Instance>),
     ReorderInstances(DragEvent),
-    Kill,
+    KillRequest,
+    Kill(PathBuf),
 }
 
 #[derive(Debug, Clone)]

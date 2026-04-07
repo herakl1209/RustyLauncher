@@ -91,12 +91,12 @@ impl App {
                 button(tr("settings_menu.reset_settings"))
                     .style(button::danger)
                     .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
-                        DeleteSomething::Settings
+                        DeleteSomething::SettingsRequest
                     ))),
                 button(tr("settings_menu.delete_account_data"))
                     .style(button::danger)
                     .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
-                        DeleteSomething::AccountData
+                        DeleteSomething::AccountDataRequest
                     ))),
             ]
             .padding(10)

@@ -188,7 +188,7 @@ impl App {
                         .iter()
                         .any(|r| self.instance_popup.name.eq_ignore_ascii_case(r))
                     {
-                        errors.push(trs("instance_creation_errors.reserved_name"));
+                        self.instance_popup.errors.push("instance_creation_errors.reserved_name");
                     };
                 }
 

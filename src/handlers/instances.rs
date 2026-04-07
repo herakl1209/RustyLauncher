@@ -10,7 +10,7 @@ use crate::{
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
-use native_dialog::DialogBuilder;
+use native_dialog::{DialogBuilder, MessageLevel};
 use sweeten::widget::drag::DragEvent;
 
 impl App {
@@ -252,35 +252,50 @@ impl App {
                 }
                 DragEvent::Canceled { .. } => {}
             },
-            InstanceMsg::Kill => {
+            InstanceMsg::KillRequest => {
                 let Some(inst) = self.hovered_instance.as_ref() else {
                     return Task::none();
                 };
 
-                // YES/NO DIALOG TO PREVENT DESTRUCTIVE ACTIONS!1111!
+                // windows fix: we have to move native_dialog to another thread because... windows
+                let path = inst.path.clone();
 
-                let confirmed = DialogBuilder::message()
-                    .set_title("RustyLauncher")
-                    .set_text(t!("dialogs.instance_kill_confirm"))
-                    .confirm()
-                    .show()
-                    .unwrap();
-
-                if confirmed {
-                    match self.running_instances.remove(&inst.path) {
-                        Some(RunningInstance::Silent(mut c)) => {
-                            c.kill().ok();
-                            return Task::none();
+                return Task::perform(
+                    async {
+                        DialogBuilder::message()
+                            .set_title("RustyLauncher")
+                            .set_level(MessageLevel::Warning)
+                            .set_text(t!("dialogs.instance_kill_confirm"))
+                            .confirm()
+                            .show()
+                    },
+                    |r| match r {
+                        Ok(resp) => {
+                            if resp {
+                                Message::InstanceMsg(InstanceMsg::Kill(path))
+                            } else {
+                                Message::Dummy
+                            }
                         }
-                        Some(RunningInstance::Streaming(mut c, h)) => {
-                            h.abort();
-                            c.start_kill().ok();
-                            return self.close_log_window();
+                        Err(e) => {
+                            tracing::debug!(?e, "failed to spawn dialog");
+                            Message::Dummy
                         }
-                        None => return Task::none(),
-                    }
-                }
+                    },
+                );
             }
+            InstanceMsg::Kill(path) => match self.running_instances.remove(&path) {
+                Some(RunningInstance::Silent(mut c)) => {
+                    c.kill().ok();
+                    return Task::none();
+                }
+                Some(RunningInstance::Streaming(mut c, h)) => {
+                    h.abort();
+                    c.start_kill().ok();
+                    return self.close_log_window();
+                }
+                None => return Task::none(),
+            },
         }
         Task::none()
     }
