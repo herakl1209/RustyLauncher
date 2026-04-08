@@ -135,7 +135,7 @@ trait StreamHasher: Send {
 
 impl StreamHasher for sha1_smol::Sha1 {
     fn update(&mut self, data: &[u8]) {
-        self.update(&data);
+        self.update(data);
     }
     fn finalize_hex(self: Box<Self>) -> String {
         self.digest().to_string()
@@ -194,7 +194,10 @@ async fn download_one(
                     }
                     sha2::Digest::update(&mut h, &buf[..n]);
                 }
-                sha2::Digest::finalize(h).iter().map(|b| format!("{b:02x}")).collect()
+                sha2::Digest::finalize(h)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect()
             }
         };
         let expected = match checksum {

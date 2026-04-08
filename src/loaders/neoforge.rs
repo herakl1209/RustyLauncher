@@ -47,7 +47,7 @@ pub async fn fetch_latest_stable(game_version: &str) -> anyhow::Result<Batch> {
         .iter()
         .filter(|v| !v.contains("-beta"))
         .filter(|v| neoforge_to_mc(v) == game_version)
-        .last()
+        .next_back()
         .cloned()
     {
         let url = format!(

@@ -201,7 +201,7 @@ pub fn initialize_required_dirs(data_path: &Path) -> anyhow::Result<()> {
     }
 
     // create launcher_profiles.json so Forge's installer is satisfied
-    std::fs::write(&data_path.join("launcher_profiles.json"), "{}")?;
+    std::fs::write(data_path.join("launcher_profiles.json"), "{}")?;
 
     Ok(())
 }

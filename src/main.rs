@@ -195,6 +195,8 @@ pub(crate) enum Message {
     SelectAccount,
     Logger(Log4R),
     WindowCloseRequested(window::Id),
+    MinecraftLogging(UniversalLogging),
+    ForgeLogging(UniversalLogging),
 }
 
 impl App {
@@ -478,6 +480,8 @@ impl App {
                 }
                 return Task::none();
             }
+            Message::ForgeLogging(msg) => return self.handle_forge_logging(msg),
+            Message::MinecraftLogging(msg) => return self.handle_logging_minecraft(msg),
         }
         Task::none() // return if not already
     }
@@ -495,7 +499,7 @@ impl App {
                                 .await
                                 .unwrap()
                         },
-                        |i| Message::InstancesScanned(i),
+                        Message::InstancesScanned,
                     );
                 }
             }

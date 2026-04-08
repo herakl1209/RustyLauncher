@@ -56,13 +56,17 @@ pub(crate) enum InstancePopupMessage {
 
 #[derive(Debug, Clone)]
 pub(crate) enum Log4R {
-    ForgingError(String),
-    ForgingEnd(String),
-    MinecraftError(String),
-    MinecraftEnd,
     Push(String),
     Details(bool),
     Cancel,
+}
+
+/// Logging usually consists of a stream with opening that is set directly in the starter function
+/// and then, sending either an Error upon the stream's error or End if the process completes.
+#[derive(Debug, Clone)]
+pub(crate) enum UniversalLogging {
+    Error(String),
+    End(Option<String>), // additional metadata
 }
 
 #[derive(Debug, Clone)]
@@ -348,14 +352,14 @@ pub(crate) enum RunningInstance {
     Streaming(tokio::process::Child, iced::task::Handle),
 }
 
-pub(crate) enum PipeEvent {
-    Line(String),
-    Done,
-}
-
 pub(crate) struct DownloadPrep {
     pub label: TranslationKey,
     pub cancel: Option<iced::task::Handle>,
+}
+
+pub(crate) enum PipeEvent {
+    Line(String),
+    End(Option<String>), // optional metadata
 }
 
 // used for when you need translation but need another variable (only one sadly)

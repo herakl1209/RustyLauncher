@@ -63,15 +63,23 @@ lyon_algorithms = "1"
 
 [patch.crates-io]
 iced.git = "https://github.com/iced-rs/iced"
+iced.rev = "d1dd372a1c34251c9e5e57d84e4a9f037474d72b"
 
 iced_core.git = "https://github.com/iced-rs/iced"
+iced_core.rev = "d1dd372a1c34251c9e5e57d84e4a9f037474d72b"
 
 iced_widget.git = "https://github.com/iced-rs/iced"
+iced_widget.rev = "d1dd372a1c34251c9e5e57d84e4a9f037474d72b"
 
 iced_runtime.git = "https://github.com/iced-rs/iced"
+iced_runtime.rev = "d1dd372a1c34251c9e5e57d84e4a9f037474d72b"
 
+# iced_palace and iced_toaster are mine, we can rely on them ;)
 iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
-
 iced_toaster.git = "https://codeberg.org/herakl/iced_toaster.git"
+
 iced_dialog.git = "git://git.pml68.dev/iced_dialog"
+iced_dialog.rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
+
 sweeten.git = "https://github.com/airstrike/sweeten.git"
+sweeten.rev = "7094855af2f52b20861656c4e546d023e9915bd1"

@@ -99,7 +99,7 @@ pub fn import_theme(data_path: &Path) -> Option<Theme> {
     let theme = theme_file.convert();
 
     let dest = data_path.join("themes").join(path.file_name()?);
-    let _ = match std::fs::copy(&path, &dest) {
+    match std::fs::copy(&path, &dest) {
         Ok(_) => {}
         Err(e) => {
             tracing::warn!(?e, ?path, "failed to copy theme file");

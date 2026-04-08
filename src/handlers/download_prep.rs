@@ -46,7 +46,7 @@ impl App {
                                 let url = vm
                                     .versions
                                     .iter()
-                                    .find(|v| &v.id == &inst.metadata.version)
+                                    .find(|v| v.id == inst.metadata.version)
                                     .map(|v| v.url.clone())
                                     .context("Version not found in version manifest")?;
 
@@ -144,9 +144,15 @@ impl App {
                                     // because inst.metadata.loader_version hasn't been set yet
                                     // (that happens later in PrepMessage::Ready).
                                     let prefix = match (&inst.metadata.loader, &loader_version) {
-                                        (Loader::Fabric, Some(v)) => format!("fabric-loader-{}-{}", v, inst.metadata.version),
-                                        (Loader::Quilt, Some(v)) => format!("quilt-loader-{}-{}", v, inst.metadata.version),
-                                        (Loader::Forge, Some(v)) => format!("{}-forge-{}", inst.metadata.version, v),
+                                        (Loader::Fabric, Some(v)) => {
+                                            format!("fabric-loader-{}-{}", v, inst.metadata.version)
+                                        }
+                                        (Loader::Quilt, Some(v)) => {
+                                            format!("quilt-loader-{}-{}", v, inst.metadata.version)
+                                        }
+                                        (Loader::Forge, Some(v)) => {
+                                            format!("{}-forge-{}", inst.metadata.version, v)
+                                        }
                                         (Loader::NeoForge, Some(v)) => format!("neoforge-{v}"),
                                         _ => inst.metadata.version.clone(),
                                     };

@@ -3,7 +3,7 @@ use iced::{
     Alignment::Center,
     Font,
     Length::Fill,
-    font, never,
+    font, mouse, never,
     widget::{
         Space, Tooltip, button, column, container, rich_text, row, scrollable, span, text,
         text::Wrapping, text_input, tooltip,
@@ -174,9 +174,13 @@ impl App {
             tooltip(
                 row![
                     tr("instance_settings_menu.optimized_defaults"),
-                    toggler(inst.settings.java_settings.optimized_defaults).on_toggle(|t| {
-                        Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::OptimizedDefaults(t)))
-                    })
+                    toggler(inst.settings.java_settings.optimized_defaults)
+                        .on_toggle(|t| {
+                            Message::InstanceConf(InstanceConfMsg::Java(
+                                JavaMsg::OptimizedDefaults(t),
+                            ))
+                        })
+                        .interaction(mouse::Interaction::Pointer)
                 ]
                 .spacing(4)
                 .align_y(Center),
@@ -187,9 +191,11 @@ impl App {
             ),
             row![
                 tr("instance_settings_menu.spawn_term"),
-                toggler(inst.settings.java_settings.spawn_term).on_toggle(|t| {
-                    Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::Term(t)))
-                })
+                toggler(inst.settings.java_settings.spawn_term)
+                    .on_toggle(|t| {
+                        Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::Term(t)))
+                    })
+                    .interaction(mouse::Interaction::Pointer)
             ]
             .align_y(Center)
             .spacing(4)

@@ -1,6 +1,7 @@
 use iced::futures;
 use iced::stream::try_channel;
 use iced::{Task, futures::SinkExt};
+use iced_toaster::{error_toast, success_toast};
 use std::process::Stdio;
 use std::{collections::HashMap, path::PathBuf};
 use tokio::io::AsyncBufReadExt;
@@ -9,9 +10,9 @@ use tokio::process::Command;
 use anyhow::Context;
 use serde::Deserialize;
 
-use crate::Message;
 use crate::moyang::VersionDetail;
-use crate::types::Log4R;
+use crate::types::{Log4R, PipeEvent, UniversalLogging};
+use crate::{App, Message};
 use crate::{
     downloads::{Batch, BatchLabel, DownloadEntry},
     jarva::JavaInstall,
@@ -79,9 +80,9 @@ pub fn patch_stream(
     data_path: PathBuf,
     prefix: String,
 ) -> Task<Message> {
-    Task::stream(try_channel::<Log4R, anyhow::Error>(
+    Task::stream(try_channel::<PipeEvent, anyhow::Error>(
         1,
-        |mut sender: futures::channel::mpsc::Sender<Log4R>| async move {
+        |mut sender: futures::channel::mpsc::Sender<PipeEvent>| async move {
             let installer_path = std::fs::read_dir(std::env::temp_dir())?
                 .filter_map(|e| e.ok())
                 .filter_map(|e| {
@@ -90,20 +91,20 @@ pub fn patch_stream(
                         .then_some(e.path())
                 })
                 .next()
-                .context("{prefix} installer not found in temp dir")?;
+                .context(format!("{prefix} installer not found in temp dir"))?;
 
             if !installer_path.exists() {
-                anyhow::bail!(
+                anyhow::bail!(format!(
                     "{prefix} installer not found at {}",
                     installer_path.display()
-                ); // temporary
+                )); // temporary
             }
 
             let forge_version = installer_path
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .and_then(|s| s.strip_prefix(&format!("{prefix}-{}-", &inst_version)))
-                .context("couldn't parse {prefix} version")?
+                .context(format!("couldn't parse {prefix} version"))?
                 .to_string();
 
             let detail_path = data_path
@@ -119,7 +120,9 @@ pub fn patch_stream(
 
             let java = javas
                 .and_then(|c| c.iter().find(|j| j.major == needed_jvm).cloned())
-                .context("no suitable java found for {prefix}, required: {needed_jvm}")?;
+                .context(format!(
+                    "no suitable java found for {prefix}, required: {needed_jvm}"
+                ))?;
 
             let mut child = Command::new(&java.java_bin)
                 .arg("-jar")
@@ -132,31 +135,41 @@ pub fn patch_stream(
                 .spawn()?;
 
             let stdout = child.stdout.take().unwrap();
-            let mut lines = tokio::io::BufReader::new(stdout).lines();
+
+            let mut sender2 = sender.clone();
+            tokio::spawn(async move {
+                let mut lines = tokio::io::BufReader::new(stdout).lines();
+
+                while let Ok(Some(line)) = lines.next_line().await {
+                    sender2.send(PipeEvent::Line(line)).await.ok();
+                }
+            });
 
             let stderr = child.stderr.take().unwrap();
-            let mut err_lines = tokio::io::BufReader::new(stderr).lines();
+            let mut lines = tokio::io::BufReader::new(stderr).lines();
 
             while let Some(line) = lines.next_line().await? {
-                sender.send(Log4R::Push(line)).await.ok();
-            }
-
-            while let Some(line) = err_lines.next_line().await? {
-                sender.send(Log4R::Push(line)).await.ok();
+                sender.send(PipeEvent::Line(line)).await.ok();
             }
 
             let status = child.wait().await?;
             if !status.success() {
-                anyhow::bail!("{prefix} exited with code {}", status.code().unwrap_or(-1))
+                anyhow::bail!(format!(
+                    "{prefix} exited with code {}",
+                    status.code().unwrap_or(-1)
+                ))
             }
-            sender.send(Log4R::ForgingEnd(forge_version)).await.ok();
+            sender.send(PipeEvent::End(Some(forge_version))).await.ok();
 
             Ok(())
         },
     ))
     .map(|result| match result {
-        Ok(progress) => Message::Logger(progress),
-        Err(e) => Message::Logger(Log4R::ForgingError(e.to_string())),
+        Ok(progress) => match progress {
+            PipeEvent::Line(line) => Message::Logger(Log4R::Push(line)),
+            PipeEvent::End(m) => Message::ForgeLogging(UniversalLogging::End(m)),
+        },
+        Err(e) => Message::ForgeLogging(UniversalLogging::Error(format!("{e:#}"))),
     })
 }
 
@@ -179,4 +192,39 @@ pub async fn get_versions() -> anyhow::Result<Vec<String>> {
         .collect();
 
     Ok(versions)
+}
+
+impl App {
+    pub(crate) fn handle_forge_logging(&mut self, msg: UniversalLogging) -> Task<Message> {
+        match msg {
+            UniversalLogging::Error(err) => {
+                tracing::error!(?err, "failed to apply forge patches, internal error");
+
+                self.toaster
+                    .push(error_toast!(t!("download_msg.forge_fail", err = err)));
+            }
+            UniversalLogging::End(version) => {
+                let Some(version) = version else {
+                    tracing::warn!(
+                        "ended Forge logging without a version, this is some crazy internal error"
+                    );
+                    return Task::none();
+                };
+
+                let Some(path) = self.log4r_popup.target_instance.take() else {
+                    tracing::warn!("tried to apply forge patches with no target_instance");
+                    return Task::none();
+                };
+
+                self.update_cached_instance(&path, |c| {
+                    c.metadata.loader_version = Some(version);
+                    c.metadata.save(&c.path).ok();
+                });
+
+                self.toaster
+                    .push(success_toast!(t!("download_msg.forge_success")));
+            }
+        }
+        self.close_log_window()
+    }
 }

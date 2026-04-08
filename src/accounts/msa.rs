@@ -153,7 +153,7 @@ pub async fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
         match client
             .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
             .form(&[
-                ("client_id", &*client_id),
+                ("client_id", client_id),
                 ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
                 ("device_code", device_code),
             ])
@@ -234,7 +234,7 @@ pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult
 
     Ok(AuthResult::Success(Account {
         token: Some(token),
-        skin: skin,
+        skin,
         uuid: uuid.into(),
         name: username.into(),
         kind: AccountType::Msa,
@@ -249,7 +249,7 @@ pub async fn msa_refresh(refresh_token: &str) -> anyhow::Result<AuthResult> {
     let body: serde_json::Value = reqwest::Client::new()
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
         .form(&[
-            ("client_id", &*client_id),
+            ("client_id", client_id),
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh_token),
             ("scope", "XboxLive.signin offline_access"),

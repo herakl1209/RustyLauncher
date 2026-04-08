@@ -5,15 +5,16 @@ use iced::{
     futures::{self, SinkExt},
     stream::try_channel,
 };
+use iced_toaster::error_toast;
 use tokio::io::AsyncBufReadExt;
 
 use crate::{
-    Message,
+    App, Message,
     accounts::base::{Account, AccountType},
     instances::Instance,
     jarva::JavaInstall,
     moyang::{self, Argument, ArgumentValue, Rule, RuleAction, VersionDetail},
-    types::Log4R,
+    types::{Log4R, PipeEvent, UniversalLogging},
 };
 use std::{
     path::{Path, PathBuf},
@@ -325,8 +326,8 @@ fn build_launch_config(
     Ok(LaunchConfig {
         jvm_args: final_jvm_args,
         main_class: main_class.into(),
-        game_args: game_args,
-        game_dir: game_dir,
+        game_args,
+        game_dir,
         java_bin: java.java_bin.clone(),
     })
 }
@@ -370,30 +371,48 @@ pub fn launch_stream(
     let stderr = child.stderr.take().unwrap();
     let stdout = child.stdout.take().unwrap();
 
-    let stream = Task::stream(try_channel::<Log4R, anyhow::Error>(
+    let stream = Task::stream(try_channel::<PipeEvent, anyhow::Error>(
         1,
-        |mut sender: futures::channel::mpsc::Sender<Log4R>| async move {
+        |mut sender: futures::channel::mpsc::Sender<PipeEvent>| async move {
             let mut sender2 = sender.clone();
             tokio::spawn(async move {
                 let mut lines = tokio::io::BufReader::new(stdout).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
-                    sender2.send(Log4R::Push(line)).await.ok();
+                    sender2.send(PipeEvent::Line(line)).await.ok();
                 }
             });
 
             let mut lines = tokio::io::BufReader::new(stderr).lines();
             while let Some(line) = lines.next_line().await? {
-                sender.send(Log4R::Push(line)).await.ok();
+                sender.send(PipeEvent::Line(line)).await.ok();
             }
 
-            sender.send(Log4R::MinecraftEnd).await.ok();
+            sender.send(PipeEvent::End(None)).await.ok();
             Ok(())
         },
     ))
     .map(|r| match r {
-        Ok(log) => Message::Logger(log),
-        Err(e) => Message::Logger(Log4R::MinecraftError(e.to_string())),
+        Ok(log) => match log {
+            PipeEvent::Line(line) => Message::Logger(Log4R::Push(line)),
+            PipeEvent::End(m) => Message::MinecraftLogging(UniversalLogging::End(m)),
+        },
+        Err(err) => Message::MinecraftLogging(UniversalLogging::Error(format!("{err:#}"))),
     });
 
     Ok((child, stream))
+}
+
+impl App {
+    pub(crate) fn handle_logging_minecraft(&mut self, msg: UniversalLogging) -> Task<Message> {
+        match msg {
+            UniversalLogging::Error(err) => {
+                tracing::error!(?err, "unexpected error in minecraft launch code");
+                self.toaster
+                    .push(error_toast!(t!("log4r.minecraft_error", err = err)));
+                return self.close_log_window();
+            }
+            UniversalLogging::End(_) => {}
+        }
+        self.close_log_window()
+    }
 }
