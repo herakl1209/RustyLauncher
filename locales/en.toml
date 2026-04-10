@@ -105,6 +105,13 @@ danger_zone = "DANGER ZONE"
 reset_settings = "Reset settings to defaults"
 delete_account_data = "Delete account data"
 
+[settings_menu_about]
+heading = "Made with love in Rust and Iced!"
+open_logs = "Open app logs folder"
+repo = "Git repository hosted on Codeberg"
+iced_info = "Iced toolkit version %{version}"
+watermelon = "Watermelon."
+
 [account_menu]
 
 # Sidebar

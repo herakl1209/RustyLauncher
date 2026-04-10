@@ -2,7 +2,6 @@
 
 mod accounts;
 mod downloads;
-mod ferris;
 mod handlers;
 mod icons;
 mod instances;
@@ -29,7 +28,7 @@ use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::*;
 use crate::utils::tr;
-use iced::widget::{Space, button, center, column, container, markdown, row, text};
+use iced::widget::{Space, button, center, column, container, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, window};
 use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
@@ -96,7 +95,7 @@ fn main() -> iced::Result {
     iced::daemon(
         move || {
             let (mut app, task) = App::new((*data_dir_arc).clone());
-            // open main window on boot
+
             let (id, open) = window::open(window::Settings {
                 min_size: Some(iced::Size::new(700.0, 500.0)),
                 size: iced::Size::new(900.0, 600.0),
@@ -106,7 +105,7 @@ fn main() -> iced::Result {
             (app, Task::batch([task, open.discard()]))
         },
         App::update,
-        App::view, // fn view(&self, id: window::Id) -> Element<Message>
+        App::view,
     )
     .title("RustyLauncher")
     .theme(App::theme)
@@ -134,7 +133,6 @@ pub(crate) struct App {
     account_store: AccountStore,
     toaster: Toaster<Message>,
     startup_errors: Vec<String>,
-    readme_markdown: Vec<markdown::Item>,
     custom_themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
     hovered_account: Option<String>,
@@ -149,6 +147,7 @@ pub(crate) struct App {
     log_window_id: Option<window::Id>,
     main_window_id: Option<window::Id>,
     running_instances: HashMap<PathBuf, RunningInstance>,
+    ferry_anim: iced::Animation<f32>,
 }
 
 impl Drop for App {
@@ -177,7 +176,7 @@ pub(crate) enum Message {
     InstanceMsg(InstanceMsg),
     Dummy,
     OfflinePopup(OfflinePopupMessage),
-    LinkClicked(String),
+    // LinkClicked(String),
     ClipboardCopy(String),
     DismissToast(ToastId),
     HoverToast(ToastId, bool),
@@ -188,7 +187,7 @@ pub(crate) enum Message {
     JavasRefreshed(Vec<JavaInstall>),
     UpdateSplash,
     Download(DownloadMessage),
-    OpenInstancesFolder,
+    // OpenInstancesFolder,
     DownloadErrors(DownloadErrorMsg),
     PrepMessage(PrepMessage),
     HoverAccount(Option<String>),
@@ -197,6 +196,8 @@ pub(crate) enum Message {
     WindowCloseRequested(window::Id),
     MinecraftLogging(UniversalLogging),
     ForgeLogging(UniversalLogging),
+    FerryToggle(bool),
+    OpenThat(OpenThis),
 }
 
 impl App {
@@ -218,8 +219,6 @@ impl App {
         rust_i18n::set_locale(&settings.locale);
 
         let toaster = toaster().max_toasts(10);
-
-        let readme_raw = include_str!("../README.md");
 
         let pending_refreshes = 0;
 
@@ -263,6 +262,8 @@ impl App {
             done: false,
         };
 
+        let ferry_anim = iced::Animation::new(1.0).quick();
+
         let app = Self {
             menu: Menu::Instance,
             data_path: data_dir.clone(),
@@ -281,7 +282,6 @@ impl App {
             account_store,
             toaster,
             startup_errors: errors,
-            readme_markdown: markdown::parse(readme_raw).collect(),
             custom_themes: themes::load_custom_themes(&data_dir),
             hovered_instance: None,
             hovered_account: None,
@@ -296,6 +296,7 @@ impl App {
             log_window_id: None,
             main_window_id: None,
             running_instances: HashMap::new(),
+            ferry_anim: ferry_anim,
         };
 
         (app, Task::batch(tasks))
@@ -323,6 +324,10 @@ impl App {
             let splasher = time::every(time::Duration::from_millis(self.splash_text.tick_rate))
                 .map(|_| Message::UpdateSplash);
             subs.push(splasher);
+        }
+
+        if self.ferry_anim.is_animating(time::Instant::now()) {
+            subs.push(iced::window::frames().map(|_| Message::Dummy))
         }
 
         subs.push(window::close_events().map(Message::WindowCloseRequested));
@@ -360,22 +365,33 @@ impl App {
             Message::ToastTick => {
                 self.toaster.dismiss_expired();
             }
-            Message::LinkClicked(uri) => {
-                match open::that(&uri) {
+            Message::OpenThat(this) => match this {
+                OpenThis::Link(uri) => match open::that(&uri) {
                     Ok(_) => {
                         self.toaster
                             .push(success_toast!(t!("ui_feedback.opened_link")));
                     }
                     Err(err) => {
-                        tracing::error!(error = ?err, link = %uri, "failed to open");
+                        tracing::warn!(error = ?err, link = %uri, "failed to open");
                         self.toaster.push(error_toast!(t!(
                             "misc_errors.link_open",
                             url = uri,
                             err = format!("{err:#}")
                         )));
                     }
-                };
-            }
+                },
+                OpenThis::Path(path) => match open::that(&path) {
+                    Ok(_) => {}
+                    Err(err) => {
+                        tracing::warn!(error = ?err, path = ?path, "failed to open path");
+                        self.toaster.push(error_toast!(t!(
+                            "misc_errors.folder_open",
+                            name = path.to_string_lossy(),
+                            error = format!("{err:#}")
+                        )));
+                    }
+                },
+            },
             Message::ClipboardCopy(text) => return clipboard::write(text).map(|_| Message::Dummy),
             Message::RefreshTick => return self.refresh_accounts(),
             Message::RefreshResult(uuid, result) => {
@@ -442,21 +458,6 @@ impl App {
                 }
             }
             Message::Download(msg) => return self.download_message_handler(msg),
-            Message::OpenInstancesFolder => {
-                let path = self.data_path.join("instances");
-
-                match open::that(&path) {
-                    Ok(_) => {}
-                    Err(e) => {
-                        tracing::warn!(?e, "failed to open instances folder");
-                        self.toaster.push(error_toast!(t!(
-                            "misc_errors.folder_open",
-                            name = path.to_string_lossy(),
-                            error = format!("{e:#}")
-                        )));
-                    }
-                }
-            }
             Message::DownloadErrors(msg) => match msg {
                 DownloadErrorMsg::ShowDetails(t) => self.download_error_popup.show_details = t,
                 DownloadErrorMsg::Cancel => self.download_error_popup = DownloadErrorPopup::new(),
@@ -482,6 +483,13 @@ impl App {
             }
             Message::ForgeLogging(msg) => return self.handle_forge_logging(msg),
             Message::MinecraftLogging(msg) => return self.handle_logging_minecraft(msg),
+            Message::FerryToggle(switch) => {
+                if switch {
+                    self.ferry_anim = self.ferry_anim.clone().go(0.0, time::Instant::now());
+                } else {
+                    self.ferry_anim = self.ferry_anim.clone().go(1.0, time::Instant::now());
+                }
+            }
         }
         Task::none() // return if not already
     }

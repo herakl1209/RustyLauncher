@@ -1,7 +1,7 @@
 alias b := build
 alias cross := cross-build
 
-prettier:
+clippy:
     cargo fmt
     cargo clippy
 

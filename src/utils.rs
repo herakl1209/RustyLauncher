@@ -3,13 +3,13 @@
 use std::path::Path;
 
 use crate::accounts::base::Account;
-use crate::ferris::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
 use crate::icons::Icon;
 use crate::instances::Instance;
+use crate::themes::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
 use crate::{App, Message};
 use iced::widget::text::Ellipsis;
-use iced::widget::{Button, Space, button, container, row, svg, text};
-use iced::{Border, Color, Element, Fill, Theme};
+use iced::widget::{Button, Space, button, container, mouse_area, row, svg, text};
+use iced::{Border, Color, Element, Fill, Theme, time};
 use iced_toaster::error_toast;
 
 pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> container::Style {
@@ -144,27 +144,41 @@ impl App {
 
     pub(crate) fn get_silly_icon(&self) -> Element<'_, Message> {
         let chooser = match self.settings.theming.icon {
-            SillyIcon::Ferris => CUDDLY_FERRIS,
-            SillyIcon::Blobcat => BOBCAT,
+            SillyIcon::Ferris => CUDDLY_FERRIS.clone(),
+            SillyIcon::Blobcat => BOBCAT.clone(),
             SillyIcon::None => return Space::new().height(100).width(Fill).into(),
         };
+        let val = self
+            .ferry_anim
+            .interpolate_with(|val| val, time::Instant::now());
 
-        svg::Svg::new(self.theme_svg(chooser))
-            .width(Fill)
-            .height(100)
-            .into()
+        mouse_area(
+            svg::Svg::new(chooser)
+                .width(Fill)
+                .height(100)
+                .opacity(val)
+                .style(|theme: &Theme, _| svg::Style {
+                    color: Some(theme.palette().background.neutral.color),
+                }),
+        )
+        .on_enter(Message::FerryToggle(true))
+        .on_exit(Message::FerryToggle(false))
+        .into()
     }
 
     pub(crate) fn get_thinking_icon(&self) -> Element<'_, Message> {
         let chooser = match self.settings.theming.icon {
-            SillyIcon::Ferris => FERRIS_EYES,
-            SillyIcon::Blobcat => BOBCAT_HISS,
+            SillyIcon::Ferris => FERRIS_EYES.clone(),
+            SillyIcon::Blobcat => BOBCAT_HISS.clone(),
             SillyIcon::None => return crate::icons::question().size(64.0).into(),
         };
 
-        svg::Svg::new(self.theme_svg(chooser))
+        svg::Svg::new(chooser)
             .width(64)
             .height(64)
+            .style(|theme: &Theme, _| svg::Style {
+                color: Some(theme.palette().background.neutral.color),
+            })
             .into()
     }
 

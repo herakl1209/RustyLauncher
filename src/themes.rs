@@ -3,7 +3,9 @@ use std::path::Path;
 use iced::Color;
 use iced::Theme;
 use iced::theme::palette::Seed;
-use serde::Deserialize;
+use iced::widget::svg;
+use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 
 #[derive(Debug, Deserialize)]
 pub struct ThemeFile {
@@ -108,4 +110,34 @@ pub fn import_theme(data_path: &Path) -> Option<Theme> {
     };
 
     Some(theme)
+}
+
+// ferris and stuff idk
+
+pub const BOBCAT: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/ferry/bobcat.svg")));
+pub const BOBCAT_HISS: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/ferry/bobcat_hiss.svg")));
+pub const CUDDLY_FERRIS: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/ferry/cuddlyferris.svg")));
+pub const FERRIS_EYES: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/ferry/ferriseyes.svg")));
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
+pub enum SillyIcon {
+    Ferris,
+    Blobcat,
+    None,
+}
+
+impl SillyIcon {
+    pub fn all() -> [SillyIcon; 3] {
+        [SillyIcon::Ferris, SillyIcon::Blobcat, SillyIcon::None]
+    }
+}
+
+impl std::fmt::Display for SillyIcon {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self)
+    }
 }

@@ -7,11 +7,11 @@ use crate::{
     Message,
     accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
     downloads::{DownloadFailure, DownloadPlan, DownloadRequest},
-    ferris::SillyIcon,
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
     loaders::fabric_quilt::FabricVersion,
     moyang::{VersionManifest, VersionType},
+    themes::SillyIcon,
 };
 
 // Extra enums for Messages and structs for Popups for main.rs
@@ -218,6 +218,12 @@ pub enum InstConfAddon {
     Mods,
     Shaderpacks,
     Resourcepacks,
+}
+
+#[derive(Debug, Clone)]
+pub enum OpenThis {
+    Link(String),
+    Path(PathBuf),
 }
 
 impl InstanceCreationPopup {

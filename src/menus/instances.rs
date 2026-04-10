@@ -1,4 +1,4 @@
-use crate::types::InstanceMsg;
+use crate::types::{InstanceMsg, OpenThis};
 use crate::utils::{themed_container, tr, ui_utils};
 use crate::widgets::Circular;
 use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
@@ -24,7 +24,7 @@ impl App {
                 self.create_sidebar_button(
                     t!("instances_menu.open_folder"),
                     crate::icons::folder(),
-                    Message::OpenInstancesFolder
+                    Message::OpenThat(OpenThis::Path(self.data_path.join("instances")))
                 ),
                 self.spacer(),
                 self.get_silly_icon()

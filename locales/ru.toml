@@ -105,6 +105,13 @@ danger_zone = "ОСТОРОЖНО"
 reset_settings = "Сбросить настройки"
 delete_account_data = "Удалить данные об аккаунтах"
 
+[settings_menu_about]
+heading = "Сделано с любовью в Rust и Iced!"
+open_logs = "Открыть папку логов приложения"
+repo = "Git репозиторий на Codeberg"
+iced_info = "Библиотека Iced версия %{version}."
+watermelon = "Арбуз."
+
 [account_menu]
 
 # Sidebar

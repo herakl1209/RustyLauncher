@@ -1,9 +1,9 @@
-use crate::ferris::SillyIcon;
-use crate::types::SettingsMsg;
+use crate::themes::SillyIcon;
+use crate::types::{OpenThis, SettingsMsg};
 use crate::utils::{tr, ui_utils};
 use crate::{App, DeleteSomething, Message, SettingsPage};
-use iced::widget::{button, column, markdown, pick_list, row, scrollable};
-use iced::{Element, Fill, Theme};
+use iced::widget::{Space, button, column, pick_list, rich_text, row, scrollable, span, text};
+use iced::{Element, Fill, Font, Theme};
 use rust_i18n::t;
 
 // this is purely for UI so it stays here
@@ -107,9 +107,27 @@ impl App {
     }
 
     fn view_about(&self) -> Element<'_, Message> {
-        scrollable(
-            markdown::view(&self.readme_markdown, self.current_theme()).map(Message::LinkClicked),
-        )
+        let ver = env!("CARGO_PKG_VERSION");
+
+        column![
+            ui_utils::page_title(format!("RustyLauncher {ver}")),
+            ui_utils::sub_title(t!("settings_menu_about.heading")),
+            rich_text![
+                span(t!("settings_menu_about.repo"))
+                    .link("https://codeberg.org/herakl/RustyLauncher")
+            ]
+            .on_link_click(|l| Message::OpenThat(OpenThis::Link(l))),
+            button(tr("settings_menu_about.open_logs")).on_press(Message::OpenThat(
+                OpenThis::Path(self.data_path.join("rusty_logs"))
+            )),
+            text(t!("settings_menu_about.iced_info", version = "0.15")),
+            Space::new().height(Fill),
+            text(t!("settings_menu_about.watermelon"))
+                .font(Font::MONOSPACE)
+                .size(8.0)
+        ]
+        .spacing(10)
+        .padding(10)
         .into()
     }
 

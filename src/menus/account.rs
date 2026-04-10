@@ -1,4 +1,7 @@
+use std::sync::LazyLock;
+
 use crate::accounts::base::{Account, AccountType, OAuthType};
+use crate::types::OpenThis;
 use crate::utils::tr;
 use crate::widgets::Circular;
 use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
@@ -12,8 +15,12 @@ use iced::{Alignment, Element, Fill, mouse};
 use iced_dialog::dialog;
 use rust_i18n::t;
 
-pub const ELY_ICON: &[u8] = include_bytes!("../../assets/ely.svg");
-pub const MOJANG_ICON: &[u8] = include_bytes!("../../assets/mojang_dont_strike_pls.svg");
+pub const ELY_HANDLE: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../../assets/ely.svg")));
+
+pub const MSA_HANDLE: LazyLock<svg::Handle> = LazyLock::new(|| {
+    svg::Handle::from_memory(include_bytes!("../../assets/mojang_dont_strike_pls.svg"))
+});
 
 impl App {
     pub(crate) fn view_account_base(&self) -> Element<'_, Message> {
@@ -87,11 +94,11 @@ impl App {
         );
 
         let icon: Element<'_, Message> = match account.kind {
-            AccountType::Ely => svg::Svg::new(svg::Handle::from_memory(ELY_ICON))
+            AccountType::Ely => svg::Svg::new(ELY_HANDLE.clone())
                 .width(24)
                 .height(24)
                 .into(),
-            AccountType::Msa => svg::Svg::new(svg::Handle::from_memory(MOJANG_ICON))
+            AccountType::Msa => svg::Svg::new(MSA_HANDLE.clone())
                 .width(24)
                 .height(24)
                 .into(),
@@ -188,7 +195,7 @@ impl App {
                 ))
                 .link(link_url)
             ]
-            .on_link_click(Message::LinkClicked),
+            .on_link_click(|l| Message::OpenThat(OpenThis::Link(l))),
             row![
                 button(crate::icons::clipboard())
                     .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))
