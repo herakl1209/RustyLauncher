@@ -1,7 +1,7 @@
+use std::collections::HashMap;
+
 use anyhow::Context;
 use serde::Deserialize;
-
-use crate::downloads::{Batch, BatchLabel, DownloadEntry};
 
 pub fn neoforge_to_mc(version: &str) -> String {
     let clean = version.split('-').next().unwrap_or(version);
@@ -32,45 +32,23 @@ struct NeoForgeVersions {
     versions: Vec<String>,
 }
 
-pub async fn fetch_latest_stable(game_version: &str) -> anyhow::Result<Batch> {
-    let manifest: NeoForgeVersions = reqwest::get(NEOFORGE_VERSIONS_URL)
-        .await
-        .context("failed to GET neoforge manifest")?
-        .error_for_status()
-        .context("failed to GET neoforge manifest")?
-        .json()
-        .await
-        .context("failed to parse neoforge manifest into JSON")?;
+pub async fn fetch_version(loader_version: &str) -> anyhow::Result<Vec<u8>> {
+    let url = format!(
+        "https://maven.neoforged.net/releases/net/neoforged/neoforge/{loader_version}/neoforge-{loader_version}-installer.jar"
+    );
 
-    if let Some(version) = manifest
-        .versions
-        .iter()
-        .filter(|v| !v.contains("-beta"))
-        .filter(|v| neoforge_to_mc(v) == game_version)
-        .next_back()
-        .cloned()
-    {
-        let url = format!(
-            "https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}/neoforge-{version}-installer.jar"
-        );
+    let real_req = reqwest::get(url)
+        .await
+        .context("failed to GET installer")?
+        .bytes()
+        .await
+        .context("failed to turn installer into bytes")?
+        .to_vec();
 
-        Ok(Batch {
-            label: BatchLabel::Libraries,
-            entries: vec![DownloadEntry {
-                url,
-                path: std::env::temp_dir().join(format!("neoforge-{game_version}-{version}.jar")),
-                checksum: None,
-                size: None,
-                extract_to: None,
-            }],
-            max_parallel: 1,
-        })
-    } else {
-        anyhow::bail!("no stable neoforge version found :(")
-    }
+    Ok(real_req)
 }
 
-pub async fn get_versions() -> anyhow::Result<Vec<String>> {
+pub async fn get_versions() -> anyhow::Result<HashMap<String, Vec<String>>> {
     let manifest: NeoForgeVersions = reqwest::get(NEOFORGE_VERSIONS_URL)
         .await
         .context("failed to GET neoforge manifest")?
@@ -80,14 +58,12 @@ pub async fn get_versions() -> anyhow::Result<Vec<String>> {
         .await
         .context("failed to parse neoforge manifest into JSON")?;
 
-    let versions: Vec<String> = manifest
-        .versions
-        .iter()
-        .filter(|v| !v.contains("-beta") && !v.contains("-alpha"))
-        .map(|v| neoforge_to_mc(v))
-        .collect::<std::collections::HashSet<_>>()
-        .into_iter()
-        .collect();
+    let mut map: HashMap<String, Vec<String>> = HashMap::new();
 
-    Ok(versions)
+    for version in manifest.versions.iter() {
+        let mc_key = neoforge_to_mc(&version);
+        map.entry(mc_key).or_default().push(version.to_owned());
+    }
+
+    Ok(map)
 }

@@ -303,12 +303,20 @@ pub(crate) struct AssetManifest {
 
 // "org.lwjgl:lwjgl:2.9.0" -> "org/lwjgl/lwjgl/2.9.0/lwjgl-2.9.0.jar"
 pub(crate) fn maven_to_path(name: &str) -> String {
-    let parts: Vec<&str> = name.splitn(3, ':').collect();
+    let parts: Vec<&str> = name.splitn(4, ':').collect();
     let (group, artifact, version) = (parts[0], parts[1], parts[2]);
-    format!(
-        "{}/{artifact}/{version}/{artifact}-{version}.jar",
-        group.replace('.', "/")
-    )
+    let classifier = parts.get(3).copied().unwrap_or("");
+    if classifier.is_empty() {
+        format!(
+            "{}/{artifact}/{version}/{artifact}-{version}.jar",
+            group.replace('.', "/")
+        )
+    } else {
+        format!(
+            "{}/{artifact}/{version}/{artifact}-{version}-{classifier}.jar",
+            group.replace('.', "/")
+        )
+    }
 }
 
 pub(crate) async fn build_download_plan(

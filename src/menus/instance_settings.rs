@@ -1,4 +1,4 @@
-use crate::widgets::Circular;
+use crate::{instances::LoaderInstall, widgets::Circular};
 use iced::{
     Alignment::Center,
     Font,
@@ -36,7 +36,7 @@ impl App {
 
         let display_name = inst.metadata.display_name.clone();
         let version_name = inst.metadata.version.clone();
-        let is_modded = !matches!(inst.metadata.loader, Loader::Vanilla);
+        let is_modded = !matches!(inst.metadata.install, LoaderInstall::Vanilla);
 
         let element = match page {
             InstConfPage::Java => self.view_instance_settings_java(inst),

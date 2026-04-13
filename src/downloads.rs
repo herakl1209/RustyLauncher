@@ -33,8 +33,6 @@ pub enum Checksum {
 pub enum DownloadRequest {
     Game(Instance),
     Injector,
-    Forge(Instance),
-    NeoForge(Instance),
 }
 
 #[derive(Debug, Clone)]

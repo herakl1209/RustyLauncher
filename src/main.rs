@@ -36,7 +36,7 @@ use native_dialog::{DialogBuilder, MessageLevel};
 use parking_lot::Mutex;
 use rust_i18n::t;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -122,10 +122,12 @@ pub(crate) struct App {
     cached_javas: Option<Vec<JavaInstall>>,
     cached_vm: Option<VersionManifest>,
     cached_instances: Option<Vec<Instance>>,
-    cached_fabric_versions: Option<Vec<fabric_quilt::FabricVersion>>,
-    cached_quilt_versions: Option<Vec<fabric_quilt::FabricVersion>>,
-    cached_forge_versions: Option<Vec<String>>,
-    cached_neoforge_versions: Option<Vec<String>>,
+    cached_fabric_loaders: Vec<String>, // the loader versions
+    cached_quilt_loaders: Vec<String>,
+    cached_fabric_versions: HashSet<String>, // the game versions for speed
+    cached_quilt_versions: HashSet<String>,
+    cached_forge_versions: HashMap<String, Vec<String>>,
+    cached_neoforge_versions: HashMap<String, Vec<String>>,
     offline_popup: OfflinePopup,
     oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
@@ -148,6 +150,8 @@ pub(crate) struct App {
     main_window_id: Option<window::Id>,
     running_instances: HashMap<PathBuf, RunningInstance>,
     ferry_anim: iced::Animation<f32>,
+    forge_popup: ForgeInstallProgress,
+    forge_error_popup: ForgeErrors,
 }
 
 impl Drop for App {
@@ -176,7 +180,6 @@ pub(crate) enum Message {
     InstanceMsg(InstanceMsg),
     Dummy,
     OfflinePopup(OfflinePopupMessage),
-    // LinkClicked(String),
     ClipboardCopy(String),
     DismissToast(ToastId),
     HoverToast(ToastId, bool),
@@ -187,7 +190,6 @@ pub(crate) enum Message {
     JavasRefreshed(Vec<JavaInstall>),
     UpdateSplash,
     Download(DownloadMessage),
-    // OpenInstancesFolder,
     DownloadErrors(DownloadErrorMsg),
     PrepMessage(PrepMessage),
     HoverAccount(Option<String>),
@@ -195,7 +197,8 @@ pub(crate) enum Message {
     Logger(Log4R),
     WindowCloseRequested(window::Id),
     MinecraftLogging(UniversalLogging),
-    ForgeLogging(UniversalLogging),
+    // ForgeLogging(UniversalLogging),
+    ForgeInstall(InstallEvent),
     FerryToggle(bool),
     OpenThat(OpenThis),
 }
@@ -271,10 +274,12 @@ impl App {
             cached_javas: None,
             cached_vm: None,
             cached_instances: None,
-            cached_fabric_versions: None,
-            cached_quilt_versions: None,
-            cached_forge_versions: None,
-            cached_neoforge_versions: None,
+            cached_fabric_loaders: Vec::new(),
+            cached_quilt_loaders: Vec::new(),
+            cached_fabric_versions: HashSet::new(),
+            cached_quilt_versions: HashSet::new(),
+            cached_forge_versions: HashMap::new(),
+            cached_neoforge_versions: HashMap::new(),
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
@@ -297,6 +302,8 @@ impl App {
             main_window_id: None,
             running_instances: HashMap::new(),
             ferry_anim: ferry_anim,
+            forge_popup: ForgeInstallProgress::default(),
+            forge_error_popup: ForgeErrors::default(),
         };
 
         (app, Task::batch(tasks))
@@ -481,7 +488,7 @@ impl App {
                 }
                 return Task::none();
             }
-            Message::ForgeLogging(msg) => return self.handle_forge_logging(msg),
+            Message::ForgeInstall(msg) => return self.handle_forge_install(msg),
             Message::MinecraftLogging(msg) => return self.handle_logging_minecraft(msg),
             Message::FerryToggle(switch) => {
                 if switch {

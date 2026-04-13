@@ -1,3 +1,4 @@
+use crate::instances::LoaderInstall;
 use crate::widgets::Circular;
 use crate::{
     App, Message,
@@ -25,55 +26,50 @@ impl App {
                 .filter(|v| v.version_type == self.instance_popup.ver_type)
                 .filter(|v| v.id.contains(&self.instance_popup.ver_search))
             {
-                let id = version.id.clone();
-                let selected = id == self.instance_popup.meta.version;
-                let supported = match self.instance_popup.meta.loader {
-                    Loader::Fabric => self
-                        .cached_fabric_versions
-                        .as_ref()
-                        .map(|lv| lv.iter().any(|fv| fv.version == id))
-                        .unwrap_or(true),
-                    Loader::Quilt => self
-                        .cached_quilt_versions
-                        .as_ref()
-                        .map(|lv| lv.iter().any(|fv| fv.version == id))
-                        .unwrap_or(true),
-                    Loader::Forge => self
-                        .cached_forge_versions
-                        .as_ref()
-                        .map(|lv| lv.contains(&id))
-                        .unwrap_or(true),
-                    Loader::NeoForge => self
-                        .cached_neoforge_versions
-                        .as_ref()
-                        .map(|lv| lv.contains(&id))
-                        .unwrap_or(true),
+                let selected = version.id == self.instance_popup.meta.version;
+                let supported = match self.instance_popup.meta.install {
+                    LoaderInstall::Pending {
+                        loader: Loader::Fabric,
+                        ..
+                    } => self.cached_fabric_versions.contains(&version.id),
+                    LoaderInstall::Pending {
+                        loader: Loader::Quilt,
+                        ..
+                    } => self.cached_quilt_versions.contains(&version.id),
+                    LoaderInstall::Pending {
+                        loader: Loader::NeoForge,
+                        ..
+                    } => self.cached_neoforge_versions.contains_key(&version.id),
+                    LoaderInstall::Pending {
+                        loader: Loader::Forge,
+                        ..
+                    } => self.cached_forge_versions.contains_key(&version.id),
                     _ => true,
-                };
-                let element: Element<'_, Message> = if supported {
-                    text(id.clone()).into()
-                } else {
-                    text(t!(
-                        "instance_creation_popup.modl_not_supported",
-                        version = id.clone()
-                    ))
-                    .into()
                 };
 
                 version_column = version_column.push(
-                    button(element)
-                        .width(Fill)
-                        .on_press_maybe(supported.then_some(Message::InstancePopup(
-                            InstancePopupMessage::VersionChange(id),
-                        )))
-                        .style(if !supported {
-                            button::subtle
-                        } else if selected {
-                            button::primary
-                        } else {
-                            button::secondary
-                        }),
-                )
+                    button(if supported {
+                        text(&version.id)
+                    } else {
+                        text(t!(
+                            "instance_creation_popup.modl_not_supported",
+                            version = version.id
+                        ))
+                    })
+                    .on_press_maybe(supported.then(|| {
+                        Message::InstancePopup(InstancePopupMessage::VersionChange(
+                            version.id.clone(),
+                        ))
+                    }))
+                    .width(Fill)
+                    .style(if !supported {
+                        button::subtle
+                    } else if selected {
+                        button::primary
+                    } else {
+                        button::secondary
+                    }),
+                );
             }
         } else {
             version_column = version_column.push(Circular::new().size(64.0).bar_height(4.0))
@@ -87,9 +83,6 @@ impl App {
             )
             .height(32)
             .width(Shrink);
-
-        let selected = Some(self.instance_popup.meta.loader);
-        let on_loader = |l| Message::InstancePopup(InstancePopupMessage::LoaderChange(l));
 
         let selected_ver_type = Some(self.instance_popup.ver_type);
         let on_ver_type = |v| Message::InstancePopup(InstancePopupMessage::VersionTypeChange(v));
@@ -117,17 +110,48 @@ impl App {
             ),
         ];
 
-        let version_row = version_type
-            .iter()
-            .fold(Row::new().spacing(6), |r, ver_type| {
-                r.push(tooltip(
-                    radio(t!(ver_type.1), ver_type.0, selected_ver_type, on_ver_type),
-                    container(tr(ver_type.2))
-                        .max_width(250)
-                        .style(container::bordered_box),
-                    tooltip::Position::FollowCursor,
-                ))
-            });
+        let version_row =
+            version_type
+                .iter()
+                .fold(Row::new().spacing(6), |r, (kind, name, desc)| {
+                    r.push(tooltip(
+                        radio(t!(*name), *kind, selected_ver_type, on_ver_type),
+                        container(tr(desc))
+                            .max_width(250)
+                            .style(container::bordered_box),
+                        tooltip::Position::FollowCursor,
+                    ))
+                });
+
+        let selected_loader = Some(match &self.instance_popup.meta.install {
+            LoaderInstall::Pending {
+                loader: Loader::Vanilla,
+                ..
+            } => Loader::Vanilla,
+            LoaderInstall::Pending {
+                loader: Loader::Fabric,
+                ..
+            } => Loader::Fabric,
+            LoaderInstall::Pending {
+                loader: Loader::Quilt,
+                ..
+            } => Loader::Quilt,
+            LoaderInstall::Pending {
+                loader: Loader::NeoForge,
+                ..
+            } => Loader::NeoForge,
+            LoaderInstall::Pending {
+                loader: Loader::Forge,
+                ..
+            } => Loader::Forge,
+            _ => Loader::Vanilla,
+        });
+        let on_loader = |l| {
+            Message::InstancePopup(InstancePopupMessage::LoaderChange {
+                loader: l,
+                version: "".into(),
+            })
+        };
 
         let loader_type = [
             (
@@ -140,41 +164,44 @@ impl App {
                 Loader::Fabric,
                 "Fabric",
                 "instance_creation_popup.fabric_description",
-                self.cached_fabric_versions.is_some(),
+                !self.cached_fabric_loaders.is_empty() && !self.cached_fabric_versions.is_empty(),
             ),
             (
                 Loader::Quilt,
                 "Quilt",
                 "instance_creation_popup.quilt_description",
-                self.cached_quilt_versions.is_some(),
+                !self.cached_quilt_loaders.is_empty() && !self.cached_quilt_versions.is_empty(),
             ),
             (
                 Loader::NeoForge,
                 "NeoForge",
                 "instance_creation_popup.neoforge_description",
-                self.cached_neoforge_versions.is_some(),
+                !self.cached_neoforge_versions.is_empty(),
             ),
             (
                 Loader::Forge,
                 "Forge",
                 "instance_creation_popup.forge_description",
-                self.cached_forge_versions.is_some(),
+                !self.cached_forge_versions.is_empty(),
             ),
         ];
 
-        let loader_row = loader_type.iter().fold(Row::new().spacing(6), |r, l| {
-            r.push(tooltip(
-                if l.3 {
-                    radio(l.1, l.0, selected, on_loader).into()
-                } else {
-                    Element::from(Circular::new().size(32.0).bar_height(2.0))
-                },
-                container(tr(l.2))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor,
-            ))
-        });
+        let loader_row =
+            loader_type
+                .iter()
+                .fold(Row::new().spacing(6), |r, (loader, name, desc, loaded)| {
+                    r.push(tooltip(
+                        if *loaded {
+                            radio(*name, *loader, selected_loader, on_loader).into()
+                        } else {
+                            Element::from(Circular::new().size(32.0).bar_height(2.0))
+                        },
+                        container(tr(desc))
+                            .max_width(250)
+                            .style(container::bordered_box),
+                        tooltip::Position::FollowCursor,
+                    ))
+                });
 
         column![
             ui_utils::sub_title(t!("instance_creation_popup.profile_name")),

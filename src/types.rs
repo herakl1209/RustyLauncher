@@ -1,4 +1,7 @@
-use std::{collections::VecDeque, path::PathBuf};
+use std::{
+    collections::{HashMap, HashSet, VecDeque},
+    path::PathBuf,
+};
 
 use iced::{Task, Theme, theme::Mode, window};
 use sweeten::widget::drag::DragEvent;
@@ -9,7 +12,6 @@ use crate::{
     downloads::{DownloadFailure, DownloadPlan, DownloadRequest},
     instances::{Instance, InstanceMetadata, Loader},
     jarva::JavaInstall,
-    loaders::fabric_quilt::FabricVersion,
     moyang::{VersionManifest, VersionType},
     themes::SillyIcon,
 };
@@ -34,10 +36,10 @@ pub(crate) enum OAuthMessage {
 #[derive(Debug, Clone)]
 pub(crate) enum ManifestKind {
     Mojang(VersionManifest),
-    Fabric(Vec<FabricVersion>),
-    Quilt(Vec<FabricVersion>),
-    Forge(Vec<String>),
-    NeoForge(Vec<String>),
+    Fabric((HashSet<String>, Vec<String>)),
+    Quilt((HashSet<String>, Vec<String>)),
+    Forge(HashMap<String, Vec<String>>),
+    NeoForge(HashMap<String, Vec<String>>),
 }
 
 #[derive(Debug, Clone)]
@@ -45,7 +47,7 @@ pub(crate) enum InstancePopupMessage {
     Open,
     ManifestsLoaded(Result<ManifestKind, String>),
     NameChange(String),
-    LoaderChange(Loader),
+    LoaderChange { loader: Loader, version: String },
     VersionChange(String),
     VersionTypeChange(VersionType),
     SearchChange(String),
@@ -123,7 +125,6 @@ pub(crate) enum PrepMessage {
     Ready {
         plan: DownloadPlan,
         request: DownloadRequest,
-        loader_version: Option<String>,
     },
     Failed(String),
     Cancel,
@@ -381,4 +382,28 @@ impl TranslationKey {
             Self::WithName { key, ref var } => t!(key, var = var).to_string(),
         }
     }
+}
+
+#[derive(Debug, Clone)]
+pub enum InstallEvent {
+    Progress { step: usize, total: usize },
+    Done,
+    Error(String),
+    Cancel,
+}
+
+#[derive(Default)]
+pub(crate) struct ForgeInstallProgress {
+    pub open: bool,
+    pub title: String,
+    pub step: usize,
+    pub total: usize,
+    pub cancel: Option<iced::task::Handle>,
+}
+
+#[derive(Default)]
+pub(crate) struct ForgeErrors {
+    pub open: bool,
+    pub title: String,
+    pub error: String,
 }

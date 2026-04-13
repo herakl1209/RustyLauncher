@@ -5,6 +5,7 @@ mod download;
 mod download_prep;
 mod ely;
 mod instance_creation;
+mod instance_install;
 mod instance_settings;
 mod instances;
 mod log4r;

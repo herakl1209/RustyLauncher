@@ -219,7 +219,8 @@ impl App {
                 )
                 .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))
             ]
-            .spacing(10),
+            .spacing(10)
+            .align_y(Center),
             row![
                 iced_dialog::button(
                     t!("misc.create"),

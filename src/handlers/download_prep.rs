@@ -5,7 +5,7 @@ use crate::{
     App, Message,
     accounts::base::AccountType,
     downloads::{DownloadPlan, DownloadRequest},
-    instances::Loader,
+    instances::{Loader, LoaderInstall},
     loaders::{
         authlib_injector, fabric_quilt, forge,
         neoforge::{self},
@@ -58,153 +58,196 @@ impl App {
                                 )
                                 .await?;
 
-                                let mut loader_version = None;
-                                let mut loader_detail = None;
+                                let versions_folder = data_path.join("versions");
 
-                                match inst.metadata.loader {
-                                    Loader::Vanilla => {}
-                                    Loader::Fabric => {
-                                        let fabric_entry = fabric_quilt::fetch_latest_stable(
+                                match &inst.metadata.install {
+                                    LoaderInstall::Pending {
+                                        loader: Loader::Fabric,
+                                        loader_version,
+                                    } => {
+                                        let fabric_entry = fabric_quilt::fetch_version(
                                             &inst.metadata.version,
                                             fabric_quilt::FABRIC_META,
+                                            &loader_version,
                                         )
                                         .await?;
                                         let (fabric_batch, mut fabric_detail) =
                                             fabric_quilt::apply_loader(
                                                 &fabric_entry,
-                                                // &mut detail,
                                                 &data_path,
                                                 fabric_quilt::FABRIC_MAVEN,
                                             );
+
                                         plan.batches.insert(0, fabric_batch);
                                         fabric_detail.inherits_from =
                                             Some(inst.metadata.version.clone());
 
-                                        loader_version = Some(fabric_entry.loader.version);
-                                        loader_detail = Some(fabric_detail);
+                                        let prefix = format!(
+                                            "fabric-loader-{}-{}",
+                                            loader_version, inst.metadata.version
+                                        );
+                                        let folder = versions_folder.join(&prefix);
+                                        std::fs::create_dir_all(&folder)
+                                            .context("failed to create fabric version folder")?;
+                                        std::fs::write(
+                                            folder.join(format!("{prefix}.json")),
+                                            serde_json::to_string_pretty(&fabric_detail).context(
+                                                "failed to turn fabric detail into pretty string",
+                                            )?,
+                                        )
+                                        .context("failed to write fabric version detail")?;
                                     }
-                                    Loader::Quilt => {
-                                        let quilt_entry = fabric_quilt::fetch_latest_stable(
+                                    LoaderInstall::Pending {
+                                        loader: Loader::Quilt,
+                                        loader_version,
+                                    } => {
+                                        let quilt_entry = fabric_quilt::fetch_version(
                                             &inst.metadata.version,
                                             fabric_quilt::QUILT_META,
+                                            &loader_version,
                                         )
                                         .await?;
                                         let (quilt_batch, mut quilt_detail) =
                                             fabric_quilt::apply_loader(
                                                 &quilt_entry,
-                                                // &mut detail,
                                                 &data_path,
                                                 fabric_quilt::QUILT_MAVEN,
                                             );
+
                                         plan.batches.insert(0, quilt_batch);
                                         quilt_detail.inherits_from =
                                             Some(inst.metadata.version.clone());
 
-                                        loader_version = Some(quilt_entry.loader.version);
-                                        loader_detail = Some(quilt_detail);
+                                        let prefix = format!(
+                                            "quilt-loader-{}-{}",
+                                            loader_version, inst.metadata.version
+                                        );
+                                        let folder = versions_folder.join(&prefix);
+                                        std::fs::create_dir_all(&folder)
+                                            .context("failed to create quilt version folder")?;
+                                        std::fs::write(
+                                            folder.join(format!("{prefix}.json")),
+                                            serde_json::to_string_pretty(&quilt_detail).context(
+                                                "failed to turn quilt detail into pretty string",
+                                            )?,
+                                        )
+                                        .context("failed to write quilt version detail")?;
                                     }
-                                    Loader::Forge | Loader::NeoForge => {}
+                                    LoaderInstall::Pending {
+                                        loader: Loader::Forge,
+                                        loader_version,
+                                    } => {
+                                        let installer_bytes = forge::fetch_version(
+                                            &inst.metadata.version,
+                                            &loader_version,
+                                        )
+                                        .await?;
+
+                                        let installer_path = std::env::temp_dir().join(format!(
+                                            "forge-{}-{}.jar",
+                                            &inst.metadata.version, &loader_version
+                                        ));
+                                        std::fs::write(&installer_path, &installer_bytes)
+                                            .context("failed to write forge installer bytes")?;
+
+                                        let profile = forge::read_install_profile(&installer_path)?;
+                                        match profile {
+                                            forge::InstallProfile::Modern(ref p) => {
+                                                forge::extract_from_installer(
+                                                    p,
+                                                    &installer_path,
+                                                    &data_path,
+                                                )?;
+                                                plan.batches.push(
+                                                    forge::profile_libraries_to_batch(
+                                                        &p.libraries,
+                                                        &data_path,
+                                                    ),
+                                                );
+                                                plan.batches.push(
+                                                    forge::version_libraries_to_batch(
+                                                        &p.version, &data_path,
+                                                    )?,
+                                                );
+                                            }
+                                            forge::InstallProfile::Legacy(ref p) => {
+                                                forge::install_legacy(
+                                                    p,
+                                                    &installer_path,
+                                                    &data_path,
+                                                )?;
+                                            }
+                                        }
+                                    }
+                                    LoaderInstall::Pending {
+                                        loader: Loader::NeoForge,
+                                        loader_version,
+                                    } => {
+                                        let installer_bytes =
+                                            neoforge::fetch_version(&loader_version).await?;
+
+                                        let installer_path = std::env::temp_dir()
+                                            .join(format!("neoforge-{}.jar", &loader_version,));
+                                        std::fs::write(&installer_path, &installer_bytes)
+                                            .context("failed to write neoforge installer bytes")?;
+
+                                        let profile = forge::read_install_profile(&installer_path)?;
+                                        match profile {
+                                            forge::InstallProfile::Modern(ref p) => {
+                                                forge::extract_from_installer(
+                                                    p,
+                                                    &installer_path,
+                                                    &data_path,
+                                                )?;
+                                                plan.batches.push(
+                                                    forge::profile_libraries_to_batch(
+                                                        &p.libraries,
+                                                        &data_path,
+                                                    ),
+                                                );
+                                                plan.batches.push(
+                                                    forge::version_libraries_to_batch(
+                                                        &p.version, &data_path,
+                                                    )?,
+                                                );
+                                            }
+                                            _ => tracing::error!("Watermelon(???)"),
+                                        }
+                                    }
+                                    _ => {}
+                                }
+
+                                let vanilla_folder = versions_folder.join(&inst.metadata.version);
+                                std::fs::create_dir_all(&vanilla_folder)
+                                    .context("failed to create vanilla version directory")?;
+
+                                let vanilla_detail_path =
+                                    vanilla_folder.join(format!("{}.json", &inst.metadata.version));
+                                if !vanilla_detail_path.exists() {
+                                    std::fs::write(
+                                        vanilla_detail_path,
+                                        serde_json::to_string_pretty(&detail).context("failed to turn vanilla version detail into pretty string")?
+                                    ).context("failed to write vanilla version detail")?;
                                 }
 
                                 if needs_authlib {
-                                    // authlib injector
                                     let authlib_batch =
                                         authlib_injector::get_batch(&data_path).await?;
                                     plan.batches.push(authlib_batch);
                                 }
 
-                                // cache version detail here ;)
-                                // let prefix = if inst.metadata.loader != Loader::NeoForge
-                                //     && inst.metadata.loader != Loader::Forge
-                                // {
-                                //     &inst.metadata.version
-                                // } else {
-                                //     &inst.metadata.version_prefix()
-                                // };
-
-                                // let version_folder = &data_path.join("versions").join(prefix);
-                                // std::fs::create_dir_all(version_folder)?;
-
-                                // let json = serde_json::to_string_pretty(&detail)?;
-                                // std::fs::write(
-                                //     version_folder.join(format!("{}.json", prefix)),
-                                //     &json,
-                                // )?;
-                                //
-                                let vanilla_folder =
-                                    data_path.join("versions").join(&inst.metadata.version);
-                                std::fs::create_dir_all(&vanilla_folder)?;
-                                std::fs::write(
-                                    vanilla_folder.join(format!("{}.json", inst.metadata.version)),
-                                    serde_json::to_string_pretty(&detail)?,
-                                )?;
-
-                                if let Some(loader_detail) = loader_detail {
-                                    // Build prefix using the loader_version we just obtained,
-                                    // because inst.metadata.loader_version hasn't been set yet
-                                    // (that happens later in PrepMessage::Ready).
-                                    let prefix = match (&inst.metadata.loader, &loader_version) {
-                                        (Loader::Fabric, Some(v)) => {
-                                            format!("fabric-loader-{}-{}", v, inst.metadata.version)
-                                        }
-                                        (Loader::Quilt, Some(v)) => {
-                                            format!("quilt-loader-{}-{}", v, inst.metadata.version)
-                                        }
-                                        (Loader::Forge, Some(v)) => {
-                                            format!("{}-forge-{}", inst.metadata.version, v)
-                                        }
-                                        (Loader::NeoForge, Some(v)) => format!("neoforge-{v}"),
-                                        _ => inst.metadata.version.clone(),
-                                    };
-                                    let loader_folder = data_path.join("versions").join(&prefix);
-                                    std::fs::create_dir_all(&loader_folder)?;
-                                    std::fs::write(
-                                        loader_folder.join(format!("{}.json", prefix)),
-                                        serde_json::to_string_pretty(&loader_detail)?,
-                                    )?;
-                                }
-
-                                Ok((plan, loader_version))
+                                Ok(plan)
                             }
                             DownloadRequest::Injector => {
                                 let authlib_batch = authlib_injector::get_batch(&data_path).await?;
-                                Ok((
-                                    DownloadPlan {
-                                        batches: vec![authlib_batch],
-                                    },
-                                    None,
-                                ))
-                            }
-                            DownloadRequest::Forge(inst) => {
-                                let forge_latest =
-                                    forge::fetch_latest_stable(&inst.metadata.version).await?;
-
-                                Ok((
-                                    DownloadPlan {
-                                        batches: vec![forge_latest],
-                                    },
-                                    None,
-                                ))
-                            }
-                            DownloadRequest::NeoForge(inst) => {
-                                let neoforge_latest =
-                                    neoforge::fetch_latest_stable(&inst.metadata.version).await?;
-
-                                Ok((
-                                    DownloadPlan {
-                                        batches: vec![neoforge_latest],
-                                    },
-                                    None,
-                                ))
+                                Ok(DownloadPlan {
+                                    batches: vec![authlib_batch],
+                                })
                             }
                         }
                     },
-                    move |result: anyhow::Result<(DownloadPlan, Option<String>)>| match result {
-                        Ok((plan, version)) => Message::PrepMessage(PrepMessage::Ready {
-                            plan,
-                            request,
-                            loader_version: version,
-                        }),
+                    move |result: anyhow::Result<DownloadPlan>| match result {
+                        Ok(plan) => Message::PrepMessage(PrepMessage::Ready { plan, request }),
                         Err(e) => Message::PrepMessage(PrepMessage::Failed(e.to_string())),
                     },
                 ));
@@ -214,27 +257,8 @@ impl App {
                 }
                 return task;
             }
-            PrepMessage::Ready {
-                plan,
-                mut request,
-                loader_version,
-            } => {
+            PrepMessage::Ready { plan, request } => {
                 self.download_prep = None;
-
-                if let (Some(version), DownloadRequest::Game(inst)) =
-                    (loader_version.as_ref(), &mut request)
-                {
-                    inst.metadata.loader_version = Some(version.clone());
-                    if let Err(e) = inst.metadata.save(&inst.path) {
-                        tracing::error!(
-                            ?e,
-                            "failed to save instance metadata after changing loader version"
-                        )
-                    }
-                    self.update_cached_instance(&inst.path, |c| {
-                        c.metadata.loader_version = Some(version.clone());
-                    })
-                }
                 return Task::done(Message::Download(DownloadMessage::Start { plan, request }));
             }
             PrepMessage::Failed(e) => {

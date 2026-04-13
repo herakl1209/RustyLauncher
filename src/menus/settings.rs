@@ -86,7 +86,7 @@ impl App {
                 // Locale
                 ui_utils::sub_title_sized(t!("settings_menu.locale"), 18.0),
                 pick_list(current_locale, Locale::all(), |l| l.to_string())
-                    .on_select(|l| Message::SettingMsg(SettingsMsg::LocaleSwitch(l.to_string()))),
+                    .on_select(|l: Locale| Message::SettingMsg(SettingsMsg::LocaleSwitch(l.code))),
                 // Danger zone
                 ui_utils::sub_title_sized(t!("settings_menu.danger_zone"), 18.0),
                 button(tr("settings_menu.reset_settings"))

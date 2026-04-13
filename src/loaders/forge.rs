@@ -1,230 +1,501 @@
-use iced::futures;
+use iced::futures::SinkExt;
 use iced::stream::try_channel;
-use iced::{Task, futures::SinkExt};
-use iced_toaster::{error_toast, success_toast};
-use std::process::Stdio;
-use std::{collections::HashMap, path::PathBuf};
-use tokio::io::AsyncBufReadExt;
-use tokio::process::Command;
+use iced::{Task, futures};
+use iced_toaster::{info_toast, success_toast};
+use std::io::Read;
+use std::path::PathBuf;
+use std::{collections::HashMap, path::Path};
 
 use anyhow::Context;
 use serde::Deserialize;
 
-use crate::moyang::VersionDetail;
-use crate::types::{Log4R, PipeEvent, UniversalLogging};
+use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
+use crate::jarva::JavaInstall;
+use crate::moyang::{self, MojangArtifact, VersionDetail};
+use crate::types::{ForgeInstallProgress, InstallEvent};
 use crate::{App, Message};
-use crate::{
-    downloads::{Batch, BatchLabel, DownloadEntry},
-    jarva::JavaInstall,
-};
 
-#[derive(Deserialize, Debug)]
-struct ForgeManifest {
-    pub promos: HashMap<String, String>,
+pub async fn fetch_version(game_version: &str, loader_version: &str) -> anyhow::Result<Vec<u8>> {
+    let modern = format!(
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-installer.jar"
+    );
+
+    let legacy = format!(
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-universal.zip"
+    );
+
+    // send a little request to check if it exists, as version format changed sometimes
+    let response = reqwest::Client::new().head(&modern).send().await?;
+
+    let url = if response.status().is_success() {
+        modern
+    } else {
+        legacy
+    };
+
+    let real_req = reqwest::get(url)
+        .await
+        .context("failed to GET installer")?
+        .bytes()
+        .await
+        .context("failed to turn installer into bytes")?
+        .to_vec();
+
+    Ok(real_req)
 }
 
-const FORGE_URL: &str =
-    "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
+const MAVEN_URL: &str =
+    "https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml";
 
-pub async fn fetch_latest_stable(game_version: &str) -> anyhow::Result<Batch> {
-    let promotions: ForgeManifest = reqwest::get(FORGE_URL)
+pub async fn get_versions() -> anyhow::Result<HashMap<String, Vec<String>>> {
+    let maven_tree_str = reqwest::get(MAVEN_URL)
         .await
-        .context("failed to fetch forge promotions")?
+        .context("failed to get metadata tree")?
         .error_for_status()
-        .context("failed to fetch forge promotions")?
-        .json()
+        .context("failed to get metadata tree")?
+        .text()
         .await
-        .context("failed to turn forge promotions into JSON")?;
+        .context("failed to turn metadata tree into string")?;
 
-    if let Some(version) = promotions
-        .promos
-        .get(&format!("{game_version}-recommended"))
-        .or_else(|| promotions.promos.get(&format!("{game_version}-latest")))
+    let mut map: HashMap<String, Vec<String>> = HashMap::new();
+
+    let tree = roxmltree::Document::parse(&maven_tree_str)
+        .context("failed to turn metadata string into tree")?;
+
+    for node in tree
+        .descendants()
+        .filter(|n| n.tag_name().name() == "version")
     {
-        let modern = format!(
-            "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{version}/forge-{game_version}-{version}-installer.jar"
-        );
+        if let Some(text) = node.text() {
+            if let Some((mc_ver, loader_ver)) = text.split_once('-') {
+                map.entry(mc_ver.to_owned())
+                    .or_default()
+                    .push(loader_ver.to_owned())
+            }
+        }
+    }
 
-        let legacy = format!(
-            "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{version}/forge-{game_version}-{version}-{game_version}-installer.jar"
-        );
+    Ok(map)
+}
 
-        // send a little request to check if it exists, as version format changed sometimes
-        let response = reqwest::Client::new().head(&modern).send().await?;
+// REAL FORGE PATCHING
+#[derive(Deserialize)]
+pub struct ModernInstallProfile {
+    pub version: String,
+    pub data: HashMap<String, InstallDataItem>,
+    pub processors: Vec<Processor>,
+    pub libraries: Vec<Library>,
+}
 
-        let url = if response.status().is_success() {
-            modern
-        } else {
-            legacy
-        };
+#[derive(Deserialize)]
+pub struct InstallDataItem {
+    pub client: String,
+}
 
-        Ok(Batch {
-            label: BatchLabel::Libraries,
-            entries: vec![DownloadEntry {
-                url,
-                path: std::env::temp_dir().join(format!("forge-{game_version}-{version}.jar")),
-                checksum: None,
-                size: None,
-                extract_to: None,
-            }],
-            max_parallel: 1,
-        })
+#[derive(Deserialize)]
+pub struct Processor {
+    #[serde(default)]
+    pub sides: Vec<String>,
+    pub jar: String,
+    #[serde(default)]
+    pub classpath: Vec<String>,
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub outputs: HashMap<String, String>,
+}
+
+#[derive(Deserialize)]
+pub struct Library {
+    pub name: String,
+    pub downloads: LibraryDownloads,
+}
+
+#[derive(Deserialize)]
+pub struct LibraryDownloads {
+    pub artifact: MojangArtifact,
+}
+
+// LEGACY
+#[derive(Deserialize)]
+pub struct LegacyInstallProfile {
+    pub install: LegacyInstall,
+    #[serde(rename = "versionInfo")]
+    pub version_info: VersionDetail,
+}
+
+#[derive(Deserialize)]
+pub struct LegacyInstall {
+    pub target: String,
+    pub path: String,
+    #[serde(rename = "filePath")]
+    pub file_path: String,
+}
+
+pub enum InstallProfile {
+    Modern(ModernInstallProfile),
+    Legacy(LegacyInstallProfile),
+}
+
+pub fn read_install_profile(installer_path: &Path) -> anyhow::Result<InstallProfile> {
+    let file = std::fs::File::open(installer_path).context("failed to open installer path")?;
+    let mut zip = zip::ZipArchive::new(file).context("failed to open zip archive installer")?;
+
+    let mut entry = zip
+        .by_name("install_profile.json")
+        .context("install_profile.json not found in installer JAR")?;
+
+    let mut raw = String::new();
+    entry.read_to_string(&mut raw)?;
+
+    let value: serde_json::Value =
+        serde_json::from_str(&raw).context("failed to parse install_profile.json")?;
+
+    if value.get("processors").is_some() {
+        let profile: ModernInstallProfile = serde_json::from_value(value)?;
+        Ok(InstallProfile::Modern(profile))
     } else {
-        anyhow::bail!("no latest version found for your version :(")
+        let profile: LegacyInstallProfile = serde_json::from_value(value)?;
+        Ok(InstallProfile::Legacy(profile))
     }
 }
 
-pub fn patch_stream(
-    inst_version: String,
-    javas: Option<Vec<JavaInstall>>,
-    data_path: PathBuf,
-    prefix: String,
-) -> Task<Message> {
-    Task::stream(try_channel::<PipeEvent, anyhow::Error>(
-        1,
-        |mut sender: futures::channel::mpsc::Sender<PipeEvent>| async move {
-            let installer_path = std::fs::read_dir(std::env::temp_dir())?
-                .filter_map(|e| e.ok())
-                .filter_map(|e| {
-                    let name = e.file_name().into_string().ok()?;
-                    name.starts_with(&format!("{prefix}-{}-", &inst_version))
-                        .then_some(e.path())
-                })
-                .next()
-                .context(format!("{prefix} installer not found in temp dir"))?;
+pub fn install_legacy(
+    profile: &LegacyInstallProfile,
+    installer_path: &Path,
+    data_path: &Path,
+) -> anyhow::Result<String> {
+    let file = std::fs::File::open(installer_path).context("failed to open installer path")?;
+    let mut zip = zip::ZipArchive::new(file).context("failed to open zip archive installer")?;
 
-            if !installer_path.exists() {
-                anyhow::bail!(format!(
-                    "{prefix} installer not found at {}",
-                    installer_path.display()
-                )); // temporary
+    let version_folder = data_path.join("versions").join(&profile.install.target);
+    std::fs::create_dir_all(&version_folder).context("failed to create version folder")?;
+    std::fs::write(
+        version_folder.join(format!("{}.json", &profile.install.target)),
+        serde_json::to_string_pretty(&profile.version_info)
+            .context("failed to turn version info into pretty string")?,
+    )
+    .context("failed to write version detail json")?;
+
+    let mut entry = zip
+        .by_name(&profile.install.file_path)
+        .context("universal JAR not found in installer")?;
+
+    let lib_path = data_path
+        .join("libraries")
+        .join(moyang::maven_to_path(&profile.install.path));
+
+    std::fs::create_dir_all(lib_path.parent().unwrap())?;
+
+    let mut buf = Vec::new();
+    std::io::Read::read_to_end(&mut entry, &mut buf)?;
+    std::fs::write(&lib_path, buf)?;
+
+    Ok(profile.install.target.clone())
+}
+
+pub fn extract_from_installer(
+    profile: &ModernInstallProfile,
+    installer_path: &Path,
+    data_path: &Path,
+) -> anyhow::Result<()> {
+    let file = std::fs::File::open(installer_path).context("failed to open installer path")?;
+    let mut zip = zip::ZipArchive::new(file).context("failed to open zip archive installer")?;
+
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i)?;
+
+        if entry.name() == "version.json" {
+            let mut buf = Vec::new();
+            std::io::Read::read_to_end(&mut entry, &mut buf)?;
+            let version_folder = data_path.join("versions").join(&profile.version);
+            std::fs::create_dir_all(&version_folder).context("failed to create version folder")?;
+            std::fs::write(
+                version_folder.join(format!("{}.json", &profile.version)),
+                buf,
+            )
+            .context("failed to write version detail")?;
+            continue;
+        }
+
+        if let Some(rel) = entry.name().strip_prefix("maven/") {
+            if rel.is_empty() || entry.is_dir() {
+                continue;
             }
+            let dest = data_path.join("libraries").join(rel);
+            std::fs::create_dir_all(dest.parent().unwrap())?;
+            let mut buf = Vec::new();
+            std::io::Read::read_to_end(&mut entry, &mut buf)?;
+            std::fs::write(dest, buf).context("failed to write library")?;
+        }
+    }
 
-            let forge_version = installer_path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .and_then(|s| s.strip_prefix(&format!("{prefix}-{}-", &inst_version)))
-                .context(format!("couldn't parse {prefix} version"))?
-                .to_string();
+    Ok(())
+}
 
-            let detail_path = data_path
-                .join("versions")
-                .join(&inst_version)
-                .join(format!("{}.json", &inst_version));
-            let detail_content =
-                std::fs::read_to_string(&detail_path).context("failed to read version detail")?;
-            let detail: VersionDetail = serde_json::from_str(&detail_content)
-                .context("failed to parse version detail into JSON")?;
+pub fn version_libraries_to_batch(version_id: &str, data_path: &Path) -> anyhow::Result<Batch> {
+    let version_json_path = data_path
+        .join("versions")
+        .join(version_id)
+        .join(format!("{version_id}.json"));
+    let raw = std::fs::read_to_string(&version_json_path)
+        .context(format!("failed to read {}", version_json_path.display()))?;
+    let detail: moyang::VersionDetail =
+        serde_json::from_str(&raw).context("failed to parse forge/neoforge version JSON")?;
 
-            let needed_jvm = detail.java_version.map(|j| j.major_version).unwrap_or(8);
+    let entries: Vec<DownloadEntry> = detail
+        .libraries
+        .iter()
+        .filter_map(|lib| {
+            let art = lib.downloads.as_ref()?.artifact.as_ref()?;
+            Some(DownloadEntry {
+                url: art.url.clone(),
+                path: data_path.join("libraries").join(&art.path),
+                checksum: Some(Checksum::Sha1(art.sha1.clone())),
+                size: Some(art.size),
+                extract_to: None,
+            })
+        })
+        .collect();
 
-            let java = javas
-                .and_then(|c| c.iter().find(|j| j.major == needed_jvm).cloned())
-                .context(format!(
-                    "no suitable java found for {prefix}, required: {needed_jvm}"
-                ))?;
-
-            let mut child = Command::new(&java.java_bin)
-                .arg("-jar")
-                .arg(&installer_path)
-                .arg("--installClient")
-                .arg(&data_path)
-                .current_dir(std::env::temp_dir()) // to dump logs
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()?;
-
-            let stdout = child.stdout.take().unwrap();
-
-            let mut sender2 = sender.clone();
-            tokio::spawn(async move {
-                let mut lines = tokio::io::BufReader::new(stdout).lines();
-
-                while let Ok(Some(line)) = lines.next_line().await {
-                    sender2.send(PipeEvent::Line(line)).await.ok();
-                }
-            });
-
-            let stderr = child.stderr.take().unwrap();
-            let mut lines = tokio::io::BufReader::new(stderr).lines();
-
-            while let Some(line) = lines.next_line().await? {
-                sender.send(PipeEvent::Line(line)).await.ok();
-            }
-
-            let status = child.wait().await?;
-            if !status.success() {
-                anyhow::bail!(format!(
-                    "{prefix} exited with code {}",
-                    status.code().unwrap_or(-1)
-                ))
-            }
-            sender.send(PipeEvent::End(Some(forge_version))).await.ok();
-
-            Ok(())
-        },
-    ))
-    .map(|result| match result {
-        Ok(progress) => match progress {
-            PipeEvent::Line(line) => Message::Logger(Log4R::Push(line)),
-            PipeEvent::End(m) => Message::ForgeLogging(UniversalLogging::End(m)),
-        },
-        Err(e) => Message::ForgeLogging(UniversalLogging::Error(format!("{e:#}"))),
+    Ok(Batch {
+        label: BatchLabel::Libraries,
+        entries,
+        max_parallel: 8,
     })
 }
 
-pub async fn get_versions() -> anyhow::Result<Vec<String>> {
-    let promotions: ForgeManifest = reqwest::get(FORGE_URL)
-        .await
-        .context("failed to fetch forge promotions")?
-        .error_for_status()
-        .context("failed to fetch forge promotions")?
-        .json()
-        .await
-        .context("failed to turn forge promotions into JSON")?;
+pub fn profile_libraries_to_batch(libs: &[Library], data_path: &Path) -> Batch {
+    Batch {
+        label: BatchLabel::Libraries,
+        entries: libs
+            .iter()
+            .map(|lib| DownloadEntry {
+                url: lib.downloads.artifact.url.clone(),
+                path: data_path
+                    .join("libraries")
+                    .join(moyang::maven_to_path(&lib.name)),
+                checksum: Some(Checksum::Sha1(lib.downloads.artifact.sha1.clone())),
+                size: Some(lib.downloads.artifact.size),
+                extract_to: None,
+            })
+            .collect(),
+        max_parallel: 8,
+    }
+}
 
-    let versions: Vec<String> = promotions
-        .promos
-        .keys()
-        .filter_map(|key| key.split_once('-').map(|(ver, _)| ver.to_string()))
-        .collect::<std::collections::HashSet<_>>()
-        .into_iter()
-        .collect();
+fn resolve_arg(
+    arg: &str,
+    profile: &ModernInstallProfile,
+    installer_path: &Path,
+    data_path: &Path,
+    mc_version: &str,
+) -> anyhow::Result<String> {
+    if let Some(coord) = arg.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        return Ok(data_path
+            .join("libraries")
+            .join(moyang::maven_to_path(coord))
+            .to_string_lossy()
+            .into_owned());
+    }
 
-    Ok(versions)
+    // /path entries are paths inside the installer JAR — extract to temp
+    if arg.starts_with('/') {
+        let entry_name = &arg[1..]; // strip leading /
+        let file = std::fs::File::open(installer_path)
+            .context("failed to open installer for data extraction")?;
+        let mut zip = zip::ZipArchive::new(file)?;
+        let mut entry = zip
+            .by_name(entry_name)
+            .context(format!("installer entry {entry_name} not found"))?;
+        let dest = std::env::temp_dir().join(entry_name.replace('/', "_"));
+        let mut buf = Vec::new();
+        std::io::Read::read_to_end(&mut entry, &mut buf)?;
+        std::fs::write(&dest, buf)?;
+        return Ok(dest.to_string_lossy().into_owned());
+    }
+
+    if let Some(var) = arg.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+        return Ok(match var {
+            "ROOT" => data_path.to_string_lossy().into_owned(),
+            "INSTALLER" => installer_path.to_string_lossy().into_owned(),
+            "LIBRARIES_DIR" => data_path.join("libraries").to_string_lossy().into_owned(),
+            "MINECRAFT_JAR" => data_path
+                .join("versions")
+                .join(mc_version)
+                .join(format!("{mc_version}.jar"))
+                .to_string_lossy()
+                .into_owned(),
+            "MINECRAFT_VERSION" => mc_version.to_owned(),
+            "SIDE" => "client".to_owned(),
+            other => {
+                if let Some(entry) = profile.data.get(other) {
+                    resolve_arg(
+                        &entry.client,
+                        profile,
+                        installer_path,
+                        data_path,
+                        mc_version,
+                    )?
+                } else {
+                    arg.to_owned()
+                }
+            }
+        });
+    }
+
+    Ok(arg.to_owned())
+}
+
+pub fn run_processors(
+    profile: ModernInstallProfile,
+    installer_path: PathBuf,
+    data_path: PathBuf,
+    java: JavaInstall,
+    mc_version: String,
+) -> Task<Message> {
+    Task::stream(try_channel::<InstallEvent, anyhow::Error>(
+        1,
+        |mut sender: futures::channel::mpsc::Sender<InstallEvent>| async move {
+            let total = profile
+                .processors
+                .iter()
+                .filter(|p| p.sides.is_empty() || p.sides.contains(&"client".to_string()))
+                .count();
+
+            for (step, processor) in profile
+                .processors
+                .iter()
+                .filter(|p| p.sides.is_empty() || p.sides.contains(&"client".to_string()))
+                .enumerate()
+            {
+                let jar_path = data_path
+                    .join("libraries")
+                    .join(moyang::maven_to_path(&processor.jar));
+
+                let main_class = {
+                    let file = std::fs::File::open(&jar_path).context(format!(
+                        "failed to open processor JAR: {}",
+                        jar_path.display()
+                    ))?;
+                    let mut zip = zip::ZipArchive::new(file)?;
+                    let mut manifest = zip.by_name("META-INF/MANIFEST.MF")?;
+                    let mut raw = String::new();
+                    manifest.read_to_string(&mut raw)?;
+                    raw.lines()
+                        .find(|l| l.starts_with("Main-Class:"))
+                        .and_then(|l| l.strip_prefix("Main-Class:"))
+                        .map(|s| s.trim().to_string())
+                        .context("no Main-Class in processor JAR manifest")?
+                };
+
+                let classpath = std::iter::once(processor.jar.as_str())
+                    .chain(processor.classpath.iter().map(|s| s.as_str()))
+                    .map(|coord| {
+                        data_path
+                            .join("libraries")
+                            .join(moyang::maven_to_path(coord))
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .collect::<Vec<_>>()
+                    .join(if cfg!(windows) { ";" } else { ":" });
+
+                let args: Vec<String> = processor
+                    .args
+                    .iter()
+                    .map(|a| resolve_arg(a, &profile, &installer_path, &data_path, &mc_version))
+                    .collect::<anyhow::Result<Vec<_>>>()?;
+
+                let output = tokio::process::Command::new(&java.java_bin)
+                    .arg("-cp")
+                    .arg(&classpath)
+                    .arg(&main_class)
+                    .args(&args)
+                    .stdout(std::process::Stdio::piped())
+                    .stderr(std::process::Stdio::piped())
+                    .spawn()
+                    .context(format!("failed to spawn java at {:?}", &java.java_bin))?
+                    .wait_with_output()
+                    .await?;
+
+                if !output.status.success() {
+                    let stderr = String::from_utf8_lossy(&output.stderr);
+                    anyhow::bail!(
+                        "processor {} failed with code {}: {}",
+                        processor.jar,
+                        output.status.code().unwrap_or(-1),
+                        stderr
+                    );
+                }
+
+                sender
+                    .send(InstallEvent::Progress {
+                        step: step + 1,
+                        total,
+                    })
+                    .await
+                    .ok();
+            }
+
+            std::fs::remove_file(&installer_path)?;
+            sender.send(InstallEvent::Done).await.ok();
+            Ok(())
+        },
+    ))
+    .map(|event| match event {
+        Ok(msg) => Message::ForgeInstall(msg),
+        Err(e) => {
+            tracing::error!(?e, "failed to apply forge patches");
+            Message::ForgeInstall(InstallEvent::Error(format!("{e:#}")))
+        }
+    })
 }
 
 impl App {
-    pub(crate) fn handle_forge_logging(&mut self, msg: UniversalLogging) -> Task<Message> {
+    pub(crate) fn handle_forge_install(&mut self, msg: InstallEvent) -> Task<Message> {
         match msg {
-            UniversalLogging::Error(err) => {
-                tracing::error!(?err, "failed to apply forge patches, internal error");
-
-                self.toaster
-                    .push(error_toast!(t!("download_msg.forge_fail", err = err)));
+            InstallEvent::Progress { step, total } => {
+                self.forge_popup.step = step;
+                self.forge_popup.total = total;
             }
-            UniversalLogging::End(version) => {
-                let Some(version) = version else {
-                    tracing::warn!(
-                        "ended Forge logging without a version, this is some crazy internal error"
-                    );
+            InstallEvent::Done => {
+                self.toaster.push(success_toast!(t!(
+                    "forge.install_complete",
+                    name = self.forge_popup.title
+                )));
+
+                self.forge_popup = ForgeInstallProgress::default();
+                tracing::info!(":)"); // suffering over
+            }
+            InstallEvent::Error(e) => {
+                // ...
+
+                tracing::info!(":("); // suffering back
+                self.forge_error_popup.error = e;
+                self.forge_error_popup.title = self.forge_popup.title.clone();
+                self.forge_popup = ForgeInstallProgress::default();
+                self.forge_error_popup.open = true;
+            }
+            InstallEvent::Cancel => {
+                let Some(handle) = self.forge_popup.cancel.take() else {
+                    tracing::warn!("tried to cancel while there was no cancel handle");
                     return Task::none();
                 };
 
-                let Some(path) = self.log4r_popup.target_instance.take() else {
-                    tracing::warn!("tried to apply forge patches with no target_instance");
+                if handle.is_aborted() {
+                    tracing::warn!("tried to cancel an already aborted handle ???");
+                    self.forge_popup = ForgeInstallProgress::default();
                     return Task::none();
-                };
+                }
 
-                self.update_cached_instance(&path, |c| {
-                    c.metadata.loader_version = Some(version);
-                    c.metadata.save(&c.path).ok();
-                });
-
-                self.toaster
-                    .push(success_toast!(t!("download_msg.forge_success")));
+                handle.abort();
+                self.toaster.push(info_toast!(t!(
+                    "forge.cancelled",
+                    name = self.forge_popup.title
+                )));
+                self.forge_popup = ForgeInstallProgress::default();
             }
         }
-        self.close_log_window()
+        Task::none()
     }
 }

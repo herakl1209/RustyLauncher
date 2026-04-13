@@ -1,11 +1,12 @@
-use crate::types::{InstanceMsg, OpenThis};
+use crate::instances::LoaderInstall;
+use crate::types::{InstallEvent, InstanceMsg, OpenThis};
 use crate::utils::{themed_container, tr, ui_utils};
 use crate::widgets::Circular;
 use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
 use iced::Alignment::Center;
 use iced::widget::text::{Ellipsis, Wrapping};
 use iced::widget::{
-    button, center, column, container, mouse_area, responsive, row, scrollable, text,
+    button, center, column, container, mouse_area, progress_bar, responsive, row, scrollable, text,
 };
 use iced::{Element, Fill};
 use iced_dialog::dialog;
@@ -75,11 +76,16 @@ impl App {
                                 .height(16)
                                 .ellipsis(Ellipsis::End),
                             row![
-                                button(if instance.metadata.is_downloaded {
-                                    crate::icons::play()
-                                } else {
-                                    crate::icons::download()
-                                })
+                                button(
+                                    if !matches!(
+                                        instance.metadata.install,
+                                        LoaderInstall::Pending { .. }
+                                    ) {
+                                        crate::icons::play()
+                                    } else {
+                                        crate::icons::download()
+                                    }
+                                )
                                 .on_press(Message::InstanceMsg(InstanceMsg::Play))
                                 .style(button::success)
                                 .width(Fill),
@@ -144,6 +150,42 @@ impl App {
         .into()
     }
 
+    pub(crate) fn view_forge_progress(&self) -> Element<'_, Message> {
+        column![
+            row![
+                progress_bar(
+                    0.0..=1.0,
+                    self.forge_popup.step as f32 / self.forge_popup.total as f32
+                )
+                .girth(8)
+                .style(|theme: &iced::Theme| {
+                    let mut style = progress_bar::primary(theme);
+                    style.border = iced::Border {
+                        color: iced::Color::TRANSPARENT,
+                        width: 0.0,
+                        radius: 6.0.into(),
+                    };
+                    style
+                }),
+                text(format!(
+                    "{} / {}",
+                    self.forge_popup.step, self.forge_popup.total
+                ))
+            ]
+            .spacing(4)
+            .align_y(Center),
+            self.forge_popup
+                .cancel
+                .is_some()
+                .then(|| iced_dialog::button(
+                    t!("misc.cancel"),
+                    Message::ForgeInstall(InstallEvent::Cancel)
+                ))
+        ]
+        .spacing(8)
+        .into()
+    }
+
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
         // Return VERY early with downloads if its open
         if self.download_progress.is_some() {
@@ -183,6 +225,18 @@ impl App {
                     .title(t!("download_prep.title"))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.4)
+                    .max_height(size.height * 0.4)
+                    .into()
+            })
+            .into();
+        }
+
+        if self.forge_popup.open {
+            return responsive(|size| {
+                dialog(true, self.view_instance_base(), self.view_forge_progress())
+                    .title(t!("forge.title", name = self.forge_popup.title))
+                    .on_press(Message::Dummy)
+                    .max_width(size.width * 0.5)
                     .max_height(size.height * 0.4)
                     .into()
             })

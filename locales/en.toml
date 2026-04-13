@@ -178,6 +178,12 @@ installing = "Installing %{name}..."
 cancelled = "Successfully cancelled."
 minecraft_error = "Fatal error in launcher code for Minecraft, error: %{err}"
 
+[forge]
+title = "Installing %{name}..."
+cancelled = "Cancelled installation of %{name}."
+errors = "There was a fatal error while installing %{name} :("
+install_complete = "%{name} install complete :)"
+
 [download_prep]
 title = "Download preparation..."
 version_manifest = "Launching Minecraft download..."

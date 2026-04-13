@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use anyhow::Context;
 use serde::Deserialize;
@@ -27,7 +27,6 @@ pub struct FabricLoader {
 #[derive(Deserialize, Debug)]
 pub struct FabricIntermediary {
     pub maven: String,
-    // pub version: String,
 }
 
 #[derive(Deserialize, Debug)]
@@ -62,11 +61,12 @@ pub struct LauncherMetaMainClass {
 pub const FABRIC_META: &str = "https://meta.fabricmc.net/v2/versions/loader";
 pub const QUILT_META: &str = "https://meta.quiltmc.org/v3/versions/loader";
 
-pub async fn fetch_latest_stable(
+pub async fn fetch_version(
     game_version: &str,
+    loader_version: &str,
     url: &str,
 ) -> anyhow::Result<FabricLoaderEntry> {
-    let url = format!("{url}/{game_version}");
+    let url = format!("{url}/{game_version}/{loader_version}");
     let raw: Vec<serde_json::Value> = reqwest::get(&url)
         .await
         .context("Failed to fetch loader list")?
@@ -96,12 +96,9 @@ pub const QUILT_MAVEN: &str = "https://maven.quiltmc.org/repository/release";
 
 pub fn apply_loader(
     entry: &FabricLoaderEntry,
-    // detail: &mut VersionDetail,
     data_path: &Path,
     url: &str,
 ) -> (Batch, VersionDetail) {
-    // detail.main_class = Some(entry.launcher_meta.main_class.client.clone());
-
     let mut downloads = vec![];
     let mut libraries = vec![]; // for the new version detail
 
@@ -130,16 +127,6 @@ pub fn apply_loader(
             extract_to: None,
         });
 
-        // detail.libraries.push(Library {
-        //     name: lib.name.clone(),
-        //     url: Some(lib.url.clone()),
-        //     downloads: None,
-        //     natives: None,
-        //     extract: None,
-        //     rules: None,
-        // });
-        //
-
         libraries.push(Library {
             name: lib.name.clone(),
             url: Some(lib.url.clone()),
@@ -158,14 +145,6 @@ pub fn apply_loader(
         size: None,
         extract_to: None,
     });
-    // detail.libraries.push(Library {
-    //     name: entry.loader.maven.clone(),
-    //     url: Some(url.into()),
-    //     downloads: None,
-    //     natives: None,
-    //     extract: None,
-    //     rules: None,
-    // });
 
     libraries.push(Library {
         name: entry.loader.maven.clone(),
@@ -185,15 +164,6 @@ pub fn apply_loader(
         size: None,
         extract_to: None,
     });
-
-    // detail.libraries.push(Library {
-    //     name: entry.intermediary.maven.clone(),
-    //     url: Some(FABRIC_MAVEN.into()),
-    //     downloads: None,
-    //     natives: None,
-    //     extract: None,
-    //     rules: None,
-    // });
 
     libraries.push(Library {
         name: entry.intermediary.maven.clone(),
@@ -221,21 +191,36 @@ pub fn apply_loader(
 pub const FABRIC_VERSION_LIST: &str = "https://meta.fabricmc.net/v2/versions/game";
 pub const QUILT_VERSION_LIST: &str = "https://meta.quiltmc.org/v3/versions/game";
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize)]
 pub struct FabricVersion {
-    pub stable: bool,
     pub version: String,
 }
 
-pub async fn get_versions(url: &str) -> anyhow::Result<Vec<FabricVersion>> {
-    let list = reqwest::get(url)
+pub async fn get_everything(
+    loader_url: &str,
+    game_url: &str,
+) -> anyhow::Result<(HashSet<String>, Vec<String>)> {
+    let version_list: Vec<FabricVersion> = reqwest::get(game_url)
         .await
-        .context("failed to fetch fabric available versions")?
+        .context("failed to get version list for fabric/quilt")?
         .error_for_status()
-        .context("failed to fetch fabric available versions")?
+        .context("failed to get version list for fabric/quilt")?
         .json()
         .await
-        .context("failed to read fabric available versions json")?;
+        .context("failed to parse version list for fabric/quilt")?;
 
-    Ok(list)
+    let version_set: HashSet<String> = version_list.iter().map(|v| v.version.to_owned()).collect();
+
+    let loader_list: Vec<FabricVersion> = reqwest::get(loader_url)
+        .await
+        .context("failed to get loader list for fabric/quilt")?
+        .error_for_status()
+        .context("failed to get loader list for fabric/quilt")?
+        .json()
+        .await
+        .context("failed to parse loader list for fabric/quilt")?;
+
+    let loader_vec: Vec<String> = loader_list.iter().map(|v| v.version.to_owned()).collect();
+
+    Ok((version_set, loader_vec))
 }

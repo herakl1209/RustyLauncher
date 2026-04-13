@@ -1,12 +1,11 @@
 // Instance creation popup handler
 
+use std::collections::{HashMap, HashSet};
+
 use crate::{
     App, InstanceCreationPopup, InstancePopupMessage, Message,
-    instances::{CreateResponse, Loader, create_instance, scan_instances},
-    loaders::{
-        fabric_quilt::{self, FABRIC_VERSION_LIST, QUILT_VERSION_LIST},
-        forge, neoforge,
-    },
+    instances::{CreateResponse, Loader, LoaderInstall, create_instance, scan_instances},
+    loaders::{fabric_quilt, forge, neoforge},
     moyang,
     types::ManifestKind,
 };
@@ -44,26 +43,36 @@ impl App {
                         ManifestKind::Mojang,
                     ))
                 }
-                if self.cached_fabric_versions.is_none() {
+
+                if self.cached_fabric_loaders.is_empty() || self.cached_fabric_versions.is_empty() {
                     tasks.push(fetch_manifest(
-                        fabric_quilt::get_versions(FABRIC_VERSION_LIST),
+                        fabric_quilt::get_everything(
+                            fabric_quilt::FABRIC_META,
+                            fabric_quilt::FABRIC_VERSION_LIST,
+                        ),
                         ManifestKind::Fabric,
                     ))
                 }
-                if self.cached_quilt_versions.is_none() {
+
+                if self.cached_quilt_loaders.is_empty() || self.cached_quilt_versions.is_empty() {
                     tasks.push(fetch_manifest(
-                        fabric_quilt::get_versions(QUILT_VERSION_LIST),
+                        fabric_quilt::get_everything(
+                            fabric_quilt::QUILT_META,
+                            fabric_quilt::QUILT_VERSION_LIST,
+                        ),
                         ManifestKind::Quilt,
                     ))
                 }
-                if self.cached_forge_versions.is_none() {
-                    tasks.push(fetch_manifest(forge::get_versions(), ManifestKind::Forge))
-                }
-                if self.cached_neoforge_versions.is_none() {
+
+                if self.cached_neoforge_versions.is_empty() {
                     tasks.push(fetch_manifest(
                         neoforge::get_versions(),
                         ManifestKind::NeoForge,
-                    ))
+                    ));
+                }
+
+                if self.cached_forge_versions.is_empty() {
+                    tasks.push(fetch_manifest(forge::get_versions(), ManifestKind::Forge))
                 }
 
                 return Task::batch(tasks);
@@ -72,23 +81,31 @@ impl App {
                 // explicit refresh message requested by user
 
                 self.cached_vm = None;
-                self.cached_fabric_versions = None;
-                self.cached_quilt_versions = None;
-                self.cached_forge_versions = None;
-                self.cached_neoforge_versions = None;
+                self.cached_fabric_loaders = Vec::new();
+                self.cached_quilt_loaders = Vec::new();
+                self.cached_fabric_versions = HashSet::new();
+                self.cached_quilt_versions = HashSet::new();
+                self.cached_forge_versions = HashMap::new();
+                self.cached_neoforge_versions = HashMap::new();
 
                 return Task::batch([
                     fetch_manifest(moyang::fetch_version_manifest(), ManifestKind::Mojang),
                     fetch_manifest(
-                        fabric_quilt::get_versions(FABRIC_VERSION_LIST),
+                        fabric_quilt::get_everything(
+                            fabric_quilt::FABRIC_META,
+                            fabric_quilt::FABRIC_VERSION_LIST,
+                        ),
                         ManifestKind::Fabric,
                     ),
                     fetch_manifest(
-                        fabric_quilt::get_versions(QUILT_VERSION_LIST),
+                        fabric_quilt::get_everything(
+                            fabric_quilt::QUILT_META,
+                            fabric_quilt::QUILT_VERSION_LIST,
+                        ),
                         ManifestKind::Quilt,
                     ),
-                    fetch_manifest(forge::get_versions(), ManifestKind::Forge),
                     fetch_manifest(neoforge::get_versions(), ManifestKind::NeoForge),
+                    fetch_manifest(forge::get_versions(), ManifestKind::Forge),
                 ]);
             }
             InstancePopupMessage::VersionChange(ver) => {
@@ -107,10 +124,16 @@ impl App {
                         }
                         self.cached_vm = Some(m);
                     }
-                    ManifestKind::Fabric(m) => self.cached_fabric_versions = Some(m),
-                    ManifestKind::Quilt(m) => self.cached_quilt_versions = Some(m),
-                    ManifestKind::Forge(m) => self.cached_forge_versions = Some(m),
-                    ManifestKind::NeoForge(m) => self.cached_neoforge_versions = Some(m),
+                    ManifestKind::Fabric((game_versions, loader_versions)) => {
+                        self.cached_fabric_loaders = loader_versions;
+                        self.cached_fabric_versions = game_versions;
+                    }
+                    ManifestKind::Quilt((game_versions, loader_versions)) => {
+                        self.cached_quilt_loaders = loader_versions;
+                        self.cached_quilt_versions = game_versions;
+                    }
+                    ManifestKind::Forge(m) => self.cached_forge_versions = m,
+                    ManifestKind::NeoForge(m) => self.cached_neoforge_versions = m,
                 },
                 Err(err) => {
                     tracing::error!(?err, "failed to fetch manifest");
@@ -124,25 +147,42 @@ impl App {
                 self.instance_popup.name_changed = true;
                 self.instance_popup.name = name;
             }
-            InstancePopupMessage::LoaderChange(modloader) => {
-                self.instance_popup.meta.loader = modloader;
-
-                let loader_versions: Option<&[fabric_quilt::FabricVersion]> = match modloader {
-                    Loader::Fabric => self.cached_fabric_versions.as_deref(),
-                    Loader::Quilt => self.cached_quilt_versions.as_deref(),
-                    _ => None,
+            InstancePopupMessage::LoaderChange { loader, version } => {
+                self.instance_popup.meta.install = LoaderInstall::Pending {
+                    loader,
+                    loader_version: version,
                 };
 
-                if let Some(lv) = loader_versions
-                    && !lv
+                let loader_versions: Vec<&str> = match loader {
+                    Loader::Fabric => self
+                        .cached_fabric_versions
                         .iter()
-                        .any(|fv| fv.version == self.instance_popup.meta.version)
-                {
-                    let fallback = lv.iter().find(|v| v.stable).or(lv.first());
-                    if let Some(v) = fallback {
-                        self.instance_popup.meta.version = v.version.clone();
+                        .map(|s| s.as_str())
+                        .collect(),
+                    Loader::Quilt => self
+                        .cached_quilt_versions
+                        .iter()
+                        .map(|s| s.as_str())
+                        .collect(),
+                    Loader::NeoForge => self
+                        .cached_neoforge_versions
+                        .keys()
+                        .map(|s| s.as_str())
+                        .collect(),
+                    Loader::Forge => self
+                        .cached_forge_versions
+                        .keys()
+                        .map(|s| s.as_str())
+                        .collect(),
+                    Loader::Vanilla => return Task::none(),
+                };
+
+                if !loader_versions.contains(&self.instance_popup.meta.version.as_str()) {
+                    if let Some(&fallback) = loader_versions.first() {
+                        tracing::debug!(?fallback, "hello bob. это я данила. i need help");
+                        self.instance_popup.meta.version = fallback.to_owned();
                         if !self.instance_popup.name_changed {
-                            self.instance_popup.name = v.version.clone();
+                            self.instance_popup.name = fallback.to_owned();
                         }
                     }
                 }
@@ -150,7 +190,9 @@ impl App {
             InstancePopupMessage::VersionTypeChange(ver_type) => {
                 self.instance_popup.ver_type = ver_type;
             }
-            InstancePopupMessage::SearchChange(new) => self.instance_popup.ver_search = new,
+            InstancePopupMessage::SearchChange(new) => {
+                self.instance_popup.ver_search = new.to_lowercase()
+            }
             InstancePopupMessage::Create => {
                 // Check errors
                 self.instance_popup.errors.clear();

@@ -1,4 +1,7 @@
-use crate::loaders::forge;
+use crate::{
+    instances::{Loader, LoaderInstall},
+    loaders::forge,
+};
 use parking_lot::Mutex;
 use std::sync::{Arc, atomic::Ordering};
 
@@ -47,65 +50,45 @@ impl App {
                     if p.failed.is_empty() {
                         match &p.request {
                             DownloadRequest::Game(inst) => {
-                                if let Err(e) = inst.metadata.save(&inst.path) {
-                                    tracing::error!(?e, "failed to save downloaded status");
-                                    self.toaster.push(error_toast!(t!(
-                                        "download_msg.error_save",
-                                        err = format!("{e:#}")
-                                    )));
-                                } else {
-                                    self.toaster
-                                        .push(success_toast!(t!("download_msg.success")));
-                                }
                                 self.update_cached_instance(&inst.path, |c| {
-                                    c.metadata.is_downloaded = true;
-                                    match c.metadata.save(&c.path) {
-                                        Ok(_) => {},
-                                        Err(e) => tracing::error!(?e, "failed to save metadata for instance, to set is_downloaded=true")
-                                    }
+                                    // transition Pending → installed variant
+                                    c.metadata.install = match &c.metadata.install {
+                                        LoaderInstall::Pending {
+                                            loader: Loader::Fabric,
+                                            loader_version,
+                                        } => LoaderInstall::Fabric {
+                                            version: loader_version.clone(),
+                                        },
+                                        LoaderInstall::Pending {
+                                            loader: Loader::Quilt,
+                                            loader_version,
+                                        } => LoaderInstall::Quilt {
+                                            version: loader_version.clone(),
+                                        },
+                                        LoaderInstall::Pending {
+                                            loader: Loader::Forge,
+                                            loader_version,
+                                        } => LoaderInstall::Forge {
+                                            version: loader_version.clone(),
+                                        },
+                                        LoaderInstall::Pending {
+                                            loader: Loader::NeoForge,
+                                            loader_version,
+                                        } => LoaderInstall::NeoForge {
+                                            version: loader_version.clone(),
+                                        },
+                                        LoaderInstall::Pending {
+                                            loader: Loader::Vanilla,
+                                            ..
+                                        } => LoaderInstall::Vanilla,
+                                        other => other.clone(), // already installed, leave it
+                                    };
+                                    c.metadata.save(&c.path).ok();
                                 });
+                                self.toaster
+                                    .push(success_toast!(t!("download_msg.success")));
                             }
                             DownloadRequest::Injector => {}
-                            DownloadRequest::Forge(locked_inst) => {
-                                // Entirely rewrite Forge handling to actually be robust...
-                                // oh yeah also spawn logging UI
-
-                                let inst = locked_inst.clone();
-
-                                let (id, open_task) = self
-                                    .log4r_popup
-                                    .start(t!("log4r.title", name = "Forge").into(), inst.path);
-                                self.log_window_id = Some(id);
-
-                                let (task, handle) = Task::abortable(forge::patch_stream(
-                                    inst.metadata.version,
-                                    self.cached_javas.clone(),
-                                    self.data_path.clone(),
-                                    "forge".into(),
-                                ));
-
-                                self.log4r_popup.cancel_handle = Some(handle);
-
-                                return Task::batch([task, open_task]);
-                            }
-                            DownloadRequest::NeoForge(locked_inst) => {
-                                let inst = locked_inst.clone();
-
-                                let (id, open_task) = self
-                                    .log4r_popup
-                                    .start(t!("log4r.title", name = "NeoForge").into(), inst.path);
-                                self.log_window_id = Some(id);
-
-                                let (task, handle) = Task::abortable(forge::patch_stream(
-                                    inst.metadata.version,
-                                    self.cached_javas.clone(),
-                                    self.data_path.clone(),
-                                    "neoforge".into(),
-                                ));
-
-                                self.log4r_popup.cancel_handle = Some(handle);
-                                return Task::batch([task, open_task]);
-                            }
                         }
                     } else {
                         self.download_error_popup.open = true;

@@ -2,9 +2,10 @@ use crate::{
     App, Message,
     accounts::base::AccountType,
     downloads::DownloadRequest,
-    instances::Loader,
+    instances::LoaderInstall,
     jarva::find_all_javas,
     launch::{launch, launch_stream},
+    loaders::forge,
     moyang::VersionDetail,
     types::{DownloadPrep, InstanceMsg, PrepMessage, RunningInstance, TranslationKey},
 };
@@ -12,6 +13,18 @@ use iced::Task;
 use iced_toaster::{error_toast, info_toast};
 use native_dialog::{DialogBuilder, MessageLevel};
 use sweeten::widget::drag::DragEvent;
+
+fn get_installer_path(install: &LoaderInstall, mc_version: &str) -> Option<std::path::PathBuf> {
+    match install {
+        LoaderInstall::Forge { version } => {
+            Some(std::env::temp_dir().join(format!("forge-{}-{}.jar", mc_version, version)))
+        }
+        LoaderInstall::NeoForge { version } => {
+            Some(std::env::temp_dir().join(format!("neoforge-{}.jar", version)))
+        }
+        _ => None,
+    }
+}
 
 impl App {
     pub(crate) fn instance_msg_handler(&mut self, msg: InstanceMsg) -> Task<Message> {
@@ -21,58 +34,11 @@ impl App {
                     return Task::none();
                 };
 
-                if !inst.metadata.is_downloaded {
+                let Some(prefix) = inst.metadata.install.version_prefix(&inst.metadata.version)
+                else {
                     self.hovered_instance = Some(inst.clone());
-
-                    let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
-                        PrepMessage::Start(DownloadRequest::Game(inst)),
-                    )));
-
-                    self.download_prep = Some(DownloadPrep {
-                        label: TranslationKey::Static("download_prep.version_manifest"),
-                        cancel: Some(handle),
-                    });
-
-                    return task;
-                }
-
-                // check EVERYTHING
-                let prefix = inst.metadata.version_prefix();
-                let version_folder = self.data_path.join("versions").join(&prefix);
-                let detail_path = version_folder.join(format!("{prefix}.json"));
-
-                if inst.metadata.loader != Loader::Vanilla && !detail_path.exists() {
-                    let (request, label) = match inst.metadata.loader {
-                        Loader::Forge => (
-                            DownloadRequest::Forge(inst),
-                            TranslationKey::WithName {
-                                key: "download_prep.forge_download",
-                                var: "Forge".into(),
-                            },
-                        ),
-                        Loader::NeoForge => (
-                            DownloadRequest::NeoForge(inst),
-                            TranslationKey::WithName {
-                                key: "download_prep.forge_download",
-                                var: "NeoForge".into(),
-                            },
-                        ),
-                        _ => (
-                            DownloadRequest::Game(inst),
-                            TranslationKey::Static("download_prep.version_manifest"),
-                        ),
-                    };
-
-                    let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
-                        PrepMessage::Start(request),
-                    )));
-
-                    self.download_prep = Some(DownloadPrep {
-                        label,
-                        cancel: Some(handle),
-                    });
-                    return task;
-                }
+                    return self.start_instance_install(&inst);
+                };
 
                 let needs_authlib = self
                     .account_store
@@ -113,49 +79,53 @@ impl App {
                     return Task::none();
                 };
 
-                // let version_folder = self.data_path.join("versions").join(&prefix);
-                // let detail_path = version_folder.join(format!("{}.json", prefix));
-                let detail: VersionDetail = match std::fs::read_to_string(&detail_path)
-                    .map_err(anyhow::Error::from)
-                    .and_then(|s| serde_json::from_str(&s).map_err(Into::into))
-                {
-                    Ok(d) => d,
-                    Err(e) => {
-                        tracing::error!(?e, "failed to load version detail from file");
-                        self.toaster.push(error_toast!(t!(
-                            "instance_launch_toasts.no_version_detail",
-                            err = format!("{e:#}")
-                        )));
-                        return Task::none();
-                    }
-                };
+                let base_versions_folder = self.data_path.join("versions");
+                let vanilla_detail_path = base_versions_folder
+                    .join(&inst.metadata.version)
+                    .join(format!("{}.json", &inst.metadata.version));
+                let modded_detail_path = base_versions_folder
+                    .join(&prefix)
+                    .join(format!("{prefix}.json"));
 
-                let detail = if let Some(ref parent) = detail.inherits_from {
-                    let base_path = self
-                        .data_path
-                        .join("versions")
-                        .join(parent)
-                        .join(format!("{parent}.json"));
-                    match std::fs::read_to_string(&base_path)
+                let vanilla_detail: VersionDetail =
+                    match std::fs::read_to_string(&vanilla_detail_path)
                         .map_err(anyhow::Error::from)
                         .and_then(|s| serde_json::from_str(&s).map_err(Into::into))
                     {
-                        Ok(base) => detail.merge_with_base(base),
+                        Ok(d) => d,
                         Err(e) => {
-                            tracing::error!(?e, "failed to load base version detail for merge");
+                            tracing::error!(?e, "failed to load vanilla version detail");
                             self.toaster.push(error_toast!(t!(
                                 "instance_launch_toasts.no_version_detail",
                                 err = format!("{e:#}")
                             )));
                             return Task::none();
                         }
-                    }
+                    };
+
+                let final_detail = if vanilla_detail_path != modded_detail_path {
+                    let modded_detail: VersionDetail =
+                        match std::fs::read_to_string(&modded_detail_path)
+                            .map_err(anyhow::Error::from)
+                            .and_then(|s| serde_json::from_str(&s).map_err(Into::into))
+                        {
+                            Ok(d) => d,
+                            Err(e) => {
+                                tracing::error!(?e, "failed to load modded version detail");
+                                self.toaster.push(error_toast!(t!(
+                                    "instance_launch_toasts.no_version_detail",
+                                    err = format!("{e:#}")
+                                )));
+                                return Task::none();
+                            }
+                        };
+                    modded_detail.merge_with_base(vanilla_detail)
                 } else {
-                    detail
+                    vanilla_detail
                 };
 
                 // Since we have version detail, now we can set a Java :)
-                let needed = detail
+                let needed = final_detail
                     .java_version
                     .as_ref()
                     .map(|j| j.major_version)
@@ -178,6 +148,42 @@ impl App {
                     return Task::none();
                 };
 
+                if let Some(installer_path) =
+                    get_installer_path(&inst.metadata.install, &inst.metadata.version)
+                {
+                    if installer_path.exists() {
+                        let profile = match forge::read_install_profile(&installer_path) {
+                            Ok(p) => p,
+                            Err(e) => {
+                                tracing::error!(?e, "Watermelon");
+                                return Task::none();
+                            }
+                        };
+                        if let forge::InstallProfile::Modern(p) = profile {
+                            let (task, handle) = Task::abortable(forge::run_processors(
+                                p,
+                                installer_path,
+                                self.data_path.clone(),
+                                java.clone(),
+                                inst.metadata.version.clone(),
+                            ));
+
+                            let loader_name = match &inst.metadata.install {
+                                LoaderInstall::Forge { .. } => "Forge",
+                                LoaderInstall::NeoForge { .. } => "NeoForge",
+                                _ => unreachable!(),
+                            };
+
+                            self.forge_popup.cancel = Some(handle);
+                            self.forge_popup.title = loader_name.to_string();
+                            self.forge_popup.open = true;
+
+                            return task;
+                        }
+                        std::fs::remove_file(&installer_path).ok();
+                    }
+                };
+
                 let task = if inst.settings.java_settings.spawn_term {
                     let (id, open_task) = self.log4r_popup.start(
                         t!("log4r.title", name = &inst.metadata.display_name).into(),
@@ -185,7 +191,7 @@ impl App {
                     );
                     self.log_window_id = Some(id);
 
-                    match launch_stream(&detail, &inst, account, java, &self.data_path) {
+                    match launch_stream(&final_detail, &inst, account, java, &self.data_path) {
                         Ok((child, stream_task)) => {
                             let (real_task, handle) = Task::abortable(stream_task);
                             self.running_instances.insert(
@@ -204,7 +210,7 @@ impl App {
                         }
                     }
                 } else {
-                    match launch(&detail, &inst, account, java, &self.data_path) {
+                    match launch(&final_detail, &inst, account, java, &self.data_path) {
                         Ok(child) => {
                             self.running_instances
                                 .insert(inst.path.clone(), RunningInstance::Silent(child));

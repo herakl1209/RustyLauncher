@@ -26,13 +26,55 @@ impl std::fmt::Display for Loader {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum LoaderInstall {
+    Vanilla,
+    Fabric {
+        version: String,
+    },
+    Quilt {
+        version: String,
+    },
+    Forge {
+        version: String,
+    },
+    NeoForge {
+        version: String,
+    },
+    Pending {
+        loader: Loader,
+        loader_version: String,
+    },
+}
+
+impl LoaderInstall {
+    pub fn version_prefix(&self, mc_version: &str) -> Option<String> {
+        match self {
+            Self::Vanilla => Some(mc_version.to_string()),
+            Self::Fabric { version } => Some(format!("fabric-loader-{version}-{mc_version}")),
+            Self::Quilt { version } => Some(format!("quilt-loader-{version}-{mc_version}")),
+            Self::Forge { version } => Some(format!("{mc_version}-forge-{version}")),
+            Self::NeoForge { version } => Some(format!("neoforge-{version}")),
+            Self::Pending { .. } => None,
+        }
+    }
+
+    pub fn loader_version(&self) -> Option<&str> {
+        match self {
+            Self::Forge { version }
+            | Self::Quilt { version }
+            | Self::Fabric { version }
+            | Self::NeoForge { version } => Some(version),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstanceMetadata {
     pub display_name: String,
     pub version: String,
-    pub loader: Loader,
-    pub loader_version: Option<String>, // nevermind, this is a necessity for all modloaders for various reasons
+    pub install: LoaderInstall,
     pub java_args: String,
-    pub is_downloaded: bool,
     pub index: i32,
     #[serde(default)]
     pub java_major: Option<u32>,
@@ -43,10 +85,11 @@ impl InstanceMetadata {
         Self {
             display_name: String::new(),
             version: String::new(),
-            loader: Loader::Vanilla,
-            loader_version: None,
+            install: LoaderInstall::Pending {
+                loader: Loader::Vanilla,
+                loader_version: "".into(),
+            },
             java_args: String::new(),
-            is_downloaded: false,
             index: -1,
             java_major: None,
         }
@@ -70,16 +113,6 @@ impl InstanceMetadata {
         let json = serde_json::to_string(&self)?;
         std::fs::write(instance_meta_path, json)?;
         Ok(())
-    }
-
-    pub fn version_prefix(&self) -> String {
-        match (&self.loader, self.loader_version.as_deref()) {
-            (Loader::Forge, Some(v)) => format!("{}-forge-{}", self.version, v),
-            (Loader::NeoForge, Some(v)) => format!("neoforge-{v}"),
-            (Loader::Fabric, Some(v)) => format!("fabric-loader-{}-{}", v, self.version),
-            (Loader::Quilt, Some(v)) => format!("quilt-loader-{}-{}", v, self.version),
-            _ => self.version.clone(),
-        }
     }
 }
 
