@@ -4,6 +4,20 @@ use std::path::{Path, PathBuf};
 
 use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
 
+#[derive(Debug, Clone)]
+pub(crate) enum JavaMsg {
+    MemChange(u32, JavaRam),
+    JavaChange(JavaInstall),
+    Term(bool),
+    OptimizedDefaults(bool),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum JavaRam {
+    Min,
+    Max,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JavaInstall {
     pub home: PathBuf,

@@ -1,14 +1,38 @@
 // settings menu handler, to not scatter it around main.rs
 
 use crate::{
-    App, Message,
+    App, Menu, Message,
     settings::{AccountStore, Settings},
-    themes,
-    types::{DeleteSomething, Menu, SettingsMsg},
+    themes::{self, SillyIcon},
 };
 use iced::{Task, Theme};
 use iced_toaster::success_toast;
 use native_dialog::{DialogBuilder, MessageLevel};
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum SettingsPage {
+    Theming,
+    About,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum SettingsMsg {
+    ThemeSwitch(Theme),
+    IconSwitch(SillyIcon),
+    LocaleSwitch(String),
+    ImportTheme,
+    DeleteThings(DeleteSomething),
+    PageSwitch(SettingsPage),
+    SystemMode(iced::theme::Mode),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum DeleteSomething {
+    AccountDataRequest,
+    SettingsRequest,
+    AccountData,
+    Settings,
+}
 
 impl App {
     pub(crate) fn settings_msg_handler(&mut self, msg: SettingsMsg) -> Task<Message> {

@@ -182,6 +182,7 @@ minecraft_error = "Фатальная ошибка в коде лаунчера 
 title = "Установка %{name}..."
 cancelled = "Отменена установка %{name}."
 errors = "Фатальная ошибка во время установки %{name} :("
+install_complete = "Установка %{name} завершена :)"
 
 [download_prep]
 title = "Готовимся к скачиванию..."

@@ -64,7 +64,19 @@ impl LoaderInstall {
             | Self::Quilt { version }
             | Self::Fabric { version }
             | Self::NeoForge { version } => Some(version),
+            Self::Pending { loader_version, .. } => Some(loader_version),
             _ => None,
+        }
+    }
+
+    pub fn loader(&self) -> Loader {
+        match self {
+            Self::Pending { loader, .. } => *loader,
+            Self::Vanilla => Loader::Vanilla,
+            Self::Fabric { .. } => Loader::Fabric,
+            Self::Quilt { .. } => Loader::Quilt,
+            Self::Forge { .. } => Loader::Forge,
+            Self::NeoForge { .. } => Loader::NeoForge,
         }
     }
 }

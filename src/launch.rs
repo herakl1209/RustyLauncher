@@ -231,7 +231,7 @@ fn build_launch_config(
     let (user_type, authlib) = match account.kind {
         AccountType::Msa => ("msa", String::new()),
         AccountType::Ely => ("msa", "ely.by".into()),
-        AccountType::Offline => ("offline", String::new()),
+        AccountType::Offline => ("mojang", String::new()), // bypass multiplayer restrictions
     };
 
     let natives_dir = game_dir.join("natives");
@@ -345,6 +345,8 @@ pub fn launch(
     cmd.args(&config.jvm_args)
         .arg(&config.main_class)
         .args(&config.game_args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .current_dir(&config.game_dir);
 
     Ok(cmd.spawn()?)

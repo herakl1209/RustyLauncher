@@ -1,4 +1,8 @@
-use crate::{instances::LoaderInstall, widgets::Circular};
+use crate::{
+    handlers::instance_settings::{InstConfAddon, InstConfPage},
+    instances::LoaderInstall,
+    widgets::Circular,
+};
 use iced::{
     Alignment::Center,
     Font,
@@ -12,9 +16,9 @@ use iced::{
 
 use crate::{
     App, Element, InstanceConfMsg, Message,
-    instances::{Instance, Loader},
-    jarva::{JavaInstall, recommended_java},
-    types::{InstConfAddon, InstConfPage, JavaMsg, JavaRam},
+    instances::Instance,
+    jarva::JavaRam,
+    jarva::{JavaInstall, JavaMsg, recommended_java},
     utils::{tr, trs, ui_utils},
 };
 use iced_palace::widget::labeled_slider;
@@ -208,7 +212,7 @@ impl App {
     pub(crate) fn view_instance_settings_addon(
         &self,
         addon_type: &InstConfAddon,
-        inst: &Instance,
+        _inst: &Instance,
     ) -> Element<'_, Message> {
         let label = match addon_type {
             InstConfAddon::Mods => ui_utils::page_title(t!("minecraft_terms.mods")),

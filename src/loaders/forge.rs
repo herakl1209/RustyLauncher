@@ -12,7 +12,6 @@ use serde::Deserialize;
 use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
 use crate::jarva::JavaInstall;
 use crate::moyang::{self, MojangArtifact, VersionDetail};
-use crate::types::{ForgeInstallProgress, InstallEvent};
 use crate::{App, Message};
 
 pub async fn fetch_version(game_version: &str, loader_version: &str) -> anyhow::Result<Vec<u8>> {
@@ -68,6 +67,9 @@ pub async fn get_versions() -> anyhow::Result<HashMap<String, Vec<String>>> {
     {
         if let Some(text) = node.text() {
             if let Some((mc_ver, loader_ver)) = text.split_once('-') {
+                let loader_ver = loader_ver
+                    .strip_suffix(&format!("-{mc_ver}"))
+                    .unwrap_or(loader_ver);
                 map.entry(mc_ver.to_owned())
                     .or_default()
                     .push(loader_ver.to_owned())
@@ -159,18 +161,46 @@ pub fn read_install_profile(installer_path: &Path) -> anyhow::Result<InstallProf
     }
 }
 
-pub fn install_legacy(
+const LEGACY_FIX_URL: &str = "https://maven.minecraftforge.net/net/minecraftforge/lex/legacyjavafixer/1.0/legacyjavafixer-1.0.jar";
+
+pub async fn install_legacy(
     profile: &LegacyInstallProfile,
     installer_path: &Path,
     data_path: &Path,
+    inst_mod_path: &Path,
+    mc_ver: &str,
+    loader_ver: &str,
 ) -> anyhow::Result<String> {
     let file = std::fs::File::open(installer_path).context("failed to open installer path")?;
     let mut zip = zip::ZipArchive::new(file).context("failed to open zip archive installer")?;
 
-    let version_folder = data_path.join("versions").join(&profile.install.target);
+    // get the legacy fixer quick
+    std::fs::create_dir_all(inst_mod_path).context("failed to create instance mod directory")?;
+
+    if mc_ver.starts_with("1.7") || mc_ver.starts_with("1.6") {
+        let legacy_bytes = reqwest::get(LEGACY_FIX_URL)
+            .await
+            .context("failed to get legacy java fixer")?
+            .error_for_status()
+            .context("failed to get legacy java fixer")?
+            .bytes()
+            .await
+            .context("failed to get legacy java fixer bytes")?;
+
+        std::fs::write(
+            inst_mod_path.join("legacy-java-fixer-1.0.jar"),
+            legacy_bytes,
+        )
+        .context("failed to write legacy java fixer")?;
+    }
+
+    let target = format!("{mc_ver}-forge-{loader_ver}");
+
+    let version_folder = data_path.join("versions").join(&target);
     std::fs::create_dir_all(&version_folder).context("failed to create version folder")?;
+
     std::fs::write(
-        version_folder.join(format!("{}.json", &profile.install.target)),
+        version_folder.join(format!("{}.json", &target)),
         serde_json::to_string_pretty(&profile.version_info)
             .context("failed to turn version info into pretty string")?,
     )
@@ -190,7 +220,7 @@ pub fn install_legacy(
     std::io::Read::read_to_end(&mut entry, &mut buf)?;
     std::fs::write(&lib_path, buf)?;
 
-    Ok(profile.install.target.clone())
+    Ok(target)
 }
 
 pub fn extract_from_installer(
@@ -246,14 +276,30 @@ pub fn version_libraries_to_batch(version_id: &str, data_path: &Path) -> anyhow:
         .libraries
         .iter()
         .filter_map(|lib| {
-            let art = lib.downloads.as_ref()?.artifact.as_ref()?;
-            Some(DownloadEntry {
-                url: art.url.clone(),
-                path: data_path.join("libraries").join(&art.path),
-                checksum: Some(Checksum::Sha1(art.sha1.clone())),
-                size: Some(art.size),
-                extract_to: None,
-            })
+            if let Some(art) = lib.downloads.as_ref().and_then(|d| d.artifact.as_ref()) {
+                Some(DownloadEntry {
+                    url: art.url.clone(),
+                    path: data_path.join("libraries").join(&art.path),
+                    checksum: Some(Checksum::Sha1(art.sha1.clone())),
+                    size: Some(art.size),
+                    extract_to: None,
+                })
+            } else if lib.natives.is_none() {
+                let path = moyang::maven_to_path(&lib.name);
+                let base = lib
+                    .url
+                    .as_deref()
+                    .unwrap_or("https://libraries.minecraft.net/");
+                Some(DownloadEntry {
+                    url: format!("{base}{path}"),
+                    path: data_path.join("libraries").join(&path),
+                    checksum: None,
+                    size: None,
+                    extract_to: None,
+                })
+            } else {
+                None
+            }
         })
         .collect();
 
@@ -451,6 +497,31 @@ pub fn run_processors(
     })
 }
 
+#[derive(Debug, Clone)]
+pub(crate) enum InstallEvent {
+    Progress { step: usize, total: usize },
+    Done,
+    Error(String),
+    ErrorClose,
+    Cancel,
+}
+
+#[derive(Default)]
+pub(crate) struct ForgeInstallProgress {
+    pub open: bool,
+    pub title: String,
+    pub step: usize,
+    pub total: usize,
+    pub cancel: Option<iced::task::Handle>,
+}
+
+#[derive(Default)]
+pub(crate) struct ForgeErrors {
+    pub open: bool,
+    pub title: String,
+    pub error: String,
+}
+
 impl App {
     pub(crate) fn handle_forge_install(&mut self, msg: InstallEvent) -> Task<Message> {
         match msg {
@@ -475,6 +546,9 @@ impl App {
                 self.forge_error_popup.title = self.forge_popup.title.clone();
                 self.forge_popup = ForgeInstallProgress::default();
                 self.forge_error_popup.open = true;
+            }
+            InstallEvent::ErrorClose => {
+                self.forge_error_popup = ForgeErrors::default();
             }
             InstallEvent::Cancel => {
                 let Some(handle) = self.forge_popup.cancel.take() else {

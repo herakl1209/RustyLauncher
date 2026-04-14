@@ -1,10 +1,33 @@
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
 
-use crate::{
-    App, InstanceConfMsg, Message,
-    types::{InstConfPage, JavaMsg, JavaRam, Menu},
-};
+use crate::{App, Menu, Message, instances::Instance, jarva::JavaMsg, jarva::JavaRam};
+
+#[derive(Debug, Clone)]
+pub(crate) enum InstConfPage {
+    Java,
+    Addons(InstConfAddon), // serves as basically the entire mods, shaderpacks, resourcepacks entry,
+    Delete { input: String, error: bool }, // hidden page for the download button
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum InstConfAddon {
+    Mods,
+    Shaderpacks,
+    Resourcepacks,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum InstanceConfMsg {
+    Open(Instance),
+    OpenDelete(Instance),
+    Java(JavaMsg),
+    Page(InstConfPage),
+    AddonPage(InstConfAddon),
+    DeleteInput(String),
+    DeleteConfirm,
+    Close,
+}
 
 impl App {
     fn instance_settings_mut(&mut self) -> Option<&mut crate::instances::Instance> {

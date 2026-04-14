@@ -1,10 +1,9 @@
-use crate::instances::LoaderInstall;
 use crate::widgets::Circular;
 use crate::{
     App, Message,
+    handlers::instance_creation::InstancePopupMessage,
     instances::Loader,
     moyang::VersionType,
-    types::InstancePopupMessage,
     utils::{tr, trs, ui_utils},
 };
 use iced::{
@@ -27,24 +26,12 @@ impl App {
                 .filter(|v| v.id.contains(&self.instance_popup.ver_search))
             {
                 let selected = version.id == self.instance_popup.meta.version;
-                let supported = match self.instance_popup.meta.install {
-                    LoaderInstall::Pending {
-                        loader: Loader::Fabric,
-                        ..
-                    } => self.cached_fabric_versions.contains(&version.id),
-                    LoaderInstall::Pending {
-                        loader: Loader::Quilt,
-                        ..
-                    } => self.cached_quilt_versions.contains(&version.id),
-                    LoaderInstall::Pending {
-                        loader: Loader::NeoForge,
-                        ..
-                    } => self.cached_neoforge_versions.contains_key(&version.id),
-                    LoaderInstall::Pending {
-                        loader: Loader::Forge,
-                        ..
-                    } => self.cached_forge_versions.contains_key(&version.id),
-                    _ => true,
+                let supported = match self.instance_popup.meta.install.loader() {
+                    Loader::Vanilla => true,
+                    Loader::Fabric => self.cached_fabric_versions.contains(&version.id),
+                    Loader::Quilt => self.cached_quilt_versions.contains(&version.id),
+                    Loader::Forge => self.cached_forge_versions.contains_key(&version.id),
+                    Loader::NeoForge => self.cached_neoforge_versions.contains_key(&version.id),
                 };
 
                 version_column = version_column.push(
@@ -110,6 +97,8 @@ impl App {
             ),
         ];
 
+        let loader = self.instance_popup.meta.install.loader();
+
         let version_row =
             version_type
                 .iter()
@@ -123,33 +112,11 @@ impl App {
                     ))
                 });
 
-        let selected_loader = Some(match &self.instance_popup.meta.install {
-            LoaderInstall::Pending {
-                loader: Loader::Vanilla,
-                ..
-            } => Loader::Vanilla,
-            LoaderInstall::Pending {
-                loader: Loader::Fabric,
-                ..
-            } => Loader::Fabric,
-            LoaderInstall::Pending {
-                loader: Loader::Quilt,
-                ..
-            } => Loader::Quilt,
-            LoaderInstall::Pending {
-                loader: Loader::NeoForge,
-                ..
-            } => Loader::NeoForge,
-            LoaderInstall::Pending {
-                loader: Loader::Forge,
-                ..
-            } => Loader::Forge,
-            _ => Loader::Vanilla,
-        });
+        let selected_loader = Some(loader);
         let on_loader = |l| {
             Message::InstancePopup(InstancePopupMessage::LoaderChange {
                 loader: l,
-                version: "".into(),
+                version: None,
             })
         };
 
@@ -203,6 +170,8 @@ impl App {
                     ))
                 });
 
+        let is_modded = !matches!(loader, Loader::Vanilla);
+
         column![
             ui_utils::sub_title(t!("instance_creation_popup.profile_name")),
             text_input(
@@ -218,6 +187,58 @@ impl App {
             .on_input(|s| Message::InstancePopup(InstancePopupMessage::SearchChange(s))),
             scrollable(version_column).height(150),
             loader_row,
+            is_modded.then(|| {
+                let loader_list: Vec<&str> = match loader {
+                    Loader::Fabric => self
+                        .cached_fabric_loaders
+                        .iter()
+                        .map(|s| s.as_str())
+                        .collect(),
+                    Loader::Quilt => self
+                        .cached_quilt_loaders
+                        .iter()
+                        .map(|s| s.as_str())
+                        .collect(),
+                    Loader::NeoForge => self
+                        .cached_neoforge_versions
+                        .get(&self.instance_popup.meta.version)
+                        .map(|v| v.iter().rev().map(|s| s.as_str()).collect())
+                        .unwrap_or_default(),
+                    Loader::Forge => self
+                        .cached_forge_versions
+                        .get(&self.instance_popup.meta.version)
+                        .map(|v| v.iter().map(|s| s.as_str()).collect())
+                        .unwrap_or_default(),
+                    Loader::Vanilla => unreachable!(),
+                };
+                // It is never going to be empty. We know this because of the fallback versions, etc
+                scrollable(
+                    loader_list
+                        .iter()
+                        .fold(Column::new().spacing(4), |col, version| {
+                            col.push(
+                                button(*version)
+                                    .on_press(Message::InstancePopup(
+                                        InstancePopupMessage::LoaderChange {
+                                            loader: loader,
+                                            version: Some(version.to_string()),
+                                        },
+                                    ))
+                                    .style(
+                                        if Some(*version)
+                                            == self.instance_popup.meta.install.loader_version()
+                                        {
+                                            button::primary
+                                        } else {
+                                            button::secondary
+                                        },
+                                    )
+                                    .width(Fill),
+                            )
+                        }),
+                )
+                .height(100)
+            }),
             // Sadly, in this row we have to use raw buttons, no way around it...
             row![
                 button(tr("misc.create"))

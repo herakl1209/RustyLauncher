@@ -1,14 +1,17 @@
 use crate::instances::LoaderInstall;
-use crate::types::{InstallEvent, InstanceMsg, OpenThis};
+use crate::types::OpenThis;
 use crate::utils::{themed_container, tr, ui_utils};
 use crate::widgets::Circular;
-use crate::{App, InstanceConfMsg, InstancePopupMessage, Message};
+use crate::{
+    App, InstanceConfMsg, InstancePopupMessage, Message, handlers::instances::InstanceMsg,
+    loaders::forge::InstallEvent,
+};
 use iced::Alignment::Center;
 use iced::widget::text::{Ellipsis, Wrapping};
 use iced::widget::{
     button, center, column, container, mouse_area, progress_bar, responsive, row, scrollable, text,
 };
-use iced::{Element, Fill};
+use iced::{Element, Fill, Font};
 use iced_dialog::dialog;
 use iced_palace::widget::ellipsized_text;
 
@@ -186,6 +189,18 @@ impl App {
         .into()
     }
 
+    pub(crate) fn view_forge_errors(&self) -> Element<'_, Message> {
+        column![
+            text(&self.forge_error_popup.error).font(Font::MONOSPACE),
+            iced_dialog::button(
+                t!("misc.close"),
+                Message::ForgeInstall(InstallEvent::ErrorClose)
+            )
+        ]
+        .spacing(8)
+        .into()
+    }
+
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
         // Return VERY early with downloads if its open
         if self.download_progress.is_some() {
@@ -238,6 +253,18 @@ impl App {
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
                     .max_height(size.height * 0.4)
+                    .into()
+            })
+            .into();
+        }
+
+        if self.forge_error_popup.open {
+            return responsive(|size| {
+                dialog(true, self.view_instance_base(), self.view_forge_errors())
+                    .title(t!("forge.errors", name = self.forge_error_popup.title))
+                    .on_press(Message::Dummy)
+                    .max_width(size.width * 0.5)
+                    .max_height(size.height * 0.5)
                     .into()
             })
             .into();

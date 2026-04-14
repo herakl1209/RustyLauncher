@@ -18,7 +18,6 @@ pub struct FabricLoaderEntry {
 
 #[derive(Deserialize, Debug)]
 pub struct FabricLoader {
-    pub version: String,
     #[serde(default)]
     pub stable: bool,
     pub maven: String,
@@ -54,8 +53,19 @@ pub struct FabricLibrary {
 }
 
 #[derive(Deserialize, Debug)]
-pub struct LauncherMetaMainClass {
-    pub client: String,
+#[serde(untagged)]
+pub enum LauncherMetaMainClass {
+    V2 { client: String },
+    V1(String),
+}
+
+impl LauncherMetaMainClass {
+    pub fn client(&self) -> &str {
+        match self {
+            Self::V2 { client } => client,
+            Self::V1(s) => s,
+        }
+    }
 }
 
 pub const FABRIC_META: &str = "https://meta.fabricmc.net/v2/versions/loader";
@@ -67,28 +77,16 @@ pub async fn fetch_version(
     url: &str,
 ) -> anyhow::Result<FabricLoaderEntry> {
     let url = format!("{url}/{game_version}/{loader_version}");
-    let raw: Vec<serde_json::Value> = reqwest::get(&url)
+    let request: FabricLoaderEntry = reqwest::get(&url)
         .await
-        .context("Failed to fetch loader list")?
+        .context("failed to get loader list for fabric/quilt")?
         .error_for_status()
-        .context("Failed to fetch loader list")?
+        .context("failed to get loader list for fabric/quilt")?
         .json()
         .await
-        .context("Failed to read loader list")?;
+        .context("failed to turn loader list into JSON")?;
 
-    // Only keep v2 launcher meta entries (v1 has a different schema)
-    let v2_entries: Vec<FabricLoaderEntry> = raw
-        .into_iter()
-        .filter(|v| v.pointer("/launcherMeta/version").and_then(|v| v.as_u64()) == Some(2))
-        .filter_map(|v| serde_json::from_value(v).ok())
-        .collect();
-
-    let stable_idx = v2_entries.iter().position(|e| e.loader.stable);
-    let idx = stable_idx.unwrap_or(0); // fallback to first for Quilt (no stable flag)
-    v2_entries
-        .into_iter()
-        .nth(idx)
-        .context("No loader found for this version")
+    Ok(request)
 }
 
 pub const FABRIC_MAVEN: &str = "https://maven.fabricmc.net";
@@ -182,7 +180,7 @@ pub fn apply_loader(
         },
         VersionDetail {
             libraries,
-            main_class: Some(entry.launcher_meta.main_class.client.clone()),
+            main_class: Some(entry.launcher_meta.main_class.client().to_owned()),
             ..Default::default()
         },
     )

@@ -5,10 +5,11 @@ use iced::Task;
 use iced_toaster::{error_toast, info_toast, success_toast};
 
 use crate::{
-    App, Message, OAuthMessage, OfflinePopup,
+    App, Message, OAuthMessage,
     accounts::{
         self,
         base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
+        types::OfflinePopup,
     },
 };
 

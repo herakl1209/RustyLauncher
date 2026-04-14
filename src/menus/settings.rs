@@ -1,7 +1,10 @@
 use crate::themes::SillyIcon;
-use crate::types::{OpenThis, SettingsMsg};
+use crate::types::OpenThis;
 use crate::utils::{tr, ui_utils};
-use crate::{App, DeleteSomething, Message, SettingsPage};
+use crate::{
+    App, Message,
+    handlers::settings::{DeleteSomething, SettingsMsg, SettingsPage},
+};
 use iced::widget::{Space, button, column, pick_list, rich_text, row, scrollable, span, text};
 use iced::{Element, Fill, Font, Theme};
 use rust_i18n::t;

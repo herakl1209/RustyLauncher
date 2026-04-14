@@ -1,8 +1,8 @@
 // Offline account creation popup handling
 
 use crate::accounts::offline::create_offline_account;
-use crate::types::OAuthPopup;
-use crate::{App, Message, OfflinePopup, OfflinePopupMessage, success_toast};
+use crate::accounts::types::{OAuthPopup, OfflinePopup};
+use crate::{App, Message, OfflinePopupMessage, success_toast};
 use iced::Task;
 
 impl App {

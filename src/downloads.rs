@@ -165,6 +165,11 @@ async fn download_one(
             p.bytes_downloaded += entry.size.unwrap_or(0);
             return Ok(());
         }
+    } else if entry.path.exists() && entry.checksum.is_none() {
+        let mut p = progress.lock();
+        p.files_done += 1;
+        p.bytes_downloaded += entry.size.unwrap_or(0);
+        return Ok(());
     } else if entry.path.exists()
         && let Some(ref checksum) = entry.checksum
     {

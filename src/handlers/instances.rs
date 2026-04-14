@@ -1,13 +1,17 @@
+use std::path::PathBuf;
+
 use crate::{
     App, Message,
     accounts::base::AccountType,
     downloads::DownloadRequest,
-    instances::LoaderInstall,
+    handlers::download_prep::DownloadPrep,
+    handlers::download_prep::PrepMessage,
+    instances::{Instance, LoaderInstall},
     jarva::find_all_javas,
     launch::{launch, launch_stream},
     loaders::forge,
     moyang::VersionDetail,
-    types::{DownloadPrep, InstanceMsg, PrepMessage, RunningInstance, TranslationKey},
+    types::{RunningInstance, TranslationKey},
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
@@ -24,6 +28,15 @@ fn get_installer_path(install: &LoaderInstall, mc_version: &str) -> Option<std::
         }
         _ => None,
     }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum InstanceMsg {
+    Play,
+    HoveredInstance(Option<Instance>),
+    ReorderInstances(DragEvent),
+    KillRequest,
+    Kill(PathBuf),
 }
 
 impl App {
@@ -309,5 +322,22 @@ impl App {
             },
         }
         Task::none()
+    }
+
+    pub(crate) fn start_instance_install(&mut self, inst: &Instance) -> Task<Message> {
+        let (request, label) = (
+            DownloadRequest::Game(inst.clone()),
+            TranslationKey::Static("download_prep.version_manifest"),
+        );
+
+        let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(PrepMessage::Start(
+            request,
+        ))));
+        self.download_prep = Some(DownloadPrep {
+            label,
+            cancel: Some(handle),
+        });
+
+        task
     }
 }

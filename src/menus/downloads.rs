@@ -2,7 +2,8 @@ use crate::widgets::Circular;
 use crate::{
     App, Message,
     downloads::BatchLabel,
-    types::{DownloadErrorMsg, DownloadMessage, PrepMessage},
+    handlers::download::{DownloadErrorMsg, DownloadMessage},
+    handlers::download_prep::PrepMessage,
     utils::{tr, trs, ui_utils},
 };
 use iced::{

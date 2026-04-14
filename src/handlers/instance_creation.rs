@@ -3,15 +3,66 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-    App, InstanceCreationPopup, InstancePopupMessage, Message,
-    instances::{CreateResponse, Loader, LoaderInstall, create_instance, scan_instances},
+    App, Message,
+    instances::{
+        CreateResponse, InstanceMetadata, Loader, LoaderInstall, create_instance, scan_instances,
+    },
     loaders::{fabric_quilt, forge, neoforge},
-    moyang,
-    types::ManifestKind,
+    moyang::{self, VersionManifest, VersionType},
 };
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
 use slug::slugify;
+
+#[derive(Debug, Clone)]
+pub(crate) enum ManifestKind {
+    Mojang(VersionManifest),
+    Fabric((HashSet<String>, Vec<String>)),
+    Quilt((HashSet<String>, Vec<String>)),
+    Forge(HashMap<String, Vec<String>>),
+    NeoForge(HashMap<String, Vec<String>>),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum InstancePopupMessage {
+    Open,
+    ManifestsLoaded(Result<ManifestKind, String>),
+    NameChange(String),
+    LoaderChange {
+        loader: Loader,
+        version: Option<String>,
+    },
+    VersionChange(String),
+    VersionTypeChange(VersionType),
+    SearchChange(String),
+    Refresh,
+    Create,
+    Cancel,
+}
+
+pub(crate) struct InstanceCreationPopup {
+    pub open: bool,
+    pub name: String,
+    pub name_changed: bool, // default version name = version, if the user doesn't change the name then it shall keep changing for each version
+    pub meta: InstanceMetadata,
+    pub ver_type: VersionType,
+    pub ver_search: String,
+    pub errors: Vec<&'static str>,
+}
+
+impl InstanceCreationPopup {
+    pub fn new() -> Self {
+        Self {
+            open: false,
+            name: "My profile".to_string(),
+            name_changed: true,
+            meta: InstanceMetadata::default(),
+            ver_type: VersionType::Release,
+            ver_search: String::new(),
+            errors: Vec::new(),
+        }
+    }
+}
 
 fn fetch_manifest<T: Send + 'static>(
     future: impl Future<Output = anyhow::Result<T>> + Send + 'static,
@@ -88,6 +139,11 @@ impl App {
                 self.cached_forge_versions = HashMap::new();
                 self.cached_neoforge_versions = HashMap::new();
 
+                self.instance_popup.meta.install = LoaderInstall::Pending {
+                    loader: Loader::Vanilla,
+                    loader_version: "".to_string(),
+                };
+
                 return Task::batch([
                     fetch_manifest(moyang::fetch_version_manifest(), ManifestKind::Mojang),
                     fetch_manifest(
@@ -110,6 +166,31 @@ impl App {
             }
             InstancePopupMessage::VersionChange(ver) => {
                 self.instance_popup.meta.version = ver.clone();
+
+                let loader = self.instance_popup.meta.install.loader();
+
+                // check loader versions
+                let loader_version = match loader {
+                    Loader::Fabric => self.cached_fabric_loaders.first().cloned(),
+                    Loader::Quilt => self.cached_quilt_loaders.first().cloned(),
+                    Loader::NeoForge => self
+                        .cached_neoforge_versions
+                        .get(&self.instance_popup.meta.version)
+                        .and_then(|v| v.first())
+                        .cloned(),
+                    Loader::Forge => self
+                        .cached_forge_versions
+                        .get(&self.instance_popup.meta.version)
+                        .and_then(|v| v.first())
+                        .cloned(),
+                    Loader::Vanilla => None,
+                }
+                .unwrap_or_default();
+
+                self.instance_popup.meta.install = LoaderInstall::Pending {
+                    loader,
+                    loader_version,
+                };
                 if !self.instance_popup.name_changed {
                     self.instance_popup.name = ver.clone();
                 }
@@ -148,9 +229,28 @@ impl App {
                 self.instance_popup.name = name;
             }
             InstancePopupMessage::LoaderChange { loader, version } => {
+                let loader_version = version.unwrap_or_else(|| {
+                    match loader {
+                        Loader::Fabric => self.cached_fabric_loaders.first().cloned(),
+                        Loader::Quilt => self.cached_quilt_loaders.first().cloned(),
+                        Loader::NeoForge => self
+                            .cached_neoforge_versions
+                            .get(&self.instance_popup.meta.version)
+                            .and_then(|v| v.last())
+                            .cloned(),
+                        Loader::Forge => self
+                            .cached_forge_versions
+                            .get(&self.instance_popup.meta.version)
+                            .and_then(|v| v.first())
+                            .cloned(),
+                        Loader::Vanilla => None,
+                    }
+                    .unwrap_or_default()
+                });
+
                 self.instance_popup.meta.install = LoaderInstall::Pending {
                     loader,
-                    loader_version: version,
+                    loader_version,
                 };
 
                 let loader_versions: Vec<&str> = match loader {

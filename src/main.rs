@@ -2,13 +2,11 @@
 
 mod accounts;
 mod downloads;
-mod handlers;
 mod icons;
 mod instances;
 mod io;
 mod jarva;
 mod launch;
-mod loaders;
 mod menus;
 mod moyang;
 mod settings;
@@ -19,11 +17,17 @@ mod widgets;
 
 use crate::accounts::base::AuthResult;
 use crate::downloads::DownloadProgress;
+use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage};
+use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
+use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};
+use crate::handlers::instance_settings::{InstConfPage, InstanceConfMsg};
+use crate::handlers::instances::InstanceMsg;
+use crate::handlers::settings::{SettingsMsg, SettingsPage};
 use crate::icons::LUCIDE_BYTES;
 use crate::instances::{Instance, initialize_required_dirs, scan_instances};
 use crate::io::match_load_response;
 use crate::jarva::{JavaInstall, find_all_javas};
-use crate::loaders::fabric_quilt;
+use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::*;
@@ -42,6 +46,10 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use tracing_appender::rolling;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
+
+pub(crate) use accounts::types::*;
+pub(crate) mod handlers;
+pub(crate) mod loaders;
 
 #[macro_use]
 extern crate rust_i18n;
@@ -97,8 +105,8 @@ fn main() -> iced::Result {
             let (mut app, task) = App::new((*data_dir_arc).clone());
 
             let (id, open) = window::open(window::Settings {
-                min_size: Some(iced::Size::new(700.0, 500.0)),
-                size: iced::Size::new(900.0, 600.0),
+                min_size: Some(iced::Size::new(700.0, 600.0)),
+                size: iced::Size::new(900.0, 700.0),
                 ..Default::default()
             });
             app.main_window_id = Some(id);
@@ -197,10 +205,28 @@ pub(crate) enum Message {
     Logger(Log4R),
     WindowCloseRequested(window::Id),
     MinecraftLogging(UniversalLogging),
-    // ForgeLogging(UniversalLogging),
     ForgeInstall(InstallEvent),
     FerryToggle(bool),
     OpenThat(OpenThis),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum MenuInstances {
+    Instance,
+    Settings,
+    Accounts,
+}
+
+pub(crate) enum Menu {
+    Settings {
+        page: SettingsPage,
+    },
+    Instance,
+    Account,
+    InstanceSettings {
+        page: InstConfPage,
+        instance: Option<Instance>,
+    },
 }
 
 impl App {

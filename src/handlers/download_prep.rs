@@ -5,15 +5,32 @@ use crate::{
     App, Message,
     accounts::base::AccountType,
     downloads::{DownloadPlan, DownloadRequest},
+    handlers::download::DownloadMessage,
     instances::{Loader, LoaderInstall},
     loaders::{
         authlib_injector, fabric_quilt, forge,
         neoforge::{self},
     },
     moyang::{self},
-    types::{DownloadMessage, PrepMessage},
+    types::TranslationKey,
 };
 use anyhow::Context;
+
+#[derive(Debug, Clone)]
+pub(crate) enum PrepMessage {
+    Start(DownloadRequest),
+    Ready {
+        plan: DownloadPlan,
+        request: DownloadRequest,
+    },
+    Failed(String),
+    Cancel,
+}
+
+pub(crate) struct DownloadPrep {
+    pub label: TranslationKey,
+    pub cancel: Option<iced::task::Handle>,
+}
 
 impl App {
     pub(crate) fn prep_message_handler(&mut self, msg: PrepMessage) -> Task<Message> {
@@ -67,8 +84,8 @@ impl App {
                                     } => {
                                         let fabric_entry = fabric_quilt::fetch_version(
                                             &inst.metadata.version,
-                                            fabric_quilt::FABRIC_META,
                                             &loader_version,
+                                            fabric_quilt::FABRIC_META,
                                         )
                                         .await?;
                                         let (fabric_batch, mut fabric_detail) =
@@ -103,8 +120,8 @@ impl App {
                                     } => {
                                         let quilt_entry = fabric_quilt::fetch_version(
                                             &inst.metadata.version,
-                                            fabric_quilt::QUILT_META,
                                             &loader_version,
+                                            fabric_quilt::QUILT_META,
                                         )
                                         .await?;
                                         let (quilt_batch, mut quilt_detail) =
@@ -158,24 +175,40 @@ impl App {
                                                     &installer_path,
                                                     &data_path,
                                                 )?;
-                                                plan.batches.push(
+                                                plan.batches.insert(
+                                                    0,
                                                     forge::profile_libraries_to_batch(
                                                         &p.libraries,
                                                         &data_path,
                                                     ),
                                                 );
-                                                plan.batches.push(
+                                                plan.batches.insert(
+                                                    0,
                                                     forge::version_libraries_to_batch(
                                                         &p.version, &data_path,
                                                     )?,
                                                 );
                                             }
                                             forge::InstallProfile::Legacy(ref p) => {
-                                                forge::install_legacy(
+                                                let version_id = forge::install_legacy(
                                                     p,
                                                     &installer_path,
                                                     &data_path,
-                                                )?;
+                                                    &inst.path.join(".minecraft/mods"),
+                                                    &inst.metadata.version,
+                                                    inst.metadata
+                                                        .install
+                                                        .loader_version()
+                                                        .unwrap_or(""),
+                                                )
+                                                .await?;
+                                                plan.batches.insert(
+                                                    0,
+                                                    forge::version_libraries_to_batch(
+                                                        &version_id,
+                                                        &data_path,
+                                                    )?,
+                                                );
                                             }
                                         }
                                     }
@@ -199,19 +232,21 @@ impl App {
                                                     &installer_path,
                                                     &data_path,
                                                 )?;
-                                                plan.batches.push(
+                                                plan.batches.insert(
+                                                    0,
                                                     forge::profile_libraries_to_batch(
                                                         &p.libraries,
                                                         &data_path,
                                                     ),
                                                 );
-                                                plan.batches.push(
+                                                plan.batches.insert(
+                                                    0,
                                                     forge::version_libraries_to_batch(
                                                         &p.version, &data_path,
                                                     )?,
                                                 );
                                             }
-                                            _ => tracing::error!("Watermelon(???)"),
+                                            _ => unreachable!(),
                                         }
                                     }
                                     _ => {}
@@ -248,7 +283,7 @@ impl App {
                     },
                     move |result: anyhow::Result<DownloadPlan>| match result {
                         Ok(plan) => Message::PrepMessage(PrepMessage::Ready { plan, request }),
-                        Err(e) => Message::PrepMessage(PrepMessage::Failed(e.to_string())),
+                        Err(e) => Message::PrepMessage(PrepMessage::Failed(format!("{e:#}"))),
                     },
                 ));
 

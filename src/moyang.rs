@@ -254,7 +254,9 @@ impl VersionDetail {
                     .take(2)
                     .collect::<Vec<_>>()
                     .join(":");
-                !existing.contains(&ga)
+                // always include base natives — legacy forge lists lwjgl without
+                // download classifiers, which shadows vanilla's native entries
+                lib.natives.is_some() || !existing.contains(&ga)
             }));
 
         if let Some(base_args) = base.arguments {

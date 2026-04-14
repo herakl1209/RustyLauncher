@@ -1,17 +1,47 @@
 use crate::{
+    App, Message,
+    downloads::{DownloadFailure, DownloadPlan, DownloadProgress, DownloadRequest, execute_plan},
     instances::{Loader, LoaderInstall},
-    loaders::forge,
 };
 use parking_lot::Mutex;
 use std::sync::{Arc, atomic::Ordering};
 
 use iced::Task;
-use iced_toaster::{error_toast, info_toast, success_toast};
+use iced_toaster::{info_toast, success_toast};
 
-use crate::{
-    App, DownloadMessage, Message,
-    downloads::{DownloadProgress, DownloadRequest, execute_plan},
-};
+#[derive(Debug, Clone)]
+pub(crate) enum DownloadMessage {
+    Start {
+        plan: DownloadPlan,
+        request: DownloadRequest,
+    },
+    Tick,
+    Finished,
+    Cancel,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct DownloadErrorPopup {
+    pub open: bool,
+    pub failures: Vec<DownloadFailure>,
+    pub show_details: bool,
+}
+
+impl DownloadErrorPopup {
+    pub fn new() -> Self {
+        Self {
+            open: false,
+            failures: Vec::new(),
+            show_details: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum DownloadErrorMsg {
+    ShowDetails(bool),
+    Cancel,
+}
 
 impl App {
     pub(crate) fn download_message_handler(&mut self, msg: DownloadMessage) -> Task<Message> {
