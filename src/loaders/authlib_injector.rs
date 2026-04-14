@@ -42,6 +42,7 @@ pub async fn get_batch(data_path: &Path) -> anyhow::Result<Batch> {
             checksum: Some(Checksum::Sha256(latest.checksums.sha256)),
             size: None,
             extract_to: None,
+            executable: false,
         }],
         max_parallel: 1,
     })

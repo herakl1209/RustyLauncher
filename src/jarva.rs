@@ -1,6 +1,9 @@
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
 
@@ -229,93 +232,121 @@ fn candidate_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-// Adoptium :skull:
+// No more adoptium. We need max compatibility so we're doing Mojang (pain)
 
-// only get essential fields ;)
 #[derive(Deserialize)]
-struct AdoptiumPackage {
-    pub checksum: String,
-    pub link: String,
-    pub name: String,
-    pub size: u64,
+pub struct JavaRuntimeClass {
+    pub manifest: JavaRuntimeManifest,
 }
 
-const VENDOR: &str = "eclipse";
-const IMAGE_TYPE: &str = "jre";
-const IMAGE_TYPE_FALLBACK: &str = "jdk";
-const JVM_IMPL: &str = "hotspot";
+#[derive(Deserialize)]
+pub struct JavaRuntimeManifest {
+    pub url: String,
+}
 
-pub async fn make_adoptium_plan(major: u32, path: &Path) -> anyhow::Result<Batch> {
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "x64",
-        "x86" => "x86",
-        "aarch64" => "aarch64",
-        _ => "x64",
-    };
+#[derive(Deserialize)]
+pub struct JavaAssetIndex {
+    pub files: HashMap<String, JavaFileEntry>,
+}
 
-    let os = match std::env::consts::OS {
-        "linux" => "linux",
-        "windows" => "windows",
-        "macos" => "mac",
-        _ => "linux",
-    };
+#[derive(Deserialize)]
+#[serde(tag = "type")]
+pub enum JavaFileEntry {
+    #[serde(rename = "file")]
+    File {
+        downloads: JavaFileDownloads,
+        executable: bool,
+    },
+    #[serde(rename = "directory")]
+    Directory {},
+    #[serde(rename = "link")]
+    Link { target: String },
+}
 
-    let full_url = format!(
-        "https://api.adoptium.net/v3/assets/latest/{major}/{JVM_IMPL}?architecture={arch}&image_type={IMAGE_TYPE}&os={os}&vendor={VENDOR}"
-    );
+#[derive(Deserialize)]
+pub struct JavaFileDownloads {
+    pub raw: JavaFileDownload,
+}
 
-    let data: serde_json::Value = reqwest::get(full_url)
-        .await
-        .context("Failed to GET adoptium manifest")?
-        .error_for_status()
-        .context("Failed to GET adoptium manifest")?
-        .json()
-        .await
-        .context("Failed to parse JSON from adoptium manifest")?;
+#[derive(Deserialize)]
+pub struct JavaFileDownload {
+    pub sha1: String,
+    pub size: u64,
+    pub url: String,
+}
 
-    let mut real_data = data.get(0).cloned();
+const MOJANG_JAVA_URL: &str = "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
 
-    if real_data.is_none() {
-        // JRE doesn't exist, fallback to JDK
-
-        let jdk_url = format!(
-            "https://api.adoptium.net/v3/assets/latest/{major}/{JVM_IMPL}?architecture={arch}&image_type={IMAGE_TYPE_FALLBACK}&os={os}&vendor={VENDOR}"
-        );
-
-        let jdk_data: serde_json::Value = reqwest::get(jdk_url)
+pub async fn make_java_plan(data_path: &Path, component_name: String) -> anyhow::Result<Batch> {
+    let os_runtimes: HashMap<String, HashMap<String, Vec<JavaRuntimeClass>>> =
+        reqwest::get(MOJANG_JAVA_URL)
             .await
-            .context("Failed to GET adoptium manifest")?
+            .context("failed to get java version manifest")?
             .error_for_status()
-            .context("Failed to GET adoptium manifest")?
+            .context("failed to get java version manifest")?
             .json()
             .await
-            .context("Failed to parse JSON from adoptium manifest")?;
+            .context("failed to parse java version manifest into json")?;
 
-        real_data = jdk_data.get(0).cloned();
+    let platform_key = match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => Some("linux"),
+        ("linux", "x86") => Some("linux-i386"),
+        ("macos", "x86_64") => Some("mac-os"),
+        ("macos", "aarch64") => Some("mac-os-arm64"),
+        ("windows", "x86_64") => Some("windows-x64"),
+        ("windows", "x86") => Some("windows-x86"),
+        ("windows", "aarch64") => Some("windows-arm64"),
+        _ => None,
     }
+    .context("failed to find compatible Java with system, install any other java vendor")?;
 
-    let package_data: AdoptiumPackage = serde_json::from_value(
-        real_data
-            .context("nothing that goes first inside of adoptium manifest")?
-            .get("binary")
-            .context("No binary inside of adoptium manifest")?
-            .get("package")
-            .context("No package inside of adoptium manifest")?
-            .clone(),
-    )
-    .context("Failed to deserialize adoptium package JSON")?;
+    let runtime_value = os_runtimes
+        .get(platform_key)
+        .context("failed to find compatible Java with system inside of manifest, internal error")?;
 
-    let entries: Vec<DownloadEntry> = vec![DownloadEntry {
-        url: package_data.link,
-        path: std::env::temp_dir().join(&package_data.name),
-        checksum: Some(Checksum::Sha256(package_data.checksum)),
-        size: Some(package_data.size),
-        extract_to: Some(path.join(format!("java/{major}"))),
-    }];
+    let component_value = runtime_value
+        .get(&component_name)
+        .and_then(|v| v.first())
+        .context("no Java runtime available for this component")?;
+
+    // fetch the version manifest
+    let manifest: JavaAssetIndex = reqwest::get(&component_value.manifest.url)
+        .await
+        .context("failed to get version specific java manifest")?
+        .error_for_status()
+        .context("failed to get version specific java manifest")?
+        .json()
+        .await
+        .context("failed to parse version specific java manifest")?;
+
+    let java_dir = data_path.join("java").join(&component_name);
+
+    let keep_prefixes = ["bin/", "lib/", "conf/", "release"];
+
+    let entries: Vec<DownloadEntry> = manifest
+        .files
+        .iter()
+        .filter(|(path, _)| keep_prefixes.iter().any(|p| path.starts_with(p)))
+        .filter_map(|(path, entry)| match entry {
+            JavaFileEntry::File {
+                downloads,
+                executable,
+                ..
+            } => Some(DownloadEntry {
+                url: downloads.raw.url.clone(),
+                path: java_dir.join(path),
+                checksum: Some(Checksum::Sha1(downloads.raw.sha1.clone())),
+                size: Some(downloads.raw.size),
+                extract_to: None,
+                executable: *executable,
+            }),
+            _ => None,
+        })
+        .collect();
 
     Ok(Batch {
         label: BatchLabel::Java,
         entries,
-        max_parallel: 1,
+        max_parallel: 10,
     })
 }

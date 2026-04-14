@@ -170,10 +170,7 @@ impl App {
                     };
                     style
                 }),
-                text(format!(
-                    "{} / {}",
-                    self.forge_popup.step, self.forge_popup.total
-                ))
+                text!("{} / {}", self.forge_popup.step, self.forge_popup.total)
             ]
             .spacing(4)
             .align_y(Center),

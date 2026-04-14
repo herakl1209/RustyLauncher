@@ -42,6 +42,7 @@ pub struct DownloadEntry {
     pub checksum: Option<Checksum>,
     pub size: Option<u64>,
     pub extract_to: Option<PathBuf>,
+    pub executable: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -220,12 +221,12 @@ async fn download_one(
     }
 
     {
-        let name = entry
-            .path
-            .file_name()
-            .map(|f| f.to_string_lossy().to_string())
-            .unwrap_or_else(|| entry.url.clone());
-        progress.lock().current_file = name;
+        // let name = entry
+        //     .path
+        //     .file_name()
+        //     .map(|f| f.to_string_lossy().to_string())
+        //     .unwrap_or_else(|| entry.url.clone());
+        progress.lock().current_file = entry.url.clone();
     }
 
     let mut file = std::fs::File::create(&entry.path)?;
@@ -257,6 +258,13 @@ async fn download_one(
             std::fs::remove_file(&entry.path)?;
             anyhow::bail!("checksum mismatch: expected {expected}, got {got}")
         }
+    }
+
+    #[cfg(unix)]
+    if entry.executable {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&entry.path, std::fs::Permissions::from_mode(0o755))
+            .context("failed to set file permissions on executable")?;
     }
 
     if let Some(ref extract_to) = entry.extract_to {

@@ -123,6 +123,7 @@ pub fn apply_loader(
             checksum,
             size: lib.size,
             extract_to: None,
+            executable: false,
         });
 
         libraries.push(Library {
@@ -142,6 +143,7 @@ pub fn apply_loader(
         checksum: None,
         size: None,
         extract_to: None,
+        executable: false,
     });
 
     libraries.push(Library {
@@ -161,6 +163,7 @@ pub fn apply_loader(
         checksum: None,
         size: None,
         extract_to: None,
+        executable: false,
     });
 
     libraries.push(Library {

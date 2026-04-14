@@ -4,7 +4,7 @@ use std::{collections::HashMap, path::Path};
 
 use crate::{
     downloads::{Batch, BatchLabel, Checksum, DownloadEntry, DownloadPlan},
-    jarva::make_adoptium_plan,
+    jarva::make_java_plan,
 };
 
 // VM here stands for Version Manifest
@@ -363,6 +363,7 @@ pub(crate) async fn build_download_plan(
                     checksum: Some(Checksum::Sha1(art.sha1.clone())),
                     size: Some(art.size),
                     extract_to: None,
+                    executable: false,
                 });
             } else if lib.natives.is_none() {
                 // maven fallback
@@ -377,6 +378,7 @@ pub(crate) async fn build_download_plan(
                     checksum: None,
                     size: None,
                     extract_to: None,
+                    executable: false,
                 });
             }
 
@@ -398,6 +400,7 @@ pub(crate) async fn build_download_plan(
                         checksum: Some(Checksum::Sha1(art.sha1.clone())),
                         size: Some(art.size),
                         extract_to: None,
+                        executable: false,
                     });
                 }
             }
@@ -419,6 +422,7 @@ pub(crate) async fn build_download_plan(
         checksum: Some(Checksum::Sha1(client.sha1.clone())),
         size: Some(client.size),
         extract_to: None,
+        executable: false,
     };
 
     let ai = detail
@@ -431,6 +435,7 @@ pub(crate) async fn build_download_plan(
         checksum: Some(Checksum::Sha1(ai.sha1.clone())),
         size: Some(ai.size),
         extract_to: None,
+        executable: false,
     };
 
     let manifest: AssetManifest = reqwest::get(&ai.url)
@@ -456,16 +461,17 @@ pub(crate) async fn build_download_plan(
                 checksum: Some(Checksum::Sha1(obj.hash.clone())),
                 size: Some(obj.size),
                 extract_to: None,
+                executable: false,
             }
         })
         .collect();
     asset_entries.insert(0, asset_index_entry);
 
-    let major = detail
+    let (java_major, java_component) = detail
         .java_version
         .as_ref()
-        .map(|j| j.major_version)
-        .unwrap_or(8);
+        .map(|j| (j.major_version, j.component.clone()))
+        .unwrap_or((8, "jre-legacy".into()));
 
     let mut batches = vec![Batch {
         label: BatchLabel::Libraries,
@@ -473,8 +479,8 @@ pub(crate) async fn build_download_plan(
         max_parallel: 8,
     }];
 
-    if !available_majors.contains(&major) {
-        batches.push(make_adoptium_plan(major, data_path).await?);
+    if !available_majors.contains(&java_major) {
+        batches.push(make_java_plan(data_path, java_component).await?);
     }
 
     batches.push(Batch {

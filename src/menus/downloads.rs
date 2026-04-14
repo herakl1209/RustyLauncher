@@ -36,13 +36,15 @@ impl App {
 
         (
             column![
-                ui_utils::sub_title(&p.current_file),
-                text(format!(
+                text!("{}", &p.current_file)
+                    .height(32)
+                    .ellipsis(text::Ellipsis::End),
+                text!(
                     "{:.1} / {:.1} MB ({:.1} MB/s)",
                     p.bytes_downloaded as f64 / 1_000_000.0,
                     p.bytes_total as f64 / 1_000_000.0,
                     p.speed_bytes_per_sec / 1_000_000.0
-                )),
+                ),
                 row![
                     progress_bar(
                         0.0..=100.0,
@@ -58,7 +60,7 @@ impl App {
                         };
                         style
                     }),
-                    text(format!("{} / {}", p.files_done, p.files_total))
+                    text!("{} / {}", p.files_done, p.files_total)
                 ]
                 .spacing(4)
                 .align_y(Center),
