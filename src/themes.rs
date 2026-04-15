@@ -73,19 +73,18 @@ pub fn load_custom_themes(data_path: &Path) -> Vec<Theme> {
     themes
 }
 
-pub fn import_theme(data_path: &Path) -> Option<Theme> {
-    use native_dialog::DialogBuilder;
+pub async fn import_theme(data_path: &Path) -> Option<Theme> {
+    use rfd::AsyncFileDialog;
 
-    let path = DialogBuilder::file()
-        .add_filter("Theme", ["ron"])
-        .open_single_file()
-        .show()
-        .ok()??;
+    let path = AsyncFileDialog::new()
+        .add_filter("Theme", &["ron"])
+        .pick_file()
+        .await?;
 
-    let read = match std::fs::read_to_string(&path) {
+    let read = match String::from_utf8(path.read().await) {
         Ok(h) => h,
         Err(e) => {
-            tracing::warn!(?e, ?path, "failed to read theme file");
+            tracing::warn!(?e, "failed to turn bytes into string");
             return None;
         }
     };
@@ -100,8 +99,8 @@ pub fn import_theme(data_path: &Path) -> Option<Theme> {
 
     let theme = theme_file.convert();
 
-    let dest = data_path.join("themes").join(path.file_name()?);
-    match std::fs::copy(&path, &dest) {
+    let dest = data_path.join("themes").join(path.file_name());
+    match std::fs::copy(path.path(), &dest) {
         Ok(_) => {}
         Err(e) => {
             tracing::warn!(?e, ?path, "failed to copy theme file");

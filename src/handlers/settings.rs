@@ -7,7 +7,7 @@ use crate::{
 };
 use iced::{Task, Theme};
 use iced_toaster::success_toast;
-use native_dialog::{DialogBuilder, MessageLevel};
+use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum SettingsPage {
@@ -21,6 +21,7 @@ pub(crate) enum SettingsMsg {
     IconSwitch(SillyIcon),
     LocaleSwitch(String),
     ImportTheme,
+    ImportThemeFinal(Option<Theme>),
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
     SystemMode(iced::theme::Mode),
@@ -44,36 +45,35 @@ impl App {
                 rust_i18n::set_locale(&locale);
             }
             SettingsMsg::ImportTheme => {
-                if let Some(theme) = themes::import_theme(&self.data_path) {
-                    self.settings.theming.theme = theme.to_string();
-                    self.custom_themes.push(theme);
-                }
+                let data_path = self.data_path.clone();
+                return Task::perform(async move { themes::import_theme(&data_path).await }, |r| {
+                    Message::SettingMsg(SettingsMsg::ImportThemeFinal(r))
+                });
             }
+            SettingsMsg::ImportThemeFinal(r) => match r {
+                Some(t) => {
+                    self.settings.theming.theme = t.to_string();
+                    self.custom_themes.push(t);
+                }
+                None => {}
+            },
             SettingsMsg::DeleteThings(stuff) => match stuff {
                 DeleteSomething::SettingsRequest => {
                     return Task::perform(
                         async {
-                            DialogBuilder::message()
+                            AsyncMessageDialog::new()
                                 .set_level(MessageLevel::Warning)
-                                .set_text(t!("dialogs.settings_reset_confirm"))
+                                .set_description(t!("dialogs.settings_reset_confirm"))
                                 .set_title("RustyLauncher")
-                                .confirm()
+                                .set_buttons(MessageButtons::YesNo)
                                 .show()
+                                .await
                         },
                         |r| match r {
-                            Ok(resp) => {
-                                if resp {
-                                    Message::SettingMsg(SettingsMsg::DeleteThings(
-                                        DeleteSomething::Settings,
-                                    ))
-                                } else {
-                                    Message::Dummy
-                                }
-                            }
-                            Err(e) => {
-                                tracing::debug!(?e, "failed to spawn native dialog");
-                                Message::Dummy
-                            }
+                            MessageDialogResult::Yes => Message::SettingMsg(
+                                SettingsMsg::DeleteThings(DeleteSomething::Settings),
+                            ),
+                            _ => Message::Dummy,
                         },
                     );
                 }
@@ -85,27 +85,19 @@ impl App {
                 DeleteSomething::AccountDataRequest => {
                     return Task::perform(
                         async {
-                            DialogBuilder::message()
+                            AsyncMessageDialog::new()
                                 .set_level(MessageLevel::Warning)
-                                .set_text(t!("dialogs.account_data_reset_confirm"))
+                                .set_description(t!("dialogs.account_data_reset_confirm"))
                                 .set_title("RustyLauncher")
-                                .confirm()
+                                .set_buttons(MessageButtons::YesNo)
                                 .show()
+                                .await
                         },
                         |r| match r {
-                            Ok(resp) => {
-                                if resp {
-                                    Message::SettingMsg(SettingsMsg::DeleteThings(
-                                        DeleteSomething::AccountData,
-                                    ))
-                                } else {
-                                    Message::Dummy
-                                }
-                            }
-                            Err(e) => {
-                                tracing::debug!(?e, "failed to spawn native dialog");
-                                Message::Dummy
-                            }
+                            MessageDialogResult::Yes => Message::SettingMsg(
+                                SettingsMsg::DeleteThings(DeleteSomething::AccountData),
+                            ),
+                            _ => Message::Dummy,
                         },
                     );
                 }

@@ -36,8 +36,9 @@ use iced::widget::{Space, button, center, column, container, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, window};
 use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
-use native_dialog::{DialogBuilder, MessageLevel};
+// use native_dialog::{DialogBuilder, MessageLevel};
 use parking_lot::Mutex;
+use rfd::{MessageButtons, MessageDialog, MessageLevel};
 use rust_i18n::t;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -58,11 +59,11 @@ i18n!("locales");
 
 // best function ever
 pub(crate) fn crash(message: &str) -> ! {
-    let _ = DialogBuilder::message()
+    let _ = MessageDialog::new()
         .set_level(MessageLevel::Error)
         .set_title("RustyLauncher")
-        .set_text(message)
-        .alert()
+        .set_description(message)
+        .set_buttons(MessageButtons::Ok)
         .show();
     std::process::exit(1);
 }
@@ -360,7 +361,7 @@ impl App {
         }
 
         if self.ferry_anim.is_animating(time::Instant::now()) {
-            subs.push(iced::window::frames().map(|_| Message::Dummy))
+            subs.push(time::every(time::Duration::from_secs_f32(0.05)).map(|_| Message::Dummy))
         }
 
         subs.push(window::close_events().map(Message::WindowCloseRequested));

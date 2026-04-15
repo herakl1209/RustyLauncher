@@ -15,7 +15,8 @@ use crate::{
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
-use native_dialog::{DialogBuilder, MessageLevel};
+use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
+// use native_dialog::{DialogBuilder, MessageLevel};
 use sweeten::widget::drag::DragEvent;
 
 fn get_installer_path(install: &LoaderInstall, mc_version: &str) -> Option<std::path::PathBuf> {
@@ -286,25 +287,17 @@ impl App {
 
                 return Task::perform(
                     async {
-                        DialogBuilder::message()
+                        AsyncMessageDialog::new()
                             .set_title("RustyLauncher")
                             .set_level(MessageLevel::Warning)
-                            .set_text(t!("dialogs.instance_kill_confirm"))
-                            .confirm()
+                            .set_description(t!("dialogs.instance_kill_confirm"))
+                            .set_buttons(MessageButtons::YesNo)
                             .show()
+                            .await
                     },
                     |r| match r {
-                        Ok(resp) => {
-                            if resp {
-                                Message::InstanceMsg(InstanceMsg::Kill(path))
-                            } else {
-                                Message::Dummy
-                            }
-                        }
-                        Err(e) => {
-                            tracing::debug!(?e, "failed to spawn dialog");
-                            Message::Dummy
-                        }
+                        MessageDialogResult::Yes => Message::InstanceMsg(InstanceMsg::Kill(path)),
+                        _ => Message::Dummy,
                     },
                 );
             }
