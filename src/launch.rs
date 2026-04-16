@@ -1,5 +1,6 @@
 // We're launching
 
+use crate::fl;
 use iced::{
     Task,
     futures::{self, SinkExt},
@@ -409,8 +410,10 @@ impl App {
         match msg {
             UniversalLogging::Error(err) => {
                 tracing::error!(?err, "unexpected error in minecraft launch code");
-                self.toaster
-                    .push(error_toast!(t!("log4r.minecraft_error", err = err)));
+                self.toaster.push(error_toast!(fl!(
+                    "inst-launch-toast-internalerr",
+                    error = err
+                )));
                 return self.close_log_window();
             }
             UniversalLogging::End(_) => {}

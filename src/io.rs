@@ -1,3 +1,4 @@
+use crate::fl;
 use crate::settings::LoadResponse;
 use ron::ser::PrettyConfig;
 use serde::Serialize;
@@ -76,10 +77,8 @@ pub(crate) fn save_ron<T: Serialize>(value: &T, path: &Path, filename: &str) -> 
 pub(crate) fn match_load_response(response: LoadResponse, filename: &str) -> Option<String> {
     match response {
         LoadResponse::Success => None,
-        LoadResponse::FailedToConvert => {
-            Some(t!("io.conversion_fail", filename = filename).to_string())
-        }
+        LoadResponse::FailedToConvert => Some(fl!("io-conversion", file = filename)),
         LoadResponse::FileDoesNotExist => None,
-        LoadResponse::FailedToReadFile => Some(t!("io.read_fail", filename = filename).to_string()),
+        LoadResponse::FailedToReadFile => Some(fl!("io-read", file = filename)),
     }
 }

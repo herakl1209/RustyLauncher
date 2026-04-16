@@ -15,11 +15,11 @@ use iced::{
 };
 
 use crate::{
-    App, Element, InstanceConfMsg, Message,
+    App, Element, InstanceConfMsg, Message, fl,
     instances::Instance,
     jarva::JavaRam,
     jarva::{JavaInstall, JavaMsg, recommended_java},
-    utils::{tr, trs, ui_utils},
+    utils::ui_utils,
 };
 use iced_palace::widget::labeled_slider;
 use sweeten::widget::toggler;
@@ -31,11 +31,7 @@ impl App {
         inst: &Option<Instance>,
     ) -> Element<'_, Message> {
         let Some(inst) = inst else {
-            return column![
-                Circular::new().size(64.0).bar_height(4.0),
-                tr("instance_settings_menu.waiting_instance")
-            ]
-            .into();
+            return Circular::new().size(64.0).bar_height(4.0).into();
         };
 
         let display_name = inst.metadata.display_name.clone();
@@ -51,33 +47,36 @@ impl App {
         };
 
         column![
-            ui_utils::page_title(format!("{}, {}", display_name, version_name)),
+            ui_utils::page_title(fl!(
+                "inst-settings-title",
+                value = format!("{}, {}", display_name, &inst.metadata.version)
+            )),
             row![
                 container(Element::<Message>::from(
                     column![
                         self.create_sidebar_button(
-                            trs("minecraft_terms.mods"),
+                            fl!("mc-terms", term = "mod", number = 2),
                             crate::icons::mods(),
                             is_modded.then_some(Message::InstanceConf(InstanceConfMsg::AddonPage(
                                 InstConfAddon::Mods
                             )))
                         ),
                         self.create_sidebar_button(
-                            trs("minecraft_terms.resourcepacks"),
+                            fl!("mc-terms", term = "resource", number = 2),
                             crate::icons::resourcepacks(),
                             Message::InstanceConf(InstanceConfMsg::AddonPage(
                                 InstConfAddon::Resourcepacks
                             ))
                         ),
                         self.create_sidebar_button(
-                            trs("minecraft_terms.shaderpacks"),
+                            fl!("mc-terms", term = "shader", number = 2),
                             crate::icons::shaderpacks(),
                             Message::InstanceConf(InstanceConfMsg::AddonPage(
                                 InstConfAddon::Shaderpacks
                             ))
                         ),
                         self.create_sidebar_button(
-                            trs("instance_settings_menu.java"),
+                            fl!("java"),
                             crate::icons::coffee(),
                             Message::InstanceConf(InstanceConfMsg::Page(InstConfPage::Java))
                         ),
@@ -110,7 +109,7 @@ impl App {
 
         if let Some(javas) = self.cached_javas.as_ref() {
             if javas.is_empty() {
-                java_wrap = java_wrap.push(tr("instance_settings_menu.no_java"))
+                java_wrap = java_wrap.push(text(fl!("inst-settings-jvm-zero")))
             } else {
                 let show_all = true;
                 let recommended_java = recommended_java(&inst.metadata.version);
@@ -124,20 +123,23 @@ impl App {
                     let selected = selected == Some(&install.java_bin);
 
                     let btn: Tooltip<'static, Message> = tooltip(
-                        button(text(t!("java_manager.java", major = install.major)))
-                            .style(if selected {
-                                button::primary
-                            } else {
-                                button::secondary
-                            })
-                            .on_press(Message::InstanceConf(InstanceConfMsg::Java(
-                                JavaMsg::JavaChange(install.clone()),
-                            ))),
-                        container(text(t!(
-                            "java_manager.java_tooltip",
-                            version = &install.version,
-                            vendor = &install.vendor,
-                            path = &install.home.to_string_lossy()
+                        button(text(fl!(
+                            "inst-settings-jvm-btn-title",
+                            major = install.major
+                        )))
+                        .style(if selected {
+                            button::primary
+                        } else {
+                            button::secondary
+                        })
+                        .on_press(Message::InstanceConf(
+                            InstanceConfMsg::Java(JavaMsg::JavaChange(install.clone())),
+                        )),
+                        container(text(fl!(
+                            "inst-settings-jvm-tooltip",
+                            version = install.version.as_str(),
+                            vendor = install.vendor.as_str(),
+                            path = install.home.to_string_lossy().to_string()
                         )))
                         .max_width(250)
                         .style(container::bordered_box),
@@ -147,14 +149,14 @@ impl App {
                 }
             }
         } else {
-            java_wrap = java_wrap.push(tr("instance_settings_menu.waiting_java"))
+            java_wrap = java_wrap.push(text(fl!("inst-settings-jvm-loading")))
         }
 
         column![
-            ui_utils::page_title(t!("instance_settings_menu.java")),
-            ui_utils::sub_title_sized(t!("instance_settings_menu.ram_limits"), 18.0),
+            ui_utils::page_title(fl!("java")),
+            ui_utils::sub_title_sized(fl!("inst-settings-mem-title"), 18.0),
             labeled_slider(
-                t!("instance_settings_menu.min_ram"),
+                fl!("inst-settings-mem-min"),
                 (limits.clone(), step),
                 min,
                 |v| Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::MemChange(
@@ -164,7 +166,7 @@ impl App {
                 |v| format!("{v} MB")
             ),
             labeled_slider(
-                t!("instance_settings_menu.max_ram"),
+                fl!("inst-settings-mem-max"),
                 (limits.clone(), step),
                 max,
                 |v| Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::MemChange(
@@ -173,11 +175,11 @@ impl App {
                 ))),
                 |v| format!("{v} MB")
             ),
-            ui_utils::sub_title_sized(t!("java_manager.title"), 18.0),
+            ui_utils::sub_title_sized(fl!("inst-settings-jvm-title"), 18.0),
             java_wrap.wrap(),
             tooltip(
                 row![
-                    tr("instance_settings_menu.optimized_defaults"),
+                    text(fl!("inst-settings-jvm-defaults")),
                     toggler(inst.settings.java_settings.optimized_defaults)
                         .on_toggle(|t| {
                             Message::InstanceConf(InstanceConfMsg::Java(
@@ -188,13 +190,13 @@ impl App {
                 ]
                 .spacing(4)
                 .align_y(Center),
-                container(tr("instance_settings_menu.optimized_default_tooltip"))
+                container(text(fl!("inst-settings-jvm-defaults-tooltip")))
                     .max_width(250)
                     .style(container::bordered_box),
                 tooltip::Position::FollowCursor
             ),
             row![
-                tr("instance_settings_menu.spawn_term"),
+                text(fl!("inst-settings-jvm-term")),
                 toggler(inst.settings.java_settings.spawn_term)
                     .on_toggle(|t| {
                         Message::InstanceConf(InstanceConfMsg::Java(JavaMsg::Term(t)))
@@ -215,11 +217,13 @@ impl App {
         _inst: &Instance,
     ) -> Element<'_, Message> {
         let label = match addon_type {
-            InstConfAddon::Mods => ui_utils::page_title(t!("minecraft_terms.mods")),
+            InstConfAddon::Mods => ui_utils::page_title(fl!("mc-terms", term = "mods", number = 2)),
             InstConfAddon::Resourcepacks => {
-                ui_utils::page_title(t!("minecraft_terms.resourcepacks"))
+                ui_utils::page_title(fl!("mc-terms", term = "resource", number = 2))
             }
-            InstConfAddon::Shaderpacks => ui_utils::page_title(t!("minecraft_terms.shaderpacks")),
+            InstConfAddon::Shaderpacks => {
+                ui_utils::page_title(fl!("mc-terms", term = "shader", number = 2))
+            }
         };
 
         column![label,].padding(10).into()
@@ -234,35 +238,30 @@ impl App {
         // The Gate
         let name = inst.metadata.display_name.clone();
 
-        let err_element: Element<'_, Message> = match error {
-            true => tr("instance_settings_menu.invalid_profile_name").into(),
-            false => Space::new().into(),
-        };
-
         column![
-            ui_utils::page_title(t!("instance_settings_menu.delete_title")),
+            ui_utils::page_title(fl!("inst-delete-title")),
             container(
                 rich_text![
-                    span(t!("instance_settings_menu.delete_subtitle")),
+                    span(fl!("inst-delete-msg1")),
                     span(name).font(Font {
                         weight: font::Weight::Bold,
                         ..Font::default()
                     }),
-                    span(t!("instance_settings_menu.delete_subtitle_2"))
+                    span(fl!("inst-delete-msg2"))
                 ]
                 .wrapping(Wrapping::Word)
                 .on_link_click(never)
             )
             .max_height(150)
             .max_width(350),
-            text_input(&trs("instance_settings_menu.delete_text_input"), input)
+            text_input(&fl!("inst-delete-input"), input)
                 .on_input(|s| Message::InstanceConf(InstanceConfMsg::DeleteInput(s))),
             row![
-                button(tr("misc.cancel")).on_press(Message::InstanceConf(InstanceConfMsg::Close)),
-                button(tr("misc.delete"))
+                button(text(fl!("cancel"))).on_press(Message::InstanceConf(InstanceConfMsg::Close)),
+                button(text(fl!("delete")))
                     .on_press(Message::InstanceConf(InstanceConfMsg::DeleteConfirm))
                     .style(button::danger),
-                err_element
+                error.then(|| text(fl!("inst-delete-invalid")))
             ]
             .spacing(4)
         ]

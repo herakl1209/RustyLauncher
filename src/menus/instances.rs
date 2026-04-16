@@ -1,9 +1,9 @@
 use crate::instances::LoaderInstall;
 use crate::types::OpenThis;
-use crate::utils::{themed_container, tr, ui_utils};
+use crate::utils::{themed_container, ui_utils};
 use crate::widgets::Circular;
 use crate::{
-    App, InstanceConfMsg, InstancePopupMessage, Message, handlers::instances::InstanceMsg,
+    App, InstanceConfMsg, InstancePopupMessage, Message, fl, handlers::instances::InstanceMsg,
     loaders::forge::InstallEvent,
 };
 use iced::Alignment::Center;
@@ -21,12 +21,12 @@ impl App {
         self.view_sidebar(
             column![
                 self.create_sidebar_button(
-                    t!("instances_menu.add_instance"),
+                    fl!("inst-add"),
                     crate::icons::plus(),
                     Message::InstancePopup(InstancePopupMessage::Open)
                 ),
                 self.create_sidebar_button(
-                    t!("instances_menu.open_folder"),
+                    fl!("inst-folder"),
                     crate::icons::folder(),
                     Message::OpenThat(OpenThis::Path(self.data_path.join("instances")))
                 ),
@@ -43,7 +43,7 @@ impl App {
         let mut instances = sweeten::widget::row![]
             .spacing(8)
             .on_drag(|drag| Message::InstanceMsg(InstanceMsg::ReorderInstances(drag)));
-        let no_instances = center(ui_utils::page_title(t!("instances_menu.no_profiles")))
+        let no_instances = center(ui_utils::page_title(fl!("inst-zero")))
             .width(Fill)
             .height(Fill);
 
@@ -52,7 +52,7 @@ impl App {
             return center(
                 column![
                     Circular::new().size(64.0).bar_height(4.0),
-                    tr("instances_menu.waiting_profiles").size(32)
+                    text(fl!("inst-loading")).size(32)
                 ]
                 .align_x(Center)
                 .spacing(5),
@@ -178,7 +178,7 @@ impl App {
                 .cancel
                 .is_some()
                 .then(|| iced_dialog::button(
-                    t!("misc.cancel"),
+                    fl!("cancel"),
                     Message::ForgeInstall(InstallEvent::Cancel)
                 ))
         ]
@@ -190,7 +190,7 @@ impl App {
         column![
             text(&self.forge_error_popup.error).font(Font::MONOSPACE),
             iced_dialog::button(
-                t!("misc.close"),
+                fl!("close"),
                 Message::ForgeInstall(InstallEvent::ErrorClose)
             )
         ]
@@ -221,7 +221,7 @@ impl App {
                     self.view_instance_base(),
                     self.view_download_errors_popup(),
                 )
-                .title(t!("download_msg.error_title"))
+                .title(fl!("download-errors-title"))
                 .on_press(Message::Dummy)
                 .max_width(size.width * 0.7)
                 .max_height(size.height * 0.7)
@@ -234,7 +234,7 @@ impl App {
         if self.download_prep.is_some() {
             return responsive(|size| {
                 dialog(true, self.view_instance_base(), self.view_download_prep())
-                    .title(t!("download_prep.title"))
+                    .title(fl!("download-prep-title"))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.4)
                     .max_height(size.height * 0.4)
@@ -244,9 +244,11 @@ impl App {
         }
 
         if self.forge_popup.open {
+            let forge_title = self.forge_popup.title.as_str();
+
             return responsive(|size| {
                 dialog(true, self.view_instance_base(), self.view_forge_progress())
-                    .title(t!("forge.title", name = self.forge_popup.title))
+                    .title(fl!("forge-title", name = forge_title))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
                     .max_height(size.height * 0.4)
@@ -256,9 +258,11 @@ impl App {
         }
 
         if self.forge_error_popup.open {
+            let forge_title = self.forge_error_popup.title.as_str();
+
             return responsive(|size| {
                 dialog(true, self.view_instance_base(), self.view_forge_errors())
-                    .title(t!("forge.errors", name = self.forge_error_popup.title))
+                    .title(fl!("forge-errors", name = forge_title))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
                     .max_height(size.height * 0.5)
@@ -273,7 +277,7 @@ impl App {
                 self.view_instance_base(),
                 self.view_instance_creation(),
             )
-            .title(t!("instance_creation_popup.profile_creation_title"))
+            .title(fl!("inst-creation-title"))
             .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
             .max_width(size.width * 0.6)
             .max_height(size.height * 1.0)

@@ -56,7 +56,10 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theming: ThemingSettings::default(),
-            locale: detect_locale(),
+            locale: i18n_embed::DesktopLanguageRequester::requested_languages()
+                .first()
+                .map(|l| l.to_string())
+                .unwrap_or_else(|| "en".to_string()),
         }
     }
 }
@@ -104,17 +107,5 @@ impl AccountStore {
 
     pub fn save(&self, data_path: &Path) -> anyhow::Result<()> {
         save_json(&self, data_path, "accounts.json")
-    }
-}
-
-fn detect_locale() -> String {
-    let sys = sys_locale::get_locale().unwrap_or_default();
-    let lang = sys.split(['-', '_']).next().unwrap_or("en");
-
-    let available = rust_i18n::available_locales!();
-    if available.contains(&lang) {
-        lang.to_string()
-    } else {
-        "en".to_string()
     }
 }

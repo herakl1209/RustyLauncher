@@ -1,5 +1,6 @@
 // UI utilities...
 
+use crate::fl;
 use std::path::Path;
 
 use crate::accounts::base::Account;
@@ -64,15 +65,15 @@ pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
     Ok((rgba.width(), rgba.height(), rgba.into_raw()))
 }
 
-// For i18n, so Iced's buttons don't get angry
-pub(crate) fn tr(key: &str) -> iced::widget::Text<'static> {
-    iced::widget::text(t!(key).to_string())
-}
+// // For i18n, so Iced's buttons don't get angry
+// pub(crate) fn tr(key: &str) -> iced::widget::Text<'static> {
+//     iced::widget::text(t!(key).to_string())
+// }
 
-// For i18n, when you need an owned String (e.g. text_input placeholders)
-pub(crate) fn trs(key: &str) -> String {
-    t!(key).to_string()
-}
+// // For i18n, when you need an owned String (e.g. text_input placeholders)
+// pub(crate) fn trs(key: &str) -> String {
+//     t!(key).to_string()
+// }
 
 // App utils
 impl App {
@@ -93,8 +94,8 @@ impl App {
             Ok(_) => {}
             Err(e) => {
                 tracing::error!(?e, "failed to save settings");
-                self.toaster.push(error_toast!(t!(
-                    "try_save.settings",
+                self.toaster.push(error_toast!(fl!(
+                    "try-save-settings",
                     error = format!("{e:#}")
                 )));
             }
@@ -106,8 +107,8 @@ impl App {
             Ok(_) => {}
             Err(e) => {
                 tracing::error!(?e, "failed to save accounts");
-                self.toaster.push(error_toast!(t!(
-                    "try_save.accounts",
+                self.toaster.push(error_toast!(fl!(
+                    "try-save-account-data",
                     error = format!("{e:#}")
                 )));
             }

@@ -5,11 +5,8 @@ use iced::{
     widget::{Column, button, column, container, lazy, row, scrollable, text, text::Ellipsis},
 };
 
-use crate::{App, Message, types::Log4R, utils::ui_utils, widgets::Circular};
-use crate::{
-    types::{LogLevel, LoggingPopup},
-    utils::tr,
-};
+use crate::types::{LogLevel, LoggingPopup};
+use crate::{App, Message, fl, types::Log4R, utils::ui_utils, widgets::Circular};
 
 impl App {
     pub(crate) fn view_log4r_popup(&self) -> Element<'_, Message> {
@@ -68,7 +65,7 @@ impl App {
         column![
             ui_utils::page_title(&self.log4r_popup.title),
             row![
-                tr("misc.show_details"),
+                text(fl!("show-details")),
                 button(if detailed {
                     crate::icons::arrow_up()
                 } else {
@@ -82,7 +79,7 @@ impl App {
             self.log4r_popup
                 .cancel_handle
                 .is_some()
-                .then(|| button(tr("misc.cancel")).on_press(Message::Logger(Log4R::Cancel)))
+                .then(|| button(text(fl!("cancel"))).on_press(Message::Logger(Log4R::Cancel)))
         ]
         .width(Fill)
         .height(Fill)

@@ -7,6 +7,7 @@ mod instances;
 mod io;
 mod jarva;
 mod launch;
+mod localize;
 mod menus;
 mod moyang;
 mod settings;
@@ -31,15 +32,13 @@ use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::*;
-use crate::utils::tr;
 use iced::widget::{Space, button, center, column, container, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, window};
 use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
-// use native_dialog::{DialogBuilder, MessageLevel};
 use parking_lot::Mutex;
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
-use rust_i18n::t;
+// use rust_i18n::t;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -52,10 +51,20 @@ pub(crate) use accounts::types::*;
 pub(crate) mod handlers;
 pub(crate) mod loaders;
 
-#[macro_use]
-extern crate rust_i18n;
+// #[macro_use]
+// extern crate rust_i18n;
 
-i18n!("locales");
+// i18n!("locales");
+
+#[macro_export]
+macro_rules! fl {
+    ($message_id:literal) => {{
+        i18n_embed_fl::fl!($crate::localize::LANGUAGE_LOADER, $message_id)
+    }};
+    ($message_id:literal, $($key:ident = $value:expr),*) => {{
+        i18n_embed_fl::fl!($crate::localize::LANGUAGE_LOADER, $message_id, $($key = $value),*)
+    }};
+}
 
 // best function ever
 pub(crate) fn crash(message: &str) -> ! {
@@ -246,7 +255,7 @@ impl App {
             errors.push(account_err);
         }
 
-        rust_i18n::set_locale(&settings.locale);
+        localize::localize();
 
         let toaster = toaster().max_toasts(10);
 
@@ -402,15 +411,13 @@ impl App {
             Message::OpenThat(this) => match this {
                 OpenThis::Link(uri) => match open::that(&uri) {
                     Ok(_) => {
-                        self.toaster
-                            .push(success_toast!(t!("ui_feedback.opened_link")));
+                        self.toaster.push(success_toast!(fl!("open-link")));
                     }
                     Err(err) => {
                         tracing::warn!(error = ?err, link = %uri, "failed to open");
-                        self.toaster.push(error_toast!(t!(
-                            "misc_errors.link_open",
-                            url = uri,
-                            err = format!("{err:#}")
+                        self.toaster.push(error_toast!(fl!(
+                            "link-open-err",
+                            error = format!("{err:#}")
                         )));
                     }
                 },
@@ -418,9 +425,9 @@ impl App {
                     Ok(_) => {}
                     Err(err) => {
                         tracing::warn!(error = ?err, path = ?path, "failed to open path");
-                        self.toaster.push(error_toast!(t!(
-                            "misc_errors.folder_open",
-                            name = path.to_string_lossy(),
+                        self.toaster.push(error_toast!(fl!(
+                            "folder-open-err",
+                            folder = path.to_string_lossy().to_owned(),
                             error = format!("{err:#}")
                         )));
                     }
@@ -590,7 +597,7 @@ impl App {
                 .spacing(5)
                 .into()
             } else {
-                row![crate::icons::user(), tr("navbar.accounts")]
+                row![crate::icons::user(), text(fl!("navbar-accounts"))]
                     .align_y(iced::Center)
                     .spacing(5)
                     .into()
@@ -599,13 +606,13 @@ impl App {
             let nav = container(
                 row![
                     button(
-                        row![crate::icons::instances(), tr("navbar.instances")]
+                        row![crate::icons::instances(), text(fl!("navbar-instances"))]
                             .spacing(5)
                             .align_y(iced::Center)
                     )
                     .on_press(Message::MenuSwitch(MenuInstances::Instance)),
                     button(
-                        row![crate::icons::settings(), tr("navbar.settings")]
+                        row![crate::icons::settings(), text(fl!("navbar-settings"))]
                             .spacing(5)
                             .align_y(iced::Center)
                     )
@@ -619,7 +626,7 @@ impl App {
             .width(Fill);
 
             let back_btn: Element<'_, Message> = button(
-                row![crate::icons::back(), tr("misc.back")]
+                row![crate::icons::back(), text(fl!("back"))]
                     .spacing(5)
                     .align_y(iced::Center),
             )

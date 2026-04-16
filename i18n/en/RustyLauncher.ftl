@@ -1,0 +1,214 @@
+refresh = Refresh
+create = Create
+cancel = Cancel
+loading = Loading...
+close = Close
+show-details = Show details
+delete = Delete
+back = Back
+
+java = Java
+search = Search...
+watermelon = Watermelon.
+
+navbar-instances = Profiles
+navbar-settings = Settings
+navbar-accounts = Accounts
+
+inst-add = Add profile
+inst-folder = Open Profile folder
+inst-zero = It looks like you don't have any Profiles yet! Click the Add profile button to get started.
+inst-loading = Loading Profiles...
+
+inst-settings-title = Profile settings for { $value }
+
+inst-settings-mem-title = Memory settings
+inst-settings-mem-min = Min
+inst-settings-mem-max = Max
+
+inst-settings-jvm-loading = Loading Java installation(s)...
+inst-settings-jvm-zero = No Java installations found, one will be automatically installed during a Profile's download.
+inst-settings-jvm-defaults = Load optimized defaults
+inst-settings-jvm-defaults-tooltip = Loads G1GC with Aikar flags for Java 8-16, ZGC for Java 17-20, ZGC (Generational) for Java 21 and above.
+inst-settings-jvm-term = Real time logging
+inst-settings-jvm-title = Java installations
+
+inst-settings-savefail = Failed to save Profile settings, error: { $error }
+
+inst-settings-jvm-btn-title = Java { $major }
+inst-settings-jvm-tooltip =
+    Version: { $version }
+    Vendor: { $vendor }
+    Path: { $path }
+
+inst-delete-title = Delete profile
+inst-delete-msg1 = This will permanently delete all WORLDS, MODS, SHADERPACKS, RESOURCEPACKS and OTHER DATA. Type in
+inst-delete-msg2 =  to confirm.
+inst-delete-invalid = Entered incorrect Profile name!
+inst-delete-success = Successfully deleted Profile!
+inst-delete-input = Enter Profile name here...
+
+inst-delete-fail = Failed to delete profile, error: { $error }
+
+inst-creation-title = Profile creation
+inst-creation-manager = Profile manager
+inst-creation-name = Profile name
+inst-creation-modlnotsupported = { $version } (unsupported by your modloader!)
+inst-creation-name-input = Enter your Profile name here...
+
+inst-creation-err-empty = Profile name cannot be empty!
+inst-creation-err-long = Profile name cannot be longer than 255 characters!
+inst-creation-err-reserved = Profile name is blocked by the OS!
+inst-creation-err-nover = No Profile version selected!
+inst-creation-err-taken = This profile name is already in use!
+
+inst-creation-toast-success = Successfully created Profile!
+inst-creation-toast-manifest = Failed to fetch versions, error: { $error }
+inst-creation-toast-creation = Failed to create Profile, error: { $error }
+
+version-type = { $kind ->
+   *[release] Release
+    [snapshot] Snapshot
+    [beta] Beta
+    [alpha] Alpha
+}
+
+version-type-desc = { $kind ->
+   *[release] Stable releases of Minecraft. Recommended.
+    [snapshot] Unstable releases of Minecraft to test the latest updates.
+    [beta] Beta versions of Minecraft, before version 1.0 but after Alpha.
+    [alpha] The earliest versions of Minecraft.
+}
+
+modloader-desc = { $loader ->
+   *[vanilla] The default Minecraft.
+    [fabric] The most popular option for modern Version. Lightweight, used by many optimization mods.
+    [quilt] Fork of Fabric with additional features.
+    [neoforge] The modern alternative to Forge. Aims to be backwards-compatible with Forge but not guaranteed.
+    [forge] The oldest modloader with the biggest version support & mod catalog.
+}
+
+inst-launch-toast-noacc = No account selected!
+inst-launch-toast-noselectedacc = Select an account to use!
+inst-launch-toast-nojvm = No Java compatible with this version found :(
+inst-launch-toast-nover = Failed to load version detail, error: { $error }.
+inst-launch-toast-autoselecting = Autoselecting Java { $major }...
+inst-launch-toast-internalerr = Failed to launch Profile. Internal error: { $error }.
+
+offline-acc-title = Offline account creation
+offline-acc-user = Username
+offline-acc-user-input = Enter your username here...
+
+offline-acc-toast-success = Successfully created offline account!
+
+offline-acc-err-empty = Username cannot be empty!
+offline-acc-err-short = Username cannot be shorter than 3 characters!
+offline-acc-err-long = Username cannot be longer than 16 characters!
+offline-acc-err-invalid = Username can only contain letters, numbers and underscores!
+
+settings-general = General
+settings-about = About
+
+settings-themes = Themes
+settings-theme-picker = Pick your favourite theme...
+settings-theme-import = Import theme...
+
+settings-mascot = Mascot
+settings-mascot-picker = Choose your favourite mascot here...
+
+settings-language = Language
+settings-language-picker = Pick your language here...
+
+settings-danger = Dangerous buttons below!
+settings-reset = Reset settings to defaults
+settings-reset-accounts = Delete account data
+
+settings-about-heading = Made with love in Rust and Iced!
+settings-about-logs = Open logs folder
+settings-about-git = Git repository hosted on Codeberg
+settings-about-iced = Iced toolkit version { $version }
+
+acc-add-offline = Add offline account
+acc-add = Add { $provider } account
+
+acc-manager = Account manager
+acc-oauth = Click this, and enter the code: { $code }
+acc-updating = Refreshing account data...
+
+dialogs-setting-reset-confirm = This will reset all settings to their defaults. Are you sure?
+dialogs-account-reset-confirm = This will delete all account data. Are you sure?
+dialogs-inst-kill-confirm = This will KILL the Profile, and may corrupt it. Only use this if the Profile is FROZEN.
+
+dialogs-setting-reset = Successfully reset all settings to their defaults.
+dialogs-account-reset = Successfully deleted all account data.
+
+auth-toast-success = Successfully signed in with { $user }!
+auth-toast-code = Failed to sign in. Failed to fetch device code.
+auth-toast-invalid-code = Failed to sign in. Invalid code response.
+auth-toast-code-edge = Failed to sign in. Internal error while making code request: { $error }
+auth-toast-polling = Failed to sign in. Failed to poll token.
+auth-toast-invalid-polling = Failed to sign in. Invalid token response.
+auth-toast-polling-edge = Failed to sign in. Internal error while polling token: { $error }
+auth-toast-info = Failed to sign in. Failed to fetch account info.
+auth-toast-invalid-info = Failed to sign in. Invalid account info.
+auth-toast-cancel = Sign in cancelled.
+
+io-conversion = Failed to turn { $file } into JSON/TOML. App may work incorrectly.
+io-read = Failed to read { $file }. App may work incorrectly.
+
+try-save-settings = Failed to save settings, error: { $error }.
+try-save-account-data = Failed to save account data, error: { $error }.
+
+download-progress-title = Downloading { $name }...
+download-progress-type = { $type ->
+    [lib] libraries
+    [assets] assets
+    [auth] skin system
+    [client] client
+   *[fallback] unknown
+}
+
+download-toast-success = Downloads finished!
+
+download-errors = { $number ->
+    [one] Failed to download { $number } file.
+   *[other] Failed to download { $number } files.
+}
+download-errors-title = Some files failed to download :(
+
+download-cancel = Download cancelled.
+
+download-prep-title = Download preparation...
+download-prep-sub = { $type ->
+   *[manifest] Launching Minecraft download...
+    [skin] Launching skin system download...
+    [forge] Launching { $name } download...
+}
+download-prep-fail = Failed to start download for { $name }. Error: { $error }.
+
+forge-title = Installing { $name }...
+forge-cancel = Cancelled installation of { $name }.
+forge-errors = There was a fatal error while installing { $name } :(
+forge-complete = { $name } install complete :)
+
+log-title = Logs for Minecraft
+
+mc-terms = { $term ->
+   *[mods] { $number ->
+        [one] Mod
+       *[other] Mods
+    }
+    [resource] { $number ->
+        [one] Resourcepack
+       *[other] Resourcepacks
+    }
+    [shader] { $number ->
+        [one] Shaderpack
+       *[other] Shaderpacks
+    }
+}
+
+folder-open-err = Failed to open folder { $folder }, error: { $error }
+link-open-err = Failed to open link, error: { $error }
+
+open-link = Opened link, check your browser!

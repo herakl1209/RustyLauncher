@@ -2,7 +2,7 @@ use std::{collections::VecDeque, path::PathBuf};
 
 use iced::{Task, window};
 
-use crate::Message;
+use crate::{Message, fl};
 
 #[derive(Debug, Clone)]
 pub(crate) enum Log4R {
@@ -108,16 +108,3 @@ pub(crate) enum PipeEvent {
 }
 
 // used for when you need translation but need another variable (only one sadly)
-pub(crate) enum TranslationKey {
-    Static(&'static str),
-    WithName { key: &'static str, var: String },
-}
-
-impl TranslationKey {
-    pub fn resolve(&self) -> String {
-        match *self {
-            Self::Static(k) => t!(k).to_string(),
-            Self::WithName { key, ref var } => t!(key, var = var).to_string(),
-        }
-    }
-}

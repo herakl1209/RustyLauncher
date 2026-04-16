@@ -1,13 +1,13 @@
 use crate::themes::SillyIcon;
 use crate::types::OpenThis;
-use crate::utils::{tr, ui_utils};
+use crate::utils::ui_utils;
 use crate::{
-    App, Message,
+    App, Message, fl,
     handlers::settings::{DeleteSomething, SettingsMsg, SettingsPage},
 };
+use i18n_embed::LanguageLoader;
 use iced::widget::{Space, button, column, pick_list, rich_text, row, scrollable, span, text};
 use iced::{Element, Fill, Font, Theme};
-use rust_i18n::t;
 
 // this is purely for UI so it stays here
 
@@ -25,11 +25,13 @@ impl std::fmt::Display for Locale {
 
 impl Locale {
     pub fn all() -> Vec<Locale> {
-        rust_i18n::available_locales!()
-            .iter()
-            .map(|code| Locale {
-                code: code.to_string(),
-                name: locale_display_name(code).to_string(),
+        crate::localize::LANGUAGE_LOADER
+            .available_languages(&crate::localize::Localizations)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|lang| Locale {
+                code: lang.to_string(),
+                name: locale_display_name(&lang.to_string()).to_string(),
             })
             .collect()
     }
@@ -62,8 +64,7 @@ impl App {
         scrollable(
             column![
                 // START
-                ui_utils::page_title(t!("navbar.settings")),
-                ui_utils::sub_title_sized(t!("settings_menu.themes"), 18.0),
+                ui_utils::sub_title_sized(fl!("settings-themes"), 18.0),
                 // THEMER
                 row![
                     pick_list(
@@ -75,29 +76,30 @@ impl App {
                         |t| t.to_string()
                     )
                     .on_select(|t| Message::SettingMsg(SettingsMsg::ThemeSwitch(t)))
-                    .placeholder(t!("settings_menu.theme_picker")),
-                    button(tr("settings_menu.import_theme"))
+                    .placeholder(fl!("settings-theme-picker")),
+                    button(text(fl!("settings-theme-import")))
                         .on_press(Message::SettingMsg(SettingsMsg::ImportTheme))
                 ]
                 .spacing(8),
+                ui_utils::sub_title_sized(fl!("settings-mascot"), 18.0),
                 // Yes, this should just have no title, because I can't find one for it. The user finds out themselves.
                 pick_list(Some(self.settings.theming.icon), SillyIcon::all(), |i| {
                     i.to_string()
                 })
                 .on_select(|i| Message::SettingMsg(SettingsMsg::IconSwitch(i)))
-                .placeholder(t!("settings_menu.rustacean_picker")),
+                .placeholder(fl!("settings-mascot-picker")),
                 // Locale
-                ui_utils::sub_title_sized(t!("settings_menu.locale"), 18.0),
+                ui_utils::sub_title_sized(fl!("settings-language"), 18.0),
                 pick_list(current_locale, Locale::all(), |l| l.to_string())
                     .on_select(|l: Locale| Message::SettingMsg(SettingsMsg::LocaleSwitch(l.code))),
                 // Danger zone
-                ui_utils::sub_title_sized(t!("settings_menu.danger_zone"), 18.0),
-                button(tr("settings_menu.reset_settings"))
+                ui_utils::sub_title_sized(fl!("settings-danger"), 18.0),
+                button(text(fl!("settings-reset")))
                     .style(button::danger)
                     .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
                         DeleteSomething::SettingsRequest
                     ))),
-                button(tr("settings_menu.delete_account_data"))
+                button(text(fl!("settings-reset-accounts")))
                     .style(button::danger)
                     .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
                         DeleteSomething::AccountDataRequest
@@ -114,20 +116,17 @@ impl App {
 
         column![
             ui_utils::page_title(format!("RustyLauncher {ver}")),
-            ui_utils::sub_title(t!("settings_menu_about.heading")),
+            ui_utils::sub_title(fl!("settings-about-heading")),
             rich_text![
-                span(t!("settings_menu_about.repo"))
-                    .link("https://codeberg.org/herakl/RustyLauncher")
+                span(fl!("settings-about-git")).link("https://codeberg.org/herakl/RustyLauncher")
             ]
             .on_link_click(|l| Message::OpenThat(OpenThis::Link(l))),
-            button(tr("settings_menu_about.open_logs")).on_press(Message::OpenThat(
-                OpenThis::Path(self.data_path.join("rusty_logs"))
-            )),
-            text(t!("settings_menu_about.iced_info", version = "0.15")),
+            button(text(fl!("settings-about-logs"))).on_press(Message::OpenThat(OpenThis::Path(
+                self.data_path.join("rusty_logs")
+            ))),
+            text(fl!("settings-about-iced", version = "0.15")),
             Space::new().height(Fill),
-            text(t!("settings_menu_about.watermelon"))
-                .font(Font::MONOSPACE)
-                .size(8.0)
+            text(fl!("watermelon")).font(Font::MONOSPACE).size(8.0)
         ]
         .spacing(10)
         .padding(10)
@@ -140,12 +139,12 @@ impl App {
         self.view_sidebar(
             column![
                 self.create_sidebar_button(
-                    &t!("settings_menu.general"),
+                    fl!("settings-general"),
                     crate::icons::settings(),
                     Message::SettingMsg(SettingsMsg::PageSwitch(SettingsPage::Theming))
                 ),
                 self.create_sidebar_button(
-                    &t!("settings_menu.about"),
+                    fl!("settings-about"),
                     crate::icons::info(),
                     Message::SettingMsg(SettingsMsg::PageSwitch(SettingsPage::About))
                 ),
