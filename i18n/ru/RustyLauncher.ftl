@@ -29,194 +29,195 @@ inst-settings-mem-max = Максимум
 inst-settings-jvm-loading = Загружаем системные установки Джавы...
 inst-settings-jvm-zero = Джава не установлена на вашей системе, она будет автоматически установлена при скачивании Профиля.
 inst-settings-jvm-defaults = Оптимизированные настройки
-inst-settings-jvm-defaults-tooltip = Loads G1GC with Aikar flags for Java 8-16, ZGC for Java 17-20, ZGC (Generational) for Java 21 and above.
-inst-settings-jvm-term = Real time logging
-inst-settings-jvm-title = Java installations
+inst-settings-jvm-defaults-tooltip = Загружает G1GC с Aikar flags для Джавы 8-16, ZGC для Джавы 17-20, ZGC (Generational) для Джавы 21 и выше.
+inst-settings-jvm-term = Логи в реальном времени
+inst-settings-jvm-title = Установки Джавы
 
-inst-settings-savefail = Failed to save Profile settings, error: { $error }
+inst-settings-savefail = Не удалось сохранить настройки Профиля, ошибка: { $error }
 
-inst-settings-jvm-btn-title = Java { $major }
+inst-settings-jvm-btn-title = Джава { $major }
 inst-settings-jvm-tooltip =
-    Version: { $version }
-    Vendor: { $vendor }
-    Path: { $path }
+    Версия: { $version }
+    Вендор: { $vendor }
+    Путь: { $path }
 
-inst-delete-title = Delete profile
-inst-delete-msg1 = This will permanently delete all WORLDS, MODS, SHADERPACKS, RESOURCEPACKS and OTHER DATA. Type in
-inst-delete-msg2 =  to confirm.
-inst-delete-invalid = Entered incorrect Profile name!
-inst-delete-success = Successfully deleted Profile!
-inst-delete-input = Enter Profile name here...
+inst-delete-title = Удалить профиль
+inst-delete-msg1 = Это удалит все МИРЫ, МОДЫ, ШЕЙДЕРПАКИ, РЕСУРСПАКИ и ДРУГИЕ ДАННЫЕ. Введите
+inst-delete-msg2 =  чтобы подтвердить.
+inst-delete-invalid = Введено некорректное имя Профиля!
+inst-delete-success = Успешно удалён Профиль!
+inst-delete-input = Введите имя Профиля здесь...
 
-inst-delete-fail = Failed to delete profile, error: { $error }
+inst-delete-fail = Не удалось удалить профиль, ошибка: { $error }
 
-inst-creation-title = Profile creation
-inst-creation-manager = Profile manager
-inst-creation-name = Profile name
-inst-creation-modlnotsupported = { $version } (unsupported by your modloader!)
-inst-creation-name-input = Enter your Profile name here...
+inst-creation-title = Создание Профиля
+inst-creation-manager = Менеджер профилей
+inst-creation-name = Имя профиля
+inst-creation-modlnotsupported = { $version } (не поддерживается Вашим загрузчиком модов!)
+inst-creation-name-input = Введите имя Профиля здесь...
 
 inst-creation-err = { $kind ->
-    [empty] Profile name cannot be empty!
-    [long] Profile name cannot be longer than 255 characters!
-    [reserved] Profile name is blocked by the OS!
-    [nover] No Profile version selected!
-    [taken] This profile name is already in use!
-   *[unknown] Unknown error
+    [empty] Имя профиля не может быть пустым!
+    [long] Имя профиля не может быть длинее 255 букв!
+    [reserved] Имя профиля заблокировано Вашей операционной системой!
+    [nover] Не выбрана Версия!
+    [taken] Это имя Профиля уже занято!
+   *[unknown] Непонятная ошибка
 }
 
-inst-creation-toast-success = Successfully created Profile!
-inst-creation-toast-manifest = Failed to fetch versions, error: { $error }
-inst-creation-toast-creation = Failed to create Profile, error: { $error }
+inst-creation-toast-success = Успешно создали Профиль!
+inst-creation-toast-manifest = Не удалось загрузить версии, ошибка: { $error }
+inst-creation-toast-creation = Не удалось создать Профиль, ошибка: { $error }
 
 version-type = { $kind ->
-   *[release] Release
-    [snapshot] Snapshot
-    [beta] Beta
-    [alpha] Alpha
+   *[release] Релиз
+    [snapshot] Снапшот
+    [beta] Бета
+    [alpha] Альфа
 }
 
 version-type-desc = { $kind ->
-   *[release] Stable releases of Minecraft. Recommended.
-    [snapshot] Unstable releases of Minecraft to test the latest updates.
-    [beta] Beta versions of Minecraft, before version 1.0 but after Alpha.
-    [alpha] The earliest versions of Minecraft.
+   *[release] Стабильные версии Майнкрафта. Рекоммендовано.
+    [snapshot] Нестабильные релизы Майнкрафта чтобы проверить самые последние обновления.
+    [beta] Бета версии Майнкрафта, до версии 1.0 но после альфы.
+    [alpha] Самые ранние версии майнкрафта.
 }
 
 modloader-desc = { $loader ->
-   *[vanilla] The default Minecraft.
-    [fabric] The most popular option for modern Version. Lightweight, used by many optimization mods.
-    [quilt] Fork of Fabric with additional features.
-    [neoforge] The modern alternative to Forge. Aims to be backwards-compatible with Forge but not guaranteed.
-    [forge] The oldest modloader with the biggest version support & mod catalog.
+   *[vanilla] Обычный Майнкрафт.
+    [fabric] Самый популярный вариант для новых версий. Очень хорошо работает на слабых ПК, используется многими оптимизационными модами.
+    [quilt] Форк Fabric с дополнительными фишками.
+    [neoforge] Современная алтернатива Forge. Обычно поддерживает моды Forge но это не гарантировано.
+    [forge] Самый старый загрузчик модов с самым большим количеством модов и покрытием версий.
 }
 
-inst-launch-toast-noacc = No account selected!
-inst-launch-toast-noselectedacc = Select an account to use!
-inst-launch-toast-nojvm = No Java compatible with this version found :(
-inst-launch-toast-nover = Failed to load version detail, error: { $error }.
-inst-launch-toast-autoselecting = Autoselecting Java { $major }...
-inst-launch-toast-internalerr = Failed to launch Profile. Internal error: { $error }.
+inst-launch-toast-noacc = Не выбран аккаунт!
+inst-launch-toast-noselectedacc = Выберите аккаунт!
+inst-launch-toast-nojvm = Не найдена подходящая Джава для этой версии :(
+inst-launch-toast-nover = Не удалось загрузить информацию о версии, ошибка: { $error }.
+inst-launch-toast-autoselecting = Выбираем Джаву { $major }...
+inst-launch-toast-internalerr = Не удалось запустить Профиль. Внутренняя ошибка: { $error }.
 
-offline-acc-title = Offline account creation
-offline-acc-user = Username
-offline-acc-user-input = Enter your username here...
+offline-acc-title = Создание оффлайн аккаунта
+offline-acc-user = Ник
+offline-acc-user-input = Введите свой ник здесь...
 
-offline-acc-toast-success = Successfully created offline account!
+offline-acc-toast-success = Успешно создали оффлайн аккаунт!
 
 offline-acc-err = { $kind ->
-    [empty] Username cannot be empty!
-    [short] Username cannot be shorter than 3 characters!
-    [long] Username cannot be longer than 16 characters!
-    [invalid] Username can only contain letters, numbers and underscores!
-   *[unknown] = Unknown error
+    [empty] Ник не может быть пустым!
+    [short] Ник не может быть короче 3-х букв!
+    [long] Ник не может быть длинее 16 букв!
+    [invalid] Ник может содержать латинские буквы, цифры и нижние подчёркивания!
+   *[unknown] = Неожиданная ошибка
 }
 
-settings-general = General
-settings-about = About
+settings-general = Основные
+settings-about = О приложении
 
-settings-themes = Themes
-settings-theme-picker = Pick your favourite theme...
-settings-theme-import = Import theme...
+settings-themes = Темы
+settings-theme-picker = Выберите Вашу любимую тему...
+settings-theme-import = Импортировать тему...
 
-settings-mascot = Mascot
-settings-mascot-picker = Choose your favourite mascot here...
+settings-mascot = Маскот
+settings-mascot-picker = Выберите Вашего любимого маскота здесь...
 
-settings-language = Language
-settings-language-picker = Pick your language here...
+settings-language = Язык
+settings-language-picker = Выберите Ваш язык здесь...
 
-settings-danger = Dangerous buttons below!
-settings-reset = Reset settings to defaults
-settings-reset-accounts = Delete account data
+settings-danger = Опасные кнопки снизу!
+settings-reset = Сбросить настройки до заводских
+settings-reset-accounts = Удалить данные об аккаунтах
 
-settings-about-heading = Made with love in Rust and Iced!
-settings-about-logs = Open logs folder
-settings-about-git = Git repository hosted on Codeberg
-settings-about-iced = Iced toolkit version { $version }
+settings-about-heading = Сделано с любовью с помощью Rust и Iced!
+settings-about-logs = Открыть папку логов
+settings-about-git = Git репозиторий на Codeberg
+settings-about-iced = Iced версия { $version }
 
-acc-add-offline = Add offline account
-acc-add = Add { $provider } account
+acc-add-offline = Добавить оффлайн аккаунт
+acc-add = Добавить { $provider } аккаунт
 
-acc-manager = Account manager
-acc-oauth-sub = Click this, and enter the code: { $code }
-acc-oauth-title = Sign in
-acc-updating = Refreshing account data...
+acc-manager = Менеджер аккаунтов
+acc-oauth-sub = Нажмите этот текст, и введите код: { $code }
+acc-oauth-title = Войти
+acc-updating = Возобновляем данные об аккаунтах...
 
-dialogs-setting-reset-confirm = This will reset all settings to their defaults. Are you sure?
-dialogs-account-reset-confirm = This will delete all account data. Are you sure?
-dialogs-inst-kill-confirm = This will KILL the Profile, and may corrupt it. Only use this if the Profile is FROZEN.
+dialogs-setting-reset-confirm = Это сбросит все настройки до заводских. Вы уверены?
+dialogs-account-reset-confirm = Это удалит все данные об аккаунтах. Вы уверены?
+dialogs-inst-kill-confirm = Это ОСТАНОВИТ Профиль, и возможно ПОВРЕДИТ сохранению миров. Используйте это только, когда Профиль ЗАВИС!
 
-dialogs-setting-reset = Successfully reset all settings to their defaults.
-dialogs-account-reset = Successfully deleted all account data.
+dialogs-setting-reset = Успешно сбросили настройки до заводских.
+dialogs-account-reset = Успешно удалили все данные об аккаунтах.
 
-auth-toast-success = Successfully signed in with { $user }!
-auth-toast-code = Failed to sign in. Failed to fetch device code.
-auth-toast-invalid-code = Failed to sign in. Invalid code response.
-auth-toast-code-edge = Failed to sign in. Internal error while making code request: { $error }
-auth-toast-polling = Failed to sign in. Failed to poll token.
-auth-toast-invalid-polling = Failed to sign in. Invalid token response.
-auth-toast-polling-edge = Failed to sign in. Internal error while polling token: { $error }
-auth-toast-info = Failed to sign in. Failed to fetch account info.
-auth-toast-invalid-info = Failed to sign in. Invalid account info.
-auth-toast-info-edge = Failed to sign in. Internal error while fetching account info: { $error }
-auth-toast-cancel = Sign in cancelled.
+auth-toast-success = Успешно вошли в { $user }!
+auth-toast-code = Не удалось войти. Не удалось получить код устройства.
+auth-toast-invalid-code = Не удалось войти. Получены некорректные данные от запроса кода устройства.
+auth-toast-code-edge = Не удалось войти. Внутренняя ошибка во время запроса кода устройства: { $error }
+auth-toast-polling = Не удалось войти. Не удалось получить токен.
+auth-toast-invalid-polling = Не удалось войти. Получены некорректные данные от запроса токена.
+auth-toast-polling-edge = Не удалось войти. Внутренняя ошибка во время запроса токена: { $error }
+auth-toast-info = Не удалось войти. Не удалось получить информацию об аккаунте.
+auth-toast-invalid-info = Не удалось войти. Получены некорректные данные от запроса информации о аккаунте.
+auth-toast-info-edge = Не удалось зайти. Внутренняя ошибка от запроса информации о аккаунте: { $error }
+auth-toast-cancel = Вход отменён.
 
-io-conversion = Failed to turn { $file } into JSON/TOML. App may work incorrectly.
-io-read = Failed to read { $file }. App may work incorrectly.
+io-conversion = Не удалось превратить { $file } в JSON/TOML. Приложение возможно будет работать некорректно.
+io-read = Не удалось прочитать { $file }. Приложение может работать некорректно.
 
-try-save-settings = Failed to save settings, error: { $error }.
-try-save-account-data = Failed to save account data, error: { $error }.
+try-save-settings = Не удалось сохранить настройки, ошибка: { $error }.
+try-save-account-data = Не удалось сохранить данные об аккаунтах, ошибка: { $error }.
 
-download-progress-title = Downloading { $name }...
+download-progress-title = Скачиваем { $name }...
 download-progress-type = { $kind ->
-    [lib] libraries
-    [assets] assets
-    [auth] skin system
-    [client] client
-   *[fallback] unknown
+    [lib] библиотеки
+    [assets] текстуры
+    [auth] система скинов
+    [client] клиент
+   *[fallback] я не знаю
 }
 
-download-toast-success = Downloads finished!
+download-toast-success = Скачивание завершено!
 
 download-errors = { $number ->
-    [one] Failed to download { $number } file.
-   *[other] Failed to download { $number } files.
+    [one] Не удалось скачать { $number } файл.
+    [few] Не удалось скачать { $number } файла.
+   *[many] Не удалось скачать { $number } файлов.
 }
-download-errors-title = Some files failed to download :(
+download-errors-title = Некоторые файлы не удалось скачать :(
 
-download-cancel = Download cancelled.
+download-cancel = Скачивание отменено.
 
-download-prep-title = Download preparation...
+download-prep-title = Подготавливаемся к скачиванию...
 download-prep-sub = { $kind ->
-   *[manifest] Launching Minecraft download...
-    [skin] Launching skin system download...
-    [forge] Launching { $name } download...
+   *[manifest] Запускаем скачивание Майнкрафта...
+    [skin] Запускаем скачивание системы скинов...
+    [forge] Запускаем скачивание { $name }...
 }
-download-prep-fail = Failed to start download. Error: { $error }.
+download-prep-fail = Не удалось начать скачивание. Ошибка: { $error }.
 
-forge-title = Installing { $name }...
-forge-cancel = Cancelled installation of { $name }.
-forge-errors = There was a fatal error while installing { $name } :(
-forge-complete = { $name } install complete :)
+forge-title = Устанавливаем { $name }...
+forge-cancel = Отменена установка { $name }.
+forge-errors = Фатальная ошибка при установке { $name } :(
+forge-complete = Установка { $name } завершена :)
 
-log-title = Logs for Minecraft
+log-title = Логи для Майнкрафт
 
 mc-terms = { $term ->
    *[mods] { $number ->
-        [one] Mod
-       *[other] Mods
+        [one] Мод
+       *[other] Моды
     }
     [resource] { $number ->
-        [one] Resourcepack
-       *[other] Resourcepacks
+        [one] Ресурспак
+       *[other] Ресурспаки
     }
     [shader] { $number ->
-        [one] Shaderpack
-       *[other] Shaderpacks
+        [one] Шейдерпак
+       *[other] Шейдерпаки
     }
 }
 
-folder-open-err = Failed to open folder { $folder }, error: { $error }
-link-open-err = Failed to open link, error: { $error }
+folder-open-err = Не удалось открыть папку { $folder }, ошибка: { $error }
+link-open-err = Не удалось открыть ссылку, ошибка: { $error }
 
-open-link = Opened link, check your browser!
+open-link = Открыли ссылку, проверьте Ваш браузер!

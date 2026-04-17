@@ -37,9 +37,6 @@ tar = "0.4"
 tokio.version = "1"
 tokio.features = ["rt", "time", "process"]
 
-# rust-i18n = "3"
-# sys-locale = "0.3"
-
 i18n-embed.version = "0.16"
 i18n-embed.features = ["fluent-system", "desktop-requester"]
 i18n-embed-fl = "0.10"

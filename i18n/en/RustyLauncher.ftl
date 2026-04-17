@@ -85,7 +85,7 @@ version-type-desc = { $kind ->
 
 modloader-desc = { $loader ->
    *[vanilla] The default Minecraft.
-    [fabric] The most popular option for modern Version. Lightweight, used by many optimization mods.
+    [fabric] The most popular option for modern versions. Lightweight, used by many optimization mods.
     [quilt] Fork of Fabric with additional features.
     [neoforge] The modern alternative to Forge. Aims to be backwards-compatible with Forge but not guaranteed.
     [forge] The oldest modloader with the biggest version support & mod catalog.

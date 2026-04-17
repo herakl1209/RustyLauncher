@@ -38,7 +38,6 @@ use iced::{Font, font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use parking_lot::Mutex;
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
-// use rust_i18n::t;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -50,11 +49,6 @@ use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberI
 pub(crate) use accounts::types::*;
 pub(crate) mod handlers;
 pub(crate) mod loaders;
-
-// #[macro_use]
-// extern crate rust_i18n;
-
-// i18n!("locales");
 
 #[macro_export]
 macro_rules! fl {
@@ -256,6 +250,7 @@ impl App {
         }
 
         localize::localize();
+        localize::set_locale(&settings.locale);
 
         let toaster = toaster().max_toasts(10);
 
