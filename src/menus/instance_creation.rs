@@ -51,7 +51,10 @@ impl App {
                     button(if supported {
                         text(&version.id)
                     } else {
-                        text(fl!("inst-creation-modlnotsupported", version = version.id))
+                        text(fl!(
+                            "inst-creation-modlnotsupported",
+                            version = version.id.as_str()
+                        ))
                     })
                     .on_press_maybe(supported.then(|| {
                         Message::InstancePopup(InstancePopupMessage::VersionChange(
@@ -131,9 +134,9 @@ impl App {
             Loader::Forge => ("forge", !self.cached_forge_versions.is_empty()),
         };
 
-        let loader_row = LOADER_LIST.iter().fold(Row::new().spacing(6), |r, (kind)| {
+        let loader_row = LOADER_LIST.iter().fold(Row::new().spacing(6), |r, kind| {
             let t = loader_info(kind);
-            let c = t.0.chars();
+            let mut c = t.0.chars();
             r.push(tooltip(
                 if t.1 {
                     radio(
@@ -228,7 +231,7 @@ impl App {
                         .instance_popup
                         .errors
                         .iter()
-                        .map(|k| trs(k))
+                        .map(|k| fl!("inst-creation-err", kind = k.to_string()))
                         .collect::<Vec<_>>()
                         .join("\n");
                     text(msg)

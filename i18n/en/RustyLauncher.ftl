@@ -56,11 +56,14 @@ inst-creation-name = Profile name
 inst-creation-modlnotsupported = { $version } (unsupported by your modloader!)
 inst-creation-name-input = Enter your Profile name here...
 
-inst-creation-err-empty = Profile name cannot be empty!
-inst-creation-err-long = Profile name cannot be longer than 255 characters!
-inst-creation-err-reserved = Profile name is blocked by the OS!
-inst-creation-err-nover = No Profile version selected!
-inst-creation-err-taken = This profile name is already in use!
+inst-creation-err = { $kind ->
+    [empty] Profile name cannot be empty!
+    [long] Profile name cannot be longer than 255 characters!
+    [reserved] Profile name is blocked by the OS!
+    [nover] No Profile version selected!
+    [taken] This profile name is already in use!
+   *[unknown] Unknown error
+}
 
 inst-creation-toast-success = Successfully created Profile!
 inst-creation-toast-manifest = Failed to fetch versions, error: { $error }
@@ -101,10 +104,13 @@ offline-acc-user-input = Enter your username here...
 
 offline-acc-toast-success = Successfully created offline account!
 
-offline-acc-err-empty = Username cannot be empty!
-offline-acc-err-short = Username cannot be shorter than 3 characters!
-offline-acc-err-long = Username cannot be longer than 16 characters!
-offline-acc-err-invalid = Username can only contain letters, numbers and underscores!
+offline-acc-err = { $kind ->
+    [empty] Username cannot be empty!
+    [short] Username cannot be shorter than 3 characters!
+    [long] Username cannot be longer than 16 characters!
+    [invalid] Username can only contain letters, numbers and underscores!
+   *[unknown] = Unknown error
+}
 
 settings-general = General
 settings-about = About
@@ -132,7 +138,8 @@ acc-add-offline = Add offline account
 acc-add = Add { $provider } account
 
 acc-manager = Account manager
-acc-oauth = Click this, and enter the code: { $code }
+acc-oauth-sub = Click this, and enter the code: { $code }
+acc-oauth-title = Sign in
 acc-updating = Refreshing account data...
 
 dialogs-setting-reset-confirm = This will reset all settings to their defaults. Are you sure?
@@ -151,6 +158,7 @@ auth-toast-invalid-polling = Failed to sign in. Invalid token response.
 auth-toast-polling-edge = Failed to sign in. Internal error while polling token: { $error }
 auth-toast-info = Failed to sign in. Failed to fetch account info.
 auth-toast-invalid-info = Failed to sign in. Invalid account info.
+auth-toast-info-edge = Failed to sign in. Internal error while fetching account info: { $error }
 auth-toast-cancel = Sign in cancelled.
 
 io-conversion = Failed to turn { $file } into JSON/TOML. App may work incorrectly.
@@ -160,7 +168,7 @@ try-save-settings = Failed to save settings, error: { $error }.
 try-save-account-data = Failed to save account data, error: { $error }.
 
 download-progress-title = Downloading { $name }...
-download-progress-type = { $type ->
+download-progress-type = { $kind ->
     [lib] libraries
     [assets] assets
     [auth] skin system
@@ -179,12 +187,12 @@ download-errors-title = Some files failed to download :(
 download-cancel = Download cancelled.
 
 download-prep-title = Download preparation...
-download-prep-sub = { $type ->
+download-prep-sub = { $kind ->
    *[manifest] Launching Minecraft download...
     [skin] Launching skin system download...
     [forge] Launching { $name } download...
 }
-download-prep-fail = Failed to start download for { $name }. Error: { $error }.
+download-prep-fail = Failed to start download. Error: { $error }.
 
 forge-title = Installing { $name }...
 forge-cancel = Cancelled installation of { $name }.

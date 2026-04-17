@@ -11,6 +11,7 @@ use crate::{
         base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType},
         types::OfflinePopup,
     },
+    fl,
 };
 
 impl App {
@@ -88,24 +89,20 @@ impl App {
                     }
                     DeviceCodeResponse::FetchFail => {
                         tracing::error!(provider = %prefix, "failed to fetch device code");
-                        self.toaster
-                            .push(error_toast!(t!("auth_toasters.code_fail", web = prefix)));
+                        self.toaster.push(error_toast!(fl!("auth-toast-code")));
                     }
                     DeviceCodeResponse::InvalidData => {
                         tracing::error!(
                             provider = %prefix,
                             "received invalid data while trying to fetch device code"
                         );
-                        self.toaster.push(error_toast!(t!(
-                            "auth_toasters.invalid_data_code",
-                            web = prefix
-                        )));
+                        self.toaster
+                            .push(error_toast!(fl!("auth-toast-invalid-code")));
                     }
                     DeviceCodeResponse::EdgeCase(err) => {
-                        self.toaster.push(error_toast!(t!(
-                            "auth_toasters.code_edge_case",
-                            web = prefix,
-                            err = format!("{err:#}")
+                        self.toaster.push(error_toast!(fl!(
+                            "auth-toast-code-edge",
+                            error = format!("{err:#}")
                         )));
                     }
                 }
@@ -147,24 +144,20 @@ impl App {
                     }
                     OAuthResponse::PollingFailure(err) => {
                         tracing::error!(provider = %prefix, error = ?err, "oauth token polling failed");
-                        self.toaster.push(error_toast!(t!(
-                            "auth_toasters.polling_failure",
-                            web = prefix,
-                            err = format!("{err:#}")
+                        self.toaster.push(error_toast!(fl!(
+                            "auth-toast-polling-edge",
+                            error = format!("{err:#}")
                         )));
                     }
                     OAuthResponse::InvalidData => {
                         tracing::error!(provider = %prefix, "received invalid data during oauth");
-                        self.toaster.push(error_toast!(t!(
-                            "auth_toasters.invalid_data_token",
-                            web = prefix
-                        )));
+                        self.toaster
+                            .push(error_toast!(fl!("auth-toast-invalid-polling")));
                     }
                     OAuthResponse::EdgeCase(err) => {
-                        self.toaster.push(error_toast!(t!(
-                            "auth_toasters.polling_edge_case",
-                            web = prefix,
-                            err = format!("{err:#}")
+                        self.toaster.push(error_toast!(fl!(
+                            "auth-toast-polling-edge",
+                            error = format!("{err:#}")
                         )));
                     }
                 }
@@ -183,32 +176,27 @@ impl App {
 
                         self.try_save_accounts();
 
-                        self.toaster.push(success_toast!(t!(
-                            "auth_toasters.success",
-                            web = prefix,
-                            name = client.name.clone()
+                        self.toaster.push(success_toast!(fl!(
+                            "auth-toast-success",
+                            user = client.name
                         )));
                     }
                     AuthResult::InfoFetchFailure => {
                         tracing::error!(provider = %prefix, "failed to fetch account info");
-                        self.toaster
-                            .push(error_toast!(t!("auth_toasters.info_fail", web = prefix)));
+                        self.toaster.push(error_toast!(fl!("auth-toast-info")));
                     }
                     AuthResult::InvalidData => {
                         tracing::error!(
                             provider = %prefix,
                             "received invalid data while fetching account info"
                         );
-                        self.toaster.push(error_toast!(t!(
-                            "auth_toasters.invalid_data_account",
-                            web = prefix
-                        )));
+                        self.toaster
+                            .push(error_toast!(fl!("auth-toast-invalid-info")));
                     }
                     AuthResult::EdgeCase(err) => {
-                        self.toaster.push(error_toast!(t!(
-                            "auth_toasters.edge_case_account",
-                            web = prefix,
-                            err = format!("{err:#}")
+                        self.toaster.push(error_toast!(fl!(
+                            "auth-toast-info-edge",
+                            error = format!("{err:#}")
                         )));
                     }
                 }
@@ -237,8 +225,7 @@ impl App {
                 // edge cases above should REALLY never happen
                 handle.abort();
 
-                self.toaster
-                    .push(info_toast!(t!("auth_toasters.cancel", web = prefix)));
+                self.toaster.push(info_toast!(fl!("auth-toast-cancel")));
 
                 Task::none()
             }

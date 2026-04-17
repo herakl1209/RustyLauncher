@@ -4,6 +4,7 @@ use crate::{
     App, Message,
     accounts::base::AccountType,
     downloads::DownloadRequest,
+    fl,
     handlers::download_prep::DownloadPrep,
     handlers::download_prep::PrepMessage,
     instances::{Instance, LoaderInstall},
@@ -11,7 +12,7 @@ use crate::{
     launch::{launch, launch_stream},
     loaders::forge,
     moyang::VersionDetail,
-    types::{RunningInstance, TranslationKey},
+    types::RunningInstance,
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
@@ -70,7 +71,8 @@ impl App {
                     )));
 
                     self.download_prep = Some(DownloadPrep {
-                        label: TranslationKey::Static("download_prep.authlib_download"),
+                        label: "skin",
+                        name: "",
                         cancel: Some(handle),
                     });
                     return task;
@@ -78,7 +80,7 @@ impl App {
 
                 let Some(ref active_uuid) = self.account_store.active_account else {
                     self.toaster
-                        .push(error_toast!(t!("instance_launch_toasts.no_account")));
+                        .push(error_toast!(fl!("inst-launch-toast-noacc")));
                     return Task::none();
                 };
 
@@ -89,7 +91,7 @@ impl App {
                     .find(|a| a.uuid == *active_uuid)
                 else {
                     self.toaster
-                        .push(error_toast!("instance_launch_toasts.account_not_found"));
+                        .push(error_toast!(fl!("inst-launch-toast-noselectedacc")));
                     return Task::none();
                 };
 
@@ -109,9 +111,9 @@ impl App {
                         Ok(d) => d,
                         Err(e) => {
                             tracing::error!(?e, "failed to load vanilla version detail");
-                            self.toaster.push(error_toast!(t!(
-                                "instance_launch_toasts.no_version_detail",
-                                err = format!("{e:#}")
+                            self.toaster.push(error_toast!(fl!(
+                                "inst-launch-toast-nover",
+                                error = format!("{e:#}")
                             )));
                             return Task::none();
                         }
@@ -126,9 +128,9 @@ impl App {
                             Ok(d) => d,
                             Err(e) => {
                                 tracing::error!(?e, "failed to load modded version detail");
-                                self.toaster.push(error_toast!(t!(
-                                    "instance_launch_toasts.no_version_detail",
-                                    err = format!("{e:#}")
+                                self.toaster.push(error_toast!(fl!(
+                                    "inst-launch-toast-nover",
+                                    error = format!("{e:#}")
                                 )));
                                 return Task::none();
                             }
@@ -149,8 +151,8 @@ impl App {
                 self.cached_javas = Some(javas.clone());
 
                 let java = inst.settings.java_install.as_ref().or_else(|| {
-                    self.toaster.push(info_toast!(t!(
-                        "instance_launch_toasts.autoselecting_java",
+                    self.toaster.push(info_toast!(fl!(
+                        "inst-launch-toast-autoselecting",
                         major = needed
                     )));
                     javas.iter().find(|j| j.major == needed)
@@ -158,7 +160,7 @@ impl App {
 
                 let Some(java) = java else {
                     self.toaster
-                        .push(error_toast!(t!("instance_launch_toasts.no_javas")));
+                        .push(error_toast!(fl!("inst-launch-toast-nojvm")));
                     return Task::none();
                 };
 
@@ -199,10 +201,8 @@ impl App {
                 };
 
                 let task = if inst.settings.java_settings.spawn_term {
-                    let (id, open_task) = self.log4r_popup.start(
-                        t!("log4r.title", name = &inst.metadata.display_name).into(),
-                        inst.path.clone(),
-                    );
+                    let (id, open_task) =
+                        self.log4r_popup.start(fl!("log-title"), inst.path.clone());
                     self.log_window_id = Some(id);
 
                     match launch_stream(&final_detail, &inst, account, java, &self.data_path) {
@@ -216,9 +216,9 @@ impl App {
                         }
                         Err(e) => {
                             tracing::error!(?e, "failed to launch instance");
-                            self.toaster.push(error_toast!(t!(
-                                "log4r.minecraft_error",
-                                err = format!("{e:#}")
+                            self.toaster.push(error_toast!(fl!(
+                                "inst-launch-toast-internalerr",
+                                error = format!("{e:#}")
                             )));
                             self.close_log_window()
                         }
@@ -232,9 +232,9 @@ impl App {
                         }
                         Err(e) => {
                             tracing::error!(?e, "failed to launch instance");
-                            self.toaster.push(error_toast!(t!(
-                                "log4r.minecraft_error",
-                                err = format!("{e:#}")
+                            self.toaster.push(error_toast!(fl!(
+                                "inst-launch-toast-internalerr",
+                                error = format!("{e:#}")
                             )));
                             Task::none()
                         }
@@ -290,7 +290,7 @@ impl App {
                         AsyncMessageDialog::new()
                             .set_title("RustyLauncher")
                             .set_level(MessageLevel::Warning)
-                            .set_description(t!("dialogs.instance_kill_confirm"))
+                            .set_description(fl!("dialogs-inst-kill-confirm"))
                             .set_buttons(MessageButtons::YesNo)
                             .show()
                             .await
@@ -318,16 +318,14 @@ impl App {
     }
 
     pub(crate) fn start_instance_install(&mut self, inst: &Instance) -> Task<Message> {
-        let (request, label) = (
-            DownloadRequest::Game(inst.clone()),
-            TranslationKey::Static("download_prep.version_manifest"),
-        );
+        let (request, label) = (DownloadRequest::Game(inst.clone()), "manifest");
 
         let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(PrepMessage::Start(
             request,
         ))));
         self.download_prep = Some(DownloadPrep {
             label,
+            name: "",
             cancel: Some(handle),
         });
 

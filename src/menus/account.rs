@@ -2,9 +2,8 @@ use std::sync::LazyLock;
 
 use crate::accounts::base::{Account, AccountType, OAuthType};
 use crate::types::OpenThis;
-use crate::utils::tr;
 use crate::widgets::Circular;
-use crate::{App, Message, OAuthMessage, OfflinePopupMessage};
+use crate::{App, Message, OAuthMessage, OfflinePopupMessage, fl};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::{
@@ -13,7 +12,6 @@ use iced::widget::{
 };
 use iced::{Alignment, Element, Fill, mouse};
 use iced_dialog::dialog;
-use rust_i18n::t;
 
 pub const ELY_HANDLE: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../../assets/ely.svg")));
@@ -28,7 +26,7 @@ impl App {
             return center(
                 column![
                     Circular::new().size(64.0).bar_height(4.0),
-                    tr("account_menu.updating_accounts").size(32)
+                    text(fl!("acc-updating")).size(32)
                 ]
                 .align_x(Center)
                 .spacing(5),
@@ -52,7 +50,7 @@ impl App {
         if self.offline_popup.open {
             return responsive(|size| {
                 dialog(true, self.view_account_base(), self.view_offline_popup())
-                    .title(t!("account_menu.manager"))
+                    .title(fl!("offline-acc-title"))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.6)
                     .max_height(size.height * 0.4)
@@ -66,7 +64,7 @@ impl App {
             self.view_account_base(),
             self.view_oauth_card(),
         )
-        .title(t!("account_menu.manager"))
+        .title(fl!("acc-oauth-title"))
         .on_press(Message::Dummy)
         .max_width(350) // Honestly? This doesn't need responsive...
         .max_height(450)
@@ -154,7 +152,7 @@ impl App {
 
     pub(crate) fn view_account_menu_sidebar(&self) -> Element<'_, Message> {
         let mut content = column![self.create_sidebar_button(
-            t!("account_menu.add", kind = "offline"),
+            fl!("acc-add-offline"),
             crate::icons::plus(),
             Message::OfflinePopup(OfflinePopupMessage::Open)
         )]
@@ -162,7 +160,7 @@ impl App {
 
         if env!("MSA_ENABLED") == "TRUE" {
             content = content.push(Element::from(self.create_sidebar_button(
-                t!("account_menu.add", kind = "Microsoft"),
+                fl!("acc-add", provider = "Microsoft"),
                 crate::icons::plus(),
                 Message::OAuth(OAuthMessage::CodeStart(OAuthType::Msa)),
             )))
@@ -170,7 +168,7 @@ impl App {
 
         if env!("ELYBY_ENABLED") == "TRUE" {
             content = content.push(Element::from(self.create_sidebar_button(
-                t!("account_menu.add", kind = "Ely.by"),
+                fl!("acc-add", provider = "Ely.by"),
                 crate::icons::plus(),
                 Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
             )))
@@ -189,9 +187,9 @@ impl App {
 
         column![
             rich_text![
-                span(t!(
-                    "account_menu.oauth_text",
-                    code = self.oauth_popup.user_code
+                span(fl!(
+                    "acc-oauth-sub",
+                    code = self.oauth_popup.user_code.as_str()
                 ))
                 .link(link_url)
             ]
@@ -200,7 +198,7 @@ impl App {
                 button(crate::icons::clipboard())
                     .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))
                     .height(32),
-                iced_dialog::button(t!("misc.cancel"), Message::OAuth(OAuthMessage::CancelPopup))
+                iced_dialog::button(fl!("cancel"), Message::OAuth(OAuthMessage::CancelPopup))
                     .width(Shrink)
             ]
             .spacing(4)
@@ -212,27 +210,26 @@ impl App {
     fn view_offline_popup(&self) -> Element<'_, Message> {
         column![
             row![
-                text(t!("offline_account_popup.username")),
-                text_input(
-                    &t!("offline_account_popup.username_input"),
-                    &self.offline_popup.username
-                )
-                .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))
+                text(fl!("offline-acc-user")),
+                text_input(&fl!("offline-acc-user-input"), &self.offline_popup.username)
+                    .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))
             ]
             .spacing(10)
             .align_y(Center),
             row![
                 iced_dialog::button(
-                    t!("misc.create"),
+                    fl!("create"),
                     Message::OfflinePopup(OfflinePopupMessage::Close(true))
                 ),
                 iced_dialog::button(
-                    t!("misc.cancel"),
+                    fl!("cancel"),
                     Message::OfflinePopup(OfflinePopupMessage::Close(false))
                 ),
             ]
             .spacing(5),
-            self.offline_popup.error_key.and_then(|key| tr(key).into())
+            self.offline_popup
+                .error_key
+                .and_then(|key| text(fl!("offline-acc-err", kind = key)).into())
         ]
         .spacing(10)
         .into()

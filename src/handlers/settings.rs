@@ -1,7 +1,7 @@
 // settings menu handler, to not scatter it around main.rs
 
 use crate::{
-    App, Menu, Message,
+    App, Menu, Message, fl, localize,
     settings::{AccountStore, Settings},
     themes::{self, SillyIcon},
 };
@@ -41,8 +41,8 @@ impl App {
             SettingsMsg::ThemeSwitch(theme) => self.settings.theming.theme = theme.to_string(),
             SettingsMsg::IconSwitch(icon) => self.settings.theming.icon = icon,
             SettingsMsg::LocaleSwitch(locale) => {
-                self.settings.locale = locale.clone();
-                rust_i18n::set_locale(&locale);
+                localize::set_locale(&locale);
+                self.settings.locale = locale;
             }
             SettingsMsg::ImportTheme => {
                 let data_path = self.data_path.clone();
@@ -63,7 +63,7 @@ impl App {
                         async {
                             AsyncMessageDialog::new()
                                 .set_level(MessageLevel::Warning)
-                                .set_description(t!("dialogs.settings_reset_confirm"))
+                                .set_description(fl!("dialogs-setting-reset-confirm"))
                                 .set_title("RustyLauncher")
                                 .set_buttons(MessageButtons::YesNo)
                                 .show()
@@ -80,14 +80,14 @@ impl App {
                 DeleteSomething::Settings => {
                     self.settings = Settings::default();
                     self.toaster
-                        .push(success_toast!(t!("dialogs.settings_reset_success")));
+                        .push(success_toast!(fl!("dialogs-setting-reset")));
                 }
                 DeleteSomething::AccountDataRequest => {
                     return Task::perform(
                         async {
                             AsyncMessageDialog::new()
                                 .set_level(MessageLevel::Warning)
-                                .set_description(t!("dialogs.account_data_reset_confirm"))
+                                .set_description(fl!("dialogs-account-reset-confirm"))
                                 .set_title("RustyLauncher")
                                 .set_buttons(MessageButtons::YesNo)
                                 .show()
@@ -104,7 +104,7 @@ impl App {
                 DeleteSomething::AccountData => {
                     self.account_store = AccountStore::default();
                     self.toaster
-                        .push(success_toast!(t!("dialogs.account_data_reset_success")));
+                        .push(success_toast!(fl!("dialogs-account-reset")));
                 }
             },
             SettingsMsg::PageSwitch(page) => self.menu = Menu::Settings { page },

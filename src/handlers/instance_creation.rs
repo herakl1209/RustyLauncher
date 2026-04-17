@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-    App, Message,
+    App, Message, fl,
     instances::{
         CreateResponse, InstanceMetadata, Loader, LoaderInstall, create_instance, scan_instances,
     },
@@ -218,8 +218,8 @@ impl App {
                 },
                 Err(err) => {
                     tracing::error!(?err, "failed to fetch manifest");
-                    self.toaster.push(error_toast!(t!(
-                        "instance_creation_toasts.manifest_fail",
+                    self.toaster.push(error_toast!(fl!(
+                        "inst-creation-toast-manifest",
                         error = format!("{err:#}")
                     )));
                 }
@@ -299,21 +299,15 @@ impl App {
 
                 if self.instance_popup.meta.version.is_empty() {
                     // What
-                    self.instance_popup
-                        .errors
-                        .push("instance_creation_errors.no_version");
+                    self.instance_popup.errors.push("nover");
                 }
 
                 if self.instance_popup.name.trim().is_empty() {
-                    self.instance_popup
-                        .errors
-                        .push("instance_creation_errors.empty");
+                    self.instance_popup.errors.push("empty");
                 }
 
                 if self.instance_popup.name.len() > 255 {
-                    self.instance_popup
-                        .errors
-                        .push("instance_creation_errors.too_long");
+                    self.instance_popup.errors.push("long");
                 }
 
                 let normalized_name = slugify(&self.instance_popup.name);
@@ -330,9 +324,7 @@ impl App {
                         .iter()
                         .any(|r| self.instance_popup.name.eq_ignore_ascii_case(r))
                     {
-                        self.instance_popup
-                            .errors
-                            .push("instance_creation_errors.reserved_name");
+                        self.instance_popup.errors.push("reserved");
                     };
                 }
 
@@ -359,8 +351,8 @@ impl App {
                 ) {
                     Ok(CreateResponse::Success) => {
                         self.toaster.push(
-                            success_toast!(t!("instance_creation_toasts.success"))
-                                .title(t!("instance_creation_popup.manager")),
+                            success_toast!(fl!("inst-creation-toast-success"))
+                                .title(fl!("inst-creation-manager")),
                         );
 
                         self.instance_popup = InstanceCreationPopup::new();
@@ -377,18 +369,18 @@ impl App {
                     }
                     Ok(CreateResponse::AlreadyExists) => {
                         self.toaster.push(
-                            error_toast!(t!("instance_creation_toasts.already_exists"))
-                                .title(t!("instance_creation_popup.manager")),
+                            error_toast!(fl!("inst-creation-err", kind = "taken"))
+                                .title(fl!("inst-creation-manager")),
                         );
                     }
                     Err(e) => {
                         tracing::error!(?e, "failed to create instance");
                         self.toaster.push(
-                            error_toast!(t!(
-                                "instance_creation_toasts.creation_fail",
+                            error_toast!(fl!(
+                                "inst-creation-toast-creation",
                                 error = format!("{e:#}")
                             ))
-                            .title(t!("instance_creation_popup.manager")),
+                            .title(fl!("inst-creation-manager")),
                         );
                     }
                 }

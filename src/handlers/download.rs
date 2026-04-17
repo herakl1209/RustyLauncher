@@ -1,6 +1,7 @@
 use crate::{
     App, Message,
     downloads::{DownloadFailure, DownloadPlan, DownloadProgress, DownloadRequest, execute_plan},
+    fl,
     instances::{Loader, LoaderInstall},
 };
 use parking_lot::Mutex;
@@ -116,7 +117,7 @@ impl App {
                                     c.metadata.save(&c.path).ok();
                                 });
                                 self.toaster
-                                    .push(success_toast!(t!("download_msg.success")));
+                                    .push(success_toast!(fl!("download-toast-success")));
                             }
                             DownloadRequest::Injector => {}
                         }
@@ -129,8 +130,7 @@ impl App {
             DownloadMessage::Cancel => {
                 self.download_popup_cancel.store(true, Ordering::Relaxed);
                 self.download_progress = None;
-                self.toaster
-                    .push(info_toast!(t!("download_msg.cancelled_download")));
+                self.toaster.push(info_toast!(fl!("download-cancel")));
             }
         }
         Task::none()

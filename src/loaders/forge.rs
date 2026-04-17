@@ -12,7 +12,7 @@ use serde::Deserialize;
 use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
 use crate::jarva::JavaInstall;
 use crate::moyang::{self, MojangArtifact, VersionDetail};
-use crate::{App, Message};
+use crate::{App, Message, fl};
 
 pub async fn fetch_version(game_version: &str, loader_version: &str) -> anyhow::Result<Vec<u8>> {
     let modern = format!(
@@ -533,9 +533,9 @@ impl App {
                 self.forge_popup.total = total;
             }
             InstallEvent::Done => {
-                self.toaster.push(success_toast!(t!(
-                    "forge.install_complete",
-                    name = self.forge_popup.title
+                self.toaster.push(success_toast!(fl!(
+                    "forge-complete",
+                    name = self.forge_popup.title.as_str()
                 )));
 
                 self.forge_popup = ForgeInstallProgress::default();
@@ -566,9 +566,9 @@ impl App {
                 }
 
                 handle.abort();
-                self.toaster.push(info_toast!(t!(
-                    "forge.cancelled",
-                    name = self.forge_popup.title
+                self.toaster.push(info_toast!(fl!(
+                    "forge-cancel",
+                    name = self.forge_popup.title.as_str()
                 )));
                 self.forge_popup = ForgeInstallProgress::default();
             }

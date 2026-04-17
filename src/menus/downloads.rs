@@ -2,9 +2,10 @@ use crate::widgets::Circular;
 use crate::{
     App, Message,
     downloads::BatchLabel,
+    fl,
     handlers::download::{DownloadErrorMsg, DownloadMessage},
     handlers::download_prep::PrepMessage,
-    utils::{tr, trs, ui_utils},
+    utils::ui_utils,
 };
 use iced::{
     Center, Element,
@@ -17,20 +18,20 @@ impl App {
         let updater = column![Circular::new().size(64.0).bar_height(4.0)].align_x(Center);
 
         let Some(ref progress) = self.download_progress else {
-            return (updater.into(), t!("misc.loading").to_string());
+            return (updater.into(), fl!("loading"));
         };
 
         let p = progress.lock();
 
         let label = match p.current_batch {
-            BatchLabel::Libraries => trs("download_progress.libraries"),
-            BatchLabel::Assets => trs("download_progress.assets"),
-            BatchLabel::Injector => trs("download_progress.injector"),
-            BatchLabel::Client => trs("download_progress.client"),
-            BatchLabel::Java => trs("instance_settings_menu.java"),
-            BatchLabel::Mods => trs("minecraft_terms.mods"),
-            BatchLabel::Resourcepacks => trs("minecraft_terms.resourcepacks"),
-            BatchLabel::Shaderpacks => trs("minecraft_terms.shaderpacks"),
+            BatchLabel::Libraries => fl!("download-progress-type", kind = "lib"),
+            BatchLabel::Assets => fl!("download-progress-type", kind = "assets"),
+            BatchLabel::Injector => fl!("download-progress-type", kind = "auth"),
+            BatchLabel::Client => fl!("download-progress-type", kind = "client"),
+            BatchLabel::Java => fl!("java"),
+            BatchLabel::Mods => fl!("mc-terms", term = "mod", number = 2),
+            BatchLabel::Resourcepacks => fl!("mc-terms", term = "resource", number = 2),
+            BatchLabel::Shaderpacks => fl!("mc-terms", term = "shader", number = 2),
             _ => "(?)".to_string(),
         };
 
@@ -64,14 +65,11 @@ impl App {
                 ]
                 .spacing(4)
                 .align_y(Center),
-                iced_dialog::button(
-                    t!("misc.cancel"),
-                    Message::Download(DownloadMessage::Cancel)
-                )
+                iced_dialog::button(fl!("cancel"), Message::Download(DownloadMessage::Cancel))
             ]
             .spacing(8)
             .into(),
-            t!("download_progress.downloading", name = label).to_string(),
+            fl!("download-progress-title", name = label).to_string(),
         )
     }
 
@@ -87,12 +85,12 @@ impl App {
         let show_details = self.download_error_popup.show_details;
 
         column![
-            ui_utils::page_title(t!(
-                "download_msg.errors",
+            ui_utils::page_title(fl!(
+                "download-errors",
                 number = self.download_error_popup.failures.len()
             )),
             row![
-                tr("misc.show_details"),
+                text(fl!("show-details")),
                 button(if show_details {
                     crate::icons::arrow_up()
                 } else {
@@ -114,14 +112,19 @@ impl App {
     pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
         container(column![
             Circular::new().size(48.0).bar_height(3.5),
-            self.download_prep
-                .as_ref()
-                .and_then(|prep| { ui_utils::sub_title(prep.label.resolve()).into() }),
+            self.download_prep.as_ref().and_then(|prep| {
+                ui_utils::sub_title(fl!(
+                    "download-prep-sub",
+                    kind = prep.label,
+                    name = prep.name
+                ))
+                .into()
+            }),
             self.download_prep
                 .as_ref()
                 .and_then(|p| p.cancel.as_ref())
                 .and_then(|_| iced_dialog::button(
-                    t!("misc.cancel"),
+                    fl!("cancel"),
                     Message::PrepMessage(PrepMessage::Cancel)
                 )
                 .into())

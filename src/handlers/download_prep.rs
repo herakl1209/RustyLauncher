@@ -5,6 +5,7 @@ use crate::{
     App, Message,
     accounts::base::AccountType,
     downloads::{DownloadPlan, DownloadRequest},
+    fl,
     handlers::download::DownloadMessage,
     instances::{Loader, LoaderInstall},
     loaders::{
@@ -12,7 +13,6 @@ use crate::{
         neoforge::{self},
     },
     moyang::{self},
-    types::TranslationKey,
 };
 use anyhow::Context;
 
@@ -28,7 +28,8 @@ pub(crate) enum PrepMessage {
 }
 
 pub(crate) struct DownloadPrep {
-    pub label: TranslationKey,
+    pub label: &'static str,
+    pub name: &'static str,
     pub cancel: Option<iced::task::Handle>,
 }
 
@@ -299,9 +300,9 @@ impl App {
             PrepMessage::Failed(e) => {
                 self.download_prep = None;
                 tracing::error!(?e, "failed to prep version install");
-                self.toaster.push(error_toast!(t!(
-                    "download_prep.failed",
-                    err = format!("{e:#}")
+                self.toaster.push(error_toast!(fl!(
+                    "download-prep-fail",
+                    error = format!("{e:#}")
                 )));
 
                 return window::oldest().then(|id| {

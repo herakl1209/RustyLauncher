@@ -1,7 +1,7 @@
 use iced::Task;
 use iced_toaster::{error_toast, success_toast};
 
-use crate::{App, Menu, Message, instances::Instance, jarva::JavaMsg, jarva::JavaRam};
+use crate::{App, Menu, Message, fl, instances::Instance, jarva::JavaMsg, jarva::JavaRam};
 
 #[derive(Debug, Clone)]
 pub(crate) enum InstConfPage {
@@ -124,15 +124,15 @@ impl App {
                 let path = inst.path.clone();
                 if let Err(e) = std::fs::remove_dir_all(&path) {
                     tracing::error!("failed to delete instance, error: {e}");
-                    self.toaster.push(error_toast!(t!(
-                        "instance_settings_menu.delete_fail",
+                    self.toaster.push(error_toast!(fl!(
+                        "inst-delete-fail",
                         error = format!("{e:#}")
                     )));
                     return Task::none();
                 }
 
                 self.toaster
-                    .push(success_toast!(t!("instance_settings_menu.delete_success")));
+                    .push(success_toast!(fl!("inst-delete-success")));
 
                 if let Some(instances) = self.cached_instances.as_mut() {
                     instances.retain(|i| i.path != path);
@@ -157,9 +157,9 @@ impl App {
 
                 if let Err(e) = inst.settings.save(&inst.path) {
                     tracing::error!(?e, "failed to save instance settings");
-                    self.toaster.push(error_toast!(t!(
-                        "instance_settings_menu.fail_to_save",
-                        err = format!("{e:#}")
+                    self.toaster.push(error_toast!(fl!(
+                        "inst-settings-savefail",
+                        error = format!("{e:#}")
                     )));
                 }
 
