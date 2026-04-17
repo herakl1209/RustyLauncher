@@ -12,7 +12,8 @@ iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection"
 
 iced_toaster = "0.2"
 iced_dialog = "0.15.0-dev"
-iced_palace = "0.15.0-dev"
+iced_palace.version = "0.15.0-dev"
+iced_palace.features = ["rand"]
 sweeten = "0.15.0-dev"
 
 serde.version = "1"
@@ -79,6 +80,7 @@ iced_runtime.rev = "6d5eb869c209e559900a1576277b0901d876b73b"
 
 # iced_palace and iced_toaster are mine, we can rely on them ;)
 iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
+
 iced_toaster.git = "https://codeberg.org/herakl/iced_toaster.git"
 
 iced_dialog.git = "git://git.pml68.dev/iced_dialog"
@@ -86,3 +88,20 @@ iced_dialog.rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
 
 sweeten.git = "https://github.com/airstrike/sweeten.git"
 sweeten.rev = "7094855af2f52b20861656c4e546d023e9915bd1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only"
+strip = "debuginfo"
+panic = "abort"
+
+[profile.dev]
+opt-level = 0
+debug = true
+incremental = true
+split-debuginfo = "unpacked"
+
+[profile.dev.package."*"]
+opt-level = 3

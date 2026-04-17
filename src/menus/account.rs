@@ -158,7 +158,7 @@ impl App {
         )]
         .spacing(8);
 
-        if env!("MSA_ENABLED") == "TRUE" {
+        if !env!("MSA_CLIENT_ID").is_empty() {
             content = content.push(Element::from(self.create_sidebar_button(
                 fl!("acc-add", provider = "Microsoft"),
                 crate::icons::plus(),
@@ -166,7 +166,7 @@ impl App {
             )))
         }
 
-        if env!("ELYBY_ENABLED") == "TRUE" {
+        if !env!("ELYBY_CLIENT_ID").is_empty() {
             content = content.push(Element::from(self.create_sidebar_button(
                 fl!("acc-add", provider = "Ely.by"),
                 crate::icons::plus(),

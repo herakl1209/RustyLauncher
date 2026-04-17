@@ -7,13 +7,13 @@ use crate::{
     loaders::forge::InstallEvent,
 };
 use iced::Alignment::Center;
-use iced::widget::text::{Ellipsis, Wrapping};
+use iced::widget::text::Wrapping;
 use iced::widget::{
     button, center, column, container, mouse_area, progress_bar, responsive, row, scrollable, text,
+    text::Ellipsis,
 };
 use iced::{Element, Fill, Font};
 use iced_dialog::dialog;
-use iced_palace::widget::ellipsized_text;
 
 impl App {
     pub(crate) fn view_instance_menu_sidebar(&self) -> Element<'_, Message> {
@@ -119,9 +119,12 @@ impl App {
                     )
                     .padding(8)
                 } else {
-                    container(center(
-                        ellipsized_text(display_name).wrapping(Wrapping::Word),
-                    ))
+                    container(
+                        text(display_name)
+                            .wrapping(Wrapping::WordOrGlyph)
+                            .size(16.0),
+                    )
+                    .center(Fill)
                 }
                 .style(themed_container(is_hovered, 0.0)) // specific niche
                 .width(150)

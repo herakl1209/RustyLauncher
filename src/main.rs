@@ -35,6 +35,7 @@ use crate::types::*;
 use iced::widget::{Space, button, center, column, container, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, window};
 use iced::{Font, font, time};
+use iced_palace::widget::diffused_text;
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
 use parking_lot::Mutex;
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
@@ -150,7 +151,7 @@ pub(crate) struct App {
     custom_themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
     hovered_account: Option<String>,
-    splash_text: DiffusedText,
+    splash_start: Option<time::Instant>,
     pending_refreshes: usize,
     system_theme: Option<Theme>,
     download_progress: Option<Arc<Mutex<DownloadProgress>>>,
@@ -200,7 +201,6 @@ pub(crate) enum Message {
     RefreshResult(String, AuthResult),
     InstancesScanned(Vec<Instance>),
     JavasRefreshed(Vec<JavaInstall>),
-    UpdateSplash,
     Download(DownloadMessage),
     DownloadErrors(DownloadErrorMsg),
     PrepMessage(PrepMessage),
@@ -212,6 +212,7 @@ pub(crate) enum Message {
     ForgeInstall(InstallEvent),
     FerryToggle(bool),
     OpenThat(OpenThis),
+    KillSplash,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -273,28 +274,11 @@ impl App {
                 Message::JavasRefreshed,
             ), // find javas
             iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
+            Task::perform(
+                async { tokio::time::sleep(tokio::time::Duration::from_millis(750)).await },
+                |_| Message::KillSplash,
+            ),
         ];
-
-        let splash_target = "RustyLauncher";
-        let splash = DiffusedText {
-            target: splash_target,
-            ticks: 0,
-            duration_ms: 600,
-            tick_rate: 30,
-            current: splash_target
-                .chars()
-                .map(|c| {
-                    if c.is_whitespace() {
-                        c
-                    } else {
-                        fastrand::char('a'..='z')
-                    }
-                })
-                .collect(),
-            resolved: false,
-            linger: 15, // ~750ms pause after text resolves (15 * 50ms)
-            done: false,
-        };
 
         let ferry_anim = iced::Animation::new(1.0).quick();
 
@@ -322,7 +306,7 @@ impl App {
             hovered_instance: None,
             hovered_account: None,
             pending_refreshes,
-            splash_text: splash,
+            splash_start: Some(time::Instant::now()),
             system_theme: None,
             download_progress: None,
             download_popup_cancel: Arc::new(AtomicBool::new(false)),
@@ -356,12 +340,6 @@ impl App {
                 .map(|_| Message::Download(DownloadMessage::Tick));
 
             subs.push(dl_tick);
-        }
-
-        if !self.splash_text.done {
-            let splasher = time::every(time::Duration::from_millis(self.splash_text.tick_rate))
-                .map(|_| Message::UpdateSplash);
-            subs.push(splasher);
         }
 
         if self.ferry_anim.is_animating(time::Instant::now()) {
@@ -459,40 +437,6 @@ impl App {
             Message::JavasRefreshed(javas) => {
                 self.cached_javas = Some(javas);
             }
-            Message::UpdateSplash => {
-                let splash = &mut self.splash_text;
-                splash.ticks += 1;
-
-                let progress = (splash.target.len() as f64 / splash.duration_ms as f64
-                    * (splash.ticks * splash.tick_rate) as f64)
-                    as usize;
-
-                if splash.resolved {
-                    splash.linger = splash.linger.saturating_sub(1);
-                    if splash.linger == 0 {
-                        splash.done = true;
-                    }
-                    return Task::none();
-                }
-
-                if progress >= splash.target.len() {
-                    splash.current = splash.target.to_string();
-                    splash.resolved = true;
-                } else {
-                    splash.current = splash
-                        .target
-                        .chars()
-                        .take(progress)
-                        .chain(splash.target.chars().skip(progress).map(|c| {
-                            if c.is_whitespace() || c == '-' {
-                                c
-                            } else {
-                                fastrand::char('a'..='z')
-                            }
-                        }))
-                        .collect();
-                }
-            }
             Message::Download(msg) => return self.download_message_handler(msg),
             Message::DownloadErrors(msg) => match msg {
                 DownloadErrorMsg::ShowDetails(t) => self.download_error_popup.show_details = t,
@@ -525,6 +469,9 @@ impl App {
                 } else {
                     self.ferry_anim = self.ferry_anim.clone().go(1.0, time::Instant::now());
                 }
+            }
+            Message::KillSplash => {
+                self.splash_start = None;
             }
         }
         Task::none() // return if not already
@@ -563,9 +510,9 @@ impl App {
         if self.log_window_id == Some(id) {
             self.view_log4r_popup()
         } else {
-            if !self.splash_text.done {
+            if self.splash_start.is_some() {
                 return center(
-                    text(&self.splash_text.current)
+                    diffused_text("RustyLauncher")
                         .font(Font {
                             family: font::Family::Monospace,
                             ..Font::default()
