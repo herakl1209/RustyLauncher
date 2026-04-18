@@ -1,12 +1,16 @@
 use crate::themes::SillyIcon;
 use crate::types::OpenThis;
-use crate::utils::ui_utils;
+use crate::utils::{
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE, SUB_TITLE_SIZE,
+};
 use crate::{
     App, Message, fl,
     handlers::settings::{DeleteSomething, SettingsMsg, SettingsPage},
 };
 use i18n_embed::LanguageLoader;
-use iced::widget::{Space, button, column, pick_list, rich_text, row, scrollable, span, text};
+use iced::widget::{
+    Space, button, column, container, pick_list, rich_text, row, scrollable, span, text,
+};
 use iced::{Element, Fill, Font, Theme};
 
 // this is purely for UI so it stays here
@@ -64,7 +68,7 @@ impl App {
         scrollable(
             column![
                 // START
-                ui_utils::sub_title_sized(fl!("settings-themes"), 18.0),
+                text(fl!("settings-themes")).size(SECTION_HEADER_SIZE),
                 // THEMER
                 row![
                     pick_list(
@@ -80,33 +84,42 @@ impl App {
                     button(text(fl!("settings-theme-import")))
                         .on_press(Message::SettingMsg(SettingsMsg::ImportTheme))
                 ]
-                .spacing(8),
-                ui_utils::sub_title_sized(fl!("settings-mascot"), 18.0),
-                // Yes, this should just have no title, because I can't find one for it. The user finds out themselves.
+                .spacing(FORM_SPACING),
+                text(fl!("settings-mascot")).size(SECTION_HEADER_SIZE),
                 pick_list(Some(self.settings.theming.icon), SillyIcon::all(), |i| {
                     i.to_string()
                 })
                 .on_select(|i| Message::SettingMsg(SettingsMsg::IconSwitch(i)))
                 .placeholder(fl!("settings-mascot-picker")),
                 // Locale
-                ui_utils::sub_title_sized(fl!("settings-language"), 18.0),
+                text(fl!("settings-language")).size(SECTION_HEADER_SIZE),
                 pick_list(current_locale, Locale::all(), |l| l.to_string())
                     .on_select(|l: Locale| Message::SettingMsg(SettingsMsg::LocaleSwitch(l.code))),
                 // Danger zone
-                ui_utils::sub_title_sized(fl!("settings-danger"), 18.0),
-                button(text(fl!("settings-reset")))
-                    .style(button::danger)
-                    .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
-                        DeleteSomething::SettingsRequest
-                    ))),
-                button(text(fl!("settings-reset-accounts")))
-                    .style(button::danger)
-                    .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
-                        DeleteSomething::AccountDataRequest
-                    ))),
+                text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),
+                // wrap this in a container so its more visible
+                container(
+                    column![
+                        button(text(fl!("settings-reset")))
+                            .style(button::danger)
+                            .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
+                                DeleteSomething::SettingsRequest
+                            )))
+                            .width(250),
+                        button(text(fl!("settings-reset-accounts")))
+                            .style(button::danger)
+                            .on_press(Message::SettingMsg(SettingsMsg::DeleteThings(
+                                DeleteSomething::AccountDataRequest
+                            )))
+                            .width(250),
+                    ]
+                    .spacing(FORM_SPACING)
+                    .padding(PAGE_PADDING)
+                )
+                .style(container::bordered_box)
             ]
-            .padding(10)
-            .spacing(10),
+            .padding(PAGE_PADDING)
+            .spacing(PAGE_SPACING),
         )
         .into()
     }
@@ -115,8 +128,8 @@ impl App {
         let ver = env!("CARGO_PKG_VERSION");
 
         column![
-            ui_utils::page_title(format!("RustyLauncher {ver}")),
-            ui_utils::sub_title(fl!("settings-about-heading")),
+            text(format!("RustyLauncher {ver}")).size(PAGE_TITLE_SIZE),
+            text(fl!("settings-about-heading")).size(SUB_TITLE_SIZE),
             rich_text![
                 span(fl!("settings-about-git")).link("https://codeberg.org/herakl/RustyLauncher")
             ]
@@ -128,8 +141,8 @@ impl App {
             Space::new().height(Fill),
             text(fl!("watermelon")).font(Font::MONOSPACE).size(8.0)
         ]
-        .spacing(10)
-        .padding(10)
+        .spacing(PAGE_SPACING)
+        .padding(PAGE_PADDING)
         .into()
     }
 
@@ -151,7 +164,7 @@ impl App {
                 self.spacer(),
                 self.get_silly_icon()
             ]
-            .spacing(8)
+            .spacing(FORM_SPACING)
             .into(),
         )
     }

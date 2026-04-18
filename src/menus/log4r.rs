@@ -5,8 +5,15 @@ use iced::{
     widget::{Column, button, column, container, lazy, row, scrollable, text, text::Ellipsis},
 };
 
-use crate::types::{LogLevel, LoggingPopup};
-use crate::{App, Message, fl, types::Log4R, utils::ui_utils, widgets::Circular};
+use crate::{
+    App, Message, fl,
+    types::{Log4R, LogLevel, LoggingPopup},
+    utils::{
+        PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SPINNER_SM_BAR, SPINNER_SM_SIZE,
+        SUB_TITLE_SIZE, TIGHT_SPACING,
+    },
+    widgets::Circular,
+};
 
 impl App {
     pub(crate) fn view_log4r_popup(&self) -> Element<'_, Message> {
@@ -22,7 +29,7 @@ impl App {
                     self.log4r_popup
                         .lines
                         .iter()
-                        .fold(Column::new().spacing(4), |col, line| {
+                        .fold(Column::new().spacing(TIGHT_SPACING), |col, line| {
                             col.push(text(line.clone()).size(13).font(Font::MONOSPACE).color(
                                 match LoggingPopup::parse_level(line) {
                                     LogLevel::Error => danger,
@@ -42,7 +49,9 @@ impl App {
             .into()
         } else {
             row![
-                Circular::new().size(32.0).bar_height(2.0),
+                Circular::new()
+                    .size(SPINNER_SM_SIZE)
+                    .bar_height(SPINNER_SM_BAR),
                 text(
                     self.log4r_popup
                         .lines
@@ -51,11 +60,11 @@ impl App {
                         .unwrap_or("")
                 )
                 .ellipsis(Ellipsis::End)
-                .size(16.0)
+                .size(SUB_TITLE_SIZE)
             ]
             .width(Fill)
             .height(32)
-            .spacing(4)
+            .spacing(TIGHT_SPACING)
             .into()
         };
 
@@ -63,7 +72,7 @@ impl App {
 
         // temporarily just make this a black container inside with logs
         column![
-            ui_utils::page_title(&self.log4r_popup.title),
+            text(&self.log4r_popup.title).size(PAGE_TITLE_SIZE),
             row![
                 text(fl!("show-details")),
                 button(if detailed {
@@ -74,7 +83,7 @@ impl App {
                 .on_press(Message::Logger(Log4R::Details(!detailed)))
             ]
             .align_y(Center)
-            .spacing(4),
+            .spacing(TIGHT_SPACING),
             logs,
             self.log4r_popup
                 .cancel_handle
@@ -83,8 +92,8 @@ impl App {
         ]
         .width(Fill)
         .height(Fill)
-        .spacing(8)
-        .padding(8)
+        .spacing(PAGE_SPACING)
+        .padding(PAGE_PADDING)
         .into()
     }
 }

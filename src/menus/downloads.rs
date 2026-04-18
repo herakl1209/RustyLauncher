@@ -1,3 +1,7 @@
+use crate::utils::{
+    FORM_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE, SPINNER_MD_BAR, SPINNER_MD_SIZE, SUB_TITLE_SIZE,
+    TIGHT_SPACING,
+};
 use crate::widgets::Circular;
 use crate::{
     App, Message,
@@ -5,7 +9,6 @@ use crate::{
     fl,
     handlers::download::{DownloadErrorMsg, DownloadMessage},
     handlers::download_prep::PrepMessage,
-    utils::ui_utils,
 };
 use iced::{
     Center, Element,
@@ -15,7 +18,8 @@ use iced::{
 
 impl App {
     pub(crate) fn view_downloads_popup(&self) -> (Element<'_, Message>, String) {
-        let updater = column![Circular::new().size(64.0).bar_height(4.0)].align_x(Center);
+        let updater =
+            column![Circular::new().size(SPINNER_LG_SIZE).bar_height(SPINNER_LG_BAR)].align_x(Center);
 
         let Some(ref progress) = self.download_progress else {
             return (updater.into(), fl!("loading"));
@@ -63,11 +67,11 @@ impl App {
                     }),
                     text!("{} / {}", p.files_done, p.files_total)
                 ]
-                .spacing(4)
+                .spacing(TIGHT_SPACING)
                 .align_y(Center),
                 iced_dialog::button(fl!("cancel"), Message::Download(DownloadMessage::Cancel))
             ]
-            .spacing(8)
+            .spacing(FORM_SPACING)
             .into(),
             fl!("download-progress-title", name = label).to_string(),
         )
@@ -85,10 +89,11 @@ impl App {
         let show_details = self.download_error_popup.show_details;
 
         column![
-            ui_utils::page_title(fl!(
+            text(fl!(
                 "download-errors",
                 number = self.download_error_popup.failures.len()
-            )),
+            ))
+            .size(SUB_TITLE_SIZE),
             row![
                 text(fl!("show-details")),
                 button(if show_details {
@@ -100,24 +105,25 @@ impl App {
                     !show_details
                 )))
             ]
-            .spacing(4)
+            .spacing(TIGHT_SPACING)
             .align_y(Center),
             show_details.then(|| scrollable(details).height(150)),
             iced_dialog::button("OK", Message::DownloadErrors(DownloadErrorMsg::Cancel))
         ]
-        .spacing(8)
+        .spacing(FORM_SPACING)
         .into()
     }
 
     pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
         container(column![
-            Circular::new().size(48.0).bar_height(3.5),
+            Circular::new().size(SPINNER_MD_SIZE).bar_height(SPINNER_MD_BAR),
             self.download_prep.as_ref().and_then(|prep| {
-                ui_utils::sub_title(fl!(
+                text(fl!(
                     "download-prep-sub",
                     kind = prep.label,
                     name = prep.name
                 ))
+                .size(SUB_TITLE_SIZE)
                 .into()
             }),
             self.download_prep

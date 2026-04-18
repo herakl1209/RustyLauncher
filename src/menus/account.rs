@@ -2,6 +2,10 @@ use std::sync::LazyLock;
 
 use crate::accounts::base::{Account, AccountType, OAuthType};
 use crate::types::OpenThis;
+use crate::utils::{
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE,
+    TIGHT_SPACING,
+};
 use crate::widgets::Circular;
 use crate::{App, Message, OAuthMessage, OfflinePopupMessage, fl};
 use iced::Alignment::Center;
@@ -25,11 +29,11 @@ impl App {
         if self.pending_refreshes > 0 {
             return center(
                 column![
-                    Circular::new().size(64.0).bar_height(4.0),
-                    text(fl!("acc-updating")).size(32)
+                    Circular::new().size(SPINNER_LG_SIZE).bar_height(SPINNER_LG_BAR),
+                    text(fl!("acc-updating")).size(PAGE_TITLE_SIZE)
                 ]
                 .align_x(Center)
-                .spacing(5),
+                .spacing(TIGHT_SPACING),
             )
             .width(Fill)
             .height(Fill)
@@ -110,10 +114,10 @@ impl App {
             container(
                 row![
                     head_widget,
-                    row![text(username.clone()), icon].spacing(4),
+                    row![text(username.clone()), icon].spacing(TIGHT_SPACING),
                     hint
                 ]
-                .spacing(10)
+                .spacing(PAGE_SPACING)
                 .align_y(Alignment::Center)
                 .width(Fill),
             )
@@ -138,7 +142,7 @@ impl App {
     }
 
     pub(crate) fn view_accounts(&self) -> Element<'_, Message> {
-        let mut columnious = column![].spacing(8).padding(10);
+        let mut columnious = column![].spacing(PAGE_SPACING).padding(PAGE_PADDING);
 
         for (i, account) in self.account_store.accounts.iter().enumerate() {
             if i > 0 {
@@ -156,7 +160,7 @@ impl App {
             crate::icons::plus(),
             Message::OfflinePopup(OfflinePopupMessage::Open)
         )]
-        .spacing(8);
+        .spacing(FORM_SPACING);
 
         if !env!("MSA_CLIENT_ID").is_empty() {
             content = content.push(Element::from(self.create_sidebar_button(
@@ -201,9 +205,9 @@ impl App {
                 iced_dialog::button(fl!("cancel"), Message::OAuth(OAuthMessage::CancelPopup))
                     .width(Shrink)
             ]
-            .spacing(4)
+            .spacing(TIGHT_SPACING)
         ]
-        .spacing(10)
+        .spacing(PAGE_SPACING)
         .into()
     }
 
@@ -214,7 +218,7 @@ impl App {
                 text_input(&fl!("offline-acc-user-input"), &self.offline_popup.username)
                     .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))
             ]
-            .spacing(10)
+            .spacing(PAGE_SPACING)
             .align_y(Center),
             row![
                 iced_dialog::button(
@@ -226,12 +230,12 @@ impl App {
                     Message::OfflinePopup(OfflinePopupMessage::Close(false))
                 ),
             ]
-            .spacing(5),
+            .spacing(TIGHT_SPACING),
             self.offline_popup
                 .error_key
                 .and_then(|key| text(fl!("offline-acc-err", kind = key)).into())
         ]
-        .spacing(10)
+        .spacing(PAGE_SPACING)
         .into()
     }
 }

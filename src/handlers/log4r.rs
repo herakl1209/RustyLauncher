@@ -1,7 +1,6 @@
 use iced::{Task, window};
-use iced_toaster::info_toast;
 
-use crate::{App, Message, fl, types::Log4R};
+use crate::{App, Message, types::Log4R};
 
 impl App {
     pub(crate) fn log4r_message_handler(&mut self, msg: Log4R) -> Task<Message> {

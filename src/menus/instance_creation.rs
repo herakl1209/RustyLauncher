@@ -1,8 +1,12 @@
 use crate::fl;
+use crate::utils::{
+    FORM_SPACING, PAGE_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE, SPINNER_SM_BAR, SPINNER_SM_SIZE,
+    SUB_TITLE_SIZE, TIGHT_SPACING,
+};
 use crate::widgets::Circular;
 use crate::{
     App, Message, handlers::instance_creation::InstancePopupMessage, instances::Loader,
-    moyang::VersionType, utils::ui_utils,
+    moyang::VersionType,
 };
 use iced::{
     Element,
@@ -29,7 +33,7 @@ pub const LOADER_LIST: [Loader; 5] = [
 
 impl App {
     pub(crate) fn view_instance_creation(&self) -> Element<'_, Message> {
-        let mut version_column: Column<'_, Message> = column![].spacing(6);
+        let mut version_column: Column<'_, Message> = column![].spacing(FORM_SPACING);
 
         if let Some(vm) = &self.cached_vm {
             for version in vm
@@ -72,7 +76,8 @@ impl App {
                 );
             }
         } else {
-            version_column = version_column.push(Circular::new().size(64.0).bar_height(4.0))
+            version_column = version_column
+                .push(Circular::new().size(SPINNER_LG_SIZE).bar_height(SPINNER_LG_BAR))
         }
 
         let refresh_button = button(text(fl!("refresh")))
@@ -96,7 +101,9 @@ impl App {
 
         let loader = self.instance_popup.meta.install.loader();
 
-        let version_row = VERSION_TYPES.iter().fold(Row::new().spacing(6), |r, kind| {
+        let version_row = VERSION_TYPES
+            .iter()
+            .fold(Row::new().spacing(FORM_SPACING), |r, kind| {
             let t = type_str(kind);
             r.push(tooltip(
                 radio(
@@ -134,7 +141,9 @@ impl App {
             Loader::Forge => ("forge", !self.cached_forge_versions.is_empty()),
         };
 
-        let loader_row = LOADER_LIST.iter().fold(Row::new().spacing(6), |r, kind| {
+        let loader_row = LOADER_LIST
+            .iter()
+            .fold(Row::new().spacing(FORM_SPACING), |r, kind| {
             let t = loader_info(kind);
             let mut c = t.0.chars();
             r.push(tooltip(
@@ -149,7 +158,7 @@ impl App {
                     )
                     .into()
                 } else {
-                    Element::from(Circular::new().size(32.0).bar_height(2.0))
+                    Element::from(Circular::new().size(SPINNER_SM_SIZE).bar_height(SPINNER_SM_BAR))
                 },
                 container(text(fl!("modloader-desc", loader = t.0)))
                     .max_width(250)
@@ -161,7 +170,7 @@ impl App {
         let is_modded = !matches!(loader, Loader::Vanilla);
 
         column![
-            ui_utils::sub_title(fl!("inst-creation-name")),
+            text(fl!("inst-creation-name")).size(SUB_TITLE_SIZE),
             text_input(&fl!("inst-creation-name-input"), &self.instance_popup.name)
                 .on_input(|s| Message::InstancePopup(InstancePopupMessage::NameChange(s))),
             version_row,
@@ -197,7 +206,7 @@ impl App {
                 scrollable(
                     loader_list
                         .iter()
-                        .fold(Column::new().spacing(4), |col, version| {
+                        .fold(Column::new().spacing(TIGHT_SPACING), |col, version| {
                             col.push(
                                 button(*version)
                                     .on_press(Message::InstancePopup(
@@ -237,9 +246,9 @@ impl App {
                     text(msg)
                 })
             ]
-            .spacing(8),
+            .spacing(TIGHT_SPACING),
         ]
-        .spacing(8)
+        .spacing(PAGE_SPACING)
         .into()
     }
 }

@@ -35,29 +35,45 @@ pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> 
     }
 }
 
-// helper utilities for text
-// wrap in a mod for dead code, some of these are unused...
-// Removed old font stuff, caused the fonts to be weird on some OS's.
-#[allow(dead_code)]
-pub mod ui_utils {
-    use crate::Message;
-    use iced::{Element, widget::text};
-    pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
-        text(title.to_string()).size(32.0).into()
-    }
+// // helper utilities for text
+// // wrap in a mod for dead code, some of these are unused...
+// // Removed old font stuff, caused the fonts to be weird on some OS's.
+// #[allow(dead_code)]
+// pub mod ui_utils {
+//     use crate::Message;
+//     use iced::{Element, widget::text};
+//     pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
+//         text(title.to_string()).size(32.0).into()
+//     }
 
-    pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
-        text(title.to_string()).size(size).into()
-    }
+//     pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
+//         text(title.to_string()).size(size).into()
+//     }
 
-    pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
-        text(title.to_string()).size(16.0).into()
-    }
+//     pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
+//         text(title.to_string()).size(16.0).into()
+//     }
 
-    pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
-        text(title.to_string()).size(size).into()
-    }
-}
+//     pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
+//         text(title.to_string()).size(size).into()
+//     }
+// }
+
+pub const PAGE_TITLE_SIZE: f32 = 32.0;
+pub const SUB_TITLE_SIZE: f32 = 16.0;
+pub const SECTION_HEADER_SIZE: f32 = 18.0;
+
+pub const PAGE_PADDING: f32 = 10.0;
+pub const PAGE_SPACING: f32 = 10.0;
+pub const FORM_SPACING: f32 = 8.0;
+pub const TIGHT_SPACING: f32 = 4.0;
+
+pub const SPINNER_SM_SIZE: f32 = 32.0;
+pub const SPINNER_SM_BAR: f32 = 2.0;
+pub const SPINNER_MD_SIZE: f32 = 48.0;
+pub const SPINNER_MD_BAR: f32 = 3.5;
+pub const SPINNER_LG_SIZE: f32 = 64.0;
+pub const SPINNER_LG_BAR: f32 = 4.0;
 
 pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
     let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)?;

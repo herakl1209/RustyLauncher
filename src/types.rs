@@ -2,7 +2,7 @@ use std::{collections::VecDeque, path::PathBuf};
 
 use iced::{Task, window};
 
-use crate::{Message, fl};
+use crate::Message;
 
 #[derive(Debug, Clone)]
 pub(crate) enum Log4R {
@@ -23,17 +23,6 @@ pub(crate) enum UniversalLogging {
 pub enum OpenThis {
     Link(String),
     Path(PathBuf),
-}
-
-pub struct DiffusedText {
-    pub target: &'static str,
-    pub ticks: u64,
-    pub duration_ms: u64,
-    pub tick_rate: u64,
-    pub current: String,
-    pub resolved: bool,
-    pub linger: u64, // ticks to wait after resolving
-    pub done: bool,
 }
 
 pub enum LogLevel {

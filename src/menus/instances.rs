@@ -1,6 +1,9 @@
 use crate::instances::LoaderInstall;
 use crate::types::OpenThis;
-use crate::utils::{themed_container, ui_utils};
+use crate::utils::{
+    FORM_SPACING, PAGE_PADDING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE,
+    TIGHT_SPACING, themed_container,
+};
 use crate::widgets::Circular;
 use crate::{
     App, InstanceConfMsg, InstancePopupMessage, Message, fl, handlers::instances::InstanceMsg,
@@ -33,7 +36,7 @@ impl App {
                 self.spacer(),
                 self.get_silly_icon()
             ]
-            .spacing(8)
+            .spacing(FORM_SPACING)
             .into(),
         )
     }
@@ -41,9 +44,9 @@ impl App {
     // Move over the instance grid to a separate function, I don't like the view being so cluttered
     pub(crate) fn view_instance_grid(&self) -> Element<'_, Message> {
         let mut instances = sweeten::widget::row![]
-            .spacing(8)
+            .spacing(FORM_SPACING)
             .on_drag(|drag| Message::InstanceMsg(InstanceMsg::ReorderInstances(drag)));
-        let no_instances = center(ui_utils::page_title(fl!("inst-zero")))
+        let no_instances = center(text(fl!("inst-zero")).size(PAGE_TITLE_SIZE))
             .width(Fill)
             .height(Fill);
 
@@ -51,11 +54,11 @@ impl App {
             // Return early with a loading menu...
             return center(
                 column![
-                    Circular::new().size(64.0).bar_height(4.0),
-                    text(fl!("inst-loading")).size(32)
+                    Circular::new().size(SPINNER_LG_SIZE).bar_height(SPINNER_LG_BAR),
+                    text(fl!("inst-loading")).size(PAGE_TITLE_SIZE)
                 ]
                 .align_x(Center)
-                .spacing(5),
+                .spacing(TIGHT_SPACING),
             )
             .into();
         };
@@ -112,17 +115,17 @@ impl App {
                                 .style(button::danger)
                                 .width(Fill)
                             ]
-                            .spacing(2)
+                            .spacing(TIGHT_SPACING)
                         ]
-                        .spacing(4)
+                        .spacing(TIGHT_SPACING)
                         .align_x(Center),
                     )
-                    .padding(8)
+                    .padding(FORM_SPACING)
                 } else {
                     container(
                         text(display_name)
                             .wrapping(Wrapping::WordOrGlyph)
-                            .size(16.0),
+                            .size(SUB_TITLE_SIZE),
                     )
                     .center(Fill)
                 }
@@ -149,7 +152,7 @@ impl App {
     pub(crate) fn view_instance_base(&self) -> Element<'_, Message> {
         row![
             self.view_instance_menu_sidebar(),
-            scrollable(container(self.view_instance_grid()).padding(10))
+            scrollable(container(self.view_instance_grid()).padding(PAGE_PADDING))
                 .width(Fill)
                 .height(Fill)
         ]
@@ -175,7 +178,7 @@ impl App {
                 }),
                 text!("{} / {}", self.forge_popup.step, self.forge_popup.total)
             ]
-            .spacing(4)
+            .spacing(TIGHT_SPACING)
             .align_y(Center),
             self.forge_popup
                 .cancel
@@ -185,7 +188,7 @@ impl App {
                     Message::ForgeInstall(InstallEvent::Cancel)
                 ))
         ]
-        .spacing(8)
+        .spacing(FORM_SPACING)
         .into()
     }
 
@@ -197,7 +200,7 @@ impl App {
                 Message::ForgeInstall(InstallEvent::ErrorClose)
             )
         ]
-        .spacing(8)
+        .spacing(FORM_SPACING)
         .into()
     }
 

@@ -207,11 +207,6 @@ impl App {
                 self.oauth_popup.open = false;
                 self.oauth_popup.user_code = String::new();
 
-                let prefix = match self.oauth_popup.provider {
-                    OAuthType::Ely => "Ely.by",
-                    OAuthType::Msa => "Microsoft",
-                };
-
                 let Some(handle) = self.oauth_popup.cancel.take() else {
                     tracing::warn!("tried to cancel oauth popup with no handle");
                     return Task::none();

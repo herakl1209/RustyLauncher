@@ -21,7 +21,9 @@ use crate::downloads::DownloadProgress;
 use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage};
 use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
 use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};
-use crate::handlers::instance_settings::{InstConfPage, InstanceConfMsg};
+use crate::handlers::instance_settings::{
+    DeleteState, InstConfPage, InstanceConfMsg, InstanceSettingsMenu,
+};
 use crate::handlers::instances::InstanceMsg;
 use crate::handlers::settings::{SettingsMsg, SettingsPage};
 use crate::icons::LUCIDE_BYTES;
@@ -223,15 +225,14 @@ pub(crate) enum MenuInstances {
 }
 
 pub(crate) enum Menu {
-    Settings {
-        page: SettingsPage,
-    },
+    Settings { page: SettingsPage },
     Instance,
     Account,
-    InstanceSettings {
-        page: InstConfPage,
-        instance: Option<Instance>,
-    },
+    // InstanceSettings {
+    //     page: InstConfPage,
+    //     instance: Option<Instance>,
+    // },
+    InstanceSettings(InstanceSettingsMenu),
 }
 
 impl App {
@@ -579,8 +580,9 @@ impl App {
                 Menu::Instance => (self.view_instance_menu(), true),
                 Menu::Settings { page } => (self.view_mod_menu(*page), true),
                 Menu::Account => (self.view_account_menu(), true),
-                Menu::InstanceSettings { page, instance } => {
-                    (self.view_instance_settings(page, instance), false)
+                Menu::InstanceSettings(menu) => {
+                    // find instance
+                    (self.view_instance_settings(menu), false)
                 }
             };
 
