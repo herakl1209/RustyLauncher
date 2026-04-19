@@ -9,7 +9,7 @@ use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
 
 #[derive(Debug, Clone)]
 pub(crate) enum JavaMsg {
-    MemChange(u32, JavaRam),
+    MemChange(JavaRam),
     JavaChange(JavaInstall),
     Term(bool),
     OptimizedDefaults(bool),
@@ -17,8 +17,8 @@ pub(crate) enum JavaMsg {
 
 #[derive(Debug, Clone, Copy)]
 pub enum JavaRam {
-    Min,
-    Max,
+    Min(u32),
+    Max(u32),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

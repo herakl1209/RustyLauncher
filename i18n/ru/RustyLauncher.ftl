@@ -42,11 +42,9 @@ inst-settings-jvm-tooltip =
     Путь: { $path }
 
 inst-delete-title = Удалить профиль
-inst-delete-msg1 = Это удалит все МИРЫ, МОДЫ, ШЕЙДЕРПАКИ, РЕСУРСПАКИ и ДРУГИЕ ДАННЫЕ. Введите
-inst-delete-msg2 =  чтобы подтвердить.
-inst-delete-invalid = Введено некорректное имя Профиля!
+inst-delete-msg = Это удалит все МИРЫ, МОДЫ, ШЕЙДЕРПАКИ, РЕСУРСПАКИ и ДРУГИЕ ДАННЫЕ. Вы уверены?
 inst-delete-success = Успешно удалён Профиль!
-inst-delete-input = Введите имя Профиля здесь...
+inst-delete-btn = Удалить (доступно через { $seconds })
 
 inst-delete-fail = Не удалось удалить профиль, ошибка: { $error }
 

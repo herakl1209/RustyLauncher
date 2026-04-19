@@ -42,11 +42,9 @@ inst-settings-jvm-tooltip =
     Path: { $path }
 
 inst-delete-title = Delete profile
-inst-delete-msg1 = This will permanently delete all WORLDS, MODS, SHADERPACKS, RESOURCEPACKS and OTHER DATA. Type in
-inst-delete-msg2 =  to confirm.
-inst-delete-invalid = Entered incorrect Profile name!
+inst-delete-msg = This will permanently delete all WORLDS, MODS, SHADERPACKS, RESOURCEPACKS and OTHER DATA. Are you sure?
 inst-delete-success = Successfully deleted Profile!
-inst-delete-input = Enter Profile name here...
+inst-delete-btn = Delete (available in { $seconds })
 
 inst-delete-fail = Failed to delete profile, error: { $error }
 

@@ -1,3 +1,4 @@
+use crate::handlers::instance_settings::InstanceDeleteMsg;
 use crate::instances::LoaderInstall;
 use crate::types::OpenThis;
 use crate::utils::{
@@ -54,7 +55,9 @@ impl App {
             // Return early with a loading menu...
             return center(
                 column![
-                    Circular::new().size(SPINNER_LG_SIZE).bar_height(SPINNER_LG_BAR),
+                    Circular::new()
+                        .size(SPINNER_LG_SIZE)
+                        .bar_height(SPINNER_LG_BAR),
                     text(fl!("inst-loading")).size(PAGE_TITLE_SIZE)
                 ]
                 .align_x(Center)
@@ -97,7 +100,7 @@ impl App {
                                 .width(Fill),
                                 button(crate::icons::settings())
                                     .on_press(Message::InstanceConf(InstanceConfMsg::Open(
-                                        instance.clone()
+                                        instance.path.clone()
                                     )))
                                     .width(Fill),
                                 button(if is_running {
@@ -108,8 +111,8 @@ impl App {
                                 .on_press(if is_running {
                                     Message::InstanceMsg(InstanceMsg::KillRequest)
                                 } else {
-                                    Message::InstanceConf(InstanceConfMsg::OpenDelete(
-                                        instance.clone(),
+                                    Message::InstanceConf(InstanceConfMsg::Delete(
+                                        InstanceDeleteMsg::Open(instance.path.clone()),
                                     ))
                                 })
                                 .style(button::danger)

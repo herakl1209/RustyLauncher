@@ -21,9 +21,7 @@ use crate::downloads::DownloadProgress;
 use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage};
 use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
 use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};
-use crate::handlers::instance_settings::{
-    DeleteState, InstConfPage, InstanceConfMsg, InstanceSettingsMenu,
-};
+use crate::handlers::instance_settings::{InstConfPage, InstanceConfMsg, InstanceSettingsMenu};
 use crate::handlers::instances::InstanceMsg;
 use crate::handlers::settings::{SettingsMsg, SettingsPage};
 use crate::icons::LUCIDE_BYTES;
@@ -328,6 +326,7 @@ impl App {
     fn subscription(&self) -> Subscription<Message> {
         // Make skin subscription refresh a bit less, people rarely change their skins
         let skins = time::every(time::Duration::from_secs(1800)).map(|_| Message::RefreshTick);
+        let now = time::Instant::now();
 
         let mut subs = vec![skins];
 
@@ -343,8 +342,14 @@ impl App {
             subs.push(dl_tick);
         }
 
-        if self.ferry_anim.is_animating(time::Instant::now()) {
+        if self.ferry_anim.is_animating(now) {
             subs.push(time::every(time::Duration::from_secs_f32(0.05)).map(|_| Message::Dummy))
+        }
+
+        if let Menu::InstanceSettings(menu) = &self.menu {
+            if menu.delete.is_animating(now) {
+                subs.push(time::every(time::Duration::from_secs(1)).map(|_| Message::Dummy))
+            }
         }
 
         subs.push(window::close_events().map(Message::WindowCloseRequested));
@@ -367,7 +372,7 @@ impl App {
             Message::MenuSwitch(instances) => return self.switch_menu(instances),
             Message::OAuth(msg) => return self.auth_handler(msg),
             Message::InstancePopup(msg) => return self.instance_handler(msg),
-            Message::InstanceConf(msg) => return self.instance_settings_msg_handler(msg),
+            Message::InstanceConf(msg) => return self.instance_settings_handler(msg),
             Message::InstanceMsg(msg) => return self.instance_msg_handler(msg),
             Message::SettingMsg(msg) => return self.settings_msg_handler(msg),
             Message::Dummy => {}
