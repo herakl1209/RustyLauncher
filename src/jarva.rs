@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
+use crate::download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry};
 
 #[derive(Debug, Clone)]
 pub(crate) enum JavaMsg {

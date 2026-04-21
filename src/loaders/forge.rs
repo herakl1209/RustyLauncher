@@ -9,7 +9,7 @@ use std::{collections::HashMap, path::Path};
 use anyhow::Context;
 use serde::Deserialize;
 
-use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
+use crate::download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry};
 use crate::jarva::JavaInstall;
 use crate::moyang::{self, MojangArtifact, VersionDetail};
 use crate::{App, Message, fl};

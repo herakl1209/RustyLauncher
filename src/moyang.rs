@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, path::Path};
 
 use crate::{
-    downloads::{Batch, BatchLabel, Checksum, DownloadEntry, DownloadPlan},
+    download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry, DownloadPlan},
     jarva::make_java_plan,
 };
 

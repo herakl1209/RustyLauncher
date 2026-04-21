@@ -1,11 +1,10 @@
 use crate::{
     App, Message,
+    download_streamer::{DownloadFailure, DownloadPlan, DownloadProgress, DownloadRequest},
     download_streamer::{DownloadProgressMessage, execute_plan},
-    downloads::{DownloadFailure, DownloadPlan, DownloadProgress, DownloadRequest},
     fl,
     instances::{Loader, LoaderInstall},
 };
-use std::sync::atomic::Ordering;
 
 use iced::Task;
 use iced_toaster::{info_toast, success_toast};

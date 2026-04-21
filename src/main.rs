@@ -2,7 +2,6 @@
 
 mod accounts;
 mod download_streamer;
-mod downloads;
 mod icons;
 mod instances;
 mod io;
@@ -18,8 +17,7 @@ mod utils;
 mod widgets;
 
 use crate::accounts::base::AuthResult;
-use crate::download_streamer::DownloadProgressMessage;
-use crate::downloads::DownloadProgress;
+use crate::download_streamer::{DownloadProgress, DownloadProgressMessage};
 use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage};
 use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
 use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};

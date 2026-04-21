@@ -5,7 +5,7 @@ use crate::utils::{
 use crate::widgets::Circular;
 use crate::{
     App, Message,
-    downloads::BatchLabel,
+    download_streamer::BatchLabel,
     fl,
     handlers::download::{DownloadErrorMsg, DownloadMessage},
     handlers::download_prep::PrepMessage,
@@ -91,7 +91,7 @@ impl App {
             .download_error_popup
             .failures
             .iter()
-            .fold(Column::new(), |col, f| {
+            .fold(Column::new(), |col: Column<'_, Message>, f| {
                 col.push(text!("{}: {}", f.url, f.error))
             });
 

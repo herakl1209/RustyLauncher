@@ -4,7 +4,7 @@ use anyhow::Context;
 use serde::Deserialize;
 
 use crate::{
-    downloads::{Batch, BatchLabel, Checksum, DownloadEntry},
+    download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry},
     moyang::{self, Library, VersionDetail},
 };
 

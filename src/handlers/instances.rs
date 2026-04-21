@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use crate::{
     App, Message,
     accounts::base::AccountType,
-    downloads::DownloadRequest,
+    download_streamer::DownloadRequest,
     fl,
     handlers::download_prep::DownloadPrep,
     handlers::download_prep::PrepMessage,
@@ -17,7 +17,6 @@ use crate::{
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
-// use native_dialog::{DialogBuilder, MessageLevel};
 use sweeten::widget::drag::DragEvent;
 
 fn get_installer_path(install: &LoaderInstall, mc_version: &str) -> Option<std::path::PathBuf> {

@@ -3,7 +3,7 @@ use std::path::Path;
 use anyhow::Context;
 use serde::Deserialize;
 
-use crate::downloads::{Batch, BatchLabel, Checksum, DownloadEntry};
+use crate::download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry};
 
 #[derive(Deserialize, Debug)]
 pub struct AuthlibLatest {

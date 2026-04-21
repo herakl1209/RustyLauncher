@@ -1,5 +1,5 @@
-use std::io::Write;
 use std::path::Path;
+use std::{io::Write, path::PathBuf};
 
 use iced::{
     Task,
@@ -7,13 +7,151 @@ use iced::{
     stream::try_channel,
 };
 
-use crate::{
-    Message,
-    downloads::{BatchLabel, Checksum, DownloadEntry, DownloadPlan, StreamHasher, extract_archive},
-    handlers::download::DownloadMessage,
-};
+use crate::instances::Instance;
+use crate::{Message, handlers::download::DownloadMessage};
 use anyhow::Context;
 use sha2::Digest;
+
+#[derive(Debug, Clone)]
+pub enum BatchLabel {
+    Libraries,
+    Assets,
+    Injector,
+    Client,
+    Mods,
+    Shaderpacks,
+    Resourcepacks,
+    Java,
+    Empty,
+}
+
+#[derive(Debug, Clone)]
+pub enum Checksum {
+    Sha1(String),
+    Sha256(String),
+}
+
+#[derive(Debug, Clone)]
+pub enum DownloadRequest {
+    Game(Instance),
+    Injector,
+}
+
+#[derive(Debug, Clone)]
+pub struct DownloadEntry {
+    pub url: String,
+    pub path: PathBuf,
+    pub checksum: Option<Checksum>,
+    pub size: Option<u64>,
+    pub extract_to: Option<PathBuf>,
+    pub executable: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Batch {
+    pub label: BatchLabel,
+    pub entries: Vec<DownloadEntry>,
+    pub max_parallel: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct DownloadPlan {
+    pub batches: Vec<Batch>,
+}
+
+#[derive(Debug, Clone)]
+pub struct DownloadFailure {
+    pub url: String,
+    pub error: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct DownloadProgress {
+    pub current_batch: BatchLabel,
+    pub batch_index: usize,
+    pub total_batches: usize,
+    pub files_done: usize,
+    pub files_total: usize,
+    pub bytes_downloaded: u64,
+    pub bytes_total: u64,
+    pub speed_bytes_per_sec: f64,
+    pub last_speed_bytes: u64,
+    pub last_speed_time: std::time::Instant,
+    pub current_file: String,
+    pub failed: Vec<DownloadFailure>,
+    pub finished: bool,
+    pub request: DownloadRequest,
+}
+
+impl DownloadProgress {
+    pub fn new(request: DownloadRequest) -> Self {
+        Self {
+            current_batch: BatchLabel::Empty,
+            batch_index: 0,
+            total_batches: 0,
+            files_done: 0,
+            files_total: 0,
+            bytes_downloaded: 0,
+            bytes_total: 0,
+            speed_bytes_per_sec: 0.0,
+            last_speed_bytes: 0,
+            last_speed_time: std::time::Instant::now(),
+            current_file: String::new(),
+            failed: Vec::new(),
+            finished: false,
+            request,
+        }
+    }
+}
+
+pub fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
+    std::fs::create_dir_all(dest)?;
+
+    let tmp = tempfile::tempdir()?;
+
+    if archive.extension().is_some_and(|e| e == "gz") {
+        let file = std::fs::File::open(archive)?;
+        tar::Archive::new(flate2::read::GzDecoder::new(file)).unpack(&tmp)?;
+        let extracted = std::fs::read_dir(&tmp)?
+            .next()
+            .context("empty archive")??
+            .path();
+        std::fs::rename(extracted, dest)?;
+    } else {
+        zip::ZipArchive::new(std::fs::File::open(archive)?)?.extract(&tmp)?;
+        let extracted = std::fs::read_dir(&tmp)?
+            .next()
+            .context("empty archive")??
+            .path();
+        std::fs::rename(extracted, dest)?;
+    }
+
+    Ok(())
+}
+
+pub trait StreamHasher: Send {
+    fn update(&mut self, data: &[u8]);
+    fn finalize_hex(self: Box<Self>) -> String;
+}
+
+impl StreamHasher for sha1_smol::Sha1 {
+    fn update(&mut self, data: &[u8]) {
+        self.update(data);
+    }
+    fn finalize_hex(self: Box<Self>) -> String {
+        self.digest().to_string()
+    }
+}
+
+impl StreamHasher for sha2::Sha256 {
+    fn update(&mut self, data: &[u8]) {
+        <Self as sha2::Digest>::update(self, data);
+    }
+    fn finalize_hex(self: Box<Self>) -> String {
+        let digest = <Self as sha2::Digest>::finalize(*self);
+        digest.iter().map(|b| format!("{b:02x}")).collect()
+    }
+}
 
 #[derive(Debug, Clone)]
 pub(crate) enum DownloadProgressMessage {
