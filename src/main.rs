@@ -21,7 +21,7 @@ use crate::downloads::DownloadProgress;
 use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage};
 use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
 use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};
-use crate::handlers::instance_settings::{InstConfPage, InstanceConfMsg, InstanceSettingsMenu};
+use crate::handlers::instance_settings::{InstanceConfMsg, InstanceSettingsMenu};
 use crate::handlers::instances::InstanceMsg;
 use crate::handlers::settings::{SettingsMsg, SettingsPage};
 use crate::icons::LUCIDE_BYTES;

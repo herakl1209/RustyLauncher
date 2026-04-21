@@ -11,7 +11,7 @@ use i18n_embed::LanguageLoader;
 use iced::widget::{
     Space, button, column, container, pick_list, rich_text, row, scrollable, span, text,
 };
-use iced::{Background, Element, Fill, Font, Theme};
+use iced::{Element, Fill, Font, Theme};
 
 // this is purely for UI so it stays here
 

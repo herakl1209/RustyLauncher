@@ -10,7 +10,7 @@ use crate::themes::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
 use crate::{App, Message};
 use iced::widget::text::Ellipsis;
 use iced::widget::{Button, Space, button, container, mouse_area, row, svg, text};
-use iced::{Border, Color, Element, Fill, Theme, time};
+use iced::{Element, Fill, Theme, time};
 use iced_toaster::error_toast;
 
 pub const PAGE_TITLE_SIZE: f32 = 32.0;
