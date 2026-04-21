@@ -347,6 +347,6 @@ pub async fn make_java_plan(data_path: &Path, component_name: String) -> anyhow:
     Ok(Batch {
         label: BatchLabel::Java,
         entries,
-        max_parallel: 10,
+        max_parallel: 32,
     })
 }

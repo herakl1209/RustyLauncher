@@ -476,7 +476,7 @@ pub(crate) async fn build_download_plan(
     let mut batches = vec![Batch {
         label: BatchLabel::Libraries,
         entries: lib_entries,
-        max_parallel: 8,
+        max_parallel: 16,
     }];
 
     if !available_majors.contains(&java_major) {
@@ -492,7 +492,7 @@ pub(crate) async fn build_download_plan(
     batches.push(Batch {
         label: BatchLabel::Assets,
         entries: asset_entries,
-        max_parallel: 16,
+        max_parallel: 64,
     });
 
     let plan = DownloadPlan { batches };

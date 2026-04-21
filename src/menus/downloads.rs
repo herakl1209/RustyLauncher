@@ -18,14 +18,16 @@ use iced::{
 
 impl App {
     pub(crate) fn view_downloads_popup(&self) -> (Element<'_, Message>, String) {
-        let updater =
-            column![Circular::new().size(SPINNER_LG_SIZE).bar_height(SPINNER_LG_BAR)].align_x(Center);
+        let updater = column![
+            Circular::new()
+                .size(SPINNER_LG_SIZE)
+                .bar_height(SPINNER_LG_BAR)
+        ]
+        .align_x(Center);
 
-        let Some(ref progress) = self.download_progress else {
+        let Some(ref p) = self.download_progress else {
             return (updater.into(), fl!("loading"));
         };
-
-        let p = progress.lock();
 
         let label = match p.current_batch {
             BatchLabel::Libraries => fl!("download-progress-type", kind = "lib"),
@@ -69,11 +71,18 @@ impl App {
                 ]
                 .spacing(TIGHT_SPACING)
                 .align_y(Center),
-                iced_dialog::button(fl!("cancel"), Message::Download(DownloadMessage::Cancel))
+                self.download_cancel.is_some().then(|| iced_dialog::button(
+                    fl!("cancel"),
+                    Message::Download(DownloadMessage::Cancel)
+                ))
             ]
             .spacing(FORM_SPACING)
             .into(),
-            fl!("download-progress-title", name = label).to_string(),
+            fl!(
+                "download-progress-title",
+                name = format!("{label} ({}/{})", &p.batch_index, &p.total_batches)
+            )
+            .to_string(),
         )
     }
 
@@ -116,7 +125,9 @@ impl App {
 
     pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
         container(column![
-            Circular::new().size(SPINNER_MD_SIZE).bar_height(SPINNER_MD_BAR),
+            Circular::new()
+                .size(SPINNER_MD_SIZE)
+                .bar_height(SPINNER_MD_BAR),
             self.download_prep.as_ref().and_then(|prep| {
                 text(fl!(
                     "download-prep-sub",

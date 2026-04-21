@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod accounts;
+mod download_streamer;
 mod downloads;
 mod icons;
 mod instances;
@@ -17,6 +18,7 @@ mod utils;
 mod widgets;
 
 use crate::accounts::base::AuthResult;
+use crate::download_streamer::DownloadProgressMessage;
 use crate::downloads::DownloadProgress;
 use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage};
 use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
@@ -33,17 +35,15 @@ use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::*;
 use iced::widget::{Space, button, center, column, container, row, text};
-use iced::{Element, Fill, Subscription, Task, Theme, clipboard, window};
+use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
 use iced::{Font, font, time};
 use iced_palace::widget::diffused_text;
 use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
-use parking_lot::Mutex;
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use tracing_appender::rolling;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -154,8 +154,8 @@ pub(crate) struct App {
     splash_start: Option<time::Instant>,
     pending_refreshes: usize,
     system_theme: Option<Theme>,
-    download_progress: Option<Arc<Mutex<DownloadProgress>>>,
-    download_popup_cancel: Arc<AtomicBool>,
+    download_progress: Option<DownloadProgress>,
+    download_cancel: Option<task::Handle>,
     base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
     download_error_popup: DownloadErrorPopup,
     download_prep: Option<DownloadPrep>,
@@ -202,6 +202,7 @@ pub(crate) enum Message {
     InstancesScanned(Vec<Instance>),
     JavasRefreshed(Vec<JavaInstall>),
     Download(DownloadMessage),
+    DownloadProgress(DownloadProgressMessage),
     DownloadErrors(DownloadErrorMsg),
     PrepMessage(PrepMessage),
     HoverAccount(Option<String>),
@@ -304,7 +305,7 @@ impl App {
             splash_start: Some(time::Instant::now()),
             system_theme: None,
             download_progress: None,
-            download_popup_cancel: Arc::new(AtomicBool::new(false)),
+            download_cancel: None,
             base64_cache: RefCell::new(HashMap::new()),
             download_error_popup: DownloadErrorPopup::new(),
             download_prep: None,
@@ -440,6 +441,7 @@ impl App {
                 self.cached_javas = Some(javas);
             }
             Message::Download(msg) => return self.download_message_handler(msg),
+            Message::DownloadProgress(msg) => return self.download_progress_handler(msg),
             Message::DownloadErrors(msg) => match msg {
                 DownloadErrorMsg::ShowDetails(t) => self.download_error_popup.show_details = t,
                 DownloadErrorMsg::Cancel => self.download_error_popup = DownloadErrorPopup::new(),

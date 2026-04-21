@@ -1,11 +1,11 @@
 use crate::{
     App, Message,
-    downloads::{DownloadFailure, DownloadPlan, DownloadProgress, DownloadRequest, execute_plan},
+    download_streamer::{DownloadProgressMessage, execute_plan},
+    downloads::{DownloadFailure, DownloadPlan, DownloadProgress, DownloadRequest},
     fl,
     instances::{Loader, LoaderInstall},
 };
-use parking_lot::Mutex;
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::atomic::Ordering;
 
 use iced::Task;
 use iced_toaster::{info_toast, success_toast};
@@ -48,36 +48,34 @@ impl App {
     pub(crate) fn download_message_handler(&mut self, msg: DownloadMessage) -> Task<Message> {
         match msg {
             DownloadMessage::Start { plan, request } => {
-                let progress = Arc::new(Mutex::new(DownloadProgress::new(request)));
-                let p = progress.clone();
+                let mut progress = DownloadProgress::new(request);
+                progress.total_batches = plan.batches.len();
                 self.download_progress = Some(progress);
-                self.download_popup_cancel.store(false, Ordering::Relaxed);
 
-                let cancel = self.download_popup_cancel.clone();
+                let (task, handle) = Task::abortable(execute_plan(plan));
+                self.download_cancel = Some(handle);
 
-                let plan_task = Task::perform(execute_plan(plan, p, cancel), |_| {
-                    Message::Download(DownloadMessage::Finished)
-                });
-
-                return plan_task;
+                return task;
             }
             DownloadMessage::Tick => {
                 // tick tock, do download speed
-                if let Some(ref progress) = self.download_progress {
-                    let mut p = progress.lock();
+                if let Some(p) = self.download_progress.as_mut() {
                     let now = std::time::Instant::now();
                     let elapsed = now.duration_since(p.last_speed_time).as_secs_f64();
                     if elapsed > 0.5 {
                         let delta = p.bytes_downloaded.saturating_sub(p.last_speed_bytes);
-                        p.speed_bytes_per_sec = delta as f64 / elapsed;
+                        let instant = delta as f64 / elapsed;
+                        let alpha = 0.3;
+                        p.speed_bytes_per_sec =
+                            alpha * instant + (1.0 - alpha) * p.speed_bytes_per_sec;
                         p.last_speed_bytes = p.bytes_downloaded;
                         p.last_speed_time = now;
                     }
                 }
             }
             DownloadMessage::Finished => {
-                if let Some(progress) = self.download_progress.take() {
-                    let p = progress.lock();
+                if let Some(p) = self.download_progress.take() {
+                    self.download_cancel = None;
                     if p.failed.is_empty() {
                         match &p.request {
                             DownloadRequest::Game(inst) => {
@@ -128,10 +126,52 @@ impl App {
                 }
             }
             DownloadMessage::Cancel => {
-                self.download_popup_cancel.store(true, Ordering::Relaxed);
+                let Some(handle) = self.download_cancel.take() else {
+                    tracing::warn!("tried to cancel without download cancel handle");
+                    return Task::none();
+                };
+
+                if handle.is_aborted() {
+                    tracing::warn!("tried to abort already aborted cancel handle");
+                    return Task::none();
+                }
+
+                handle.abort();
+
                 self.download_progress = None;
                 self.toaster.push(info_toast!(fl!("download-cancel")));
             }
+        }
+        Task::none()
+    }
+
+    pub(crate) fn download_progress_handler(
+        &mut self,
+        msg: DownloadProgressMessage,
+    ) -> Task<Message> {
+        let Some(progress) = self.download_progress.as_mut() else {
+            return Task::none();
+        };
+
+        match msg {
+            DownloadProgressMessage::Chonk(n) => progress.bytes_downloaded += n,
+            DownloadProgressMessage::Rewind(n) => {
+                progress.bytes_downloaded = progress.bytes_downloaded.saturating_sub(n)
+            }
+            DownloadProgressMessage::BytenFileCalc { bytes, files } => {
+                progress.bytes_total = bytes;
+                progress.files_total = files;
+            }
+            DownloadProgressMessage::FileStarted(url) => progress.current_file = url,
+            DownloadProgressMessage::FileDone => progress.files_done += 1,
+            DownloadProgressMessage::FileFailed { url, error } => {
+                progress.failed.push(DownloadFailure { url, error })
+            }
+            DownloadProgressMessage::BatchStarted(label, index) => {
+                progress.batch_index = index;
+                progress.current_batch = label;
+            }
+            _ => {}
         }
         Task::none()
     }

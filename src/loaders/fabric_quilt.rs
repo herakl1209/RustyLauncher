@@ -179,7 +179,7 @@ pub fn apply_loader(
         Batch {
             label: BatchLabel::Libraries,
             entries: downloads,
-            max_parallel: 8,
+            max_parallel: 16,
         },
         VersionDetail {
             libraries,

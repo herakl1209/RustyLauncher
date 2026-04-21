@@ -102,7 +102,7 @@ impl DownloadProgress {
     }
 }
 
-fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
+pub fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
     std::fs::create_dir_all(dest)?;
 
     let tmp = tempfile::tempdir()?;
@@ -127,7 +127,7 @@ fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-trait StreamHasher: Send {
+pub trait StreamHasher: Send {
     fn update(&mut self, data: &[u8]);
     fn finalize_hex(self: Box<Self>) -> String;
 }

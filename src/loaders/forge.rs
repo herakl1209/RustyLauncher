@@ -308,7 +308,7 @@ pub fn version_libraries_to_batch(version_id: &str, data_path: &Path) -> anyhow:
     Ok(Batch {
         label: BatchLabel::Libraries,
         entries,
-        max_parallel: 8,
+        max_parallel: 16,
     })
 }
 
