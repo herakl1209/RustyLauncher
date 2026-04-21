@@ -169,12 +169,18 @@ impl App {
                                             .context("failed to write forge installer bytes")?;
 
                                         let profile = forge::read_install_profile(&installer_path)?;
+                                        let prefix = format!(
+                                            "{}-forge-{}",
+                                            &inst.metadata.version, &loader_version
+                                        );
+
                                         match profile {
                                             forge::InstallProfile::Modern(ref p) => {
                                                 forge::extract_from_installer(
                                                     p,
                                                     &installer_path,
                                                     &data_path,
+                                                    &prefix,
                                                 )?;
                                                 plan.batches.insert(
                                                     0,
@@ -226,12 +232,14 @@ impl App {
                                             .context("failed to write neoforge installer bytes")?;
 
                                         let profile = forge::read_install_profile(&installer_path)?;
+                                        let prefix = format!("neoforge-{}", &loader_version);
                                         match profile {
                                             forge::InstallProfile::Modern(ref p) => {
                                                 forge::extract_from_installer(
                                                     p,
                                                     &installer_path,
                                                     &data_path,
+                                                    &prefix,
                                                 )?;
                                                 plan.batches.insert(
                                                     0,
@@ -243,7 +251,7 @@ impl App {
                                                 plan.batches.insert(
                                                     0,
                                                     forge::version_libraries_to_batch(
-                                                        &p.version, &data_path,
+                                                        &prefix, &data_path,
                                                     )?,
                                                 );
                                             }

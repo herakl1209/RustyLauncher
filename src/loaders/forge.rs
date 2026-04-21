@@ -227,6 +227,7 @@ pub fn extract_from_installer(
     profile: &ModernInstallProfile,
     installer_path: &Path,
     data_path: &Path,
+    prefix: &str,
 ) -> anyhow::Result<()> {
     let file = std::fs::File::open(installer_path).context("failed to open installer path")?;
     let mut zip = zip::ZipArchive::new(file).context("failed to open zip archive installer")?;
@@ -237,13 +238,10 @@ pub fn extract_from_installer(
         if entry.name() == "version.json" {
             let mut buf = Vec::new();
             std::io::Read::read_to_end(&mut entry, &mut buf)?;
-            let version_folder = data_path.join("versions").join(&profile.version);
+            let version_folder = data_path.join("versions").join(&prefix);
             std::fs::create_dir_all(&version_folder).context("failed to create version folder")?;
-            std::fs::write(
-                version_folder.join(format!("{}.json", &profile.version)),
-                buf,
-            )
-            .context("failed to write version detail")?;
+            std::fs::write(version_folder.join(format!("{}.json", &prefix)), buf)
+                .context("failed to write version detail")?;
             continue;
         }
 
@@ -276,7 +274,12 @@ pub fn version_libraries_to_batch(version_id: &str, data_path: &Path) -> anyhow:
         .libraries
         .iter()
         .filter_map(|lib| {
-            if let Some(art) = lib.downloads.as_ref().and_then(|d| d.artifact.as_ref()) {
+            if let Some(art) = lib
+                .downloads
+                .as_ref()
+                .and_then(|d| d.artifact.as_ref())
+                .filter(|a| !a.url.is_empty())
+            {
                 Some(DownloadEntry {
                     url: art.url.clone(),
                     path: data_path.join("libraries").join(&art.path),
@@ -317,15 +320,27 @@ pub fn profile_libraries_to_batch(libs: &[Library], data_path: &Path) -> Batch {
         label: BatchLabel::Libraries,
         entries: libs
             .iter()
-            .map(|lib| DownloadEntry {
-                url: lib.downloads.artifact.url.clone(),
-                path: data_path
-                    .join("libraries")
-                    .join(moyang::maven_to_path(&lib.name)),
-                checksum: Some(Checksum::Sha1(lib.downloads.artifact.sha1.clone())),
-                size: Some(lib.downloads.artifact.size),
-                extract_to: None,
-                executable: false,
+            .filter(|lib| !lib.downloads.artifact.url.is_empty())
+            .map(|lib| {
+                // i have no idea why neoforge still depends on a 2005 dep
+                let url = if lib.downloads.artifact.url
+                    != "https://maven.neoforged.net/releases/trove/trove/1.0.2/trove-1.0.2.jar"
+                {
+                    lib.downloads.artifact.url.clone()
+                } else {
+                    "https://repo1.maven.org/maven2/trove/trove/1.0.2/trove-1.0.2.jar".to_string()
+                };
+
+                DownloadEntry {
+                    url: url,
+                    path: data_path
+                        .join("libraries")
+                        .join(moyang::maven_to_path(&lib.name)),
+                    checksum: Some(Checksum::Sha1(lib.downloads.artifact.sha1.clone())),
+                    size: Some(lib.downloads.artifact.size),
+                    extract_to: None,
+                    executable: false,
+                }
             })
             .collect(),
         max_parallel: 8,
