@@ -3,7 +3,7 @@ use crate::instances::LoaderInstall;
 use crate::types::OpenThis;
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE,
-    TIGHT_SPACING, themed_container,
+    TIGHT_SPACING,
 };
 use crate::widgets::Circular;
 use crate::{
@@ -132,7 +132,11 @@ impl App {
                     )
                     .center(Fill)
                 }
-                .style(themed_container(is_hovered, 0.0)) // specific niche
+                .style(if is_hovered {
+                    container::rounded_box
+                } else {
+                    container::bordered_box
+                })
                 .width(150)
                 .height(100);
 

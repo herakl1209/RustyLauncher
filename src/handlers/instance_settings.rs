@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use iced::{Animation, Task, time, widget::canvas::Path};
-use iced_toaster::{Toaster, error_toast, success_toast};
+use iced::{Animation, Task, animation::Easing, time};
+use iced_toaster::{error_toast, success_toast};
 
 use crate::{App, Menu, Message, fl, instances::Instance, jarva::JavaMsg, jarva::JavaRam};
 
@@ -115,7 +115,9 @@ impl App {
                 self.menu = Menu::InstanceSettings(InstanceSettingsMenu {
                     target,
                     page: InstConfPage::Java,
-                    delete: Animation::new(false).duration(time::Duration::from_secs(3)),
+                    delete: Animation::new(false)
+                        .duration(time::Duration::from_secs(3))
+                        .easing(Easing::Linear),
                 });
             }
             InstanceConfMsg::Saved(r) => match r {
@@ -148,7 +150,9 @@ impl App {
                 self.menu = Menu::InstanceSettings(InstanceSettingsMenu {
                     target,
                     page: InstConfPage::Delete,
-                    delete: Animation::new(false).duration(time::Duration::from_secs(3)),
+                    delete: Animation::new(false)
+                        .duration(time::Duration::from_secs(3))
+                        .easing(Easing::Linear),
                 })
             }
             _ => {

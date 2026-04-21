@@ -13,52 +13,6 @@ use iced::widget::{Button, Space, button, container, mouse_area, row, svg, text}
 use iced::{Border, Color, Element, Fill, Theme, time};
 use iced_toaster::error_toast;
 
-pub(crate) fn themed_container(border: bool, radius: f32) -> impl Fn(&Theme) -> container::Style {
-    move |theme: &Theme| {
-        let palette = theme.palette();
-        let bg = palette.background.weakest.color;
-
-        container::Style {
-            background: Some(iced::Background::Color(bg)),
-            border: Border {
-                color: if border {
-                    palette.background.strongest.color
-                } else {
-                    Color::TRANSPARENT
-                },
-                width: if border { 2.0 } else { 0.0 },
-                radius: radius.into(),
-            },
-            text_color: Some(palette.background.weak.text),
-            ..Default::default()
-        }
-    }
-}
-
-// // helper utilities for text
-// // wrap in a mod for dead code, some of these are unused...
-// // Removed old font stuff, caused the fonts to be weird on some OS's.
-// #[allow(dead_code)]
-// pub mod ui_utils {
-//     use crate::Message;
-//     use iced::{Element, widget::text};
-//     pub(crate) fn page_title(title: impl ToString) -> Element<'static, Message> {
-//         text(title.to_string()).size(32.0).into()
-//     }
-
-//     pub(crate) fn page_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
-//         text(title.to_string()).size(size).into()
-//     }
-
-//     pub(crate) fn sub_title(title: impl ToString) -> Element<'static, Message> {
-//         text(title.to_string()).size(16.0).into()
-//     }
-
-//     pub(crate) fn sub_title_sized(title: impl ToString, size: f32) -> Element<'static, Message> {
-//         text(title.to_string()).size(size).into()
-//     }
-// }
-
 pub const PAGE_TITLE_SIZE: f32 = 32.0;
 pub const SUB_TITLE_SIZE: f32 = 16.0;
 pub const SECTION_HEADER_SIZE: f32 = 18.0;
@@ -80,16 +34,6 @@ pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
     let rgba = img.to_rgba8();
     Ok((rgba.width(), rgba.height(), rgba.into_raw()))
 }
-
-// // For i18n, so Iced's buttons don't get angry
-// pub(crate) fn tr(key: &str) -> iced::widget::Text<'static> {
-//     iced::widget::text(t!(key).to_string())
-// }
-
-// // For i18n, when you need an owned String (e.g. text_input placeholders)
-// pub(crate) fn trs(key: &str) -> String {
-//     t!(key).to_string()
-// }
 
 // App utils
 impl App {

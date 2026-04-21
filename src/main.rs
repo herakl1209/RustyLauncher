@@ -226,10 +226,6 @@ pub(crate) enum Menu {
     Settings { page: SettingsPage },
     Instance,
     Account,
-    // InstanceSettings {
-    //     page: InstConfPage,
-    //     instance: Option<Instance>,
-    // },
     InstanceSettings(InstanceSettingsMenu),
 }
 
@@ -348,7 +344,7 @@ impl App {
 
         if let Menu::InstanceSettings(menu) = &self.menu {
             if menu.delete.is_animating(now) {
-                subs.push(time::every(time::Duration::from_secs(1)).map(|_| Message::Dummy))
+                subs.push(time::every(time::Duration::from_secs_f32(0.5)).map(|_| Message::Dummy))
             }
         }
 
