@@ -3,11 +3,12 @@ use crate::utils::{
     FORM_SPACING, PAGE_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE, SPINNER_SM_BAR, SPINNER_SM_SIZE,
     SUB_TITLE_SIZE, TIGHT_SPACING,
 };
-use crate::widgets::Circular;
+use crate::widgets::{Circular, Linear};
 use crate::{
     App, Message, handlers::instance_creation::InstancePopupMessage, instances::Loader,
     moyang::VersionType,
 };
+use iced::widget::center_y;
 use iced::{
     Element,
     Length::{Fill, Shrink},
@@ -33,52 +34,53 @@ pub const LOADER_LIST: [Loader; 5] = [
 
 impl App {
     pub(crate) fn view_instance_creation(&self) -> Element<'_, Message> {
-        let mut version_column: Column<'_, Message> = column![].spacing(FORM_SPACING);
+        let game_versions: Element<'_, Message> = match &self.cached_vm {
+            Some(vm) => scrollable(
+                vm.versions
+                    .iter()
+                    .filter(|v| v.version_type == self.instance_popup.ver_type)
+                    .filter(|v| v.id.contains(&self.instance_popup.ver_search))
+                    .fold(Column::new().spacing(FORM_SPACING), |col, version| {
+                        let selected = version.id == self.instance_popup.meta.version;
+                        let supported = match self.instance_popup.meta.install.loader() {
+                            Loader::Vanilla => true,
+                            Loader::Fabric => self.cached_fabric_versions.contains(&version.id),
+                            Loader::Quilt => self.cached_quilt_versions.contains(&version.id),
+                            Loader::Forge => self.cached_forge_versions.contains_key(&version.id),
+                            Loader::NeoForge => {
+                                self.cached_neoforge_versions.contains_key(&version.id)
+                            }
+                        };
 
-        if let Some(vm) = &self.cached_vm {
-            for version in vm
-                .versions
-                .iter()
-                .filter(|v| v.version_type == self.instance_popup.ver_type)
-                .filter(|v| v.id.contains(&self.instance_popup.ver_search))
-            {
-                let selected = version.id == self.instance_popup.meta.version;
-                let supported = match self.instance_popup.meta.install.loader() {
-                    Loader::Vanilla => true,
-                    Loader::Fabric => self.cached_fabric_versions.contains(&version.id),
-                    Loader::Quilt => self.cached_quilt_versions.contains(&version.id),
-                    Loader::Forge => self.cached_forge_versions.contains_key(&version.id),
-                    Loader::NeoForge => self.cached_neoforge_versions.contains_key(&version.id),
-                };
-
-                version_column = version_column.push(
-                    button(if supported {
-                        text(&version.id)
-                    } else {
-                        text(fl!(
-                            "inst-creation-modlnotsupported",
-                            version = version.id.as_str()
-                        ))
-                    })
-                    .on_press_maybe(supported.then(|| {
-                        Message::InstancePopup(InstancePopupMessage::VersionChange(
-                            version.id.clone(),
-                        ))
-                    }))
-                    .width(Fill)
-                    .style(if !supported {
-                        button::subtle
-                    } else if selected {
-                        button::primary
-                    } else {
-                        button::secondary
+                        col.push(
+                            button(if supported {
+                                text(&version.id)
+                            } else {
+                                text(fl!(
+                                    "inst-creation-modlnotsupported",
+                                    version = version.id.as_str()
+                                ))
+                            })
+                            .on_press_maybe(supported.then(|| {
+                                Message::InstancePopup(InstancePopupMessage::VersionChange(
+                                    version.id.clone(),
+                                ))
+                            }))
+                            .width(Fill)
+                            .style(if !supported {
+                                button::subtle
+                            } else if selected {
+                                button::primary
+                            } else {
+                                button::secondary
+                            }),
+                        )
                     }),
-                );
-            }
-        } else {
-            version_column = version_column
-                .push(Circular::new().size(SPINNER_LG_SIZE).bar_height(SPINNER_LG_BAR))
-        }
+            )
+            .height(150)
+            .into(),
+            None => container(Linear::new()).center_x(Fill).into(),
+        };
 
         let refresh_button = button(text(fl!("refresh")))
             .on_press_maybe(
@@ -86,7 +88,6 @@ impl App {
                     .as_ref()
                     .map(|_| Message::InstancePopup(InstancePopupMessage::Refresh)),
             )
-            .height(32)
             .width(Shrink);
 
         let selected_ver_type = Some(self.instance_popup.ver_type);
@@ -104,20 +105,20 @@ impl App {
         let version_row = VERSION_TYPES
             .iter()
             .fold(Row::new().spacing(FORM_SPACING), |r, kind| {
-            let t = type_str(kind);
-            r.push(tooltip(
-                radio(
-                    fl!("version-type", kind = t),
-                    *kind,
-                    selected_ver_type,
-                    on_ver_type,
-                ),
-                container(text(fl!("version-type-desc", kind = t)))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor,
-            ))
-        });
+                let t = type_str(kind);
+                r.push(tooltip(
+                    radio(
+                        fl!("version-type", kind = t),
+                        *kind,
+                        selected_ver_type,
+                        on_ver_type,
+                    ),
+                    container(text(fl!("version-type-desc", kind = t)))
+                        .max_width(250)
+                        .style(container::bordered_box),
+                    tooltip::Position::FollowCursor,
+                ))
+            });
 
         let selected_loader = Some(loader);
         let on_loader = |l| {
@@ -144,28 +145,32 @@ impl App {
         let loader_row = LOADER_LIST
             .iter()
             .fold(Row::new().spacing(FORM_SPACING), |r, kind| {
-            let t = loader_info(kind);
-            let mut c = t.0.chars();
-            r.push(tooltip(
-                if t.1 {
-                    radio(
-                        c.next()
-                            .map(|f| f.to_uppercase().to_string() + c.as_str())
-                            .unwrap_or_default(),
-                        *kind,
-                        selected_loader,
-                        on_loader,
-                    )
-                    .into()
-                } else {
-                    Element::from(Circular::new().size(SPINNER_SM_SIZE).bar_height(SPINNER_SM_BAR))
-                },
-                container(text(fl!("modloader-desc", loader = t.0)))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor,
-            ))
-        });
+                let t = loader_info(kind);
+                let mut c = t.0.chars();
+                r.push(tooltip(
+                    if t.1 {
+                        radio(
+                            c.next()
+                                .map(|f| f.to_uppercase().to_string() + c.as_str())
+                                .unwrap_or_default(),
+                            *kind,
+                            selected_loader,
+                            on_loader,
+                        )
+                        .into()
+                    } else {
+                        Element::from(
+                            Circular::new()
+                                .size(SPINNER_SM_SIZE)
+                                .bar_height(SPINNER_SM_BAR),
+                        )
+                    },
+                    container(text(fl!("modloader-desc", loader = t.0)))
+                        .max_width(250)
+                        .style(container::bordered_box),
+                    tooltip::Position::FollowCursor,
+                ))
+            });
 
         let is_modded = !matches!(loader, Loader::Vanilla);
 
@@ -176,7 +181,7 @@ impl App {
             version_row,
             text_input(&fl!("search"), &self.instance_popup.ver_search)
                 .on_input(|s| Message::InstancePopup(InstancePopupMessage::SearchChange(s))),
-            scrollable(version_column).height(150),
+            game_versions,
             loader_row,
             is_modded.then(|| {
                 let loader_list: Vec<&str> = match loader {
@@ -203,31 +208,30 @@ impl App {
                     Loader::Vanilla => unreachable!(),
                 };
                 // It is never going to be empty. We know this because of the fallback versions, etc
-                scrollable(
-                    loader_list
-                        .iter()
-                        .fold(Column::new().spacing(TIGHT_SPACING), |col, version| {
-                            col.push(
-                                button(*version)
-                                    .on_press(Message::InstancePopup(
-                                        InstancePopupMessage::LoaderChange {
-                                            loader: loader,
-                                            version: Some(version.to_string()),
-                                        },
-                                    ))
-                                    .style(
-                                        if Some(*version)
-                                            == self.instance_popup.meta.install.loader_version()
-                                        {
-                                            button::primary
-                                        } else {
-                                            button::secondary
-                                        },
-                                    )
-                                    .width(Fill),
-                            )
-                        }),
-                )
+                scrollable(loader_list.iter().fold(
+                    Column::new().spacing(TIGHT_SPACING),
+                    |col, version| {
+                        col.push(
+                            button(*version)
+                                .on_press(Message::InstancePopup(
+                                    InstancePopupMessage::LoaderChange {
+                                        loader: loader,
+                                        version: Some(version.to_string()),
+                                    },
+                                ))
+                                .style(
+                                    if Some(*version)
+                                        == self.instance_popup.meta.install.loader_version()
+                                    {
+                                        button::primary
+                                    } else {
+                                        button::secondary
+                                    },
+                                )
+                                .width(Fill),
+                        )
+                    },
+                ))
                 .height(100)
             }),
             // Sadly, in this row we have to use raw buttons, no way around it...

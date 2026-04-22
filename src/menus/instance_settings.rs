@@ -6,14 +6,13 @@ use crate::{
     },
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
-        SUB_TITLE_SIZE, TIGHT_SPACING,
+        SUB_TITLE_SIZE,
     },
 };
 use iced::{
-    Alignment::Center,
     Length::Fill,
-    mouse, time,
-    widget::{Row, button, column, container, row, scrollable, text, text::Wrapping, tooltip},
+    Theme, border, mouse, time,
+    widget::{Row, button, column, container, row, scrollable, text, tooltip},
 };
 
 use crate::{
@@ -23,7 +22,7 @@ use crate::{
     jarva::{JavaInstall, JavaMsg},
 };
 use iced_palace::widget::labeled_slider;
-use sweeten::widget::toggler;
+use sweeten::{fit_text, widget::toggler};
 
 pub const MEMORY_SLIDER_LIMITS: (RangeInclusive<u32>, u32) = (512..=16384, 512u32);
 
@@ -119,27 +118,21 @@ impl InstanceSettingsMenu {
             text(fl!("inst-settings-jvm-title")).size(SECTION_HEADER_SIZE),
             java_row,
             tooltip(
-                row![
-                    text(fl!("inst-settings-jvm-defaults")),
-                    toggler(inst.settings.java_settings.optimized_defaults)
-                        .on_toggle(|t| InstanceConfMsg::Java(JavaMsg::OptimizedDefaults(t)))
-                        .interaction(mouse::Interaction::Pointer)
-                ]
-                .spacing(TIGHT_SPACING)
-                .align_y(Center),
+                toggler(inst.settings.java_settings.optimized_defaults)
+                    .on_toggle(|t| InstanceConfMsg::Java(JavaMsg::OptimizedDefaults(t)))
+                    .interaction(mouse::Interaction::Pointer)
+                    .label(fl!("inst-settings-jvm-defaults"))
+                    .size(18.0),
                 container(text(fl!("inst-settings-jvm-defaults-tooltip")))
                     .max_width(250)
                     .style(container::bordered_box),
                 tooltip::Position::FollowCursor
             ),
-            row![
-                text(fl!("inst-settings-jvm-term")),
-                toggler(inst.settings.java_settings.spawn_term)
-                    .on_toggle(|t| InstanceConfMsg::Java(JavaMsg::Term(t)))
-                    .interaction(mouse::Interaction::Pointer)
-            ]
-            .spacing(TIGHT_SPACING)
-            .align_y(Center)
+            toggler(inst.settings.java_settings.spawn_term)
+                .on_toggle(|t| InstanceConfMsg::Java(JavaMsg::Term(t)))
+                .interaction(mouse::Interaction::Pointer)
+                .label(fl!("inst-settings-jvm-term"))
+                .size(18.0),
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -158,7 +151,7 @@ impl InstanceSettingsMenu {
 
         column![
             text(fl!("inst-delete-title")).size(PAGE_TITLE_SIZE),
-            text(fl!("inst-delete-msg")).wrapping(Wrapping::WordOrGlyph),
+            text(fl!("inst-delete-msg")).wrapping(text::Wrapping::WordOrGlyph),
             row![
                 button(text(fl!("cancel"))).on_press(InstanceConfMsg::Close),
                 button(if animating {
@@ -195,16 +188,15 @@ impl App {
                 // construct a sidebar and title
 
                 column![
-                    text(fl!(
+                    fit_text(fl!(
                         "inst-settings-title",
                         value = format!(
                             "{}, {}",
                             &inst.metadata.display_name, &inst.metadata.version
                         )
                     ))
-                    .size(PAGE_TITLE_SIZE)
-                    .ellipsis(text::Ellipsis::End)
-                    .height(50)
+                    // .size(PAGE_TITLE_SIZE)
+                    // .height(50)
                     .width(Fill),
                     row![
                         container(

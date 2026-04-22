@@ -304,18 +304,24 @@ pub(crate) struct AssetManifest {
 // Here comes the FUNCTIONS!
 
 // "org.lwjgl:lwjgl:2.9.0" -> "org/lwjgl/lwjgl/2.9.0/lwjgl-2.9.0.jar"
+// "net.neoforged.installertools:installertools:2.1.2@jar" ->
+//   "net/neoforged/installertools/installertools/2.1.2/installertools-2.1.2.jar"
 pub(crate) fn maven_to_path(name: &str) -> String {
+    let (name, extension) = match name.rsplit_once('@') {
+        Some((rest, ext)) => (rest, ext),
+        None => (name, "jar"),
+    };
     let parts: Vec<&str> = name.splitn(4, ':').collect();
     let (group, artifact, version) = (parts[0], parts[1], parts[2]);
     let classifier = parts.get(3).copied().unwrap_or("");
     if classifier.is_empty() {
         format!(
-            "{}/{artifact}/{version}/{artifact}-{version}.jar",
+            "{}/{artifact}/{version}/{artifact}-{version}.{extension}",
             group.replace('.', "/")
         )
     } else {
         format!(
-            "{}/{artifact}/{version}/{artifact}-{version}-{classifier}.jar",
+            "{}/{artifact}/{version}/{artifact}-{version}-{classifier}.{extension}",
             group.replace('.', "/")
         )
     }

@@ -87,7 +87,7 @@ iced_dialog.git = "git://git.pml68.dev/iced_dialog"
 iced_dialog.rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
 
 sweeten.git = "https://github.com/airstrike/sweeten.git"
-sweeten.rev = "7094855af2f52b20861656c4e546d023e9915bd1"
+sweeten.rev = "2d7ae8b7a7483a84cf6b1ac2a1c96f7c72ebbbe0"
 
 [profile.release]
 opt-level = 3

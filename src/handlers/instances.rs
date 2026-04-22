@@ -146,15 +146,18 @@ impl App {
                     .map(|j| j.major_version)
                     .unwrap_or(8);
 
-                let javas = find_all_javas(); // CALL A REFRESH
-                self.cached_javas = Some(javas.clone());
+                let Some(javas) = self.cached_javas.as_ref() else {
+                    self.toaster
+                        .push(error_toast!(fl!("inst-launch-toast-nojvm")));
+                    return Task::none();
+                };
 
-                let java = inst.settings.java_install.as_ref().or_else(|| {
+                let java = inst.settings.java_install.clone().or_else(|| {
                     self.toaster.push(info_toast!(fl!(
                         "inst-launch-toast-autoselecting",
                         major = needed
                     )));
-                    javas.iter().find(|j| j.major == needed)
+                    javas.iter().find(|j| j.major == needed).cloned()
                 });
 
                 let Some(java) = java else {
@@ -204,7 +207,7 @@ impl App {
                         self.log4r_popup.start(fl!("log-title"), inst.path.clone());
                     self.log_window_id = Some(id);
 
-                    match launch_stream(&final_detail, &inst, account, java, &self.data_path) {
+                    match launch_stream(&final_detail, &inst, account, &java, &self.data_path) {
                         Ok((child, stream_task)) => {
                             let (real_task, handle) = Task::abortable(stream_task);
                             self.running_instances.insert(
@@ -223,7 +226,7 @@ impl App {
                         }
                     }
                 } else {
-                    match launch(&final_detail, &inst, account, java, &self.data_path) {
+                    match launch(&final_detail, &inst, account, &java, &self.data_path) {
                         Ok(child) => {
                             self.running_instances
                                 .insert(inst.path.clone(), RunningInstance::Silent(child));

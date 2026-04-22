@@ -1,9 +1,12 @@
 use crate::{
     App, Message,
-    download_streamer::{DownloadFailure, DownloadPlan, DownloadProgress, DownloadRequest},
-    download_streamer::{DownloadProgressMessage, execute_plan},
+    download_streamer::{
+        DownloadFailure, DownloadPlan, DownloadProgress, DownloadProgressMessage, DownloadRequest,
+        execute_plan,
+    },
     fl,
     instances::{Loader, LoaderInstall},
+    jarva::find_all_javas,
 };
 
 use iced::Task;
@@ -115,6 +118,16 @@ impl App {
                                 });
                                 self.toaster
                                     .push(success_toast!(fl!("download-toast-success")));
+                                // scan jarva
+
+                                return Task::perform(
+                                    async {
+                                        tokio::task::spawn_blocking(|| find_all_javas())
+                                            .await
+                                            .unwrap()
+                                    },
+                                    Message::JavasRefreshed,
+                                );
                             }
                             DownloadRequest::Injector => {}
                         }
