@@ -11,7 +11,7 @@ use crate::{
 };
 use iced::{
     Length::Fill,
-    Theme, border, mouse, time,
+    mouse, time,
     widget::{Row, button, column, container, row, scrollable, text, tooltip},
 };
 

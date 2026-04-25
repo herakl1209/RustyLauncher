@@ -123,11 +123,13 @@ settings-mascot-picker = Choose your favourite mascot here...
 settings-language = Language
 settings-language-picker = Pick your language here...
 
+settings-logging = Logging font
+settings-logging-picker = Pick your favourite font for logging...
+
 settings-danger = Dangerous buttons below!
 settings-reset = Reset settings to defaults
 settings-reset-accounts = Delete account data
 
-settings-about-heading = Made with love in Rust and Iced!
 settings-about-logs = Open logs folder
 settings-about-git = Git repository hosted on Codeberg
 settings-about-iced = Iced toolkit version { $version }

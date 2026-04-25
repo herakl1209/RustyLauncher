@@ -340,6 +340,16 @@ pub async fn make_java_plan(data_path: &Path, component_name: String) -> anyhow:
                 extract_to: None,
                 executable: *executable,
             }),
+            JavaFileEntry::Link { target } => {
+                let link_path = java_dir.join(path);
+                if let Some(parent) = link_path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = std::fs::remove_file(&link_path); // idempotent
+                #[cfg(unix)]
+                let _ = std::os::unix::fs::symlink(target, &link_path);
+                None
+            }
             _ => None,
         })
         .collect();

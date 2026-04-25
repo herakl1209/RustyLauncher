@@ -19,7 +19,6 @@ pub struct FabricLoaderEntry {
 #[derive(Deserialize, Debug)]
 pub struct FabricLoader {
     #[serde(default)]
-    pub stable: bool,
     pub maven: String,
 }
 

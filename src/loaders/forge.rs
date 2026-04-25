@@ -102,8 +102,6 @@ pub struct Processor {
     #[serde(default)]
     pub classpath: Vec<String>,
     pub args: Vec<String>,
-    #[serde(default)]
-    pub outputs: HashMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -127,7 +125,6 @@ pub struct LegacyInstallProfile {
 
 #[derive(Deserialize)]
 pub struct LegacyInstall {
-    pub target: String,
     pub path: String,
     #[serde(rename = "filePath")]
     pub file_path: String,
@@ -224,7 +221,6 @@ pub async fn install_legacy(
 }
 
 pub fn extract_from_installer(
-    profile: &ModernInstallProfile,
     installer_path: &Path,
     data_path: &Path,
     prefix: &str,

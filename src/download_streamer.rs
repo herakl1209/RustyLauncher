@@ -391,6 +391,6 @@ pub fn execute_plan(plan: DownloadPlan) -> Task<Message> {
     .map(|r: Result<DownloadProgressMessage, String>| match r {
         Ok(DownloadProgressMessage::AllDone) => Message::Download(DownloadMessage::Finished),
         Ok(ev) => Message::DownloadProgress(ev),
-        Err(e) => todo!(),
+        Err(_) => unreachable!(),
     })
 }

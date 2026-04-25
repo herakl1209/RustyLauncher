@@ -198,7 +198,9 @@ impl App {
             InstancePopupMessage::ManifestsLoaded(manifest) => match manifest {
                 Ok(kind) => match kind {
                     ManifestKind::Mojang(m) => {
-                        if self.instance_popup.meta.version.is_empty() {
+                        if self.instance_popup.meta.version.is_empty()
+                            && !self.instance_popup.name_changed
+                        {
                             self.instance_popup.meta.version = m.latest.release.clone();
                             self.instance_popup.name_changed = false;
                             self.instance_popup.name = m.latest.release.clone();

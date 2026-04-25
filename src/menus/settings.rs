@@ -1,7 +1,7 @@
 use crate::themes::SillyIcon;
 use crate::types::OpenThis;
 use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE, SUB_TITLE_SIZE,
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
 };
 use crate::{
     App, Message, fl,
@@ -9,7 +9,8 @@ use crate::{
 };
 use i18n_embed::LanguageLoader;
 use iced::widget::{
-    Space, button, column, container, pick_list, rich_text, row, scrollable, span, text,
+    Space, button, column, combo_box, container, iced, pick_list, rich_text, row, scrollable, span,
+    text,
 };
 use iced::{Element, Fill, Font, Theme};
 
@@ -95,6 +96,16 @@ impl App {
                 text(fl!("settings-language")).size(SECTION_HEADER_SIZE),
                 pick_list(current_locale, Locale::all(), |l| l.to_string())
                     .on_select(|l: Locale| Message::SettingMsg(SettingsMsg::LocaleSwitch(l.code))),
+                text(fl!("settings-logging")).size(SECTION_HEADER_SIZE),
+                match self.fonts.as_ref() {
+                    Some(f) => Element::from(combo_box(
+                        f,
+                        &fl!("settings-logging-picker"),
+                        self.settings.logging_family(),
+                        |fam| { Message::SettingMsg(SettingsMsg::ChangeLoggingFont(fam)) }
+                    )),
+                    None => text(fl!("loading")).into(),
+                },
                 // Danger zone
                 text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),
                 // wrap this in a container so its more visible
@@ -116,7 +127,7 @@ impl App {
                     .spacing(FORM_SPACING)
                     .padding(PAGE_PADDING)
                 )
-                .style(container::bordered_box)
+                .style(container::bordered_box),
             ]
             .padding(PAGE_PADDING)
             .spacing(PAGE_SPACING),
@@ -129,7 +140,7 @@ impl App {
 
         column![
             text(format!("RustyLauncher {ver}")).size(PAGE_TITLE_SIZE),
-            text(fl!("settings-about-heading")).size(SUB_TITLE_SIZE),
+            iced(32.0),
             rich_text![
                 span(fl!("settings-about-git")).link("https://codeberg.org/herakl/RustyLauncher")
             ]
@@ -137,7 +148,6 @@ impl App {
             button(text(fl!("settings-about-logs"))).on_press(Message::OpenThat(OpenThis::Path(
                 self.data_path.join("rusty_logs")
             ))),
-            text(fl!("settings-about-iced", version = "0.15")),
             Space::new().height(Fill),
             text(fl!("watermelon")).font(Font::MONOSPACE).size(8.0)
         ]

@@ -123,11 +123,13 @@ settings-mascot-picker = Выберите Вашего любимого маск
 settings-language = Язык
 settings-language-picker = Выберите Ваш язык здесь...
 
+settings-logging = Шрифт логов
+settings-logging-picker = Выберите свой любимый шрифт для логов...
+
 settings-danger = Опасные кнопки снизу!
 settings-reset = Сбросить настройки до заводских
 settings-reset-accounts = Удалить данные об аккаунтах
 
-settings-about-heading = Сделано с любовью с помощью Rust и Iced!
 settings-about-logs = Открыть папку логов
 settings-about-git = Git репозиторий на Codeberg
 settings-about-iced = Iced версия { $version }

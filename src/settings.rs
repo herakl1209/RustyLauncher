@@ -1,6 +1,8 @@
 use crate::io::{load_json, load_ron, save_json, save_ron};
+use iced::font::Family;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::OnceLock;
 
 use iced::Theme;
 
@@ -12,6 +14,9 @@ use crate::themes::SillyIcon;
 pub struct Settings {
     pub theming: ThemingSettings,
     pub locale: String,
+    pub logging_font: Option<String>,
+    #[serde(skip)]
+    family_cache: OnceLock<Family>,
 }
 
 // Theming
@@ -60,6 +65,8 @@ impl Default for Settings {
                 .first()
                 .map(|l| l.to_string())
                 .unwrap_or_else(|| "en".to_string()),
+            logging_font: None,
+            family_cache: OnceLock::new(),
         }
     }
 }
@@ -89,6 +96,16 @@ impl Settings {
             .find(|t| t.to_string() == self.theming.theme)
             .cloned()
             .unwrap_or_else(|| fallback.clone())
+    }
+
+    pub fn logging_family(&self) -> Option<&Family> {
+        let name = self.logging_font.as_deref()?;
+        Some(self.family_cache.get_or_init(|| Family::name(name)))
+    }
+
+    pub fn set_logging_font(&mut self, name: Option<String>) {
+        self.logging_font = name;
+        self.family_cache = OnceLock::new();
     }
 }
 

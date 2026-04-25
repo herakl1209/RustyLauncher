@@ -32,7 +32,8 @@ use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::*;
-use iced::widget::{Space, button, center, column, container, row, text};
+use iced::font::Family;
+use iced::widget::{Space, button, center, column, combo_box, container, row, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
 use iced::{Font, font, time};
 use iced_palace::widget::diffused_text;
@@ -163,6 +164,7 @@ pub(crate) struct App {
     ferry_anim: iced::Animation<f32>,
     forge_popup: ForgeInstallProgress,
     forge_error_popup: ForgeErrors,
+    fonts: Option<combo_box::State<Family>>,
 }
 
 impl Drop for App {
@@ -272,6 +274,7 @@ impl App {
                 async { tokio::time::sleep(tokio::time::Duration::from_millis(750)).await },
                 |_| Message::KillSplash,
             ),
+            iced::font::list().map(|r| Message::SettingMsg(SettingsMsg::FontsLoaded(r))),
         ];
 
         let ferry_anim = iced::Animation::new(1.0).quick();
@@ -313,6 +316,7 @@ impl App {
             ferry_anim: ferry_anim,
             forge_popup: ForgeInstallProgress::default(),
             forge_error_popup: ForgeErrors::default(),
+            fonts: None,
         };
 
         (app, Task::batch(tasks))

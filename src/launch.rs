@@ -1,6 +1,6 @@
 // We're launching
 
-use crate::fl;
+use crate::{fl, moyang::maven_to_path};
 use iced::{
     Task,
     futures::{self, SinkExt},
@@ -293,7 +293,9 @@ fn build_launch_config(
     ];
 
     if !authlib.is_empty() {
-        let agent = data_path.join("libraries").join("authlib-injector.jar");
+        let agent = data_path
+            .join("libraries")
+            .join(maven_to_path("moe.yushi:authlibinjector:0.0.0"));
         if agent.exists() {
             final_jvm_args.extend(vec![format!(
                 "-javaagent:{}={}",
@@ -339,10 +341,10 @@ pub fn launch(
     account: &Account,
     java: &JavaInstall,
     data_path: &Path,
-) -> anyhow::Result<std::process::Child> {
+) -> anyhow::Result<tokio::process::Child> {
     let config = build_launch_config(detail, instance, account, java, data_path)?;
 
-    let mut cmd = std::process::Command::new(&config.java_bin);
+    let mut cmd = tokio::process::Command::new(&config.java_bin);
     cmd.args(&config.jvm_args)
         .arg(&config.main_class)
         .args(&config.game_args)

@@ -1,14 +1,13 @@
 use crate::fl;
 use crate::utils::{
-    FORM_SPACING, PAGE_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE, SPINNER_SM_BAR, SPINNER_SM_SIZE,
-    SUB_TITLE_SIZE, TIGHT_SPACING,
+    FORM_SPACING, PAGE_SPACING, SPINNER_SM_BAR, SPINNER_SM_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
 };
 use crate::widgets::{Circular, Linear};
 use crate::{
     App, Message, handlers::instance_creation::InstancePopupMessage, instances::Loader,
     moyang::VersionType,
 };
-use iced::widget::center_y;
+
 use iced::{
     Element,
     Length::{Fill, Shrink},

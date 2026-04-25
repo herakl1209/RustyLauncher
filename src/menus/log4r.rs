@@ -2,7 +2,8 @@ use iced::{
     Alignment::Center,
     Element, Font,
     Length::Fill,
-    widget::{Column, button, column, container, lazy, row, scrollable, text, text::Ellipsis},
+    Theme,
+    widget::{Column, button, column, container, lazy, row, scrollable, text},
 };
 
 use crate::{
@@ -17,27 +18,27 @@ use crate::{
 
 impl App {
     pub(crate) fn view_log4r_popup(&self) -> Element<'_, Message> {
-        let theme = self.current_theme();
-        let palette = theme.palette();
-        let danger = palette.danger.strong.color;
-        let warn = palette.warning.strong.color;
-        let text_color = theme.seed().text;
-
         let logs: Element<'_, Message> = if self.log4r_popup.detailed {
             container(
                 scrollable(lazy(self.log4r_popup.lines.len(), move |_| {
-                    self.log4r_popup
-                        .lines
-                        .iter()
-                        .fold(Column::new().spacing(TIGHT_SPACING), |col, line| {
-                            col.push(text(line.clone()).size(13).font(Font::MONOSPACE).color(
-                                match LoggingPopup::parse_level(line) {
-                                    LogLevel::Error => danger,
-                                    LogLevel::Warn => warn,
-                                    LogLevel::Info | LogLevel::Unknown => text_color,
+                    let font = match self.settings.logging_family() {
+                        Some(f) => Font::with_family(*f),
+                        None => Font::MONOSPACE,
+                    };
+
+                    self.log4r_popup.lines.iter().fold(
+                        Column::new().spacing(TIGHT_SPACING),
+                        |col, line| {
+                            let level = LoggingPopup::parse_level(line);
+                            col.push(text(line.clone()).size(13).font(font).style(
+                                move |theme: &Theme| match level {
+                                    LogLevel::Error => text::danger(theme),
+                                    LogLevel::Warn => text::warning(theme),
+                                    LogLevel::Info | LogLevel::Unknown => text::base(theme),
                                 },
                             ))
-                        })
+                        },
+                    )
                 }))
                 .anchor_bottom()
                 .width(Fill)
@@ -59,7 +60,7 @@ impl App {
                         .map(|s| s.as_str())
                         .unwrap_or("")
                 )
-                .ellipsis(Ellipsis::End)
+                .ellipsis(text::Ellipsis::End)
                 .size(SUB_TITLE_SIZE)
             ]
             .width(Fill)

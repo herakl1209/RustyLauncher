@@ -177,7 +177,6 @@ impl App {
                                         match profile {
                                             forge::InstallProfile::Modern(ref p) => {
                                                 forge::extract_from_installer(
-                                                    p,
                                                     &installer_path,
                                                     &data_path,
                                                     &prefix,
@@ -236,7 +235,6 @@ impl App {
                                         match profile {
                                             forge::InstallProfile::Modern(ref p) => {
                                                 forge::extract_from_installer(
-                                                    p,
                                                     &installer_path,
                                                     &data_path,
                                                     &prefix,

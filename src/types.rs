@@ -87,7 +87,7 @@ impl LoggingPopup {
 }
 
 pub(crate) enum RunningInstance {
-    Silent(std::process::Child),
+    Silent(tokio::process::Child),
     Streaming(tokio::process::Child, iced::task::Handle),
 }
 

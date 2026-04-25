@@ -201,7 +201,10 @@ impl App {
 
     pub(crate) fn view_forge_errors(&self) -> Element<'_, Message> {
         column![
-            text(&self.forge_error_popup.error).font(Font::MONOSPACE),
+            text(&self.forge_error_popup.error).font(match self.settings.logging_family() {
+                Some(f) => Font::with_family(*f),
+                None => Font::MONOSPACE,
+            }),
             iced_dialog::button(
                 fl!("close"),
                 Message::ForgeInstall(InstallEvent::ErrorClose)

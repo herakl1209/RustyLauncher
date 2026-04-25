@@ -5,13 +5,11 @@ use crate::{
     accounts::base::AccountType,
     download_streamer::DownloadRequest,
     fl,
-    handlers::download_prep::DownloadPrep,
-    handlers::download_prep::PrepMessage,
+    handlers::download_prep::{DownloadPrep, PrepMessage},
     instances::{Instance, LoaderInstall},
-    jarva::find_all_javas,
     launch::{launch, launch_stream},
     loaders::forge,
-    moyang::VersionDetail,
+    moyang::{VersionDetail, maven_to_path},
     types::RunningInstance,
 };
 use iced::Task;
@@ -62,7 +60,7 @@ impl App {
                 let authlib_path = self
                     .data_path
                     .join("libraries")
-                    .join("authlib-injector.jar");
+                    .join(maven_to_path("moe.yushi:authlibinjector:0.0.0"));
 
                 if needs_authlib && !authlib_path.exists() {
                     let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(
@@ -305,7 +303,7 @@ impl App {
             }
             InstanceMsg::Kill(path) => match self.running_instances.remove(&path) {
                 Some(RunningInstance::Silent(mut c)) => {
-                    c.kill().ok();
+                    c.start_kill().ok();
                     return Task::none();
                 }
                 Some(RunningInstance::Streaming(mut c, h)) => {

@@ -5,7 +5,11 @@ use crate::{
     settings::{AccountStore, Settings},
     themes::{self, SillyIcon},
 };
-use iced::{Task, Theme};
+use iced::{
+    Task, Theme,
+    font::{Error, Family},
+    widget::combo_box,
+};
 use iced_toaster::success_toast;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 
@@ -25,6 +29,8 @@ pub(crate) enum SettingsMsg {
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
     SystemMode(iced::theme::Mode),
+    FontsLoaded(Result<Vec<Family>, Error>),
+    ChangeLoggingFont(Family),
 }
 
 #[derive(Debug, Clone)]
@@ -116,6 +122,14 @@ impl App {
                 };
                 self.system_theme = Some(theme);
             }
+            SettingsMsg::FontsLoaded(fonts) => match fonts {
+                Ok(families) => self.fonts = Some(combo_box::State::new(families)),
+                Err(e) => tracing::error!(?e, "???"),
+            },
+            SettingsMsg::ChangeLoggingFont(family) => match family {
+                Family::Name(s) => self.settings.set_logging_font(Some(s.to_owned())),
+                _ => {}
+            },
         }
         Task::none()
     }
