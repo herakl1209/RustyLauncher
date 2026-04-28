@@ -8,7 +8,7 @@ description = "A Minecraft launcher built with the Iced toolkit."
 
 [dependencies]
 iced.version = "0.15.0-dev"
-iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection", "lazy", "advanced", "canvas"]
+iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection", "lazy", "advanced", "canvas", "fira-sans"]
 
 iced_toaster = "0.2"
 iced_dialog = "0.15.0-dev"
@@ -65,16 +65,16 @@ lyon_algorithms = "1"
 
 [patch.crates-io]
 iced.git = "https://github.com/iced-rs/iced"
-iced.rev = "4255f613b887c3362214edd128acb8d2722bd0de"
+iced.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
 
 iced_core.git = "https://github.com/iced-rs/iced"
-iced_core.rev = "4255f613b887c3362214edd128acb8d2722bd0de"
+iced_core.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
 
 iced_widget.git = "https://github.com/iced-rs/iced"
-iced_widget.rev = "4255f613b887c3362214edd128acb8d2722bd0de"
+iced_widget.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
 
 iced_runtime.git = "https://github.com/iced-rs/iced"
-iced_runtime.rev = "4255f613b887c3362214edd128acb8d2722bd0de"
+iced_runtime.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
 
 # iced_palace and iced_toaster are mine, we can rely on them ;)
 iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
