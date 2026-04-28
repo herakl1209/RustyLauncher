@@ -3,9 +3,20 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    process::ExitStatus,
 };
 
 use crate::download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry};
+
+#[derive(Debug, Clone)]
+pub(crate) enum JavaAdvancedMsg {
+    EnterPath(String),
+    CheckPath,
+    CheckResults {
+        path: PathBuf,
+        results: Result<ExitStatus, String>,
+    },
+}
 
 #[derive(Debug, Clone)]
 pub(crate) enum JavaMsg {
@@ -13,6 +24,7 @@ pub(crate) enum JavaMsg {
     JavaChange(JavaInstall),
     Term(bool),
     OptimizedDefaults(bool),
+    Checker(JavaAdvancedMsg),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -66,7 +78,7 @@ fn detect_vendor(stderr: &str) -> String {
     "Unknown".to_string()
 }
 
-fn detect_version(java_bin: &PathBuf) -> (String, u32, String) {
+pub fn detect_version(java_bin: &PathBuf) -> (String, u32, String) {
     let output = std::process::Command::new(java_bin)
         .arg("-version")
         .output();
@@ -140,7 +152,7 @@ pub fn recommended_java(mc_ver: &str) -> u32 {
     }
 }
 
-fn java_binary_name() -> &'static str {
+pub fn java_binary_name() -> &'static str {
     if cfg!(windows) { "javaw.exe" } else { "java" }
 }
 

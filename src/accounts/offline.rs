@@ -18,6 +18,5 @@ pub fn create_offline_account(username: &str) -> Account {
         name: username.into(),
         uuid: uuid.to_string(),
         kind: AccountType::Offline,
-        index: -1,
     }
 }

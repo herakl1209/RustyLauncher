@@ -150,7 +150,6 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
         uuid: uuid.into(),
         name: username.into(),
         kind: AccountType::Ely,
-        index: -1,
     };
 
     Ok(AuthResult::Success(my_client))

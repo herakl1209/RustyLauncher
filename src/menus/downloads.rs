@@ -1,8 +1,5 @@
-use crate::utils::{
-    FORM_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE, SPINNER_MD_BAR, SPINNER_MD_SIZE, SUB_TITLE_SIZE,
-    TIGHT_SPACING,
-};
-use crate::widgets::Circular;
+use crate::utils::{FORM_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING};
+use crate::widgets::{Circular, Linear};
 use crate::{
     App, Message,
     download_streamer::BatchLabel,
@@ -124,28 +121,29 @@ impl App {
     }
 
     pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
-        container(column![
-            Circular::new()
-                .size(SPINNER_MD_SIZE)
-                .bar_height(SPINNER_MD_BAR),
-            self.download_prep.as_ref().and_then(|prep| {
-                text(fl!(
-                    "download-prep-sub",
-                    kind = prep.label,
-                    name = prep.name
-                ))
-                .size(SUB_TITLE_SIZE)
-                .into()
-            }),
-            self.download_prep
-                .as_ref()
-                .and_then(|p| p.cancel.as_ref())
-                .and_then(|_| iced_dialog::button(
-                    fl!("cancel"),
-                    Message::PrepMessage(PrepMessage::Cancel)
-                )
-                .into())
-        ])
+        container(
+            column![
+                Linear::new().width(Fill),
+                self.download_prep.as_ref().and_then(|prep| {
+                    text(fl!(
+                        "download-prep-sub",
+                        kind = prep.label,
+                        name = prep.name
+                    ))
+                    .size(SUB_TITLE_SIZE)
+                    .into()
+                }),
+                self.download_prep
+                    .as_ref()
+                    .and_then(|p| p.cancel.as_ref())
+                    .and_then(|_| iced_dialog::button(
+                        fl!("cancel"),
+                        Message::PrepMessage(PrepMessage::Cancel)
+                    )
+                    .into())
+            ]
+            .spacing(FORM_SPACING),
+        )
         .center_x(Fill)
         .center_y(Fill)
         .into()

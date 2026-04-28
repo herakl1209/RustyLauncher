@@ -32,9 +32,9 @@ impl App {
                             let level = LoggingPopup::parse_level(line);
                             col.push(text(line.clone()).size(13).font(font).style(
                                 move |theme: &Theme| match level {
-                                    LogLevel::Error => text::danger(theme),
-                                    LogLevel::Warn => text::warning(theme),
                                     LogLevel::Info | LogLevel::Unknown => text::base(theme),
+                                    LogLevel::Warn => text::warning(theme),
+                                    LogLevel::Error => text::danger(theme),
                                 },
                             ))
                         },

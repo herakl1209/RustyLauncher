@@ -1,9 +1,13 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, process::Stdio};
 
 use iced::{Animation, Task, animation::Easing, time};
 use iced_toaster::{error_toast, success_toast};
 
-use crate::{App, Menu, Message, fl, instances::Instance, jarva::JavaMsg, jarva::JavaRam};
+use crate::{
+    App, Menu, Message, fl,
+    instances::Instance,
+    jarva::{JavaAdvancedMsg, JavaInstall, JavaMsg, JavaRam},
+};
 
 #[derive(Debug, Clone)]
 pub(crate) enum InstConfPage {
@@ -40,6 +44,13 @@ pub(crate) struct InstanceSettingsMenu {
     pub target: PathBuf,
     pub page: InstConfPage,
     pub delete: Animation<bool>,
+    pub java_state: JavaState,
+}
+
+#[derive(Default)]
+pub(crate) struct JavaState {
+    pub entered: String,
+    pub check: Option<&'static str>, // this is the key we show to the user upon checking ;)
 }
 
 impl Default for InstanceSettingsMenu {
@@ -48,6 +59,7 @@ impl Default for InstanceSettingsMenu {
             target: PathBuf::new(),
             page: InstConfPage::Java,
             delete: Animation::new(false).duration(time::Duration::from_secs(3)),
+            java_state: JavaState::default(),
         }
     }
 }
@@ -63,13 +75,14 @@ impl InstanceSettingsMenu {
         &mut self,
         msg: InstanceConfMsg,
         inst: &mut Instance,
-    ) -> (Task<Message>, Option<Event>) {
+    ) -> (Task<InstanceConfMsg>, Option<Event>) {
         match msg {
             InstanceConfMsg::Page(page) => {
                 self.page = page;
             }
             InstanceConfMsg::Java(jmsg) => match jmsg {
                 JavaMsg::JavaChange(install) => {
+                    self.java_state.entered = install.java_bin.to_string_lossy().into_owned();
                     inst.settings.java_install = Some(install);
                 }
                 JavaMsg::MemChange(kind) => match kind {
@@ -86,6 +99,66 @@ impl InstanceSettingsMenu {
                 },
                 JavaMsg::OptimizedDefaults(t) => inst.settings.java_settings.optimized_defaults = t,
                 JavaMsg::Term(t) => inst.settings.java_settings.spawn_term = t,
+                JavaMsg::Checker(adv) => match adv {
+                    JavaAdvancedMsg::EnterPath(s) => self.java_state.entered = s,
+                    JavaAdvancedMsg::CheckPath => {
+                        let path = PathBuf::from(&self.java_state.entered);
+
+                        if !path.exists() {
+                            self.java_state.check = Some("pathnone".into());
+                            return (Task::none(), None);
+                        };
+
+                        let path_clone = path.clone();
+
+                        return (
+                            Task::perform(
+                                async move {
+                                    (
+                                        path_clone,
+                                        tokio::process::Command::new(path)
+                                            .arg("-version")
+                                            .stdout(Stdio::null())
+                                            .stderr(Stdio::null())
+                                            .status()
+                                            .await
+                                            .map_err(|e| format!("{e:#}")),
+                                    )
+                                },
+                                |r| {
+                                    InstanceConfMsg::Java(JavaMsg::Checker(
+                                        JavaAdvancedMsg::CheckResults {
+                                            path: r.0,
+                                            results: r.1,
+                                        },
+                                    ))
+                                },
+                            ),
+                            None,
+                        );
+                    }
+                    JavaAdvancedMsg::CheckResults { path, results } => match results {
+                        Ok(code) => {
+                            if code.success() {
+                                self.java_state.check = Some("success");
+                                // We can leave a lot of these fields blank, because if a JavaInstall is set major isn't checked, and nothing else is except the java_bin!
+                                inst.settings.java_install = Some(JavaInstall {
+                                    home: PathBuf::new(),
+                                    java_bin: path,
+                                    version: "Unknown".into(),
+                                    major: 0,
+                                    vendor: "Unknown".into(),
+                                });
+                            } else {
+                                self.java_state.check = Some("invalid");
+                            }
+                        }
+                        Err(e) => {
+                            tracing::debug!(?e, "failed to spawn java -version process");
+                            self.java_state.check = Some("unknown");
+                        }
+                    },
+                },
             },
             InstanceConfMsg::Delete(dmsg) => match dmsg {
                 InstanceDeleteMsg::Confirm => {
@@ -118,6 +191,7 @@ impl App {
                     delete: Animation::new(false)
                         .duration(time::Duration::from_secs(3))
                         .easing(Easing::Linear),
+                    java_state: JavaState::default(),
                 });
             }
             InstanceConfMsg::Saved(r) => match r {
@@ -153,6 +227,7 @@ impl App {
                     delete: Animation::new(false)
                         .duration(time::Duration::from_secs(3))
                         .easing(Easing::Linear),
+                    java_state: JavaState::default(),
                 })
             }
             _ => {
@@ -196,9 +271,9 @@ impl App {
                             )
                         }
                     };
-                    return Task::batch([task, event_task]);
+                    return Task::batch([task.map(Message::InstanceConf), event_task]);
                 } else {
-                    return task;
+                    return task.map(Message::InstanceConf);
                 }
             }
         }

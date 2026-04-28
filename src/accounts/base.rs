@@ -57,5 +57,4 @@ pub struct Account {
     pub uuid: String,
     pub name: String,
     pub kind: AccountType,
-    pub index: i32,
 }

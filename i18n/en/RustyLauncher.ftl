@@ -6,6 +6,8 @@ close = Close
 show-details = Show details
 delete = Delete
 back = Back
+check = Check
+or = OR
 
 java = Java
 search = Search...
@@ -32,6 +34,16 @@ inst-settings-jvm-defaults = Load optimized defaults
 inst-settings-jvm-defaults-tooltip = Loads G1GC with Aikar flags for Java 8-16, ZGC for Java 17-20, ZGC (Generational) for Java 21 and above.
 inst-settings-jvm-term = Real time logging
 inst-settings-jvm-title = Java installations
+inst-settings-jvm-custom-path = Enter custom Java path here...
+inst-settings-jvm-custom-note = If your Java installation isn't shown here, you can enter your own custom Java path.
+
+inst-settings-jvm-check-title = Java check results
+inst-settings-jvm-check = { $kind ->
+    [success] This Java works correctly!
+    [pathnone] Path doesn't exist.
+    [invalid] Java executable returned invalid data while testing.
+   *[unknown] Unknown results :(
+}
 
 inst-settings-savefail = Failed to save Profile settings, error: { $error }
 

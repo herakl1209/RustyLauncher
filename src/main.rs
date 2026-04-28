@@ -105,17 +105,7 @@ fn main() -> iced::Result {
     let data_dir_arc = Arc::new(data_dir);
 
     iced::daemon(
-        move || {
-            let (mut app, task) = App::new((*data_dir_arc).clone());
-
-            let (id, open) = window::open(window::Settings {
-                min_size: Some(iced::Size::new(700.0, 600.0)),
-                size: iced::Size::new(900.0, 700.0),
-                ..Default::default()
-            });
-            app.main_window_id = Some(id);
-            (app, Task::batch([task, open.discard()]))
-        },
+        move || App::new((*data_dir_arc).clone()),
         App::update,
         App::view,
     )
@@ -255,7 +245,14 @@ impl App {
 
         let instances_dir = data_dir.clone().join("instances");
 
+        let (id, open) = window::open(window::Settings {
+            min_size: Some(iced::Size::new(700.0, 600.0)),
+            size: iced::Size::new(900.0, 700.0),
+            ..Default::default()
+        });
+
         let tasks = vec![
+            open.discard(),                   // open da main window
             Task::done(Message::RefreshTick), // refresh accounts
             Task::perform(
                 async move {
@@ -311,7 +308,7 @@ impl App {
             download_error_popup: DownloadErrorPopup::new(),
             download_prep: None,
             log_window_id: None,
-            main_window_id: None,
+            main_window_id: Some(id),
             running_instances: HashMap::new(),
             ferry_anim: ferry_anim,
             forge_popup: ForgeInstallProgress::default(),
@@ -480,7 +477,7 @@ impl App {
                 self.splash_start = None;
             }
         }
-        Task::none() // return if not already
+        Task::none()
     }
 
     fn switch_menu(&mut self, target: MenuInstances) -> Task<Message> {

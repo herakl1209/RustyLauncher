@@ -238,7 +238,6 @@ pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult
         uuid: uuid.into(),
         name: username.into(),
         kind: AccountType::Msa,
-        index: -1,
     }))
 }
 

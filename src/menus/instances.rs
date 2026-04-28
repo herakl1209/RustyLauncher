@@ -201,21 +201,35 @@ impl App {
 
     pub(crate) fn view_forge_errors(&self) -> Element<'_, Message> {
         column![
-            text(&self.forge_error_popup.error).font(match self.settings.logging_family() {
-                Some(f) => Font::with_family(*f),
-                None => Font::MONOSPACE,
-            }),
-            iced_dialog::button(
-                fl!("close"),
-                Message::ForgeInstall(InstallEvent::ErrorClose)
+            scrollable(
+                text(&self.forge_error_popup.error)
+                    .font(match self.settings.logging_family() {
+                        Some(f) => Font::with_family(*f),
+                        None => Font::MONOSPACE,
+                    })
+                    .size(16.0)
             )
+            .direction(scrollable::Direction::Both {
+                horizontal: scrollable::Scrollbar::default(),
+                vertical: scrollable::Scrollbar::default()
+            })
+            .height(100),
+            row![
+                iced_dialog::button(
+                    fl!("close"),
+                    Message::ForgeInstall(InstallEvent::ErrorClose)
+                ),
+                button(crate::icons::clipboard())
+                    .on_press(Message::ClipboardCopy(self.forge_error_popup.error.clone()))
+                    .height(32)
+            ]
+            .spacing(TIGHT_SPACING),
         ]
         .spacing(FORM_SPACING)
         .into()
     }
 
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
-        // Return VERY early with downloads if its open
         if self.download_progress.is_some() {
             return responsive(|size| {
                 let (element, label) = self.view_downloads_popup();
@@ -291,7 +305,7 @@ impl App {
             dialog(
                 self.instance_popup.open,
                 self.view_instance_base(),
-                self.view_instance_creation(),
+                self.view_instance_creation().map(Message::InstancePopup),
             )
             .title(fl!("inst-creation-title"))
             .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))

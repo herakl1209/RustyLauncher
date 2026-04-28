@@ -139,7 +139,7 @@ impl App {
         let ver = env!("CARGO_PKG_VERSION");
 
         column![
-            text(format!("RustyLauncher {ver}")).size(PAGE_TITLE_SIZE),
+            text!("RustyLauncher {ver}").size(PAGE_TITLE_SIZE),
             iced(32.0),
             rich_text![
                 span(fl!("settings-about-git")).link("https://codeberg.org/herakl/RustyLauncher")

@@ -311,13 +311,12 @@ impl App {
                     error = format!("{e:#}")
                 )));
 
-                return window::oldest().then(|id| {
-                    if let Some(id) = id {
-                        window::request_user_attention(id, Some(window::UserAttention::Critical))
-                    } else {
-                        Task::none()
-                    }
-                });
+                if let Some(id) = self.main_window_id.as_ref() {
+                    return window::request_user_attention(
+                        id.clone(),
+                        Some(window::UserAttention::Critical),
+                    );
+                };
             }
             PrepMessage::Cancel => {
                 let Some(prep) = self.download_prep.as_mut() else {

@@ -6,6 +6,8 @@ close = Закрыть
 show-details = Подробнее
 delete = Удалить
 back = Назад
+check = Проверить
+or = ИЛИ
 
 java = Джава
 search = Поиск...
@@ -32,6 +34,16 @@ inst-settings-jvm-defaults = Оптимизированные настройки
 inst-settings-jvm-defaults-tooltip = Загружает G1GC с Aikar flags для Джавы 8-16, ZGC для Джавы 17-20, ZGC (Generational) для Джавы 21 и выше.
 inst-settings-jvm-term = Логи в реальном времени
 inst-settings-jvm-title = Установки Джавы
+inst-settings-jvm-custom-path = Введите путь к Джаве здесь...
+inst-settings-jvm-custom-note = Если ваша Джава не отображается здесь, то вы можете ввести свой путь к Джаве.
+
+inst-settings-jvm-check-title = Результаты проверки Джавы
+inst-settings-jvm-check = { $kind ->
+    [success] Эта Джава работает исправно!
+    [pathnone] Путь, введённый Вами не существует.
+    [invalid] Исполняемое вернуло неисправные данные при тестировании.
+   *[unknown] Неизвестные результаты :(
+}
 
 inst-settings-savefail = Не удалось сохранить настройки Профиля, ошибка: { $error }
 

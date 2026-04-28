@@ -4,15 +4,16 @@ use crate::{
     handlers::instance_settings::{
         InstConfAddon, InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu,
     },
+    jarva::JavaAdvancedMsg,
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
-        SUB_TITLE_SIZE,
+        SUB_TITLE_SIZE, TIGHT_SPACING,
     },
 };
 use iced::{
     Length::Fill,
     mouse, time,
-    widget::{Row, button, column, container, row, scrollable, text, tooltip},
+    widget::{Row, button, column, container, row, scrollable, text, text_input, tooltip},
 };
 
 use crate::{
@@ -32,11 +33,13 @@ impl InstanceSettingsMenu {
         inst: &'a Instance,
         cached_javas: Option<&'a [JavaInstall]>,
     ) -> Element<'a, InstanceConfMsg> {
-        match &self.page {
+        scrollable(match &self.page {
             InstConfPage::Java => self.java(inst, cached_javas),
             InstConfPage::Addons(_) => self.addons(),
             InstConfPage::Delete { .. } => self.delete_view(),
-        }
+        })
+        .height(Fill)
+        .into()
     }
 
     fn java_btn<'a>(
@@ -117,6 +120,29 @@ impl InstanceSettingsMenu {
             ),
             text(fl!("inst-settings-jvm-title")).size(SECTION_HEADER_SIZE),
             java_row,
+            text(fl!("or")),
+            tooltip(
+                row![
+                    text_input(
+                        &fl!("inst-settings-jvm-custom-path"),
+                        &self.java_state.entered
+                    )
+                    .on_input(|s| InstanceConfMsg::Java(JavaMsg::Checker(
+                        JavaAdvancedMsg::EnterPath(s)
+                    ))),
+                    button(text(fl!("check"))).on_press(InstanceConfMsg::Java(JavaMsg::Checker(
+                        JavaAdvancedMsg::CheckPath
+                    )))
+                ]
+                .spacing(TIGHT_SPACING),
+                container(text(fl!("inst-settings-jvm-custom-note")))
+                    .max_width(250)
+                    .style(container::bordered_box),
+                tooltip::Position::FollowCursor
+            ),
+            self.java_state
+                .check
+                .map(|results| text(fl!("inst-settings-jvm-check", kind = results))),
             tooltip(
                 toggler(inst.settings.java_settings.optimized_defaults)
                     .on_toggle(|t| InstanceConfMsg::Java(JavaMsg::OptimizedDefaults(t)))
@@ -195,8 +221,6 @@ impl App {
                             &inst.metadata.display_name, &inst.metadata.version
                         )
                     ))
-                    // .size(PAGE_TITLE_SIZE)
-                    // .height(50)
                     .width(Fill),
                     row![
                         container(

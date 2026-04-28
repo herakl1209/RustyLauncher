@@ -10,9 +10,10 @@ use crate::{
     loaders::{fabric_quilt, forge, neoforge},
     moyang::{self, VersionManifest, VersionType},
 };
-use iced::Task;
+use iced::{Task, widget::Id};
 use iced_toaster::{error_toast, success_toast};
 use slug::slugify;
+use sweeten::{scrollable::AbsoluteOffset, widget::operation::position};
 
 #[derive(Debug, Clone)]
 pub(crate) enum ManifestKind {
@@ -35,6 +36,7 @@ pub(crate) enum InstancePopupMessage {
     VersionChange(String),
     VersionTypeChange(VersionType),
     SearchChange(String),
+    ScrollResults(Option<iced::Rectangle>),
     Refresh,
     Create,
     Cancel,
@@ -47,6 +49,8 @@ pub(crate) struct InstanceCreationPopup {
     pub meta: InstanceMetadata,
     pub ver_type: VersionType,
     pub ver_search: String,
+    pub column_id: position::Id,
+    pub scrollable_id: Id,
     pub errors: Vec<&'static str>,
 }
 
@@ -59,6 +63,8 @@ impl InstanceCreationPopup {
             meta: InstanceMetadata::default(),
             ver_type: VersionType::Release,
             ver_search: String::new(),
+            column_id: position::Id::unique(),
+            scrollable_id: Id::unique(),
             errors: Vec::new(),
         }
     }
@@ -279,6 +285,8 @@ impl App {
                     Loader::Vanilla => return Task::none(),
                 };
 
+                tracing::debug!(?loader_versions, "yes");
+
                 if !loader_versions.contains(&self.instance_popup.meta.version.as_str()) {
                     if let Some(&fallback) = loader_versions.first() {
                         tracing::debug!(?fallback, "hello bob. это я данила. i need help");
@@ -286,8 +294,47 @@ impl App {
                         if !self.instance_popup.name_changed {
                             self.instance_popup.name = fallback.to_owned();
                         }
+
+                        // put UI into the version type, attempt to scroll the scrollable to the version
+                        if let Some(vm) = self.cached_vm.as_ref() {
+                            let Some(found) = vm.versions.iter().find(|v| v.id == fallback) else {
+                                return Task::none();
+                            };
+
+                            self.instance_popup.ver_type = found.version_type;
+
+                            let Some(index) = vm
+                                .versions
+                                .iter()
+                                .filter(|v| v.version_type == found.version_type)
+                                .enumerate()
+                                .position(|v| v.1.id == found.id)
+                            else {
+                                return Task::none();
+                            };
+
+                            return position::find_position(
+                                self.instance_popup.column_id.clone(),
+                                index,
+                            )
+                            .map(|a| {
+                                Message::InstancePopup(InstancePopupMessage::ScrollResults(a))
+                            });
+                        }
                     }
                 }
+            }
+            InstancePopupMessage::ScrollResults(Some(bounds)) => {
+                return iced::widget::operation::scroll_to(
+                    self.instance_popup.scrollable_id.clone(),
+                    AbsoluteOffset {
+                        x: None,
+                        y: Some(bounds.y),
+                    },
+                );
+            }
+            InstancePopupMessage::ScrollResults(None) => {
+                tracing::info!("didn't find anything in scrollable :(");
             }
             InstancePopupMessage::VersionTypeChange(ver_type) => {
                 self.instance_popup.ver_type = ver_type;

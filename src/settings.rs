@@ -64,6 +64,9 @@ impl Default for Settings {
             locale: i18n_embed::DesktopLanguageRequester::requested_languages()
                 .first()
                 .map(|l| l.to_string())
+                .unwrap_or_else(|| "en".to_string())
+                .split_once('-')
+                .map(|(main, _)| main.to_string())
                 .unwrap_or_else(|| "en".to_string()),
             logging_font: None,
             family_cache: OnceLock::new(),
