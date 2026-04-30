@@ -385,13 +385,35 @@ pub fn launch_stream(
             tokio::spawn(async move {
                 let mut lines = tokio::io::BufReader::new(stdout).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
-                    sender2.send(PipeEvent::Line(line)).await.ok();
+                    let kind = if line.contains("/WARN]") {
+                        logging::LogKind::Warn
+                    } else if line.contains("/ERROR]") {
+                        logging::LogKind::Error
+                    } else {
+                        logging::LogKind::Normal
+                    };
+
+                    sender2
+                        .send(PipeEvent::Line(logging::LogLine { line, kind }))
+                        .await
+                        .ok();
                 }
             });
 
             let mut lines = tokio::io::BufReader::new(stderr).lines();
             while let Some(line) = lines.next_line().await? {
-                sender.send(PipeEvent::Line(line)).await.ok();
+                let kind = if line.contains("/WARN]") {
+                    logging::LogKind::Warn
+                } else if line.contains("/ERROR]") {
+                    logging::LogKind::Error
+                } else {
+                    logging::LogKind::Normal
+                };
+
+                sender
+                    .send(PipeEvent::Line(logging::LogLine { line, kind }))
+                    .await
+                    .ok();
             }
 
             sender.send(PipeEvent::End).await.ok();

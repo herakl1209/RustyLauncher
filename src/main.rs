@@ -535,8 +535,11 @@ impl App {
                 None => Font::MONOSPACE,
             };
 
+            let theme = self.current_theme();
+            let seed = theme.seed();
+
             state
-                .view(inst, font)
+                .view(inst, font, &seed)
                 .map(move |event| Message::Logging { window: id, event })
         } else {
             if self.splash_start.is_some() {

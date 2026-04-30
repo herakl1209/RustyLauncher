@@ -12,6 +12,7 @@ iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection"
 
 iced_toaster = "0.2"
 iced_dialog = "0.15.0-dev"
+iced_selection = "0.6"
 iced_palace.version = "0.15.0-dev"
 iced_palace.features = ["rand"]
 sweeten = "0.15.0-dev"
@@ -64,17 +65,21 @@ image.features = ["png"]
 lyon_algorithms = "1"
 
 [patch.crates-io]
-iced.git = "https://github.com/iced-rs/iced"
-iced.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
+iced.git = "https://github.com/iced-rs/iced.git"
+# iced.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
+iced.branch = "master"
 
-iced_core.git = "https://github.com/iced-rs/iced"
-iced_core.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
+iced_core.git = "https://github.com/iced-rs/iced.git"
+# iced_core.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
+iced_core.branch = "master"
 
-iced_widget.git = "https://github.com/iced-rs/iced"
-iced_widget.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
+iced_widget.git = "https://github.com/iced-rs/iced.git"
+# iced_widget.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
+iced_widget.branch = "master"
 
-iced_runtime.git = "https://github.com/iced-rs/iced"
-iced_runtime.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
+iced_runtime.git = "https://github.com/iced-rs/iced.git"
+# iced_runtime.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
+iced_runtime.branch = "master"
 
 # iced_palace and iced_toaster are mine, we can rely on them ;)
 iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
@@ -83,6 +88,9 @@ iced_toaster.git = "https://codeberg.org/herakl/iced_toaster.git"
 
 iced_dialog.git = "git://git.pml68.dev/iced_dialog"
 iced_dialog.rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
+
+iced_selection.git = "git://git.pml68.dev/iced_selection"
+iced_selection.rev = "cf43ae6f73b4a409e6d912163b040424223ebc8c"
 
 sweeten.git = "https://github.com/airstrike/sweeten.git"
 sweeten.rev = "2d7ae8b7a7483a84cf6b1ac2a1c96f7c72ebbbe0"

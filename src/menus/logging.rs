@@ -1,26 +1,60 @@
 use iced::{
-    Element, Font,
+    Alignment::Center,
+    Color, Element, Font,
     Length::Fill,
-    widget::{column, text, text_editor},
+    theme::palette::Seed,
+    widget::{column, container, scrollable, text},
+};
+use iced_selection::{
+    span,
+    text::{Rich, Span},
 };
 
 use crate::{
-    handlers::logging::{Event, MCLogger},
+    handlers::logging::{Event, LogKind, MCLogger},
     instances::Instance,
-    utils::PAGE_SPACING,
+    utils::{PAGE_PADDING, PAGE_SPACING},
 };
 
 impl MCLogger {
-    pub fn view<'a>(&'a self, held_instance: &'a Instance, font: Font) -> Element<'a, Event> {
+    pub fn view<'a>(
+        &'a self,
+        held_instance: &'a Instance,
+        font: Font,
+        seed: &Seed,
+    ) -> Element<'a, Event> {
+        let spans: Vec<Span> = self.content.iter().fold(vec![], |mut col, line| {
+            col.push(span(&line.line).color(match line.kind {
+                LogKind::Error => seed.danger,
+                LogKind::Warn => seed.warning,
+                LogKind::Normal => seed.text,
+            }));
+            col
+        });
+
         column![
             text(&held_instance.metadata.display_name)
+                .align_x(Center)
                 .width(Fill)
-                .size(16.0),
-            text_editor(&self.content)
-                .on_action(Event::Action)
+                .size(32.0)
+                .ellipsis(text::Ellipsis::End),
+            container(
+                scrollable(
+                    container(Rich::with_spans(spans).height(Fill).width(Fill).font(font))
+                        .padding(PAGE_PADDING)
+                )
+                .direction(scrollable::Direction::Both {
+                    vertical: scrollable::Scrollbar::default(),
+                    horizontal: scrollable::Scrollbar::default()
+                })
+                .width(Fill)
                 .height(Fill)
-                .font(font)
-                .padding(8)
+                .anchor_bottom()
+            )
+            .style(container::dark)
+            .width(Fill)
+            .height(Fill)
+            .padding(PAGE_PADDING)
         ]
         .spacing(PAGE_SPACING)
         .into()

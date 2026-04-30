@@ -2,7 +2,7 @@ use std::{collections::VecDeque, path::PathBuf};
 
 use iced::{Task, window};
 
-use crate::Message;
+use crate::{Message, handlers::logging::LogLine};
 
 #[derive(Debug, Clone)]
 pub(crate) enum Log4R {
@@ -92,7 +92,7 @@ pub(crate) enum RunningInstance {
 }
 
 pub(crate) enum PipeEvent {
-    Line(String),
+    Line(LogLine),
     End, // optional metadata
 }
 

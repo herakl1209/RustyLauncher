@@ -207,7 +207,7 @@ impl App {
                     // let (id, open_task) =
                     //     self.log4r_popup.start(fl!("log-title"), inst.path.clone());
                     // self.log_window_id = Some(id);
-                    let mut state = MCLogger::new(inst.path.clone());
+                    let mut state = MCLogger::new(inst.path.clone(), 1000);
                     let (id, open_task) = state.start();
 
                     match launch_stream(&final_detail, &inst, account, &java, &self.data_path, id) {

@@ -1,27 +1,43 @@
 // revamped logging system. Log4R was made in a bad pattern, one-window only and was overall a terrible foundation
 
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::VecDeque, path::PathBuf};
 
-use iced::{Size, Task, widget::text_editor, window};
+use iced::{Size, Task, window};
 
 use crate::{App, Message};
 
 pub(crate) struct MCLogger {
-    pub content: text_editor::Content,
+    // pub content: text_editor::Content,
+    pub content: VecDeque<LogLine>,
+    pub capacity: usize,
     pub path: PathBuf,
 }
 
 #[derive(Debug, Clone)]
 pub enum Event {
-    Line(String),
-    Action(text_editor::Action),
+    Line(LogLine),
+    // Action(text_editor::Action),
     Close,
 }
 
+#[derive(Debug, Clone)]
+pub enum LogKind {
+    Warn,
+    Error,
+    Normal,
+}
+
+#[derive(Debug, Clone)]
+pub struct LogLine {
+    pub line: String,
+    pub kind: LogKind,
+}
+
 impl MCLogger {
-    pub fn new(path: PathBuf) -> Self {
+    pub fn new(path: PathBuf, capacity: usize) -> Self {
         Self {
-            content: text_editor::Content::default(),
+            content: VecDeque::new(),
+            capacity,
             path,
         }
     }
@@ -36,15 +52,30 @@ impl MCLogger {
     pub fn update<'a>(&'a mut self, event: Event, window: &window::Id) -> Task<Event> {
         match event {
             Event::Line(line) => {
-                self.content
-                    .perform(text_editor::Action::Edit(text_editor::Edit::Paste(
-                        Arc::new(format!("\n{line}")),
-                    )));
+                // self.content
+                //     .perform(text_editor::Action::Edit(text_editor::Edit::Paste(
+                //         Arc::new(format!("\n{line}")),
+                //     )));
+                let amount = self.content.len();
+
+                if amount == self.capacity {
+                    self.content.pop_front();
+                }
+
+                let real_line = if amount > 1 {
+                    format!("\n{}", line.line)
+                } else {
+                    line.line
+                };
+                self.content.push_back(LogLine {
+                    line: real_line,
+                    kind: line.kind,
+                });
             }
-            Event::Action(action) => match action {
-                text_editor::Action::Edit(..) => {}
-                other => self.content.perform(other),
-            },
+            // Event::Action(action) => match action {
+            //     text_editor::Action::Edit(..) => {}
+            //     other => self.content.perform(other),
+            // },
             Event::Close => {
                 return window::close(*window);
             }
