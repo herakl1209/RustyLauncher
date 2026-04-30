@@ -131,27 +131,6 @@ pub fn find_all_javas() -> Vec<JavaInstall> {
     results
 }
 
-pub fn recommended_java(mc_ver: &str) -> u32 {
-    if !mc_ver.starts_with("1.") {
-        // HANDLE OLD EDGE CASES HERE
-        let year = mc_ver.split('.').next().and_then(|s| s.parse::<u32>().ok());
-        return match year {
-            Some(26..) => 25,
-            _ => 8, // ancient version
-        };
-    }
-    let minor = mc_ver
-        .split('.')
-        .nth(1)
-        .and_then(|s| s.parse::<u32>().ok())
-        .unwrap_or(0);
-    match minor {
-        ..=16 => 8,
-        17..=20 => 17,
-        21.. => 21,
-    }
-}
-
 pub fn java_binary_name() -> &'static str {
     if cfg!(windows) { "javaw.exe" } else { "java" }
 }

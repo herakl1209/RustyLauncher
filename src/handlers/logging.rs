@@ -33,6 +33,16 @@ pub struct LogLine {
     pub kind: LogKind,
 }
 
+pub fn determine_line_kind(line: &str) -> LogKind {
+    if line.contains("/ERROR]") {
+        LogKind::Error
+    } else if line.contains("/WARN]") {
+        LogKind::Warn
+    } else {
+        LogKind::Normal
+    }
+}
+
 impl MCLogger {
     pub fn new(path: PathBuf, capacity: usize) -> Self {
         Self {

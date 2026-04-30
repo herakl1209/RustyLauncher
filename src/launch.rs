@@ -1,22 +1,18 @@
 // We're launching
 
-use crate::{fl, handlers::logging, moyang::maven_to_path};
-use iced::{
-    Task,
-    futures::{self, SinkExt},
-    stream::try_channel,
-    window,
+use crate::{
+    handlers::logging::{self, LogLine},
+    moyang::maven_to_path,
 };
-use iced_toaster::error_toast;
+use iced::{Task, futures, futures::SinkExt, stream::try_channel, window};
 use tokio::io::AsyncBufReadExt;
 
 use crate::{
-    App, Message,
+    Message,
     accounts::base::{Account, AccountType},
     instances::Instance,
     jarva::JavaInstall,
     moyang::{self, Argument, ArgumentValue, Rule, RuleAction, VersionDetail},
-    types::{PipeEvent, UniversalLogging},
 };
 use std::{
     path::{Path, PathBuf},
@@ -336,6 +332,11 @@ fn build_launch_config(
     })
 }
 
+enum PipeEvent {
+    Line(LogLine),
+    End,
+}
+
 pub fn launch(
     detail: &VersionDetail,
     instance: &Instance,
@@ -356,7 +357,7 @@ pub fn launch(
     Ok(cmd.spawn()?)
 }
 
-pub fn launch_stream(
+pub fn llaunch(
     detail: &VersionDetail,
     instance: &Instance,
     account: &Account,
@@ -385,13 +386,7 @@ pub fn launch_stream(
             tokio::spawn(async move {
                 let mut lines = tokio::io::BufReader::new(stdout).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
-                    let kind = if line.contains("/WARN]") {
-                        logging::LogKind::Warn
-                    } else if line.contains("/ERROR]") {
-                        logging::LogKind::Error
-                    } else {
-                        logging::LogKind::Normal
-                    };
+                    let kind = logging::determine_line_kind(&line);
 
                     sender2
                         .send(PipeEvent::Line(logging::LogLine { line, kind }))
@@ -402,13 +397,7 @@ pub fn launch_stream(
 
             let mut lines = tokio::io::BufReader::new(stderr).lines();
             while let Some(line) = lines.next_line().await? {
-                let kind = if line.contains("/WARN]") {
-                    logging::LogKind::Warn
-                } else if line.contains("/ERROR]") {
-                    logging::LogKind::Error
-                } else {
-                    logging::LogKind::Normal
-                };
+                let kind = logging::determine_line_kind(&line);
 
                 sender
                     .send(PipeEvent::Line(logging::LogLine { line, kind }))
@@ -421,11 +410,6 @@ pub fn launch_stream(
         },
     ))
     .map(move |r| match r {
-        // Ok(log) => match log {
-        //     PipeEvent::Line(line) => Message::Logger(Log4R::Push(line)),
-        //     PipeEvent::End(m) => Message::MinecraftLogging(UniversalLogging::End(m)),
-        // },
-        // Err(err) => Message::MinecraftLogging(UniversalLogging::Error(format!("{err:#}"))),
         Ok(log) => match log {
             PipeEvent::Line(line) => Message::Logging {
                 window: window_id,
@@ -446,21 +430,4 @@ pub fn launch_stream(
     });
 
     Ok((child, stream))
-}
-
-impl App {
-    pub(crate) fn handle_logging_minecraft(&mut self, msg: UniversalLogging) -> Task<Message> {
-        match msg {
-            UniversalLogging::Error(err) => {
-                tracing::error!(?err, "unexpected error in minecraft launch code");
-                self.toaster.push(error_toast!(fl!(
-                    "inst-launch-toast-internalerr",
-                    error = err
-                )));
-                return self.close_log_window();
-            }
-            UniversalLogging::End(_) => {}
-        }
-        self.close_log_window()
-    }
 }

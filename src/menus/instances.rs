@@ -1,6 +1,5 @@
 use crate::handlers::instance_settings::InstanceDeleteMsg;
 use crate::instances::LoaderInstall;
-use crate::types::OpenThis;
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE,
     TIGHT_SPACING,
@@ -32,7 +31,7 @@ impl App {
                 self.create_sidebar_button(
                     fl!("inst-folder"),
                     crate::icons::folder(),
-                    Message::OpenThat(OpenThis::Path(self.data_path.join("instances")))
+                    Message::OpenPath(self.data_path.join("instances"))
                 ),
                 self.spacer(),
                 self.get_silly_icon()

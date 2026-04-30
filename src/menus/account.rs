@@ -1,7 +1,6 @@
 use std::sync::LazyLock;
 
 use crate::accounts::base::{Account, AccountType, OAuthType};
-use crate::types::OpenThis;
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE,
     TIGHT_SPACING,
@@ -29,7 +28,9 @@ impl App {
         if self.pending_refreshes > 0 {
             return center(
                 column![
-                    Circular::new().size(SPINNER_LG_SIZE).bar_height(SPINNER_LG_BAR),
+                    Circular::new()
+                        .size(SPINNER_LG_SIZE)
+                        .bar_height(SPINNER_LG_BAR),
                     text(fl!("acc-updating")).size(PAGE_TITLE_SIZE)
                 ]
                 .align_x(Center)
@@ -197,7 +198,7 @@ impl App {
                 ))
                 .link(link_url)
             ]
-            .on_link_click(|l| Message::OpenThat(OpenThis::Link(l))),
+            .on_link_click(Message::OpenLink),
             row![
                 button(crate::icons::clipboard())
                     .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))

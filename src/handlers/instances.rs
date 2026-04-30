@@ -10,10 +10,9 @@ use crate::{
         logging::{self, MCLogger},
     },
     instances::{Instance, LoaderInstall},
-    launch::{launch, launch_stream},
+    launch::{launch, llaunch},
     loaders::forge,
     moyang::{VersionDetail, maven_to_path},
-    types::RunningInstance,
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
@@ -39,6 +38,11 @@ pub(crate) enum InstanceMsg {
     ReorderInstances(DragEvent),
     KillRequest,
     Kill(PathBuf),
+}
+
+pub(crate) enum RunningInstance {
+    Silent(tokio::process::Child),
+    Streaming(tokio::process::Child, iced::task::Handle),
 }
 
 impl App {
@@ -210,7 +214,7 @@ impl App {
                     let mut state = MCLogger::new(inst.path.clone(), 1000);
                     let (id, open_task) = state.start();
 
-                    match launch_stream(&final_detail, &inst, account, &java, &self.data_path, id) {
+                    match llaunch(&final_detail, &inst, account, &java, &self.data_path, id) {
                         Ok((child, stream_task)) => {
                             let (real_task, handle) = Task::abortable(stream_task);
                             self.running_instances.insert(
@@ -311,14 +315,12 @@ impl App {
             InstanceMsg::Kill(path) => match self.running_instances.remove(&path) {
                 Some(RunningInstance::Silent(mut c)) => {
                     c.start_kill().ok();
-                    return Task::none();
                 }
                 Some(RunningInstance::Streaming(mut c, h)) => {
                     h.abort();
                     c.start_kill().ok();
-                    return self.close_log_window();
                 }
-                None => return Task::none(),
+                None => {}
             },
         }
         Task::none()

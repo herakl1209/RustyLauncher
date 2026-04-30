@@ -1,6 +1,6 @@
 use iced::{
     Alignment::Center,
-    Color, Element, Font,
+    Element, Font,
     Length::Fill,
     theme::palette::Seed,
     widget::{column, container, scrollable, text},

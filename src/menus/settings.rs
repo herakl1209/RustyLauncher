@@ -1,5 +1,4 @@
 use crate::themes::SillyIcon;
-use crate::types::OpenThis;
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
 };
@@ -144,10 +143,9 @@ impl App {
             rich_text![
                 span(fl!("settings-about-git")).link("https://codeberg.org/herakl/RustyLauncher")
             ]
-            .on_link_click(|l| Message::OpenThat(OpenThis::Link(l))),
-            button(text(fl!("settings-about-logs"))).on_press(Message::OpenThat(OpenThis::Path(
-                self.data_path.join("rusty_logs")
-            ))),
+            .on_link_click(Message::OpenLink),
+            button(text(fl!("settings-about-logs")))
+                .on_press(Message::OpenPath(self.data_path.join("rusty_logs"))),
             Space::new().height(Fill),
             text(fl!("watermelon")).font(Font::MONOSPACE).size(8.0)
         ]

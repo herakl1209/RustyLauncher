@@ -8,7 +8,7 @@ description = "A Minecraft launcher built with the Iced toolkit."
 
 [dependencies]
 iced.version = "0.15.0-dev"
-iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection", "lazy", "advanced", "canvas", "fira-sans", "debug"]
+iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection", "lazy", "advanced", "canvas", "fira-sans", "debug", "sipper"]
 
 iced_toaster = "0.2"
 iced_dialog = "0.15.0-dev"

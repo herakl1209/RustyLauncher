@@ -228,7 +228,4 @@ mc-terms = { $term ->
     }
 }
 
-folder-open-err = Failed to open folder { $folder }, error: { $error }
-link-open-err = Failed to open link, error: { $error }
-
 open-link = Opened link, check your browser!

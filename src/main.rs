@@ -12,7 +12,6 @@ mod menus;
 mod moyang;
 mod settings;
 mod themes;
-mod types;
 mod utils;
 mod widgets;
 
@@ -22,7 +21,7 @@ use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMe
 use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
 use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};
 use crate::handlers::instance_settings::{InstanceConfMsg, InstanceSettingsMenu};
-use crate::handlers::instances::InstanceMsg;
+use crate::handlers::instances::{InstanceMsg, RunningInstance};
 use crate::handlers::logging::{self, MCLogger};
 use crate::handlers::settings::{SettingsMsg, SettingsPage};
 use crate::icons::LUCIDE_BYTES;
@@ -32,13 +31,12 @@ use crate::jarva::{JavaInstall, find_all_javas};
 use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
-use crate::types::*;
 use iced::font::Family;
 use iced::widget::{Space, button, center, column, combo_box, container, row, space, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
 use iced::{Font, font, time};
 use iced_palace::widget::diffused_text;
-use iced_toaster::{ToastId, Toaster, error_toast, success_toast, toaster};
+use iced_toaster::{ToastId, Toaster, error_toast, info_toast, success_toast, toaster};
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -134,7 +132,6 @@ pub(crate) struct App {
     offline_popup: OfflinePopup,
     oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
-    log4r_popup: LoggingPopup,
     loggers: HashMap<window::Id, MCLogger>,
     account_store: AccountStore,
     toaster: Toaster<Message>,
@@ -150,7 +147,6 @@ pub(crate) struct App {
     base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
     download_error_popup: DownloadErrorPopup,
     download_prep: Option<DownloadPrep>,
-    log_window_id: Option<window::Id>,
     main_window_id: Option<window::Id>,
     running_instances: HashMap<PathBuf, RunningInstance>,
     ferry_anim: iced::Animation<f32>,
@@ -199,17 +195,16 @@ pub(crate) enum Message {
     PrepMessage(PrepMessage),
     HoverAccount(Option<String>),
     SelectAccount,
-    Logger(Log4R),
     Logging {
         window: window::Id,
         event: logging::Event,
     },
     WindowCloseRequested(window::Id),
-    MinecraftLogging(UniversalLogging),
     ForgeInstall(InstallEvent),
     FerryToggle(bool),
-    OpenThat(OpenThis),
     KillSplash,
+    OpenPath(PathBuf),
+    OpenLink(String),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -298,7 +293,6 @@ impl App {
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
-            log4r_popup: LoggingPopup::new(),
             loggers: HashMap::new(),
             account_store,
             toaster,
@@ -314,7 +308,6 @@ impl App {
             base64_cache: RefCell::new(HashMap::new()),
             download_error_popup: DownloadErrorPopup::new(),
             download_prep: None,
-            log_window_id: None,
             main_window_id: Some(id),
             running_instances: HashMap::new(),
             ferry_anim: ferry_anim,
@@ -380,7 +373,6 @@ impl App {
             Message::SettingMsg(msg) => return self.settings_msg_handler(msg),
             Message::Dummy => {}
             Message::OfflinePopup(msg) => return self.offline_handler(msg),
-            Message::Logger(msg) => return self.log4r_message_handler(msg),
             Message::DismissToast(id) => {
                 self.toaster.dismiss(id);
             }
@@ -390,31 +382,6 @@ impl App {
             Message::ToastTick => {
                 self.toaster.dismiss_expired();
             }
-            Message::OpenThat(this) => match this {
-                OpenThis::Link(uri) => match open::that(&uri) {
-                    Ok(_) => {
-                        self.toaster.push(success_toast!(fl!("open-link")));
-                    }
-                    Err(err) => {
-                        tracing::warn!(error = ?err, link = %uri, "failed to open");
-                        self.toaster.push(error_toast!(fl!(
-                            "link-open-err",
-                            error = format!("{err:#}")
-                        )));
-                    }
-                },
-                OpenThis::Path(path) => match open::that(&path) {
-                    Ok(_) => {}
-                    Err(err) => {
-                        tracing::warn!(error = ?err, path = ?path, "failed to open path");
-                        self.toaster.push(error_toast!(fl!(
-                            "folder-open-err",
-                            folder = path.to_string_lossy().to_owned(),
-                            error = format!("{err:#}")
-                        )));
-                    }
-                },
-            },
             Message::ClipboardCopy(text) => return clipboard::write(text).map(|_| Message::Dummy),
             Message::RefreshTick => return self.refresh_accounts(),
             Message::RefreshResult(uuid, result) => {
@@ -474,7 +441,6 @@ impl App {
                 return Task::none();
             }
             Message::ForgeInstall(msg) => return self.handle_forge_install(msg),
-            Message::MinecraftLogging(msg) => return self.handle_logging_minecraft(msg),
             Message::Logging { window, event } => return self.handle_logging(window, event),
             Message::FerryToggle(switch) => {
                 if switch {
@@ -485,6 +451,13 @@ impl App {
             }
             Message::KillSplash => {
                 self.splash_start = None;
+            }
+            Message::OpenLink(url) => {
+                let _ = open::that(&url);
+                self.toaster.push(info_toast!(fl!("open-link")));
+            }
+            Message::OpenPath(path) => {
+                let _ = open::that(&path);
             }
         }
         Task::none()
