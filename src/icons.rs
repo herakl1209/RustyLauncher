@@ -5,7 +5,7 @@ use iced::{
     widget::{container, text},
 };
 
-pub static LUCIDE_BYTES: &[u8] = include_bytes!("../assets/Lucide.ttf");
+pub static LUCIDE_BYTES: &[u8] = include_bytes!("../assets/fonts/Lucide.ttf");
 pub static LUCIDE_FONT: Font = Font {
     family: Family::Name("lucide"),
     ..Font::MONOSPACE

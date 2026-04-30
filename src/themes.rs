@@ -113,14 +113,14 @@ pub async fn import_theme(data_path: &Path) -> Option<Theme> {
 
 // ferris and stuff idk
 
-pub const BOBCAT: LazyLock<svg::Handle> =
-    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/ferry/bobcat.svg")));
-pub const BOBCAT_HISS: LazyLock<svg::Handle> =
-    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/ferry/bobcat_hiss.svg")));
-pub const CUDDLY_FERRIS: LazyLock<svg::Handle> =
-    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/ferry/cuddlyferris.svg")));
+pub const BLOBCAT: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/blobcat.svg")));
+pub const BLOBCAT_HISS: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/blobcat_hiss.svg")));
+pub const FERRIS: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/ferris.svg")));
 pub const FERRIS_EYES: LazyLock<svg::Handle> =
-    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/ferry/ferriseyes.svg")));
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/ferris_eyes.svg")));
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 pub enum SillyIcon {

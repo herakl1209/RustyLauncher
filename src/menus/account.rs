@@ -19,9 +19,8 @@ use iced_dialog::dialog;
 pub const ELY_HANDLE: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../../assets/ely.svg")));
 
-pub const MSA_HANDLE: LazyLock<svg::Handle> = LazyLock::new(|| {
-    svg::Handle::from_memory(include_bytes!("../../assets/mojang_dont_strike_pls.svg"))
-});
+pub const MSA_HANDLE: LazyLock<svg::Handle> =
+    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../../assets/mojang.svg")));
 
 impl App {
     pub(crate) fn view_account_base(&self) -> Element<'_, Message> {

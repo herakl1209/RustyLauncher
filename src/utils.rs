@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::accounts::base::Account;
 use crate::icons::Icon;
 use crate::instances::Instance;
-use crate::themes::{BOBCAT, BOBCAT_HISS, CUDDLY_FERRIS, FERRIS_EYES, SillyIcon};
+use crate::themes::{BLOBCAT, BLOBCAT_HISS, FERRIS, FERRIS_EYES, SillyIcon};
 use crate::{App, Message};
 use iced::widget::text::Ellipsis;
 use iced::widget::{Button, Space, button, container, mouse_area, row, svg, text};
@@ -105,8 +105,8 @@ impl App {
 
     pub(crate) fn get_silly_icon(&self) -> Element<'_, Message> {
         let chooser = match self.settings.theming.icon {
-            SillyIcon::Ferris => CUDDLY_FERRIS.clone(),
-            SillyIcon::Blobcat => BOBCAT.clone(),
+            SillyIcon::Ferris => FERRIS.clone(),
+            SillyIcon::Blobcat => BLOBCAT.clone(),
             SillyIcon::None => return Space::new().height(100).width(Fill).into(),
         };
         let val = self
@@ -130,7 +130,7 @@ impl App {
     pub(crate) fn get_thinking_icon(&self) -> Element<'_, Message> {
         let chooser = match self.settings.theming.icon {
             SillyIcon::Ferris => FERRIS_EYES.clone(),
-            SillyIcon::Blobcat => BOBCAT_HISS.clone(),
+            SillyIcon::Blobcat => BLOBCAT_HISS.clone(),
             SillyIcon::None => return crate::icons::question().size(64.0).into(),
         };
 
