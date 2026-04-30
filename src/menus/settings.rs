@@ -8,8 +8,8 @@ use crate::{
 };
 use i18n_embed::LanguageLoader;
 use iced::widget::{
-    Space, button, column, combo_box, container, iced, pick_list, rich_text, row, scrollable, span,
-    text,
+    Space, button, column, combo_box, container, iced, pick_list, rich_text, row, scrollable,
+    space, span, text,
 };
 use iced::{Element, Fill, Font, Theme};
 
@@ -169,7 +169,7 @@ impl App {
                     crate::icons::info(),
                     Message::SettingMsg(SettingsMsg::PageSwitch(SettingsPage::About))
                 ),
-                self.spacer(),
+                space().height(Fill),
                 self.get_silly_icon()
             ]
             .spacing(FORM_SPACING)

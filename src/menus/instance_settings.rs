@@ -13,7 +13,7 @@ use crate::{
 use iced::{
     Length::Fill,
     mouse, time,
-    widget::{Row, button, column, container, row, scrollable, text, text_input, tooltip},
+    widget::{Row, button, column, container, row, scrollable, space, text, text_input, tooltip},
 };
 
 use crate::{
@@ -253,7 +253,7 @@ impl App {
                                         InstConfPage::Java
                                     ))
                                 ),
-                                self.spacer(),
+                                space().height(Fill),
                                 self.get_silly_icon()
                             ]
                             .spacing(PAGE_SPACING)

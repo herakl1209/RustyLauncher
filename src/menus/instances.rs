@@ -10,6 +10,7 @@ use crate::{
     loaders::forge::InstallEvent,
 };
 use iced::Alignment::Center;
+use iced::widget::space;
 use iced::widget::text::Wrapping;
 use iced::widget::{
     button, center, column, container, mouse_area, progress_bar, responsive, row, scrollable, text,
@@ -33,7 +34,7 @@ impl App {
                     crate::icons::folder(),
                     Message::OpenPath(self.data_path.join("instances"))
                 ),
-                self.spacer(),
+                space().height(Fill),
                 self.get_silly_icon()
             ]
             .spacing(FORM_SPACING)

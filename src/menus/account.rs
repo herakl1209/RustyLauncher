@@ -11,7 +11,7 @@ use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::{
     button, center, column, container, mouse_area, responsive, rich_text, row, rule, scrollable,
-    span, svg, text, text_input, tooltip,
+    space, span, svg, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Fill, mouse};
 use iced_dialog::dialog;
@@ -156,30 +156,29 @@ impl App {
     }
 
     pub(crate) fn view_account_menu_sidebar(&self) -> Element<'_, Message> {
-        let mut content = column![self.create_sidebar_button(
-            fl!("acc-add-offline"),
-            crate::icons::plus(),
-            Message::OfflinePopup(OfflinePopupMessage::Open)
-        )]
-        .spacing(FORM_SPACING);
+        let msa_enabled = !env!("MSA_CLIENT_ID").is_empty();
+        let ely_enabled = !env!("ELYBY_CLIENT_ID").is_empty();
 
-        if !env!("MSA_CLIENT_ID").is_empty() {
-            content = content.push(Element::from(self.create_sidebar_button(
+        let content = column![
+            self.create_sidebar_button(
+                fl!("acc-add-offline"),
+                crate::icons::plus(),
+                Message::OfflinePopup(OfflinePopupMessage::Open)
+            ),
+            msa_enabled.then(|| self.create_sidebar_button(
                 fl!("acc-add", provider = "Microsoft"),
                 crate::icons::plus(),
-                Message::OAuth(OAuthMessage::CodeStart(OAuthType::Msa)),
-            )))
-        }
-
-        if !env!("ELYBY_CLIENT_ID").is_empty() {
-            content = content.push(Element::from(self.create_sidebar_button(
+                Message::OAuth(OAuthMessage::CodeStart(OAuthType::Msa))
+            )),
+            ely_enabled.then(|| self.create_sidebar_button(
                 fl!("acc-add", provider = "Ely.by"),
                 crate::icons::plus(),
-                Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)),
-            )))
-        }
-
-        content = content.push(self.spacer()).push(self.get_silly_icon());
+                Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely))
+            )),
+            space().height(Fill),
+            self.get_silly_icon()
+        ]
+        .spacing(FORM_SPACING);
 
         self.view_sidebar(content.into())
     }

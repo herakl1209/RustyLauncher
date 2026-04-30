@@ -169,11 +169,6 @@ impl App {
         themes
     }
 
-    pub(crate) fn spacer(&self) -> Element<'_, Message> {
-        // literally just a spacer helper, lol
-        Space::new().height(Fill).into()
-    }
-
     pub(crate) fn active_account(&self) -> Option<&Account> {
         let uuid = self.account_store.active_account.as_deref()?;
         self.account_store.accounts.iter().find(|a| a.uuid == uuid)
