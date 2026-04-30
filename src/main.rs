@@ -23,6 +23,7 @@ use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
 use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};
 use crate::handlers::instance_settings::{InstanceConfMsg, InstanceSettingsMenu};
 use crate::handlers::instances::InstanceMsg;
+use crate::handlers::logging::{self, MCLogger};
 use crate::handlers::settings::{SettingsMsg, SettingsPage};
 use crate::icons::LUCIDE_BYTES;
 use crate::instances::{Instance, initialize_required_dirs, scan_instances};
@@ -33,7 +34,7 @@ use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::types::*;
 use iced::font::Family;
-use iced::widget::{Space, button, center, column, combo_box, container, row, text};
+use iced::widget::{Space, button, center, column, combo_box, container, row, space, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
 use iced::{Font, font, time};
 use iced_palace::widget::diffused_text;
@@ -134,6 +135,7 @@ pub(crate) struct App {
     oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
     log4r_popup: LoggingPopup,
+    loggers: HashMap<window::Id, MCLogger>,
     account_store: AccountStore,
     toaster: Toaster<Message>,
     startup_errors: Vec<String>,
@@ -198,6 +200,10 @@ pub(crate) enum Message {
     HoverAccount(Option<String>),
     SelectAccount,
     Logger(Log4R),
+    Logging {
+        window: window::Id,
+        event: logging::Event,
+    },
     WindowCloseRequested(window::Id),
     MinecraftLogging(UniversalLogging),
     ForgeInstall(InstallEvent),
@@ -293,6 +299,7 @@ impl App {
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
             log4r_popup: LoggingPopup::new(),
+            loggers: HashMap::new(),
             account_store,
             toaster,
             startup_errors: errors,
@@ -456,16 +463,19 @@ impl App {
                 self.try_save_accounts();
             }
             Message::WindowCloseRequested(id) => {
-                if self.log_window_id == Some(id) {
-                    return self.close_log_window();
-                }
                 if self.main_window_id == Some(id) {
                     return iced::exit();
                 }
+
+                if let Some((id, state)) = self.loggers.iter_mut().find(|a| a.0 == &id) {
+                    return state.update(logging::Event::Close, id).discard();
+                }
+
                 return Task::none();
             }
             Message::ForgeInstall(msg) => return self.handle_forge_install(msg),
             Message::MinecraftLogging(msg) => return self.handle_logging_minecraft(msg),
+            Message::Logging { window, event } => return self.handle_logging(window, event),
             Message::FerryToggle(switch) => {
                 if switch {
                     self.ferry_anim = self.ferry_anim.clone().go(0.0, time::Instant::now());
@@ -510,8 +520,24 @@ impl App {
     // MAIN
 
     fn view(&self, id: window::Id) -> Element<'_, Message> {
-        if self.log_window_id == Some(id) {
-            self.view_log4r_popup()
+        if let Some(state) = self.loggers.get(&id) {
+            let Some(inst) = self
+                .cached_instances
+                .as_ref()
+                .and_then(|a| a.iter().find(|i| i.path == state.path))
+            else {
+                tracing::error!("failed to get instance for logging...");
+                return space().into();
+            };
+
+            let font = match self.settings.logging_family() {
+                Some(f) => Font::with_family(*f),
+                None => Font::MONOSPACE,
+            };
+
+            state
+                .view(inst, font)
+                .map(move |event| Message::Logging { window: id, event })
         } else {
             if self.splash_start.is_some() {
                 return center(

@@ -1,10 +1,11 @@
 // We're launching
 
-use crate::{fl, moyang::maven_to_path};
+use crate::{fl, handlers::logging, moyang::maven_to_path};
 use iced::{
     Task,
     futures::{self, SinkExt},
     stream::try_channel,
+    window,
 };
 use iced_toaster::error_toast;
 use tokio::io::AsyncBufReadExt;
@@ -15,7 +16,7 @@ use crate::{
     instances::Instance,
     jarva::JavaInstall,
     moyang::{self, Argument, ArgumentValue, Rule, RuleAction, VersionDetail},
-    types::{Log4R, PipeEvent, UniversalLogging},
+    types::{PipeEvent, UniversalLogging},
 };
 use std::{
     path::{Path, PathBuf},
@@ -361,6 +362,7 @@ pub fn launch_stream(
     account: &Account,
     java: &JavaInstall,
     data_path: &Path,
+    window_id: window::Id,
 ) -> anyhow::Result<(tokio::process::Child, Task<Message>)> {
     let config = build_launch_config(detail, instance, account, java, data_path)?;
 
@@ -392,16 +394,33 @@ pub fn launch_stream(
                 sender.send(PipeEvent::Line(line)).await.ok();
             }
 
-            sender.send(PipeEvent::End(None)).await.ok();
+            sender.send(PipeEvent::End).await.ok();
             Ok(())
         },
     ))
-    .map(|r| match r {
+    .map(move |r| match r {
+        // Ok(log) => match log {
+        //     PipeEvent::Line(line) => Message::Logger(Log4R::Push(line)),
+        //     PipeEvent::End(m) => Message::MinecraftLogging(UniversalLogging::End(m)),
+        // },
+        // Err(err) => Message::MinecraftLogging(UniversalLogging::Error(format!("{err:#}"))),
         Ok(log) => match log {
-            PipeEvent::Line(line) => Message::Logger(Log4R::Push(line)),
-            PipeEvent::End(m) => Message::MinecraftLogging(UniversalLogging::End(m)),
+            PipeEvent::Line(line) => Message::Logging {
+                window: window_id,
+                event: logging::Event::Line(line),
+            },
+            PipeEvent::End => Message::Logging {
+                window: window_id,
+                event: logging::Event::Close,
+            },
         },
-        Err(err) => Message::MinecraftLogging(UniversalLogging::Error(format!("{err:#}"))),
+        Err(e) => {
+            tracing::error!(?e, "launch code failed?");
+            Message::Logging {
+                window: window_id,
+                event: logging::Event::Close,
+            }
+        }
     });
 
     Ok((child, stream))

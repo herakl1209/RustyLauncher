@@ -8,5 +8,6 @@ pub(crate) mod instance_creation;
 pub(crate) mod instance_settings;
 pub(crate) mod instances;
 pub(crate) mod log4r;
+pub(crate) mod logging;
 pub(crate) mod offline;
 pub(crate) mod settings;

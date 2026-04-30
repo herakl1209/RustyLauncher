@@ -5,7 +5,10 @@ use crate::{
     accounts::base::AccountType,
     download_streamer::DownloadRequest,
     fl,
-    handlers::download_prep::{DownloadPrep, PrepMessage},
+    handlers::{
+        download_prep::{DownloadPrep, PrepMessage},
+        logging::{self, MCLogger},
+    },
     instances::{Instance, LoaderInstall},
     launch::{launch, launch_stream},
     loaders::forge,
@@ -201,18 +204,22 @@ impl App {
                 };
 
                 let task = if inst.settings.java_settings.spawn_term {
-                    let (id, open_task) =
-                        self.log4r_popup.start(fl!("log-title"), inst.path.clone());
-                    self.log_window_id = Some(id);
+                    // let (id, open_task) =
+                    //     self.log4r_popup.start(fl!("log-title"), inst.path.clone());
+                    // self.log_window_id = Some(id);
+                    let mut state = MCLogger::new(inst.path.clone());
+                    let (id, open_task) = state.start();
 
-                    match launch_stream(&final_detail, &inst, account, &java, &self.data_path) {
+                    match launch_stream(&final_detail, &inst, account, &java, &self.data_path, id) {
                         Ok((child, stream_task)) => {
                             let (real_task, handle) = Task::abortable(stream_task);
                             self.running_instances.insert(
                                 inst.path.clone(),
                                 RunningInstance::Streaming(child, handle),
                             );
-                            Task::batch([open_task, real_task])
+
+                            self.loggers.insert(id, state);
+                            Task::batch([real_task, open_task.discard()])
                         }
                         Err(e) => {
                             tracing::error!(?e, "failed to launch instance");
@@ -220,7 +227,7 @@ impl App {
                                 "inst-launch-toast-internalerr",
                                 error = format!("{e:#}")
                             )));
-                            self.close_log_window()
+                            state.update(logging::Event::Close, &id).discard()
                         }
                     }
                 } else {

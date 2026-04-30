@@ -93,7 +93,7 @@ pub(crate) enum RunningInstance {
 
 pub(crate) enum PipeEvent {
     Line(String),
-    End(Option<String>), // optional metadata
+    End, // optional metadata
 }
 
 // used for when you need translation but need another variable (only one sadly)
