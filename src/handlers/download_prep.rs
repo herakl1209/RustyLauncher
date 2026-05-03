@@ -12,7 +12,7 @@ use crate::{
         authlib_injector, fabric_quilt, forge,
         neoforge::{self},
     },
-    moyang::{self},
+    moyang,
 };
 use anyhow::Context;
 

@@ -35,11 +35,12 @@ impl MCLogger {
                     "\n{} ",
                     zoned.strftime("%H:%M:%S%.3f").to_string()
                 )));
+                col.push(span(format!(" {}", line.thread)));
                 col.push(
                     span(match line.kind {
-                        LogKind::Error => "[ERROR] ",
-                        LogKind::Warn => "[WARN] ",
-                        LogKind::Normal => "[INFO] ",
+                        LogKind::Error => " ERROR ",
+                        LogKind::Warn => " WARN ",
+                        LogKind::Normal => " INFO ",
                     })
                     .color(match line.kind {
                         LogKind::Error => seed.danger,

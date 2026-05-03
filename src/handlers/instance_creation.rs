@@ -285,11 +285,8 @@ impl App {
                     Loader::Vanilla => return Task::none(),
                 };
 
-                tracing::debug!(?loader_versions, "yes");
-
                 if !loader_versions.contains(&self.instance_popup.meta.version.as_str()) {
                     if let Some(&fallback) = loader_versions.first() {
-                        tracing::debug!(?fallback, "hello bob. это я данила. i need help");
                         self.instance_popup.meta.version = fallback.to_owned();
                         if !self.instance_popup.name_changed {
                             self.instance_popup.name = fallback.to_owned();

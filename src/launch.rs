@@ -3,13 +3,12 @@
 use crate::{handlers::logging, moyang::maven_to_path};
 use iced::{
     Task,
-    advanced::graphics::text::cosmic_text::skrifa::raw::tables::aat::class::END_OF_TEXT,
     futures::{self, SinkExt, StreamExt, pin_mut, stream::select},
     stream::try_channel,
     window,
 };
 use memchr::memmem;
-use tokio_util::codec::{FramedRead, LinesCodec, LinesCodecError};
+use tokio_util::codec::{FramedRead, LinesCodec};
 
 use crate::{
     Message,
@@ -209,6 +208,19 @@ struct LaunchConfig {
     java_bin: PathBuf,
 }
 
+fn apply_authlib(final_jvm_args: &mut Vec<String>, data_path: &Path, authlib: &str) {
+    let agent = data_path
+        .join("libraries")
+        .join(maven_to_path("moe.yushi:authlibinjector:0.0.0"));
+    if agent.exists() {
+        final_jvm_args.extend(vec![format!(
+            "-javaagent:{}={}",
+            agent.to_string_lossy(),
+            authlib
+        )])
+    }
+}
+
 fn build_launch_config(
     detail: &VersionDetail,
     instance: &Instance,
@@ -217,6 +229,12 @@ fn build_launch_config(
     data_path: &Path,
 ) -> anyhow::Result<LaunchConfig> {
     let game_dir = instance.path.join(".minecraft");
+    let authlib = match account.kind {
+        AccountType::Msa => "",
+        AccountType::Ely => "ely.by",
+        AccountType::Offline => "",
+    };
+
     let classpath = build_classpath(detail, data_path, &instance.metadata.version);
     let assets_dir = data_path.join("assets");
     let asset_index = detail
@@ -231,12 +249,6 @@ fn build_launch_config(
         .map(|t| t.access_token.as_str())
         .unwrap_or("0");
 
-    let (user_type, authlib) = match account.kind {
-        AccountType::Msa => ("msa", String::new()),
-        AccountType::Ely => ("msa", "ely.by".into()),
-        AccountType::Offline => ("mojang", String::new()), // bypass multiplayer restrictions
-    };
-
     let natives_dir = game_dir.join("natives");
 
     let library_directory = data_path.join("libraries").to_string_lossy().into_owned();
@@ -250,7 +262,7 @@ fn build_launch_config(
         ("${assets_index_name}", asset_index),
         ("${auth_uuid}", account.uuid.as_str()),
         ("${auth_access_token}", token),
-        ("${user_type}", user_type),
+        ("${user_type}", "mojang"), // just put mojang here, everything uses mojang
         ("${version_type}", "release"),
         ("${natives_directory}", natives_dir.to_str().unwrap_or(".")),
         ("${launcher_name}", "RustyLauncher"),
@@ -294,17 +306,8 @@ fn build_launch_config(
         format!("-Xms{}M", instance.settings.java_settings.min_mb),
     ];
 
-    if !authlib.is_empty() {
-        let agent = data_path
-            .join("libraries")
-            .join(maven_to_path("moe.yushi:authlibinjector:0.0.0"));
-        if agent.exists() {
-            final_jvm_args.extend(vec![format!(
-                "-javaagent:{}={}",
-                agent.to_string_lossy(),
-                authlib
-            )])
-        }
+    if authlib.is_empty() {
+        apply_authlib(&mut final_jvm_args, data_path, authlib);
     }
 
     // Load optimized defaults
@@ -449,6 +452,7 @@ pub fn llaunch(
                             line: line_content,
                             kind,
                             timestamp: 0,
+                            thread: String::new(),
                         }))
                         .await
                         .ok();
@@ -463,6 +467,7 @@ pub fn llaunch(
                                     line: l,
                                     kind: logging::LogKind::Error,
                                     timestamp: 0,
+                                    thread: String::new(),
                                 }))
                                 .await
                                 .ok();

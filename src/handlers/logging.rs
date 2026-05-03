@@ -35,6 +35,7 @@ pub struct LogLine {
     pub line: String,
     pub kind: LogKind,
     pub timestamp: i64,
+    pub thread: String,
 }
 
 static ERROR_FINDER: LazyLock<memmem::Finder> = LazyLock::new(|| memmem::Finder::new("ERROR"));
@@ -66,6 +67,7 @@ pub fn parse_legacy_line(log: &str) -> LogKind {
 struct Log4jParser {
     level_key: memmem::Finder<'static>,
     timestamp_key: memmem::Finder<'static>,
+    thread_key: memmem::Finder<'static>,
     cdata_start: memmem::Finder<'static>,
     cdata_end: memmem::Finder<'static>,
 }
@@ -91,6 +93,7 @@ impl Log4jParser {
         Self {
             level_key: memmem::Finder::new("level=\""),
             timestamp_key: memmem::Finder::new("timestamp=\""),
+            thread_key: memmem::Finder::new("thread=\""),
             cdata_start: memmem::Finder::new("<![CDATA["),
             cdata_end: memmem::Finder::new("]]>"),
         }
@@ -98,10 +101,12 @@ impl Log4jParser {
 
     pub fn parse(&self, raw: &[u8]) -> Option<LogLine> {
         let level = attr(raw, &self.level_key)?;
+        let raw_thread = attr(raw, &self.thread_key)?;
         let raw_timestamp = attr(raw, &self.timestamp_key)?;
         let raw_msg = cdata(raw, &self.cdata_start, &self.cdata_end)?;
 
         let line = String::from_utf8_lossy(raw_msg).into_owned();
+        let thread = String::from_utf8_lossy(raw_thread).into_owned();
         let kind = match level {
             b"ERROR" => LogKind::Error,
             b"WARN" => LogKind::Warn,
@@ -116,6 +121,7 @@ impl Log4jParser {
             line,
             kind,
             timestamp,
+            thread,
         })
     }
 }
@@ -162,6 +168,7 @@ impl MCLogger {
                     line: real_line,
                     kind: line.kind,
                     timestamp: line.timestamp,
+                    thread: line.thread,
                 });
             }
             Event::ScrollBottom => {
