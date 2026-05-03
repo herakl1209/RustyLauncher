@@ -1,15 +1,14 @@
 // i hate this
-use crate::{
-    accounts::{
-        base::{Account, AccountToken, AccountType, AuthResult, DeviceCodeResponse, OAuthResponse},
-        skin::Skin,
-    },
-    crash,
+
+use super::{
+    base::{Account, AccountToken, AccountType, AuthResult, DeviceCodeResponse, OAuthResponse},
+    skin::Skin,
 };
+
+use crate::crash;
 use anyhow::Context;
 
-// The main Microsoft auth chain. Made to be used in other functions so they don't have to go through
-// the gruesome API
+// The main Microsoft auth chain. Made to be used in other functions so they don't have to go through this chain
 // XBL -> XSTS -> MC token
 pub async fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
     let client = reqwest::Client::new();

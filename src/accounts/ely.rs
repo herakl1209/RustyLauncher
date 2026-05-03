@@ -2,13 +2,12 @@
 
 use anyhow::Context;
 
-use crate::{
-    accounts::{
-        base::{Account, AccountToken, AccountType, AuthResult, DeviceCodeResponse, OAuthResponse},
-        skin::Skin,
-    },
-    crash,
+use super::{
+    base::{Account, AccountToken, AccountType, AuthResult, DeviceCodeResponse, OAuthResponse},
+    skin::Skin,
 };
+
+use crate::crash;
 
 pub async fn ely_device_code() -> anyhow::Result<DeviceCodeResponse> {
     let client_id = env!("ELYBY_CLIENT_ID");
