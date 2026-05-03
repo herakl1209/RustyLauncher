@@ -3,8 +3,8 @@
 use crate::{handlers::logging, moyang::maven_to_path};
 use iced::{
     Task,
-    futures::{self, SinkExt, StreamExt, pin_mut, stream::select},
-    stream::try_channel,
+    futures::{StreamExt, pin_mut, stream::select},
+    task::sipper,
     window,
 };
 use memchr::memmem;
@@ -358,11 +358,6 @@ enum InternalLog {
     Stderr(String),
 }
 
-enum PipeEvent {
-    Line(logging::LogLine),
-    End,
-}
-
 pub fn launch(
     detail: &VersionDetail,
     instance: &Instance,
@@ -410,109 +405,94 @@ pub fn llaunch(
 
     let legacy = detail.logging.is_none();
 
-    let stream = Task::stream(try_channel::<PipeEvent, anyhow::Error>(
-        8,
-        move |mut sender: futures::channel::mpsc::Sender<PipeEvent>| async move {
-            let stdout_stream =
-                FramedRead::new(stdout, LinesCodec::new()).filter_map(|l| async move {
-                    match l {
-                        Ok(nl) => Some(InternalLog::Stdout(nl)),
-                        Err(e) => {
-                            tracing::error!(?e, "failed to log Stdout :(");
-                            None
-                        }
+    let sip = sipper(move |mut output| async move {
+        let stdout_stream = FramedRead::new(stdout, LinesCodec::new()).filter_map(|l| async move {
+            match l {
+                Ok(nl) => Some(InternalLog::Stdout(nl)),
+                Err(e) => {
+                    tracing::debug!(?e, "failed to get log from stdout :(");
+                    None
+                }
+            }
+        });
+        let stderr_stream = FramedRead::new(stderr, LinesCodec::new()).filter_map(|l| async move {
+            match l {
+                Ok(nl) => Some(InternalLog::Stderr(nl)),
+                Err(e) => {
+                    tracing::debug!(?e, "failed to get log from stderr :(");
+                    None
+                }
+            }
+        });
+
+        let stream = select(stdout_stream, stderr_stream);
+        pin_mut!(stream);
+
+        let mut xml_buffer = String::with_capacity(16384);
+
+        while let Some(line) = stream.next().await {
+            if legacy {
+                let line_content = match line {
+                    InternalLog::Stderr(l) | InternalLog::Stdout(l) => l,
+                }; // the thing where it came from doesn't matter much here; old minecraft was incredibly chatty in stderr
+
+                let kind = logging::parse_legacy_line(&line_content);
+
+                output
+                    .send(logging::LogLine {
+                        line: line_content,
+                        kind,
+                        timestamp: 0,
+                        thread: String::new(),
+                    })
+                    .await;
+            } else {
+                // Modern log4j, great :)
+
+                match line {
+                    InternalLog::Stderr(l) => {
+                        // immediately assume this is an error. usually, VERY unexpected crashes are printed here
+                        output
+                            .send(logging::LogLine {
+                                line: l,
+                                kind: logging::LogKind::Error,
+                                timestamp: 0,
+                                thread: String::new(),
+                            })
+                            .await;
                     }
-                });
-            let stderr_stream =
-                FramedRead::new(stderr, LinesCodec::new()).filter_map(|l| async move {
-                    match l {
-                        Ok(nl) => Some(InternalLog::Stderr(nl)),
-                        Err(e) => {
-                            tracing::error!(?e, "failed to log Stderr :(");
-                            None
-                        }
-                    }
-                });
+                    InternalLog::Stdout(l) => {
+                        xml_buffer.push_str(&l);
+                        xml_buffer.push('\n');
 
-            let stream = select(stdout_stream, stderr_stream);
-            pin_mut!(stream);
+                        if let Some(end) = LOG_END_FINDER.find(xml_buffer.as_bytes()) {
+                            let event_len = end + "</log4j:Event>".len();
 
-            let mut xml_buffer = String::with_capacity(16384);
-
-            while let Some(line) = stream.next().await {
-                if legacy {
-                    let line_content = match line {
-                        InternalLog::Stderr(l) | InternalLog::Stdout(l) => l,
-                    }; // the thing where it came from doesn't matter much here; old minecraft was incredibly chatty in stderr
-
-                    let kind = logging::parse_legacy_line(&line_content);
-
-                    sender
-                        .send(PipeEvent::Line(logging::LogLine {
-                            line: line_content,
-                            kind,
-                            timestamp: 0,
-                            thread: String::new(),
-                        }))
-                        .await
-                        .ok();
-                } else {
-                    // Modern log4j, great :)
-
-                    match line {
-                        InternalLog::Stderr(l) => {
-                            // immediately assume this is an error. usually, VERY unexpected crashes are printed here
-                            sender
-                                .send(PipeEvent::Line(logging::LogLine {
-                                    line: l,
-                                    kind: logging::LogKind::Error,
-                                    timestamp: 0,
-                                    thread: String::new(),
-                                }))
-                                .await
-                                .ok();
-                        }
-                        InternalLog::Stdout(l) => {
-                            xml_buffer.push_str(&l);
-                            xml_buffer.push('\n');
-
-                            if let Some(end) = LOG_END_FINDER.find(xml_buffer.as_bytes()) {
-                                let event_len = end + "</log4j:Event>".len();
-
-                                if let Some(parsed) = logging::parse_logs(&xml_buffer) {
-                                    sender.send(PipeEvent::Line(parsed)).await.ok();
-                                }
-
-                                xml_buffer.drain(..event_len);
+                            if let Some(parsed) = logging::parse_logs(&xml_buffer) {
+                                output.send(parsed).await;
                             }
+
+                            xml_buffer.drain(..event_len);
                         }
                     }
                 }
             }
-
-            sender.send(PipeEvent::End).await.ok();
-            Ok(())
-        },
-    ))
-    .map(move |r| match r {
-        Ok(log) => match log {
-            PipeEvent::Line(line) => Message::Logging {
-                window: window_id,
-                event: logging::Event::Line(line),
-            },
-            PipeEvent::End => Message::Logging {
-                window: window_id,
-                event: logging::Event::Close,
-            },
-        },
-        Err(e) => {
-            tracing::error!(?e, "launch code failed?");
-            Message::Logging {
-                window: window_id,
-                event: logging::Event::Close,
-            }
         }
+
+        ()
     });
 
-    Ok((child, stream))
+    let task = Task::sip(
+        sip,
+        move |l| Message::Logging {
+            window: window_id,
+            event: logging::Event::Line(l),
+        },
+        move |_| Message::Logging {
+            window: window_id,
+            event: logging::Event::Close,
+        },
+    );
+
+    Ok((child, task))
 }
