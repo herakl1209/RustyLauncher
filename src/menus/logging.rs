@@ -3,7 +3,7 @@ use iced::{
     Element, Font,
     Length::Fill,
     theme::palette::Seed,
-    widget::{column, container, scrollable, text},
+    widget::{button, column, container, row, scrollable, text},
 };
 use iced_selection::{
     span,
@@ -11,9 +11,10 @@ use iced_selection::{
 };
 
 use crate::{
+    fl,
     handlers::logging::{Event, LogKind, MCLogger},
     instances::Instance,
-    utils::{PAGE_PADDING, PAGE_SPACING},
+    utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING},
 };
 
 impl MCLogger {
@@ -24,11 +25,36 @@ impl MCLogger {
         seed: &Seed,
     ) -> Element<'a, Event> {
         let spans: Vec<Span> = self.content.iter().fold(vec![], |mut col, line| {
-            col.push(span(&line.line).color(match line.kind {
-                LogKind::Error => seed.danger,
-                LogKind::Warn => seed.warning,
-                LogKind::Normal => seed.text,
-            }));
+            if !self.legacy {
+                let ts = jiff::Timestamp::from_millisecond(line.timestamp)
+                    .unwrap_or(jiff::Timestamp::UNIX_EPOCH);
+
+                let zoned = ts.to_zoned(jiff::tz::TimeZone::system());
+
+                col.push(span(format!(
+                    "\n{} ",
+                    zoned.strftime("%H:%M:%S%.3f").to_string()
+                )));
+                col.push(
+                    span(match line.kind {
+                        LogKind::Error => "[ERROR] ",
+                        LogKind::Warn => "[WARN] ",
+                        LogKind::Normal => "[INFO] ",
+                    })
+                    .color(match line.kind {
+                        LogKind::Error => seed.danger,
+                        LogKind::Warn => seed.warning,
+                        LogKind::Normal => seed.text,
+                    }),
+                );
+                col.push(span(&line.line));
+            } else {
+                col.push(span(format!("\n{}", line.line)).color(match line.kind {
+                    LogKind::Error => seed.danger,
+                    LogKind::Warn => seed.warning,
+                    LogKind::Normal => seed.text,
+                }))
+            }
             col
         });
 
@@ -38,6 +64,12 @@ impl MCLogger {
                 .width(Fill)
                 .size(32.0)
                 .ellipsis(text::Ellipsis::End),
+            row![
+                button(text(fl!("go-to-bottom"))).on_press(Event::ScrollBottom),
+                button(text(fl!("go-to-top"))).on_press(Event::ScrollTop)
+            ]
+            .padding(PAGE_PADDING)
+            .spacing(TIGHT_SPACING),
             container(
                 scrollable(
                     container(Rich::with_spans(spans).height(Fill).width(Fill).font(font))
@@ -49,6 +81,7 @@ impl MCLogger {
                 })
                 .width(Fill)
                 .height(Fill)
+                .id(self.scrollable_id.clone())
                 .anchor_bottom()
             )
             .style(container::dark)

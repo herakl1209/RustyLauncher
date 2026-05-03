@@ -38,6 +38,8 @@ tar = "0.4"
 
 tokio.version = "1"
 tokio.features = ["rt", "time", "process"]
+tokio-util.version = "0.7"
+tokio-util.features = ["io"]
 
 i18n-embed.version = "0.16"
 i18n-embed.features = ["fluent-system", "desktop-requester"]
@@ -63,6 +65,7 @@ uuid.features = ["v3", "v4"]
 image.version = "0.25"
 image.features = ["png"]
 lyon_algorithms = "1"
+memchr = "2"
 
 [patch.crates-io]
 iced.git = "https://github.com/iced-rs/iced.git"

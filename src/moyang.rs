@@ -485,6 +485,23 @@ pub(crate) async fn build_download_plan(
         max_parallel: 16,
     }];
 
+    if let Some(ref logging) = detail.logging
+        && let Some(ref client) = logging.client
+    {
+        batches.push(Batch {
+            label: BatchLabel::Libraries,
+            entries: vec![DownloadEntry {
+                url: client.file.url.clone(),
+                checksum: Some(Checksum::Sha1(client.file.sha1.clone())),
+                size: Some(client.file.size),
+                path: data_path.join("log4j_config").join(&client.file.id),
+                executable: false,
+                extract_to: None,
+            }],
+            max_parallel: 1,
+        })
+    }
+
     if !available_majors.contains(&java_major) {
         batches.push(make_java_plan(data_path, java_component).await?);
     }

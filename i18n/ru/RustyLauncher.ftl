@@ -8,6 +8,8 @@ delete = Удалить
 back = Назад
 check = Проверить
 or = ИЛИ
+go-to-bottom = Пролистать вверх
+go-to-top = Пролистать вниз
 
 java = Джава
 search = Поиск...

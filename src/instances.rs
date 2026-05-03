@@ -244,6 +244,7 @@ pub fn initialize_required_dirs(data_path: &Path) -> anyhow::Result<()> {
         &data_path.join("rusty_logs"),
         &data_path.join("themes"),
         &data_path.join("versions"),
+        &data_path.join("log4j_config"),
     ] {
         std::fs::create_dir_all(path)?;
     }

@@ -9,6 +9,7 @@ mod jarva;
 mod launch;
 mod localize;
 mod menus;
+mod modrinth;
 mod moyang;
 mod settings;
 mod themes;

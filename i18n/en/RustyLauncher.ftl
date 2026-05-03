@@ -8,6 +8,8 @@ delete = Delete
 back = Back
 check = Check
 or = OR
+go-to-bottom = Go to bottom
+go-to-top = Go to top
 
 java = Java
 search = Search...

@@ -1,11 +1,15 @@
 // We're launching
 
-use crate::{
-    handlers::logging::{self, LogLine},
-    moyang::maven_to_path,
+use crate::{handlers::logging, moyang::maven_to_path};
+use iced::{
+    Task,
+    advanced::graphics::text::cosmic_text::skrifa::raw::tables::aat::class::END_OF_TEXT,
+    futures::{self, SinkExt, StreamExt, pin_mut, stream::select},
+    stream::try_channel,
+    window,
 };
-use iced::{Task, futures, futures::SinkExt, stream::try_channel, window};
-use tokio::io::AsyncBufReadExt;
+use memchr::memmem;
+use tokio_util::codec::{FramedRead, LinesCodec, LinesCodecError};
 
 use crate::{
     Message,
@@ -17,6 +21,7 @@ use crate::{
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
+    sync::LazyLock,
 };
 
 fn evaluate_rules(rules: &[Rule]) -> bool {
@@ -316,6 +321,19 @@ fn build_launch_config(
 
     final_jvm_args.extend(jvm_args);
 
+    // logging
+    if let Some(ref log_config) = detail.logging
+        && let Some(ref client) = log_config.client
+    {
+        final_jvm_args.push(format!(
+            "-Dlog4j.configurationFile={}",
+            data_path
+                .join("log4j_config")
+                .join(&client.file.id)
+                .to_string_lossy()
+        ));
+    }
+
     let main_class = detail
         .main_class
         .as_deref()
@@ -332,8 +350,13 @@ fn build_launch_config(
     })
 }
 
+enum InternalLog {
+    Stdout(String),
+    Stderr(String),
+}
+
 enum PipeEvent {
-    Line(LogLine),
+    Line(logging::LogLine),
     End,
 }
 
@@ -357,6 +380,9 @@ pub fn launch(
     Ok(cmd.spawn()?)
 }
 
+static LOG_END_FINDER: LazyLock<memmem::Finder> =
+    LazyLock::new(|| memmem::Finder::new("</log4j:Event>"));
+
 pub fn llaunch(
     detail: &VersionDetail,
     instance: &Instance,
@@ -379,30 +405,84 @@ pub fn llaunch(
     let stderr = child.stderr.take().unwrap();
     let stdout = child.stdout.take().unwrap();
 
-    let stream = Task::stream(try_channel::<PipeEvent, anyhow::Error>(
-        1,
-        |mut sender: futures::channel::mpsc::Sender<PipeEvent>| async move {
-            let mut sender2 = sender.clone();
-            tokio::spawn(async move {
-                let mut lines = tokio::io::BufReader::new(stdout).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    let kind = logging::determine_line_kind(&line);
+    let legacy = detail.logging.is_none();
 
-                    sender2
-                        .send(PipeEvent::Line(logging::LogLine { line, kind }))
+    let stream = Task::stream(try_channel::<PipeEvent, anyhow::Error>(
+        8,
+        move |mut sender: futures::channel::mpsc::Sender<PipeEvent>| async move {
+            let stdout_stream =
+                FramedRead::new(stdout, LinesCodec::new()).filter_map(|l| async move {
+                    match l {
+                        Ok(nl) => Some(InternalLog::Stdout(nl)),
+                        Err(e) => {
+                            tracing::error!(?e, "failed to log Stdout :(");
+                            None
+                        }
+                    }
+                });
+            let stderr_stream =
+                FramedRead::new(stderr, LinesCodec::new()).filter_map(|l| async move {
+                    match l {
+                        Ok(nl) => Some(InternalLog::Stderr(nl)),
+                        Err(e) => {
+                            tracing::error!(?e, "failed to log Stderr :(");
+                            None
+                        }
+                    }
+                });
+
+            let stream = select(stdout_stream, stderr_stream);
+            pin_mut!(stream);
+
+            let mut xml_buffer = String::with_capacity(16384);
+
+            while let Some(line) = stream.next().await {
+                if legacy {
+                    let line_content = match line {
+                        InternalLog::Stderr(l) | InternalLog::Stdout(l) => l,
+                    }; // the thing where it came from doesn't matter much here; old minecraft was incredibly chatty in stderr
+
+                    let kind = logging::parse_legacy_line(&line_content);
+
+                    sender
+                        .send(PipeEvent::Line(logging::LogLine {
+                            line: line_content,
+                            kind,
+                            timestamp: 0,
+                        }))
                         .await
                         .ok();
+                } else {
+                    // Modern log4j, great :)
+
+                    match line {
+                        InternalLog::Stderr(l) => {
+                            // immediately assume this is an error. usually, VERY unexpected crashes are printed here
+                            sender
+                                .send(PipeEvent::Line(logging::LogLine {
+                                    line: l,
+                                    kind: logging::LogKind::Error,
+                                    timestamp: 0,
+                                }))
+                                .await
+                                .ok();
+                        }
+                        InternalLog::Stdout(l) => {
+                            xml_buffer.push_str(&l);
+                            xml_buffer.push('\n');
+
+                            if let Some(end) = LOG_END_FINDER.find(xml_buffer.as_bytes()) {
+                                let event_len = end + "</log4j:Event>".len();
+
+                                if let Some(parsed) = logging::parse_logs(&xml_buffer) {
+                                    sender.send(PipeEvent::Line(parsed)).await.ok();
+                                }
+
+                                xml_buffer.drain(..event_len);
+                            }
+                        }
+                    }
                 }
-            });
-
-            let mut lines = tokio::io::BufReader::new(stderr).lines();
-            while let Some(line) = lines.next_line().await? {
-                let kind = logging::determine_line_kind(&line);
-
-                sender
-                    .send(PipeEvent::Line(logging::LogLine { line, kind }))
-                    .await
-                    .ok();
             }
 
             sender.send(PipeEvent::End).await.ok();
