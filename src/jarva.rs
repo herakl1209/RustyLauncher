@@ -23,6 +23,7 @@ pub(crate) enum JavaMsg {
     MemChange(JavaRam),
     JavaChange(JavaInstall),
     Term(bool),
+    TermSize(String),
     OptimizedDefaults(bool),
     Checker(JavaAdvancedMsg),
 }

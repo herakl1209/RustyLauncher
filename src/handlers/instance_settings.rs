@@ -114,6 +114,11 @@ impl InstanceSettingsMenu {
                 },
                 JavaMsg::OptimizedDefaults(t) => inst.settings.java_settings.optimized_defaults = t,
                 JavaMsg::Term(t) => inst.settings.java_settings.spawn_term = t,
+                JavaMsg::TermSize(size) => {
+                    if let Ok(parsed) = size.parse::<usize>() {
+                        inst.settings.java_settings.term_limit = parsed;
+                    }
+                }
                 JavaMsg::Checker(adv) => match adv {
                     JavaAdvancedMsg::EnterPath(s) => self.java_state.entered = s,
                     JavaAdvancedMsg::CheckPath => {

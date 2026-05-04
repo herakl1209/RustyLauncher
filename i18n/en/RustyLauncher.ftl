@@ -39,6 +39,7 @@ inst-settings-jvm-zero = No Java installations found, one will be automatically 
 inst-settings-jvm-defaults = Load optimized defaults
 inst-settings-jvm-defaults-tooltip = Loads G1GC with Aikar flags for Java 8-16, ZGC for Java 17-20, ZGC (Generational) for Java 21 and above.
 inst-settings-jvm-term = Real time logging
+inst-settings-jvm-term-line = Log line limit
 inst-settings-jvm-title = Java installations
 inst-settings-jvm-custom-path = Enter custom Java path here...
 inst-settings-jvm-custom-note = If your Java installation isn't shown here, you can enter your own custom Java path.

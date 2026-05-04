@@ -158,6 +158,13 @@ impl InstanceSettingsMenu {
                 .interaction(mouse::Interaction::Pointer)
                 .label(fl!("inst-settings-jvm-term"))
                 .size(18.0),
+            inst.settings.java_settings.spawn_term.then(|| row![
+                text(fl!("inst-settings-jvm-term-line")),
+                text_input("0", &inst.settings.java_settings.term_limit.to_string())
+                    .on_input(JavaMsg::TermSize)
+            ]
+            .align_y(Center)
+            .spacing(TIGHT_SPACING))
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)

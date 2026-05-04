@@ -39,6 +39,7 @@ inst-settings-jvm-zero = Джава не установлена на вашей 
 inst-settings-jvm-defaults = Оптимизированные настройки
 inst-settings-jvm-defaults-tooltip = Загружает G1GC с Aikar flags для Джавы 8-16, ZGC для Джавы 17-20, ZGC (Generational) для Джавы 21 и выше.
 inst-settings-jvm-term = Логи в реальном времени
+inst-settings-jvm-term-line = Лимит линий логов
 inst-settings-jvm-title = Установки Джавы
 inst-settings-jvm-custom-path = Введите путь к Джаве здесь...
 inst-settings-jvm-custom-note = Если ваша Джава не отображается здесь, то вы можете ввести свой путь к Джаве.

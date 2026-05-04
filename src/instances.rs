@@ -159,12 +159,7 @@ pub struct InstanceSettings {
 impl InstanceSettings {
     pub fn default() -> Self {
         Self {
-            java_settings: JavaSettings {
-                min_mb: 512,
-                max_mb: 4096,
-                spawn_term: false,
-                optimized_defaults: true,
-            },
+            java_settings: JavaSettings::default(),
             java_install: None,
             window_settings: WindowSettings::default(),
 
