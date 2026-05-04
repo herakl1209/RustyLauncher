@@ -301,11 +301,12 @@ fn build_launch_config(
         };
 
     if instance.settings.window_settings.enabled {
-        // very messy for now
-        game_args.push("--width".to_string());
-        game_args.push(instance.settings.window_settings.width.to_string());
-        game_args.push("--height".to_string());
-        game_args.push(instance.settings.window_settings.height.to_string());
+        game_args.extend(vec![
+            "--width".to_string(),
+            instance.settings.window_settings.width.to_string(),
+            "--height".to_string(),
+            instance.settings.window_settings.height.to_string(),
+        ])
     }
 
     // add memory args
