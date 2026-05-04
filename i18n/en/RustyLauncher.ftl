@@ -10,6 +10,10 @@ check = Check
 or = OR
 go-to-bottom = Go to bottom
 go-to-top = Go to top
+width = Width
+height = Height
+enabled = Enabled
+performance = Performance
 
 java = Java
 search = Search...
@@ -54,6 +58,13 @@ inst-settings-jvm-tooltip =
     Version: { $version }
     Vendor: { $vendor }
     Path: { $path }
+
+inst-settings-launch-options-title = Launch options
+inst-settings-launch-options-window-size = Window size
+inst-settings-launch-options-mangohud = Use MangoHud
+inst-settings-launch-options-mangohud-tooltip = Attempts to enable the MangoHud overlay. This requires MangoHud to be globally installed on your Linux system.
+inst-settings-launch-options-gamemode = Use Gamemode
+inst-settings-launch-options-gamemode-tooltip = Attempts to enable Gamemode. This requires Gamemode to be globally installed on your Linux system.
 
 inst-delete-title = Delete profile
 inst-delete-msg = This will permanently delete all WORLDS, MODS, SHADERPACKS, RESOURCEPACKS and OTHER DATA. Are you sure?

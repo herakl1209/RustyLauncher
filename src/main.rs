@@ -45,6 +45,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tracing_appender::rolling;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
+use which::which;
 
 pub(crate) use accounts::types::*;
 pub(crate) mod handlers;
@@ -154,6 +155,8 @@ pub(crate) struct App {
     forge_popup: ForgeInstallProgress,
     forge_error_popup: ForgeErrors,
     fonts: Option<combo_box::State<Family>>,
+    gamemode_available: bool,
+    mangohud_available: bool,
 }
 
 impl Drop for App {
@@ -278,6 +281,9 @@ impl App {
 
         let ferry_anim = iced::Animation::new(1.0).quick();
 
+        let mangohud_available = which("mangohud").is_ok();
+        let gamemode_available = which("gamemoderun").is_ok();
+
         let app = Self {
             menu: Menu::Instance,
             data_path: data_dir.clone(),
@@ -315,6 +321,8 @@ impl App {
             forge_popup: ForgeInstallProgress::default(),
             forge_error_popup: ForgeErrors::default(),
             fonts: None,
+            mangohud_available,
+            gamemode_available,
         };
 
         (app, Task::batch(tasks))

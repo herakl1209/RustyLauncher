@@ -13,6 +13,7 @@ use crate::{
 pub(crate) enum InstConfPage {
     Java,
     Addons(InstConfAddon), // serves as basically the entire mods, shaderpacks, resourcepacks entry,
+    LaunchOptions,
     Delete,
 }
 
@@ -30,9 +31,23 @@ pub(crate) enum InstanceDeleteMsg {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) enum LaunchOptions {
+    Width(String),
+    Height(String),
+    WindowSizeEnabled(bool),
+
+    // linux
+    #[cfg(target_os = "linux")]
+    MangoHud(bool),
+    #[cfg(target_os = "linux")]
+    Gamemode(bool),
+}
+
+#[derive(Debug, Clone)]
 pub(crate) enum InstanceConfMsg {
     Open(PathBuf),
     Java(JavaMsg),
+    LaunchOptions(LaunchOptions),
     Page(InstConfPage),
     Delete(InstanceDeleteMsg),
     Close,
@@ -159,6 +174,25 @@ impl InstanceSettingsMenu {
                         }
                     },
                 },
+            },
+            InstanceConfMsg::LaunchOptions(lmsg) => match lmsg {
+                LaunchOptions::Width(w) => {
+                    if let Ok(parsed) = w.parse::<u32>() {
+                        inst.settings.window_settings.width = parsed;
+                    }
+                }
+                LaunchOptions::Height(h) => {
+                    if let Ok(parsed) = h.parse::<u32>() {
+                        inst.settings.window_settings.height = parsed;
+                    }
+                }
+                LaunchOptions::WindowSizeEnabled(t) => inst.settings.window_settings.enabled = t,
+
+                // linux settings. sorry, there appears to be no better way to do this, i hope im wrong
+                #[cfg(target_os = "linux")]
+                LaunchOptions::Gamemode(t) => inst.settings.linux_settings.gamemode = t,
+                #[cfg(target_os = "linux")]
+                LaunchOptions::MangoHud(t) => inst.settings.linux_settings.mangohud = t,
             },
             InstanceConfMsg::Delete(dmsg) => match dmsg {
                 InstanceDeleteMsg::Confirm => {

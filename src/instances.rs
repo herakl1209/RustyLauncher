@@ -131,10 +131,29 @@ impl InstanceMetadata {
     }
 }
 
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct LinuxSettings {
+    pub mangohud: bool,
+    pub gamemode: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct WindowSettings {
+    pub height: u32,
+    pub width: u32,
+    pub enabled: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstanceSettings {
     pub java_settings: JavaSettings,
     pub java_install: Option<JavaInstall>,
+    pub window_settings: WindowSettings,
+
+    // linux specific settings
+    #[cfg(target_os = "linux")]
+    pub linux_settings: LinuxSettings,
 }
 
 impl InstanceSettings {
@@ -147,6 +166,10 @@ impl InstanceSettings {
                 optimized_defaults: true,
             },
             java_install: None,
+            window_settings: WindowSettings::default(),
+
+            #[cfg(target_os = "linux")]
+            linux_settings: LinuxSettings::default(),
         }
     }
 

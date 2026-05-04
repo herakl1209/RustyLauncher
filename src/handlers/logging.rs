@@ -174,13 +174,13 @@ impl MCLogger {
             Event::ScrollBottom => {
                 return widget::operation::snap_to(
                     self.scrollable_id.clone(),
-                    widget::scrollable::RelativeOffset { x: 0.0, y: 1.0 },
+                    widget::scrollable::RelativeOffset { x: 0.0, y: 0.0 },
                 );
             }
             Event::ScrollTop => {
                 return widget::operation::snap_to(
                     self.scrollable_id.clone(),
-                    widget::scrollable::RelativeOffset { x: 0.0, y: 0.0 },
+                    widget::scrollable::RelativeOffset { x: 0.0, y: 1.0 },
                 );
             }
             Event::Close => {

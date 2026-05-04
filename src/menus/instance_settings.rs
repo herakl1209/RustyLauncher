@@ -2,7 +2,7 @@ use std::ops::RangeInclusive;
 
 use crate::{
     handlers::instance_settings::{
-        InstConfAddon, InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu,
+        InstConfAddon, InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
     },
     jarva::JavaAdvancedMsg,
     utils::{
@@ -11,6 +11,7 @@ use crate::{
     },
 };
 use iced::{
+    Alignment::Center,
     Length::Fill,
     mouse, time,
     widget::{Row, button, column, container, row, scrollable, space, text, text_input, tooltip},
@@ -32,21 +33,22 @@ impl InstanceSettingsMenu {
         &'a self,
         inst: &'a Instance,
         cached_javas: Option<&'a [JavaInstall]>,
+        gamemode: bool,
+        mangohud: bool,
     ) -> Element<'a, InstanceConfMsg> {
         scrollable(match &self.page {
-            InstConfPage::Java => self.java(inst, cached_javas),
+            InstConfPage::Java => self.java(inst, cached_javas).map(InstanceConfMsg::Java),
             InstConfPage::Addons(_) => self.addons(),
+            InstConfPage::LaunchOptions => self
+                .launch_options(inst, gamemode, mangohud)
+                .map(InstanceConfMsg::LaunchOptions),
             InstConfPage::Delete { .. } => self.delete_view(),
         })
         .height(Fill)
         .into()
     }
 
-    fn java_btn<'a>(
-        &'a self,
-        install: &JavaInstall,
-        selected: bool,
-    ) -> Element<'a, InstanceConfMsg> {
+    fn java_btn<'a>(&'a self, install: &JavaInstall, selected: bool) -> Element<'a, JavaMsg> {
         tooltip(
             button(text(fl!(
                 "inst-settings-jvm-btn-title",
@@ -57,7 +59,7 @@ impl InstanceSettingsMenu {
             } else {
                 button::secondary
             })
-            .on_press(InstanceConfMsg::Java(JavaMsg::JavaChange(install.clone()))),
+            .on_press(JavaMsg::JavaChange(install.clone())),
             container(text(fl!(
                 "inst-settings-jvm-tooltip",
                 vendor = install.vendor.as_str(),
@@ -75,13 +77,13 @@ impl InstanceSettingsMenu {
         &'a self,
         inst: &'a Instance,
         cached_javas: Option<&'a [JavaInstall]>,
-    ) -> Element<'a, InstanceConfMsg> {
+    ) -> Element<'a, JavaMsg> {
         let (min, max) = (
             inst.settings.java_settings.min_mb,
             inst.settings.java_settings.max_mb,
         );
 
-        let java_row: Element<'a, InstanceConfMsg> = match cached_javas {
+        let java_row: Element<'a, JavaMsg> = match cached_javas {
             None => text(fl!("inst-settings-jvm-loading"))
                 .size(SUB_TITLE_SIZE)
                 .into(),
@@ -108,14 +110,14 @@ impl InstanceSettingsMenu {
                 fl!("inst-settings-mem-min"),
                 MEMORY_SLIDER_LIMITS,
                 min,
-                |v| InstanceConfMsg::Java(JavaMsg::MemChange(JavaRam::Min(v))),
+                |v| JavaMsg::MemChange(JavaRam::Min(v)),
                 |v| format!("{v} MB")
             ),
             labeled_slider(
                 fl!("inst-settings-mem-max"),
                 MEMORY_SLIDER_LIMITS,
                 max,
-                |v| InstanceConfMsg::Java(JavaMsg::MemChange(JavaRam::Max(v))),
+                |v| JavaMsg::MemChange(JavaRam::Max(v)),
                 |v| format!("{v} MB")
             ),
             text(fl!("inst-settings-jvm-title")).size(SECTION_HEADER_SIZE),
@@ -127,12 +129,9 @@ impl InstanceSettingsMenu {
                         &fl!("inst-settings-jvm-custom-path"),
                         &self.java_state.entered
                     )
-                    .on_input(|s| InstanceConfMsg::Java(JavaMsg::Checker(
-                        JavaAdvancedMsg::EnterPath(s)
-                    ))),
-                    button(text(fl!("check"))).on_press(InstanceConfMsg::Java(JavaMsg::Checker(
-                        JavaAdvancedMsg::CheckPath
-                    )))
+                    .on_input(|s| JavaMsg::Checker(JavaAdvancedMsg::EnterPath(s))),
+                    button(text(fl!("check")))
+                        .on_press(JavaMsg::Checker(JavaAdvancedMsg::CheckPath))
                 ]
                 .spacing(TIGHT_SPACING),
                 container(text(fl!("inst-settings-jvm-custom-note")))
@@ -145,7 +144,7 @@ impl InstanceSettingsMenu {
                 .map(|results| text(fl!("inst-settings-jvm-check", kind = results))),
             tooltip(
                 toggler(inst.settings.java_settings.optimized_defaults)
-                    .on_toggle(|t| InstanceConfMsg::Java(JavaMsg::OptimizedDefaults(t)))
+                    .on_toggle(|t| JavaMsg::OptimizedDefaults(t))
                     .interaction(mouse::Interaction::Pointer)
                     .label(fl!("inst-settings-jvm-defaults"))
                     .size(18.0),
@@ -155,7 +154,7 @@ impl InstanceSettingsMenu {
                 tooltip::Position::FollowCursor
             ),
             toggler(inst.settings.java_settings.spawn_term)
-                .on_toggle(|t| InstanceConfMsg::Java(JavaMsg::Term(t)))
+                .on_toggle(|t| JavaMsg::Term(t))
                 .interaction(mouse::Interaction::Pointer)
                 .label(fl!("inst-settings-jvm-term"))
                 .size(18.0),
@@ -167,6 +166,61 @@ impl InstanceSettingsMenu {
 
     pub fn addons<'a>(&'a self) -> Element<'a, InstanceConfMsg> {
         todo!()
+    }
+
+    pub fn launch_options<'a>(
+        &'a self,
+        inst: &'a Instance,
+        gamemode: bool,
+        mangohud: bool,
+    ) -> Element<'a, LaunchOptions> {
+        let mut view = column![
+            text(fl!("inst-settings-launch-options-title")).size(PAGE_TITLE_SIZE),
+            text(fl!("inst-settings-launch-options-window-size")).size(SUB_TITLE_SIZE),
+            toggler(inst.settings.window_settings.enabled)
+                .label(fl!("enabled"))
+                .on_toggle(LaunchOptions::WindowSizeEnabled)
+                .interaction(mouse::Interaction::Pointer),
+            inst.settings.window_settings.enabled.then(|| row![
+                text(fl!("width")),
+                text_input("0", &inst.settings.window_settings.width.to_string())
+                    .on_input(LaunchOptions::Width),
+                text(fl!("height")),
+                text_input("0", &inst.settings.window_settings.height.to_string())
+                    .on_input(LaunchOptions::Height)
+            ]
+            .align_y(Center)
+            .spacing(FORM_SPACING)),
+        ]
+        .spacing(PAGE_SPACING)
+        .padding(PAGE_PADDING);
+
+        #[cfg(target_os = "linux")]
+        {
+            view = view.push(text(fl!("performance")).size(SUB_TITLE_SIZE));
+            view = view.push(tooltip(
+                toggler(inst.settings.linux_settings.mangohud)
+                    .label(fl!("inst-settings-launch-options-mangohud"))
+                    .on_toggle_maybe(mangohud.then(|| LaunchOptions::MangoHud))
+                    .interaction(mouse::Interaction::Pointer),
+                container(text(fl!("inst-settings-launch-options-mangohud-tooltip")))
+                    .max_width(250)
+                    .style(container::rounded_box),
+                tooltip::Position::FollowCursor,
+            ));
+            view = view.push(tooltip(
+                toggler(inst.settings.linux_settings.gamemode)
+                    .label(fl!("inst-settings-launch-options-gamemode"))
+                    .on_toggle_maybe(gamemode.then(|| LaunchOptions::Gamemode))
+                    .interaction(mouse::Interaction::Pointer),
+                container(text(fl!("inst-settings-launch-options-gamemode-tooltip")))
+                    .max_width(250)
+                    .style(container::rounded_box),
+                tooltip::Position::FollowCursor,
+            ));
+        }
+
+        view.into()
     }
 
     pub fn delete_view<'a>(&'a self) -> Element<'a, InstanceConfMsg> {
@@ -253,6 +307,13 @@ impl App {
                                         InstConfPage::Java
                                     ))
                                 ),
+                                self.create_sidebar_button(
+                                    fl!("inst-settings-launch-options-title"),
+                                    crate::icons::settings(),
+                                    Message::InstanceConf(InstanceConfMsg::Page(
+                                        InstConfPage::LaunchOptions
+                                    ))
+                                ),
                                 space().height(Fill),
                                 self.get_silly_icon()
                             ]
@@ -263,8 +324,13 @@ impl App {
                         .width(180)
                         .height(Fill),
                         scrollable(
-                            menu.view(inst, self.cached_javas.as_deref())
-                                .map(Message::InstanceConf)
+                            menu.view(
+                                inst,
+                                self.cached_javas.as_deref(),
+                                self.gamemode_available,
+                                self.mangohud_available
+                            )
+                            .map(Message::InstanceConf)
                         )
                     ]
                     .spacing(PAGE_SPACING)
