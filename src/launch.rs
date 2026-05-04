@@ -306,7 +306,7 @@ fn build_launch_config(
         format!("-Xms{}M", instance.settings.java_settings.min_mb),
     ];
 
-    if authlib.is_empty() {
+    if !authlib.is_empty() {
         apply_authlib(&mut final_jvm_args, data_path, authlib);
     }
 
@@ -353,6 +353,7 @@ fn build_launch_config(
     })
 }
 
+#[derive(Debug)]
 enum InternalLog {
     Stdout(String),
     Stderr(String),

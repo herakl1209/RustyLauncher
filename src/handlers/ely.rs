@@ -1,7 +1,7 @@
 // Rewrite from the ground up ;)
 // Made to be rigid and expect different providers.
 
-use iced::Task;
+use iced::{Task, widget::qr_code};
 use iced_toaster::{error_toast, info_toast, success_toast};
 
 use crate::{
@@ -62,6 +62,16 @@ impl App {
                         self.oauth_popup.open = true;
                         self.offline_popup = OfflinePopup::default();
                         self.oauth_popup.user_code = user_code;
+
+                        self.oauth_popup.qr_code =
+                            qr_code::Data::new(match self.oauth_popup.provider {
+                                OAuthType::Ely => "account.ely.by/code".to_string(),
+                                OAuthType::Msa => format!(
+                                    "https://www.microsoft.com/link?otc={}",
+                                    self.oauth_popup.user_code
+                                ),
+                            })
+                            .ok();
 
                         let provider = self.oauth_popup.provider;
 

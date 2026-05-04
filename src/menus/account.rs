@@ -10,8 +10,8 @@ use crate::{App, Message, OAuthMessage, OfflinePopupMessage, fl};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::{
-    button, center, column, container, mouse_area, responsive, rich_text, row, rule, scrollable,
-    space, span, svg, text, text_input, tooltip,
+    button, center, column, container, mouse_area, qr_code, responsive, rich_text, row, rule,
+    scrollable, space, span, svg, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Fill, mouse};
 use iced_dialog::dialog;
@@ -189,6 +189,7 @@ impl App {
         };
 
         column![
+            self.oauth_popup.qr_code.as_ref().map(|data| qr_code(data)),
             rich_text![
                 span(fl!(
                     "acc-oauth-sub",

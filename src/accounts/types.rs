@@ -1,9 +1,12 @@
+use iced::widget::qr_code;
+
 use crate::accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType};
 
 pub(crate) struct OAuthPopup {
     pub open: bool,
     pub provider: OAuthType,
     pub user_code: String,
+    pub qr_code: Option<qr_code::Data>,
     pub cancel: Option<iced::task::Handle>,
 }
 
@@ -13,6 +16,7 @@ impl Default for OAuthPopup {
             open: false,
             provider: OAuthType::Ely,
             user_code: String::new(),
+            qr_code: None,
             cancel: None,
         }
     }
