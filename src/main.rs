@@ -45,7 +45,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tracing_appender::rolling;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
-use which::which;
 
 pub(crate) use accounts::types::*;
 pub(crate) mod handlers;
@@ -281,8 +280,12 @@ impl App {
 
         let ferry_anim = iced::Animation::new(1.0).quick();
 
-        let mangohud_available = which("mangohud").is_ok();
-        let gamemode_available = which("gamemoderun").is_ok();
+        let mangohud_available = cfg!(target_os = "linux")
+            .then(|| which::which("mangohud").is_ok())
+            .unwrap_or(false);
+        let gamemode_available = cfg!(target_os = "linux")
+            .then(|| which::which("gamemoderun").is_ok())
+            .unwrap_or(false);
 
         let app = Self {
             menu: Menu::Instance,

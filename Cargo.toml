@@ -5,6 +5,7 @@ version = "0.0.0"
 edition = "2024"
 license = "MIT"
 description = "A Minecraft launcher built with the Iced toolkit."
+rust-version = "1.92.0"
 
 [dependencies]
 iced.version = "0.15.0-dev"
