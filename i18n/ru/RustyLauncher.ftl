@@ -10,6 +10,10 @@ check = Проверить
 or = ИЛИ
 go-to-bottom = Пролистать вверх
 go-to-top = Пролистать вниз
+width = Ширина
+height = Длина
+enabled = Включено
+performance = Производительность
 
 java = Джава
 search = Поиск...
@@ -54,6 +58,13 @@ inst-settings-jvm-tooltip =
     Версия: { $version }
     Вендор: { $vendor }
     Путь: { $path }
+
+inst-settings-launch-options-title = Параметры запуска
+inst-settings-launch-options-window-size = Размер окна
+inst-settings-launch-options-mangohud = Использовать MangoHud
+inst-settings-launch-options-mangohud-tooltip = Пробует включить MangoHud поверх Майнкрафта. Для этого нужно чтобы MangoHud был глобально установлен на вашей Linux системе.
+inst-settings-launch-options-gamemode = Использовать Gamemode
+inst-settings-launch-options-gamemode-tooltip = Пробует включить Gamemode. Для этого нужно чтобы Gamemode был глобально установлен на вашей Linux системе.
 
 inst-delete-title = Удалить профиль
 inst-delete-msg = Это удалит все МИРЫ, МОДЫ, ШЕЙДЕРПАКИ, РЕСУРСПАКИ и ДРУГИЕ ДАННЫЕ. Вы уверены?

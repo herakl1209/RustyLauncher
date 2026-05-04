@@ -274,7 +274,7 @@ fn build_launch_config(
         ("${classpath_separator}", classpath_separator),
     ];
 
-    let (jvm_args, game_args): (Vec<String>, Vec<String>) =
+    let (jvm_args, mut game_args): (Vec<String>, Vec<String>) =
         if let Some(ref arguments) = detail.arguments {
             let jvm = collect_args(&arguments.jvm)
                 .iter()
@@ -299,6 +299,14 @@ fn build_launch_config(
         } else {
             anyhow::bail!("version has neither arguments nor minecraftArguments")
         };
+
+    if instance.settings.window_settings.enabled {
+        // very messy for now
+        game_args.push("--width".to_string());
+        game_args.push(instance.settings.window_settings.width.to_string());
+        game_args.push("--height".to_string());
+        game_args.push(instance.settings.window_settings.height.to_string());
+    }
 
     // add memory args
     let mut final_jvm_args = vec![
