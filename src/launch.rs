@@ -1,5 +1,7 @@
 // We're launching
 
+#[cfg(target_os = "linux")]
+use crate::instances::LinuxSettings;
 use crate::{handlers::logging, moyang::maven_to_path};
 use iced::{
     Task,
@@ -368,6 +370,53 @@ enum InternalLog {
     Stderr(String),
 }
 
+pub fn build_command(
+    java_bin: PathBuf,
+    jvm_args: Vec<String>,
+    main_class: String,
+    game_args: Vec<String>,
+    game_dir: PathBuf,
+    #[cfg(target_os = "linux")] linux_settings: &LinuxSettings,
+) -> tokio::process::Command {
+    #[cfg(target_os = "linux")]
+    {
+        if linux_settings.gamemode {
+            // start here
+
+            let mut cmd = tokio::process::Command::new("gamemoderun");
+
+            if linux_settings.mangohud {
+                cmd.arg("mangohud");
+            }
+
+            cmd.arg(java_bin)
+                .args(jvm_args)
+                .arg(main_class)
+                .args(game_args)
+                .current_dir(game_dir);
+            return cmd;
+        }
+
+        if linux_settings.mangohud {
+            let mut cmd = tokio::process::Command::new("mangohud");
+            cmd.arg(java_bin)
+                .args(jvm_args)
+                .arg(main_class)
+                .args(game_args)
+                .current_dir(game_dir);
+            return cmd;
+        }
+    };
+
+    let mut cmd = tokio::process::Command::new(java_bin);
+    cmd.args(jvm_args)
+        .arg(main_class)
+        .args(game_args)
+        .current_dir(game_dir);
+
+    cmd
+}
+
 pub fn launch(
     detail: &VersionDetail,
     instance: &Instance,
@@ -377,13 +426,16 @@ pub fn launch(
 ) -> anyhow::Result<tokio::process::Child> {
     let config = build_launch_config(detail, instance, account, java, data_path)?;
 
-    let mut cmd = tokio::process::Command::new(&config.java_bin);
-    cmd.args(&config.jvm_args)
-        .arg(&config.main_class)
-        .args(&config.game_args)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .current_dir(&config.game_dir);
+    let mut cmd = build_command(
+        config.java_bin,
+        config.jvm_args,
+        config.main_class,
+        config.game_args,
+        config.game_dir,
+        #[cfg(target_os = "linux")]
+        &instance.settings.linux_settings,
+    );
+    cmd.stdout(Stdio::null()).stderr(Stdio::null());
 
     Ok(cmd.spawn()?)
 }
@@ -401,14 +453,17 @@ pub fn llaunch(
 ) -> anyhow::Result<(tokio::process::Child, Task<Message>)> {
     let config = build_launch_config(detail, instance, account, java, data_path)?;
 
-    let mut child = tokio::process::Command::new(&java.java_bin)
-        .args(&config.jvm_args)
-        .arg(&config.main_class)
-        .args(&config.game_args)
-        .current_dir(&config.game_dir)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
+    let mut cmd = build_command(
+        config.java_bin,
+        config.jvm_args,
+        config.main_class,
+        config.game_args,
+        config.game_dir,
+        #[cfg(target_os = "linux")]
+        &instance.settings.linux_settings,
+    );
+
+    let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
 
     let stderr = child.stderr.take().unwrap();
     let stdout = child.stdout.take().unwrap();
