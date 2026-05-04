@@ -22,10 +22,6 @@ pub const PAGE_SPACING: f32 = 10.0;
 pub const FORM_SPACING: f32 = 8.0;
 pub const TIGHT_SPACING: f32 = 4.0;
 
-pub const SPINNER_SM_SIZE: f32 = 32.0;
-pub const SPINNER_SM_BAR: f32 = 2.0;
-pub const SPINNER_MD_SIZE: f32 = 48.0;
-pub const SPINNER_MD_BAR: f32 = 3.5;
 pub const SPINNER_LG_SIZE: f32 = 64.0;
 pub const SPINNER_LG_BAR: f32 = 4.0;
 

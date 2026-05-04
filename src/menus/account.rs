@@ -11,7 +11,7 @@ use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::{
     button, center, column, container, mouse_area, qr_code, responsive, rich_text, row, rule,
-    scrollable, space, span, svg, text, text_input, tooltip,
+    scrollable, space::vertical, span, svg, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Fill, mouse};
 use iced_dialog::dialog;
@@ -174,7 +174,7 @@ impl App {
                 crate::icons::plus(),
                 Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely))
             )),
-            space().height(Fill),
+            vertical(),
             self.get_silly_icon()
         ]
         .spacing(FORM_SPACING);

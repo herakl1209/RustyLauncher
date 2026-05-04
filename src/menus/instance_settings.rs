@@ -14,7 +14,9 @@ use iced::{
     Alignment::Center,
     Length::Fill,
     mouse, time,
-    widget::{Row, button, column, container, row, scrollable, space, text, text_input, tooltip},
+    widget::{
+        Row, button, column, container, row, scrollable, space::vertical, text, text_input, tooltip,
+    },
 };
 
 use crate::{
@@ -321,7 +323,7 @@ impl App {
                                         InstConfPage::LaunchOptions
                                     ))
                                 ),
-                                space().height(Fill),
+                                vertical(),
                                 self.get_silly_icon()
                             ]
                             .spacing(PAGE_SPACING)
