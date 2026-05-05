@@ -407,57 +407,6 @@ const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
 pub fn execute_plan(plan: DownloadPlan) -> impl Sipper<(), DownloadProgressMessage> {
-    // Task::stream(try_channel(
-    //     64,
-    //     |mut sender: futures::channel::mpsc::Sender<DownloadProgressMessage>| async move {
-    //         let client = reqwest::Client::builder()
-    //             .connect_timeout(CONNECT_TIMEOUT)
-    //             .read_timeout(READ_TIMEOUT)
-    //             .http2_adaptive_window(true)
-    //             .build()
-    //             .unwrap();
-
-    //         let total_files: usize = plan.batches.iter().map(|b| b.entries.len()).sum();
-    //         let total_bytes: u64 = plan
-    //             .batches
-    //             .iter()
-    //             .flat_map(|b| &b.entries)
-    //             .filter_map(|e| e.size)
-    //             .sum();
-
-    //         sender
-    //             .send(DownloadProgressMessage::BytenFileCalc {
-    //                 bytes: total_bytes,
-    //                 files: total_files,
-    //             })
-    //             .await
-    //             .ok();
-
-    //         for (idx, batch) in plan.batches.into_iter().enumerate() {
-    //             sender
-    //                 .send(DownloadProgressMessage::BatchStarted(batch.label, idx))
-    //                 .await
-    //                 .ok();
-
-    //             stream::iter(batch.entries)
-    //                 .for_each_concurrent(batch.max_parallel, |entry| {
-    //                     let client = client.clone();
-    //                     let mut sender2 = sender.clone();
-
-    //                     async move { download_one(&client, &entry, &mut sender2).await }
-    //                 })
-    //                 .await;
-    //         }
-
-    //         sender.send(DownloadProgressMessage::AllDone).await.ok();
-    //         Ok(())
-    //     },
-    // ))
-    // .map(|r: Result<DownloadProgressMessage, String>| match r {
-    //     Ok(DownloadProgressMessage::AllDone) => Message::Download(DownloadMessage::Finished),
-    //     Ok(ev) => Message::DownloadProgress(ev),
-    //     Err(_) => unreachable!(),
-    // })
     sipper(|mut output| async move {
         let client = reqwest::Client::builder()
             .http2_adaptive_window(false)

@@ -592,7 +592,7 @@ impl App {
 
             let (content, show_nav) = match &self.menu {
                 Menu::Instance => (self.view_instance_menu(), true),
-                Menu::Settings { page } => (self.view_mod_menu(*page), true),
+                Menu::Settings { page } => (self.view_mod_menu(page), true),
                 Menu::Account => (self.view_account_menu(), true),
                 Menu::InstanceSettings(menu) => {
                     // find instance
