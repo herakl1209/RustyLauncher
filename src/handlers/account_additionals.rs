@@ -1,11 +1,13 @@
 use iced::Task;
+use iced_toaster::info_toast;
 
 use crate::{
     App, Message,
     accounts::{
         self,
-        base::{AccountType, AuthResult},
+        base::{Account, AccountType, AuthResult},
     },
+    fl,
 };
 
 impl App {
@@ -84,4 +86,39 @@ impl App {
         self.pending_refreshes = tasks.len();
         Task::batch(tasks)
     }
+
+    // pub(crate) fn attempt_msa_acc_refresh(
+    //     &mut self,
+    //     acc: &Account,
+    // ) -> Task<Result<AuthResult, String>> {
+    //     let Some(ref token) = acc.token else {
+    //         tracing::warn!("tried to refresh msa account with no token?");
+    //         return Task::none();
+    //     };
+
+    //     let is_expired = token
+    //         .expires_at
+    //         .map(|exp| jiff::Timestamp::now().as_second() >= exp - 300)
+    //         .unwrap_or(true);
+
+    //     if !is_expired {
+    //         return Task::none();
+    //     };
+
+    //     let Some(ref refresh_token) = token.refresh_token else {
+    //         tracing::warn!("tried to refresh msa account with no refresh token :(");
+    //         return Task::none();
+    //     };
+
+    //     self.toaster
+    //         .push(info_toast!(fl!("inst-launch-toast-accrefresh")));
+
+    //     let refresh_clone = refresh_token.clone();
+
+    //     Task::future(async move {
+    //         accounts::msa::msa_refresh(&refresh_clone)
+    //             .await
+    //             .map_err(|e| format!("{e:#}"))
+    //     })
+    // }
 }

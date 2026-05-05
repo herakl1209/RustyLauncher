@@ -120,6 +120,7 @@ inst-launch-toast-noselectedacc = Select an account to use!
 inst-launch-toast-nojvm = No Java compatible with this version found :(
 inst-launch-toast-nover = Failed to load version detail, error: { $error }.
 inst-launch-toast-autoselecting = Autoselecting Java { $major }...
+inst-launch-toast-accrefresh = Refreshing Microsoft account, please wait...
 inst-launch-toast-internalerr = Failed to launch Profile. Internal error: { $error }.
 
 offline-acc-title = Offline account creation

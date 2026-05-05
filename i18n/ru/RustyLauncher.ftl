@@ -120,6 +120,7 @@ inst-launch-toast-noselectedacc = Выберите аккаунт!
 inst-launch-toast-nojvm = Не найдена подходящая Джава для этой версии :(
 inst-launch-toast-nover = Не удалось загрузить информацию о версии, ошибка: { $error }.
 inst-launch-toast-autoselecting = Выбираем Джаву { $major }...
+inst-launch-toast-accrefresh = Обновляем Майкрософт аккаунт, пожалуйста подождите..
 inst-launch-toast-internalerr = Не удалось запустить Профиль. Внутренняя ошибка: { $error }.
 
 offline-acc-title = Создание оффлайн аккаунта

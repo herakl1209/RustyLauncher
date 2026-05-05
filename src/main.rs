@@ -278,7 +278,9 @@ impl App {
             iced::font::list().map(|r| Message::SettingMsg(SettingsMsg::FontsLoaded(r))),
         ];
 
-        let ferry_anim = iced::Animation::new(1.0).quick();
+        let ferry_anim = iced::Animation::new(1.0)
+            .easing(iced::animation::Easing::EaseOut)
+            .quick();
 
         let mangohud_available = cfg!(target_os = "linux")
             .then(|| which::which("mangohud").is_ok())

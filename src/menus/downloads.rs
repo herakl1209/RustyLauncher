@@ -48,22 +48,20 @@ impl App {
                     p.bytes_downloaded as f64 / 1_000_000.0,
                     p.bytes_total as f64 / 1_000_000.0,
                     p.speed_bytes_per_sec / 1_000_000.0
-                ),
+                )
+                .size(16.0),
                 row![
-                    progress_bar(
-                        0.0..=100.0,
-                        p.bytes_downloaded as f32 / p.bytes_total as f32 * 100.0
-                    )
-                    .girth(8)
-                    .style(|theme: &iced::Theme| {
-                        let mut style = progress_bar::primary(theme);
-                        style.border = iced::Border {
-                            color: iced::Color::TRANSPARENT,
-                            width: 0.0,
-                            radius: 6.0.into(),
-                        };
-                        style
-                    }),
+                    progress_bar(0.0..=1.0, p.bytes_downloaded as f32 / p.bytes_total as f32)
+                        .girth(8)
+                        .style(|theme: &iced::Theme| {
+                            let mut style = progress_bar::primary(theme);
+                            style.border = iced::Border {
+                                color: iced::Color::TRANSPARENT,
+                                width: 0.0,
+                                radius: 6.0.into(),
+                            };
+                            style
+                        }),
                     text!("{} / {}", p.files_done, p.files_total)
                 ]
                 .spacing(TIGHT_SPACING)

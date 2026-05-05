@@ -99,6 +99,11 @@ impl App {
                     return Task::none();
                 };
 
+                // if account.kind == AccountType::Msa {
+                //     // attempt something
+                //     let refresh_task = self.attempt_msa_acc_refresh(&account);
+                // }
+
                 let base_versions_folder = self.data_path.join("versions");
                 let vanilla_detail_path = base_versions_folder
                     .join(&inst.metadata.version)
