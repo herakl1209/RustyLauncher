@@ -31,7 +31,9 @@ dependencies = [
  "serde_json",
  "sha1_smol",
  "sha2 0.11.0",
+ "sipper",
  "slug",
+ "snafu",
  "sweeten",
  "tar",
  "tempfile",
@@ -4815,6 +4817,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4aaa7368fcf4852a4c2dd92df0cace6a71f2091ca0a23391ce7f3a31833f1523"
 
 [[package]]
+name = "snafu"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d1d4bced6a69f90b2056c03dcff2c4737f98d6fb9e0853493996e1d253ca29c6"
+dependencies = [
+ "snafu-derive",
+]
+
+[[package]]
+name = "snafu-derive"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54254b8531cafa275c5e096f62d48c81435d1015405a91198ddb11e967301d40"
+dependencies = [
+ "heck 0.5.0",
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "socket2"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4927,7 +4950,7 @@ dependencies = [
 [[package]]
 name = "sweeten"
 version = "0.15.0-dev"
-source = "git+https://github.com/airstrike/sweeten.git?rev=2d7ae8b7a7483a84cf6b1ac2a1c96f7c72ebbbe0#2d7ae8b7a7483a84cf6b1ac2a1c96f7c72ebbbe0"
+source = "git+https://github.com/airstrike/sweeten.git?rev=ec0e56acacfdcf6c3fd5f1e99f9a89ea90513f28#ec0e56acacfdcf6c3fd5f1e99f9a89ea90513f28"
 dependencies = [
  "iced_core",
  "iced_runtime",

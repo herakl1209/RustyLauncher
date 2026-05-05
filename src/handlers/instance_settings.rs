@@ -17,7 +17,7 @@ pub(crate) enum InstConfPage {
     Delete,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) enum InstConfAddon {
     Mods,
     Shaderpacks,

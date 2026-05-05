@@ -518,16 +518,11 @@ impl App {
                 return space().into();
             };
 
-            let font = match self.settings.logging_family() {
-                Some(f) => Font::with_family(*f),
-                None => Font::MONOSPACE,
-            };
-
             let theme = self.current_theme();
             let seed = theme.seed();
 
             state
-                .view(inst, font, &seed)
+                .view(inst, self.monospace_font(), &seed)
                 .map(move |event| Message::Logging { window: id, event })
         } else {
             if self.splash_start.is_some() {

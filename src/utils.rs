@@ -10,7 +10,7 @@ use crate::themes::{BLOBCAT, BLOBCAT_HISS, FERRIS, FERRIS_EYES, SillyIcon};
 use crate::{App, Message};
 use iced::widget::text::Ellipsis;
 use iced::widget::{Button, Space, button, container, mouse_area, row, svg, text};
-use iced::{Element, Fill, Theme, time};
+use iced::{Element, Fill, Font, Theme, time};
 use iced_toaster::error_toast;
 
 pub const PAGE_TITLE_SIZE: f32 = 32.0;
@@ -168,5 +168,12 @@ impl App {
     pub(crate) fn active_account(&self) -> Option<&Account> {
         let uuid = self.account_store.active_account.as_deref()?;
         self.account_store.accounts.iter().find(|a| a.uuid == uuid)
+    }
+
+    pub(crate) fn monospace_font(&self) -> Font {
+        match self.settings.logging_family() {
+            Some(f) => Font::with_family(*f),
+            None => Font::MONOSPACE,
+        }
     }
 }

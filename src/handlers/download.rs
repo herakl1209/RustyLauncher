@@ -54,7 +54,13 @@ impl App {
                 progress.total_batches = plan.batches.len();
                 self.download_progress = Some(progress);
 
-                let (task, handle) = Task::abortable(execute_plan(plan));
+                let (task, handle) = Task::sip(
+                    execute_plan(plan),
+                    move |progress| Message::DownloadProgress(progress),
+                    |_| Message::Download(DownloadMessage::Finished),
+                )
+                .abortable();
+
                 self.download_cancel = Some(handle);
 
                 return task;
@@ -183,7 +189,6 @@ impl App {
                 progress.batch_index = index;
                 progress.current_batch = label;
             }
-            _ => {}
         }
         Task::none()
     }

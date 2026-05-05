@@ -10,6 +10,7 @@ rust-version = "1.92.0"
 [dependencies]
 iced.version = "0.15.0-dev"
 iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection", "lazy", "advanced", "canvas", "debug", "sipper", "qr_code"]
+sipper = "0.1" # used for reexports
 
 iced_toaster = "0.2"
 iced_dialog = "0.15.0-dev"
@@ -55,6 +56,7 @@ tracing-appender = "0.2"
 jiff = "0.2"
 
 anyhow = "1"
+snafu = "0.9"
 tempfile = "3"
 open = "5"
 slug = "0.1"
@@ -100,7 +102,7 @@ iced_selection.git = "git://git.pml68.dev/iced_selection"
 iced_selection.rev = "cf43ae6f73b4a409e6d912163b040424223ebc8c"
 
 sweeten.git = "https://github.com/airstrike/sweeten.git"
-sweeten.rev = "2d7ae8b7a7483a84cf6b1ac2a1c96f7c72ebbbe0"
+sweeten.rev = "ec0e56acacfdcf6c3fd5f1e99f9a89ea90513f28"
 
 [profile.release]
 opt-level = 3

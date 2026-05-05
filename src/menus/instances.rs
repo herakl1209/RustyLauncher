@@ -14,7 +14,7 @@ use iced::widget::{
     button, center, column, container, mouse_area, progress_bar, responsive, row, scrollable,
     space::vertical, text, text::Ellipsis, text::Wrapping,
 };
-use iced::{Element, Fill, Font};
+use iced::{Element, Fill};
 use iced_dialog::dialog;
 
 impl App {
@@ -201,10 +201,7 @@ impl App {
         column![
             scrollable(
                 text(&self.forge_error_popup.error)
-                    .font(match self.settings.logging_family() {
-                        Some(f) => Font::with_family(*f),
-                        None => Font::MONOSPACE,
-                    })
+                    .font(self.monospace_font())
                     .size(16.0)
             )
             .direction(scrollable::Direction::Both {

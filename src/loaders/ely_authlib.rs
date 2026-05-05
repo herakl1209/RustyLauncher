@@ -1,6 +1,6 @@
 // Use custom Ely.by authlib patches rather than relying on authlib-injector.
 // This allows users to see Ely.by's skins rather than Mojang's on servers.
-
+#![allow(dead_code)] // TEMP
 use crate::{
     download_streamer::{Batch, BatchLabel, DownloadEntry},
     moyang::maven_to_path,

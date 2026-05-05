@@ -1,13 +1,11 @@
 use iced::Task;
-use iced_toaster::info_toast;
 
 use crate::{
     App, Message,
     accounts::{
         self,
-        base::{Account, AccountType, AuthResult},
+        base::{AccountType, AuthResult},
     },
-    fl,
 };
 
 impl App {

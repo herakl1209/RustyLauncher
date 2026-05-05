@@ -1,16 +1,12 @@
 use std::path::Path;
 use std::{io::Write, path::PathBuf};
 
-use iced::{
-    Task,
-    futures::{self, SinkExt, StreamExt, stream},
-    stream::try_channel,
-};
+use iced::futures::{StreamExt, stream};
+use iced::task::{Sipper, sipper};
 
 use crate::instances::Instance;
-use crate::{Message, handlers::download::DownloadMessage};
-use anyhow::Context;
 use sha2::Digest;
+use snafu::prelude::*;
 
 #[derive(Debug, Clone)]
 pub enum BatchLabel {
@@ -79,7 +75,6 @@ pub struct DownloadProgress {
     pub last_speed_time: std::time::Instant,
     pub current_file: String,
     pub failed: Vec<DownloadFailure>,
-    pub finished: bool,
     pub request: DownloadRequest,
 }
 
@@ -98,32 +93,94 @@ impl DownloadProgress {
             last_speed_time: std::time::Instant::now(),
             current_file: String::new(),
             failed: Vec::new(),
-            finished: false,
             request,
         }
     }
 }
 
-pub fn extract_archive(archive: &Path, dest: &Path) -> anyhow::Result<()> {
-    std::fs::create_dir_all(dest)?;
+#[derive(Debug, Snafu)]
+pub(crate) enum DownloadError {
+    #[snafu(display("io error {source} at path {path}"))]
+    IoError {
+        path: String,
+        source: std::io::Error,
+    },
+    #[snafu(display("failed to extract archive due to it being empty"))]
+    EmptyArchiveError { path: String },
+    #[snafu(display("zip extractor error: {source}"))]
+    ZipError {
+        source: zip::result::ZipError,
+        path: String,
+    },
+    #[snafu(display("network error: {source}"))]
+    NetworkError { source: reqwest::Error },
+    #[snafu(display("checksum mismatch: expected {expected}, got {got}"))]
+    ChecksumMismatch { expected: String, got: String },
+    #[snafu(display("tokio join error: {source}"))]
+    TokioJoinError { source: tokio::task::JoinError },
+}
 
-    let tmp = tempfile::tempdir()?;
+type DownloadResult<T> = Result<T, DownloadError>;
+
+pub fn extract_archive(archive: &Path, dest: &Path) -> DownloadResult<()> {
+    std::fs::create_dir_all(dest).context(IoSnafu {
+        path: dest.to_string_lossy().into_owned(),
+    })?;
+
+    let tmp = tempfile::tempdir().context(IoSnafu {
+        path: "temporary dir",
+    })?;
 
     if archive.extension().is_some_and(|e| e == "gz") {
-        let file = std::fs::File::open(archive)?;
-        tar::Archive::new(flate2::read::GzDecoder::new(file)).unpack(&tmp)?;
-        let extracted = std::fs::read_dir(&tmp)?
+        let file = std::fs::File::open(archive).context(IoSnafu {
+            path: archive.to_string_lossy().into_owned(),
+        })?;
+        tar::Archive::new(flate2::read::GzDecoder::new(file))
+            .unpack(&tmp)
+            .context(IoSnafu {
+                path: archive.display().to_string(),
+            })?;
+        let extracted = std::fs::read_dir(&tmp)
+            .context(IoSnafu {
+                path: tmp.path().display().to_string(),
+            })?
             .next()
-            .context("empty archive")??
+            .context(EmptyArchiveSnafu {
+                path: tmp.path().display().to_string(),
+            })?
+            .context(IoSnafu {
+                path: tmp.path().display().to_string(),
+            })?
             .path();
-        std::fs::rename(extracted, dest)?;
+        std::fs::rename(&extracted, dest).context(IoSnafu {
+            path: extracted.display().to_string(),
+        })?;
     } else {
-        zip::ZipArchive::new(std::fs::File::open(archive)?)?.extract(&tmp)?;
-        let extracted = std::fs::read_dir(&tmp)?
+        zip::ZipArchive::new(std::fs::File::open(archive).context(IoSnafu {
+            path: archive.display().to_string(),
+        })?)
+        .context(ZipSnafu {
+            path: archive.display().to_string(),
+        })?
+        .extract(&tmp)
+        .context(ZipSnafu {
+            path: archive.display().to_string(),
+        })?;
+        let extracted = std::fs::read_dir(&tmp)
+            .context(IoSnafu {
+                path: tmp.path().display().to_string(),
+            })?
             .next()
-            .context("empty archive")??
+            .context(EmptyArchiveSnafu {
+                path: tmp.path().display().to_string(),
+            })?
+            .context(IoSnafu {
+                path: tmp.path().display().to_string(),
+            })?
             .path();
-        std::fs::rename(extracted, dest)?;
+        std::fs::rename(&extracted, dest).context(IoSnafu {
+            path: extracted.display().to_string(),
+        })?;
     }
 
     Ok(())
@@ -161,21 +218,24 @@ pub(crate) enum DownloadProgressMessage {
     FileDone,
     FileFailed { url: String, error: String },
     BatchStarted(BatchLabel, usize),
-    AllDone,
     BytenFileCalc { bytes: u64, files: usize },
 }
 
-async fn hash_check(path: &Path, checksum: &Checksum) -> anyhow::Result<bool> {
+async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
     use std::io::Read;
 
-    let mut file = std::fs::File::open(path).context("failed to open file to checksum")?;
+    let mut file = std::fs::File::open(path).context(IoSnafu {
+        path: path.display().to_string(),
+    })?;
     let mut buf = [0u8; 8192];
 
     let file_hash = match checksum {
         Checksum::Sha1(_) => {
             let mut h = sha1_smol::Sha1::new();
             loop {
-                let n = file.read(&mut buf)?;
+                let n = file.read(&mut buf).context(IoSnafu {
+                    path: path.display().to_string(),
+                })?;
                 if n == 0 {
                     break;
                 }
@@ -186,7 +246,9 @@ async fn hash_check(path: &Path, checksum: &Checksum) -> anyhow::Result<bool> {
         Checksum::Sha256(_) => {
             let mut h = sha2::Sha256::new();
             loop {
-                let n = file.read(&mut buf)?;
+                let n = file.read(&mut buf).context(IoSnafu {
+                    path: path.to_string_lossy().into_owned(),
+                })?;
                 if n == 0 {
                     break;
                 }
@@ -210,47 +272,44 @@ async fn try_download_once(
     client: &reqwest::Client,
     entry: &DownloadEntry,
     attempt_bytes: &mut u64,
-    sender: &mut futures::channel::mpsc::Sender<DownloadProgressMessage>,
-) -> anyhow::Result<()> {
-    sender
+    output: &mut sipper::Sender<DownloadProgressMessage>,
+) -> DownloadResult<()> {
+    output
         .send(DownloadProgressMessage::FileStarted(entry.url.clone()))
-        .await
-        .ok();
+        .await;
 
     if let Some(ref extract) = entry.extract_to
         && extract.exists()
     {
-        sender
+        output
             .send(DownloadProgressMessage::Chonk(entry.size.unwrap_or(0)))
-            .await
-            .ok();
+            .await;
         return Ok(());
     } else if entry.path.exists() && entry.checksum.is_none() {
-        sender
+        output
             .send(DownloadProgressMessage::Chonk(entry.size.unwrap_or(0)))
-            .await
-            .ok();
+            .await;
         return Ok(());
     } else if let Some(ref checksum) = entry.checksum
         && entry.path.exists()
     {
-        if hash_check(&entry.path, checksum)
-            .await
-            .context("checksum check failed")?
-        {
-            sender
+        if hash_check(&entry.path, checksum).await? {
+            output
                 .send(DownloadProgressMessage::Chonk(entry.size.unwrap_or(0)))
-                .await
-                .ok();
+                .await;
             return Ok(());
         }
     }
 
     if let Some(parent) = entry.path.parent() {
-        std::fs::create_dir_all(parent).context("failed to create parent directory")?;
+        std::fs::create_dir_all(parent).context(IoSnafu {
+            path: parent.display().to_string(),
+        })?;
     }
 
-    let mut file = std::fs::File::create(&entry.path).context("failed to create file")?;
+    let mut file = std::fs::File::create(&entry.path).context(IoSnafu {
+        path: &entry.path.display().to_string(),
+    })?;
     let mut hasher: Option<Box<dyn StreamHasher>> = match &entry.checksum {
         Some(Checksum::Sha1(_)) => Some(Box::new(sha1_smol::Sha1::new())),
         Some(Checksum::Sha256(_)) => Some(Box::new(sha2::Sha256::new())),
@@ -261,19 +320,20 @@ async fn try_download_once(
         .get(&entry.url)
         .send()
         .await
-        .context("failed to fetch file")?
+        .context(NetworkSnafu)?
         .error_for_status()
-        .context("failed to fetch file")?;
+        .context(NetworkSnafu)?;
 
-    while let Some(chunk) = response.chunk().await.context("chunking failed")? {
-        file.write_all(&chunk)
-            .context("failed to write chunk to file")?;
+    while let Some(chunk) = response.chunk().await.context(NetworkSnafu)? {
+        file.write_all(&chunk).context(IoSnafu {
+            path: &entry.path.display().to_string(),
+        })?;
         if let Some(ref mut h) = hasher {
             h.update(&chunk);
         }
         let n = chunk.len() as u64;
         *attempt_bytes += n;
-        sender.send(DownloadProgressMessage::Chonk(n)).await.ok();
+        output.send(DownloadProgressMessage::Chonk(n)).await;
     }
 
     if let Some(checksum) = &entry.checksum {
@@ -282,22 +342,29 @@ async fn try_download_once(
             Checksum::Sha1(h) | Checksum::Sha256(h) => h,
         };
         if got != *expected {
-            std::fs::remove_file(&entry.path)?;
-            anyhow::bail!("checksum mismatch: expected {expected}, got {got}")
+            std::fs::remove_file(&entry.path).context(IoSnafu {
+                path: &entry.path.display().to_string(),
+            })?;
+            return ChecksumMismatchSnafu { expected, got }.fail();
         }
     }
 
     #[cfg(unix)]
     if entry.executable {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&entry.path, std::fs::Permissions::from_mode(0o755))
-            .context("failed to set file permissions on executable")?;
+        std::fs::set_permissions(&entry.path, std::fs::Permissions::from_mode(0o755)).context(
+            IoSnafu {
+                path: &entry.path.display().to_string(),
+            },
+        )?;
     }
 
     if let Some(ref extract_to) = entry.extract_to {
         let archive = entry.path.clone();
         let dest = extract_to.clone();
-        tokio::task::spawn_blocking(move || extract_archive(&archive, &dest)).await??;
+        tokio::task::spawn_blocking(move || extract_archive(&archive, &dest))
+            .await
+            .context(TokioJoinSnafu)??;
     }
 
     Ok(())
@@ -306,30 +373,28 @@ async fn try_download_once(
 async fn download_one(
     client: &reqwest::Client,
     entry: &DownloadEntry,
-    sender: &mut futures::channel::mpsc::Sender<DownloadProgressMessage>,
+    output: &mut sipper::Sender<DownloadProgressMessage>,
 ) {
     let mut attempt_bytes = 0u64;
     for attempt in 0..3u32 {
         if attempt > 0 {
-            sender
+            output
                 .send(DownloadProgressMessage::Rewind(attempt_bytes))
-                .await
-                .ok();
+                .await;
             attempt_bytes = 0;
         }
-        match try_download_once(client, entry, &mut attempt_bytes, sender).await {
+        match try_download_once(client, entry, &mut attempt_bytes, output).await {
             Ok(()) => {
-                sender.send(DownloadProgressMessage::FileDone).await.ok();
+                output.send(DownloadProgressMessage::FileDone).await;
                 return;
             }
             Err(e) if attempt == 2 => {
-                sender
+                output
                     .send(DownloadProgressMessage::FileFailed {
                         url: entry.url.clone(),
-                        error: format!("{e:#}"),
+                        error: e.to_string(),
                     })
-                    .await
-                    .ok();
+                    .await;
                 return;
             }
             Err(e) => tracing::warn!(?e, url=%entry.url, "retrying"),
@@ -341,56 +406,97 @@ async fn download_one(
 const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
-pub fn execute_plan(plan: DownloadPlan) -> Task<Message> {
-    Task::stream(try_channel(
-        64,
-        |mut sender: futures::channel::mpsc::Sender<DownloadProgressMessage>| async move {
-            let client = reqwest::Client::builder()
-                .connect_timeout(CONNECT_TIMEOUT)
-                .read_timeout(READ_TIMEOUT)
-                .http2_adaptive_window(true)
-                .build()
-                .unwrap();
+pub fn execute_plan(plan: DownloadPlan) -> impl Sipper<(), DownloadProgressMessage> {
+    // Task::stream(try_channel(
+    //     64,
+    //     |mut sender: futures::channel::mpsc::Sender<DownloadProgressMessage>| async move {
+    //         let client = reqwest::Client::builder()
+    //             .connect_timeout(CONNECT_TIMEOUT)
+    //             .read_timeout(READ_TIMEOUT)
+    //             .http2_adaptive_window(true)
+    //             .build()
+    //             .unwrap();
 
-            let total_files: usize = plan.batches.iter().map(|b| b.entries.len()).sum();
-            let total_bytes: u64 = plan
-                .batches
-                .iter()
-                .flat_map(|b| &b.entries)
-                .filter_map(|e| e.size)
-                .sum();
+    //         let total_files: usize = plan.batches.iter().map(|b| b.entries.len()).sum();
+    //         let total_bytes: u64 = plan
+    //             .batches
+    //             .iter()
+    //             .flat_map(|b| &b.entries)
+    //             .filter_map(|e| e.size)
+    //             .sum();
 
-            sender
-                .send(DownloadProgressMessage::BytenFileCalc {
-                    bytes: total_bytes,
-                    files: total_files,
+    //         sender
+    //             .send(DownloadProgressMessage::BytenFileCalc {
+    //                 bytes: total_bytes,
+    //                 files: total_files,
+    //             })
+    //             .await
+    //             .ok();
+
+    //         for (idx, batch) in plan.batches.into_iter().enumerate() {
+    //             sender
+    //                 .send(DownloadProgressMessage::BatchStarted(batch.label, idx))
+    //                 .await
+    //                 .ok();
+
+    //             stream::iter(batch.entries)
+    //                 .for_each_concurrent(batch.max_parallel, |entry| {
+    //                     let client = client.clone();
+    //                     let mut sender2 = sender.clone();
+
+    //                     async move { download_one(&client, &entry, &mut sender2).await }
+    //                 })
+    //                 .await;
+    //         }
+
+    //         sender.send(DownloadProgressMessage::AllDone).await.ok();
+    //         Ok(())
+    //     },
+    // ))
+    // .map(|r: Result<DownloadProgressMessage, String>| match r {
+    //     Ok(DownloadProgressMessage::AllDone) => Message::Download(DownloadMessage::Finished),
+    //     Ok(ev) => Message::DownloadProgress(ev),
+    //     Err(_) => unreachable!(),
+    // })
+    sipper(|mut output| async move {
+        let client = reqwest::Client::builder()
+            .http2_adaptive_window(false)
+            .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
+            .build()
+            .unwrap();
+
+        let total_files: usize = plan.batches.iter().map(|b| b.entries.len()).sum();
+
+        let total_bytes: u64 = plan
+            .batches
+            .iter()
+            .flat_map(|b| &b.entries)
+            .filter_map(|e| e.size)
+            .sum();
+
+        output
+            .send(DownloadProgressMessage::BytenFileCalc {
+                bytes: total_bytes,
+                files: total_files,
+            })
+            .await;
+
+        for (idx, batch) in plan.batches.into_iter().enumerate() {
+            output
+                .send(DownloadProgressMessage::BatchStarted(batch.label, idx))
+                .await;
+
+            stream::iter(batch.entries)
+                .for_each_concurrent(batch.max_parallel, |entry| {
+                    let client = client.clone();
+                    let mut output2 = output.clone();
+
+                    async move { download_one(&client, &entry, &mut output2).await }
                 })
                 .await
-                .ok();
+        }
 
-            for (idx, batch) in plan.batches.into_iter().enumerate() {
-                sender
-                    .send(DownloadProgressMessage::BatchStarted(batch.label, idx))
-                    .await
-                    .ok();
-
-                stream::iter(batch.entries)
-                    .for_each_concurrent(batch.max_parallel, |entry| {
-                        let client = client.clone();
-                        let mut sender2 = sender.clone();
-
-                        async move { download_one(&client, &entry, &mut sender2).await }
-                    })
-                    .await;
-            }
-
-            sender.send(DownloadProgressMessage::AllDone).await.ok();
-            Ok(())
-        },
-    ))
-    .map(|r: Result<DownloadProgressMessage, String>| match r {
-        Ok(DownloadProgressMessage::AllDone) => Message::Download(DownloadMessage::Finished),
-        Ok(ev) => Message::DownloadProgress(ev),
-        Err(_) => unreachable!(),
+        ()
     })
 }

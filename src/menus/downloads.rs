@@ -82,12 +82,14 @@ impl App {
     }
 
     pub(crate) fn view_download_errors_popup(&self) -> Element<'_, Message> {
+        let font = self.monospace_font();
+
         let details = self
             .download_error_popup
             .failures
             .iter()
             .fold(Column::new(), |col: Column<'_, Message>, f| {
-                col.push(text!("{}: {}", f.url, f.error))
+                col.push(text!("{}: {}", f.url, f.error).font(font))
             });
 
         let show_details = self.download_error_popup.show_details;
@@ -111,7 +113,12 @@ impl App {
             ]
             .spacing(TIGHT_SPACING)
             .align_y(Center),
-            show_details.then(|| scrollable(details).height(150)),
+            show_details.then(|| scrollable(details).height(150).direction(
+                scrollable::Direction::Both {
+                    vertical: scrollable::Scrollbar::default(),
+                    horizontal: scrollable::Scrollbar::default()
+                }
+            )),
             iced_dialog::button("OK", Message::DownloadErrors(DownloadErrorMsg::Cancel))
         ]
         .spacing(FORM_SPACING)
