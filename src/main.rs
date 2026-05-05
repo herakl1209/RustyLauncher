@@ -33,7 +33,8 @@ use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use iced::font::Family;
-use iced::widget::{Space, button, center, column, combo_box, container, row, space, text};
+use iced::widget::space::horizontal;
+use iced::widget::{button, center, column, combo_box, container, row, space, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
 use iced::{Font, font, time};
 use iced_palace::widget::diffused_text;
@@ -578,7 +579,7 @@ impl App {
                             .align_y(iced::Center)
                     )
                     .on_press(Message::MenuSwitch(MenuInstances::Settings)),
-                    Space::new().width(Fill),
+                    horizontal(),
                     button(acc_btn_content).on_press(Message::MenuSwitch(MenuInstances::Accounts))
                 ]
                 .spacing(10)
