@@ -134,7 +134,7 @@ offline-acc-err = { $kind ->
     [short] Username cannot be shorter than 3 characters!
     [long] Username cannot be longer than 16 characters!
     [invalid] Username can only contain letters, numbers and underscores!
-   *[unknown] = Unknown error
+   *[unknown] Unknown error
 }
 
 settings-general = General

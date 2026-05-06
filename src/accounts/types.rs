@@ -48,13 +48,13 @@ pub struct OfflinePopup {
 impl OfflinePopup {
     pub fn check_errors(&mut self, username: &str) -> bool {
         self.error_key = if username.trim().is_empty() {
-            Some("offline_account_popup_toasts.empty")
+            Some("empty")
         } else if username.len() < 3 {
-            Some("offline_account_popup_toasts.too_short")
+            Some("short")
         } else if username.len() > 16 {
-            Some("offline_account_popup_toasts.too_long")
+            Some("long")
         } else if !username.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            Some("offline_account_popup_toasts.invalid_character")
+            Some("invalid")
         } else {
             None
         };

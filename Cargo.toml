@@ -15,8 +15,7 @@ sipper = "0.1" # used for reexports
 iced_toaster = "0.2"
 iced_dialog = "0.15.0-dev"
 iced_selection = "0.6"
-iced_palace.version = "0.15.0-dev"
-iced_palace.features = ["rand"]
+iced_palace = "0.15.0-dev"
 sweeten = "0.15.0-dev"
 
 serde.version = "1"

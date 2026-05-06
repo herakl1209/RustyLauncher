@@ -32,12 +32,13 @@ use crate::jarva::{JavaInstall, find_all_javas};
 use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
+use crate::utils::{PAGE_SPACING, TIGHT_SPACING};
+use iced::Alignment::Center;
 use iced::font::Family;
 use iced::widget::space::horizontal;
-use iced::widget::{button, center, column, combo_box, container, row, space, text};
+use iced::widget::{Image, button, column, combo_box, container, row, space, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
-use iced::{Font, font, time};
-use iced_palace::widget::diffused_text;
+use iced::{Font, time};
 use iced_toaster::{ToastId, Toaster, error_toast, info_toast, success_toast, toaster};
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
 use std::cell::RefCell;
@@ -145,7 +146,6 @@ pub(crate) struct App {
     themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
     hovered_account: Option<String>,
-    splash_start: Option<time::Instant>,
     pending_refreshes: usize,
     system_theme: Option<Theme>,
     download_progress: Option<DownloadProgress>,
@@ -210,7 +210,6 @@ pub(crate) enum Message {
     WindowCloseRequested(window::Id),
     ForgeInstall(InstallEvent),
     FerryToggle(bool),
-    KillSplash,
     OpenPath(PathBuf),
     OpenLink(String),
 }
@@ -276,10 +275,6 @@ impl App {
                 Message::JavasRefreshed,
             ), // find javas
             iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
-            Task::perform(
-                async { tokio::time::sleep(tokio::time::Duration::from_millis(750)).await },
-                |_| Message::KillSplash,
-            ),
             iced::font::list().map(|r| Message::SettingMsg(SettingsMsg::FontsLoaded(r))),
         ];
 
@@ -318,12 +313,10 @@ impl App {
             account_store,
             toaster,
             startup_errors: errors,
-            // custom_themes: themes::load_custom_themes(&data_dir),
             themes: theme_vec,
             hovered_instance: None,
             hovered_account: None,
             pending_refreshes,
-            splash_start: Some(time::Instant::now()),
             system_theme: None,
             download_progress: None,
             download_cancel: None,
@@ -473,9 +466,6 @@ impl App {
                     self.ferry_anim = self.ferry_anim.clone().go(1.0, time::Instant::now());
                 }
             }
-            Message::KillSplash => {
-                self.splash_start = None;
-            }
             Message::OpenLink(url) => {
                 let _ = open::that(&url);
                 self.toaster.push(info_toast!(fl!("open-link")));
@@ -514,6 +504,24 @@ impl App {
         Task::none()
     }
 
+    fn construct_account_btn_content(&self) -> Element<'_, Message> {
+        if let Some(account) = self.active_account()
+            && !account.skin.head.is_empty()
+        {
+            row![
+                self.base64_to_image_handle(&account.skin.head)
+                    .map(|handle| Element::from(Image::new(handle).width(20).height(20)))
+                    .unwrap_or(self.get_thinking_icon(20.0, 20.0)),
+                text(&account.name)
+            ]
+        } else {
+            row![crate::icons::user(), text(fl!("navbar-accounts"))]
+        }
+        .spacing(TIGHT_SPACING)
+        .align_y(Center)
+        .into()
+    }
+
     // MAIN
 
     fn view(&self, id: window::Id) -> Element<'_, Message> {
@@ -530,95 +538,53 @@ impl App {
             let theme = self.current_theme();
             let seed = theme.seed();
 
-            state
+            return state
                 .view(inst, self.monospace_font(), &seed)
-                .map(move |event| Message::Logging { window: id, event })
-        } else {
-            if self.splash_start.is_some() {
-                return center(
-                    diffused_text("RustyLauncher")
-                        .font(Font {
-                            family: font::Family::Monospace,
-                            ..Font::default()
-                        })
-                        .size(64),
-                )
-                .into();
-            }
+                .map(move |event| Message::Logging { window: id, event });
+        };
 
-            let acc_btn_content: Element<'_, Message> = if let Some(acc) = self.active_account() {
-                row![
-                    if !acc.skin.head.is_empty() {
-                        if let Some(handle) = self.base64_to_image_handle(&acc.skin.head) {
-                            iced::widget::Image::new(handle).width(20).height(20).into()
-                        } else {
-                            self.get_thinking_icon()
-                        }
-                    } else {
-                        self.get_thinking_icon()
-                    },
-                    text(&acc.name)
-                ]
-                .align_y(iced::Center)
-                .spacing(5)
-                .into()
-            } else {
-                row![crate::icons::user(), text(fl!("navbar-accounts"))]
-                    .align_y(iced::Center)
-                    .spacing(5)
-                    .into()
-            };
+        let content = match &self.menu {
+            Menu::Instance => self.view_instance_menu(),
+            Menu::Settings { page } => self.view_mod_menu(page),
+            Menu::Account => self.view_account_menu(),
+            Menu::InstanceSettings(menu) => self.view_instance_settings(menu),
+        };
 
-            let nav = container(
-                row![
-                    button(
-                        row![crate::icons::instances(), text(fl!("navbar-instances"))]
-                            .spacing(5)
-                            .align_y(iced::Center)
-                    )
-                    .on_press(Message::MenuSwitch(MenuInstances::Instance)),
-                    button(
-                        row![crate::icons::settings(), text(fl!("navbar-settings"))]
-                            .spacing(5)
-                            .align_y(iced::Center)
-                    )
-                    .on_press(Message::MenuSwitch(MenuInstances::Settings)),
-                    horizontal(),
-                    button(acc_btn_content).on_press(Message::MenuSwitch(MenuInstances::Accounts))
-                ]
-                .spacing(10)
-                .padding(10),
-            )
-            .width(Fill);
+        let nav_btn = |icon, txt, message| {
+            button(row![icon, text(txt)].spacing(TIGHT_SPACING).align_y(Center)).on_press(message)
+        };
 
-            let back_btn: Element<'_, Message> = button(
-                row![crate::icons::back(), text(fl!("back"))]
-                    .spacing(5)
-                    .align_y(iced::Center),
-            )
-            .on_press(Message::InstanceConf(InstanceConfMsg::Close))
-            .into();
+        // also match
+        let navbar = container(match &self.menu {
+            Menu::InstanceSettings(_) => Element::from(nav_btn(
+                crate::icons::back(),
+                fl!("back"),
+                Message::InstanceConf(InstanceConfMsg::Close),
+            )),
+            _ => row![
+                nav_btn(
+                    crate::icons::instances(),
+                    fl!("navbar-instances"),
+                    Message::MenuSwitch(MenuInstances::Instance)
+                ),
+                nav_btn(
+                    crate::icons::settings(),
+                    fl!("navbar-settings"),
+                    Message::MenuSwitch(MenuInstances::Settings)
+                ),
+                horizontal(),
+                button(self.construct_account_btn_content())
+                    .on_press(Message::MenuSwitch(MenuInstances::Accounts))
+            ]
+            .spacing(PAGE_SPACING)
+            .into(),
+        })
+        .padding([10, 5])
+        .width(Fill);
 
-            let (content, show_nav) = match &self.menu {
-                Menu::Instance => (self.view_instance_menu(), true),
-                Menu::Settings { page } => (self.view_mod_menu(page), true),
-                Menu::Account => (self.view_account_menu(), true),
-                Menu::InstanceSettings(menu) => {
-                    // find instance
-                    (self.view_instance_settings(menu), false)
-                }
-            };
-
-            let top_element: Element<'_, Message> = if show_nav {
-                nav.into()
-            } else {
-                container(back_btn).padding(10).width(Fill).into()
-            };
-
-            let main = column![top_element, content].height(Fill);
-            self.toaster
-                .view(main, Message::DismissToast, Message::HoverToast)
-        }
+        let main = column![navbar, content].height(Fill);
+        self.toaster
+            .view(main, Message::DismissToast, Message::HoverToast)
     }
 
     fn current_theme(&self) -> Theme {

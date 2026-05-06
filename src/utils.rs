@@ -123,7 +123,7 @@ impl App {
         .into()
     }
 
-    pub(crate) fn get_thinking_icon(&self) -> Element<'_, Message> {
+    pub(crate) fn get_thinking_icon(&self, width: f32, height: f32) -> Element<'_, Message> {
         let chooser = match self.settings.theming.icon {
             SillyIcon::Ferris => FERRIS_EYES.clone(),
             SillyIcon::Blobcat => BLOBCAT_HISS.clone(),
@@ -131,8 +131,8 @@ impl App {
         };
 
         svg::Svg::new(chooser)
-            .width(64)
-            .height(64)
+            .width(width)
+            .height(height)
             .style(|theme: &Theme, _| svg::Style {
                 color: Some(theme.palette().background.neutral.color),
             })

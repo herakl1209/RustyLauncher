@@ -80,10 +80,10 @@ impl App {
             if let Some(handle) = self.base64_to_image_handle(&account.skin.head) {
                 iced::widget::Image::new(handle).width(64).height(64).into()
             } else {
-                self.get_thinking_icon()
+                self.get_thinking_icon(64.0, 64.0)
             }
         } else {
-            self.get_thinking_icon()
+            self.get_thinking_icon(64.0, 64.0)
         };
 
         let username = &account.name;

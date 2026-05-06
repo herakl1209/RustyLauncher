@@ -2063,7 +2063,6 @@ dependencies = [
  "iced_core",
  "iced_widget",
  "num-traits",
- "rand",
 ]
 
 [[package]]

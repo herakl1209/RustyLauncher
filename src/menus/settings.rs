@@ -1,6 +1,6 @@
 use crate::themes::SillyIcon;
 use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE, TIGHT_SPACING,
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
 };
 use crate::{
     App, Message, fl,
@@ -16,7 +16,7 @@ use iced::widget::{
     button, column, combo_box, container, iced, pick_list, rich_text, row, scrollable, space, span,
     text,
 };
-use iced::{Element, Fill, Font, Theme, border, font};
+use iced::{Element, Fill, Font, Theme, border};
 
 // this is purely for UI so it stays here
 
