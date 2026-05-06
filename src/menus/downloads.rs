@@ -7,9 +7,10 @@ use crate::{
     handlers::download::{DownloadErrorMsg, DownloadMessage},
     handlers::download_prep::PrepMessage,
 };
+use iced::widget::space::horizontal;
 use iced::{
     Center, Element,
-    Length::Fill,
+    Length::{Fill, Fixed},
     widget::{Column, button, column, container, progress_bar, row, scrollable, text},
 };
 
@@ -43,29 +44,33 @@ impl App {
                 text!("{}", &p.current_file)
                     .height(32)
                     .ellipsis(text::Ellipsis::End),
-                text!(
-                    "{:.1} / {:.1} MB ({:.1} MB/s)",
-                    p.bytes_downloaded as f64 / 1_000_000.0,
-                    p.bytes_total as f64 / 1_000_000.0,
-                    p.speed_bytes_per_sec / 1_000_000.0
-                )
-                .size(16.0),
                 row![
-                    progress_bar(0.0..=1.0, p.bytes_downloaded as f32 / p.bytes_total as f32)
-                        .girth(8)
-                        .style(|theme: &iced::Theme| {
-                            let mut style = progress_bar::primary(theme);
-                            style.border = iced::Border {
-                                color: iced::Color::TRANSPARENT,
-                                width: 0.0,
-                                radius: 6.0.into(),
-                            };
-                            style
-                        }),
+                    text!(
+                        "{:.1} / {:.1} MB ({:.1} MB/s)",
+                        p.bytes_downloaded as f64 / 1_000_000.0,
+                        p.bytes_total as f64 / 1_000_000.0,
+                        p.speed_bytes_per_sec / 1_000_000.0
+                    )
+                    .size(16.0)
+                    .height(Fixed(20.0)),
+                    horizontal(),
                     text!("{} / {}", p.files_done, p.files_total)
+                        .size(16.0)
+                        .height(Fixed(20.0)),
                 ]
-                .spacing(TIGHT_SPACING)
-                .align_y(Center),
+                .align_y(Center)
+                .spacing(TIGHT_SPACING),
+                progress_bar(0.0..=1.0, p.bytes_downloaded as f32 / p.bytes_total as f32)
+                    .girth(8)
+                    .style(|theme: &iced::Theme| {
+                        let mut style = progress_bar::primary(theme);
+                        style.border = iced::Border {
+                            color: iced::Color::TRANSPARENT,
+                            width: 0.0,
+                            radius: 6.0.into(),
+                        };
+                        style
+                    }),
                 self.download_cancel.is_some().then(|| iced_dialog::button(
                     fl!("cancel"),
                     Message::Download(DownloadMessage::Cancel)
