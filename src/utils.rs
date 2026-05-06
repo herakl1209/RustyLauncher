@@ -15,7 +15,7 @@ use iced_toaster::error_toast;
 
 pub const PAGE_TITLE_SIZE: f32 = 32.0;
 pub const SUB_TITLE_SIZE: f32 = 16.0;
-pub const SECTION_HEADER_SIZE: f32 = 18.0;
+pub const SECTION_HEADER_SIZE: f32 = 24.0;
 
 pub const PAGE_PADDING: f32 = 10.0;
 pub const PAGE_SPACING: f32 = 10.0;
@@ -159,11 +159,11 @@ impl App {
         Some(handle)
     }
 
-    pub(crate) fn all_themes(&self) -> Vec<Theme> {
-        let mut themes: Vec<Theme> = Theme::ALL.to_vec();
-        themes.extend(self.custom_themes.clone());
-        themes
-    }
+    // pub(crate) fn all_themes(&self) -> Vec<Theme> {
+    //     let mut themes: Vec<Theme> = Theme::ALL.to_vec();
+    //     themes.extend(self.custom_themes.clone());
+    //     themes
+    // }
 
     pub(crate) fn active_account(&self) -> Option<&Account> {
         let uuid = self.account_store.active_account.as_deref()?;

@@ -94,10 +94,9 @@ impl Settings {
         save_ron(&self, data_path, "settings.ron")
     }
 
-    pub fn resolve_theme(&self, custom_themes: &[Theme], fallback: &Theme) -> Theme {
-        Theme::ALL
+    pub fn resolve_theme(&self, themes: &[Theme], fallback: &Theme) -> Theme {
+        themes
             .iter()
-            .chain(custom_themes.iter())
             .find(|t| t.to_string() == self.theming.theme)
             .cloned()
             .unwrap_or_else(|| fallback.clone())

@@ -185,7 +185,7 @@ impl InstanceSettingsMenu {
     ) -> Element<'a, LaunchOptions> {
         let mut view = column![
             text(fl!("inst-settings-launch-options-title")).size(PAGE_TITLE_SIZE),
-            text(fl!("inst-settings-launch-options-window-size")).size(SUB_TITLE_SIZE),
+            text(fl!("inst-settings-launch-options-window-size")).size(SECTION_HEADER_SIZE),
             toggler(inst.settings.window_settings.enabled)
                 .label(fl!("enabled"))
                 .on_toggle(LaunchOptions::WindowSizeEnabled)
@@ -206,7 +206,7 @@ impl InstanceSettingsMenu {
 
         #[cfg(target_os = "linux")]
         {
-            view = view.push(text(fl!("performance")).size(SUB_TITLE_SIZE));
+            view = view.push(text(fl!("performance")).size(SECTION_HEADER_SIZE));
             view = view.push(tooltip(
                 toggler(inst.settings.linux_settings.mangohud)
                     .label(fl!("inst-settings-launch-options-mangohud"))

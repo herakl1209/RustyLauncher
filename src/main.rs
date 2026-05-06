@@ -72,6 +72,8 @@ pub(crate) fn crash(message: &str) -> ! {
     std::process::exit(1);
 }
 
+static INTER_BYTES: &[u8] = include_bytes!("../assets/fonts/Inter.ttf");
+
 fn main() -> iced::Result {
     // handle directories
     let data_dir = match dirs::data_dir() {
@@ -114,6 +116,8 @@ fn main() -> iced::Result {
     .theme(App::theme)
     .subscription(App::subscription)
     .antialiasing(true)
+    .default_font(Font::new("Inter"))
+    .font(INTER_BYTES)
     .font(LUCIDE_BYTES)
     .run()
 }
@@ -138,7 +142,8 @@ pub(crate) struct App {
     account_store: AccountStore,
     toaster: Toaster<Message>,
     startup_errors: Vec<String>,
-    custom_themes: Vec<Theme>,
+    // custom_themes: Vec<Theme>,
+    themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
     hovered_account: Option<String>,
     splash_start: Option<time::Instant>,
@@ -290,6 +295,10 @@ impl App {
             .then(|| which::which("gamemoderun").is_ok())
             .unwrap_or(false);
 
+        let mut theme_vec = Theme::ALL.to_vec();
+        let custom_themes = themes::load_custom_themes(&data_dir);
+        theme_vec.extend(custom_themes);
+
         let app = Self {
             menu: Menu::Instance,
             data_path: data_dir.clone(),
@@ -310,7 +319,8 @@ impl App {
             account_store,
             toaster,
             startup_errors: errors,
-            custom_themes: themes::load_custom_themes(&data_dir),
+            // custom_themes: themes::load_custom_themes(&data_dir),
+            themes: theme_vec,
             hovered_instance: None,
             hovered_account: None,
             pending_refreshes,
@@ -617,7 +627,7 @@ impl App {
             return Theme::Light;
         };
 
-        self.settings.resolve_theme(&self.custom_themes, fallback)
+        self.settings.resolve_theme(&self.themes, fallback)
     }
 
     fn theme(&self, _: window::Id) -> Theme {

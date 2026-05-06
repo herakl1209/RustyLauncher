@@ -1,6 +1,6 @@
 use crate::themes::SillyIcon;
 use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE, TIGHT_SPACING,
 };
 use crate::{
     App, Message, fl,
@@ -9,14 +9,14 @@ use crate::{
 use i18n_embed::LanguageLoader;
 use iced::Alignment::Center;
 use iced::Length::FillPortion;
-use iced::widget::Grid;
 use iced::widget::grid::Sizing;
-use iced::widget::space::{horizontal, vertical};
+use iced::widget::space::vertical;
+use iced::widget::{Grid, right_center};
 use iced::widget::{
     button, column, combo_box, container, iced, pick_list, rich_text, row, scrollable, space, span,
-    text, themer,
+    text,
 };
-use iced::{Element, Fill, Font, Theme, border};
+use iced::{Element, Fill, Font, Theme, border, font};
 
 // this is purely for UI so it stays here
 
@@ -72,14 +72,19 @@ impl App {
     }
 
     pub(crate) fn view_theming_buttons(&self) -> Element<'_, SettingsMsg> {
-        let theme_row = self.all_themes().iter().fold(
+        let selected_theme = self.settings.resolve_theme(
+            &self.themes,
+            self.system_theme.as_ref().unwrap_or(&Theme::Light),
+        );
+
+        let theme_row = self.themes.iter().fold(
             Grid::new()
                 .fluid(256)
                 .height(Sizing::AspectRatio(256.0 / 64.0))
                 .spacing(FORM_SPACING),
             |mut row, theme| {
                 let swatch = |color| {
-                    Element::from(container(space()).width(24).height(24).style(
+                    Element::from(container(space()).width(18).height(18).style(
                         move |_theme: &Theme| {
                             container::Style::default()
                                 .background(color)
@@ -88,67 +93,63 @@ impl App {
                     ))
                 };
 
-                let is_selected = *theme
-                    == self.settings.resolve_theme(
-                        &self.custom_themes,
-                        self.system_theme.as_ref().unwrap_or(&Theme::Light),
-                    );
+                let is_selected = *theme == selected_theme;
 
-                let palette = theme.palette();
+                let palette = *theme.palette();
+                let theme_text = theme.to_string();
+                let colors = [
+                    palette.primary.base.color,
+                    palette.success.base.color,
+                    palette.danger.base.color,
+                ];
+                let seed = theme.seed();
 
-                let theme_clone = theme.clone();
-
-                let base = button(
+                let stuff = button(
                     row![
-                        row![
-                            swatch(palette.primary.base.color),
-                            swatch(palette.secondary.base.color),
-                        ]
-                        .spacing(FORM_SPACING),
-                        text(theme.to_string())
-                            .size(12.0)
-                            .font(self.monospace_font())
+                        text(theme_text)
+                            .size(14.0)
                             .ellipsis(text::Ellipsis::Middle)
-                            .width(FillPortion(2)),
-                        horizontal(),
-                        is_selected.then(|| swatch(palette.success.base.color))
+                            .width(FillPortion(1)),
+                        right_center(colors.into_iter().fold(
+                            row![].spacing(FORM_SPACING),
+                            |mut row, color| {
+                                row = row.push(swatch(color));
+                                row
+                            }
+                        ),)
                     ]
                     .align_y(Center)
                     .spacing(PAGE_SPACING)
-                    .padding(PAGE_PADDING)
+                    .padding([4, 8])
                     .width(Fill)
                     .height(Fill),
                 )
-                .style(move |theme: &Theme, status: button::Status| {
-                    let seed = theme.seed();
-                    let mut style = button::background(theme, status);
+                .style(move |_theme: &Theme, status: button::Status| {
+                    let mut style = button::Style {
+                        background: Some(palette.background.base.color.into()),
+                        text_color: seed.text,
+                        ..Default::default()
+                    };
 
-                    match status {
-                        button::Status::Hovered => {
-                            style.border = iced::Border {
-                                color: seed.primary,
-                                width: 2.0,
-                                ..Default::default()
-                            }
-                        }
-                        _ => {}
+                    if is_selected {
+                        style.border = border::color(palette.success.strong.color).width(3.0);
+                        return style;
+                    }
+
+                    if matches!(status, button::Status::Hovered) {
+                        style.border = border::color(palette.primary.base.color).width(2.0);
                     };
 
                     style
                 })
-                .on_press(SettingsMsg::ThemeSwitch(theme.clone()));
+                .on_press_with(|| SettingsMsg::ThemeSwitch(theme.clone()));
 
-                row = row.push(themer(Some(theme_clone), base));
+                row = row.push(stuff);
                 row
             },
         );
 
-        column![
-            theme_row,
-            button(text(fl!("settings-theme-import"))).on_press(SettingsMsg::ImportTheme)
-        ]
-        .spacing(FORM_SPACING)
-        .into()
+        theme_row.into()
     }
 
     pub(crate) fn view_mod_menu_theming(&self) -> Element<'_, SettingsMsg> {
@@ -158,7 +159,12 @@ impl App {
 
         column![
             // START
-            text(fl!("settings-themes")).size(SECTION_HEADER_SIZE),
+            row![
+                text(fl!("settings-themes")).size(SECTION_HEADER_SIZE),
+                button(text(fl!("settings-theme-import"))).on_press(SettingsMsg::ImportTheme)
+            ]
+            .align_y(Center)
+            .spacing(FORM_SPACING),
             // THEMER
             self.view_theming_buttons(),
             text(fl!("settings-mascot")).size(SECTION_HEADER_SIZE),

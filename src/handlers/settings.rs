@@ -59,7 +59,7 @@ impl App {
             SettingsMsg::ImportThemeFinal(r) => match r {
                 Some(t) => {
                     self.settings.theming.theme = t.to_string();
-                    self.custom_themes.push(t);
+                    self.themes.push(t);
                 }
                 None => {}
             },
