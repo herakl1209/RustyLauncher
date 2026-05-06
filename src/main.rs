@@ -142,7 +142,6 @@ pub(crate) struct App {
     account_store: AccountStore,
     toaster: Toaster<Message>,
     startup_errors: Vec<String>,
-    // custom_themes: Vec<Theme>,
     themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
     hovered_account: Option<String>,

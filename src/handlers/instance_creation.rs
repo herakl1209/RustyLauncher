@@ -45,6 +45,7 @@ pub(crate) enum InstancePopupMessage {
 pub(crate) struct InstanceCreationPopup {
     pub open: bool,
     pub name: String,
+    pub slugified_name: String, // preview
     pub name_changed: bool, // default version name = version, if the user doesn't change the name then it shall keep changing for each version
     pub meta: InstanceMetadata,
     pub ver_type: VersionType,
@@ -59,6 +60,7 @@ impl InstanceCreationPopup {
         Self {
             open: false,
             name: "My profile".to_string(),
+            slugified_name: "@my-profile".to_string(),
             name_changed: true,
             meta: InstanceMetadata::default(),
             ver_type: VersionType::Release,
@@ -235,6 +237,13 @@ impl App {
             InstancePopupMessage::NameChange(name) => {
                 self.instance_popup.name_changed = true;
                 self.instance_popup.name = name;
+
+                if !self.instance_popup.name.is_empty() {
+                    self.instance_popup.slugified_name =
+                        format!("@{}", slugify(&self.instance_popup.name));
+                } else {
+                    self.instance_popup.slugified_name = "".to_string();
+                }
             }
             InstancePopupMessage::LoaderChange { loader, version } => {
                 let loader_version = version.unwrap_or_else(|| {

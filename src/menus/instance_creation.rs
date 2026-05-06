@@ -173,6 +173,13 @@ impl App {
             text(fl!("inst-creation-name")).size(SUB_TITLE_SIZE),
             text_input(&fl!("inst-creation-name-input"), &self.instance_popup.name)
                 .on_input(|s| InstancePopupMessage::NameChange(s)),
+            (!self.instance_popup.slugified_name.is_empty()).then(|| text(
+                &self.instance_popup.slugified_name
+            )
+            .style(text::secondary)
+            .wrapping(text::Wrapping::None)
+            .ellipsis(text::Ellipsis::End)
+            .size(12.0)),
             version_row,
             text_input(&fl!("search"), &self.instance_popup.ver_search)
                 .on_input(|s| InstancePopupMessage::SearchChange(s)),
