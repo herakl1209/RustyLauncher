@@ -190,23 +190,16 @@ impl App {
             // Danger zone
             text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),
             // wrap this in a container so its more visible
-            container(
-                column![
-                    button(text(fl!("settings-reset")))
-                        .style(button::danger)
-                        .on_press(SettingsMsg::DeleteThings(DeleteSomething::SettingsRequest))
-                        .width(250),
-                    button(text(fl!("settings-reset-accounts")))
-                        .style(button::danger)
-                        .on_press(SettingsMsg::DeleteThings(
-                            DeleteSomething::AccountDataRequest
-                        ))
-                        .width(250),
-                ]
-                .spacing(FORM_SPACING)
-                .padding(PAGE_PADDING)
-            )
-            .style(container::bordered_box),
+            button(text(fl!("settings-reset")))
+                .style(button::danger)
+                .on_press(SettingsMsg::DeleteThings(DeleteSomething::SettingsRequest))
+                .width(250),
+            button(text(fl!("settings-reset-accounts")))
+                .style(button::danger)
+                .on_press(SettingsMsg::DeleteThings(
+                    DeleteSomething::AccountDataRequest
+                ))
+                .width(250),
         ]
         .padding(PAGE_PADDING)
         .spacing(PAGE_SPACING)

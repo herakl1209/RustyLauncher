@@ -7,6 +7,7 @@ use memchr::memmem;
 
 use crate::{App, Message};
 
+#[derive(Debug)]
 pub(crate) struct MCLogger {
     pub content: VecDeque<LogLine>,
     pub capacity: usize,
@@ -202,6 +203,8 @@ impl App {
                 event: t,
             });
         };
+
+        tracing::debug!("state doesn't exist :(");
 
         Task::none()
     }

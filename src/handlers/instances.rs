@@ -42,7 +42,10 @@ pub(crate) enum InstanceMsg {
 
 pub(crate) enum RunningInstance {
     Silent(tokio::process::Child),
-    Streaming(tokio::process::Child, iced::task::Handle),
+    Streaming {
+        child: tokio::process::Child,
+        handle: iced::task::Handle,
+    },
 }
 
 impl App {
@@ -225,7 +228,7 @@ impl App {
                             let (real_task, handle) = Task::abortable(stream_task);
                             self.running_instances.insert(
                                 inst.path.clone(),
-                                RunningInstance::Streaming(child, handle),
+                                RunningInstance::Streaming { child, handle },
                             );
 
                             self.loggers.insert(id, state);
@@ -319,12 +322,12 @@ impl App {
                 );
             }
             InstanceMsg::Kill(path) => match self.running_instances.remove(&path) {
-                Some(RunningInstance::Silent(mut c)) => {
-                    c.start_kill().ok();
+                Some(RunningInstance::Silent(mut child)) => {
+                    child.start_kill().ok();
                 }
-                Some(RunningInstance::Streaming(mut c, h)) => {
-                    h.abort();
-                    c.start_kill().ok();
+                Some(RunningInstance::Streaming { mut child, handle }) => {
+                    handle.abort();
+                    child.start_kill().ok();
                 }
                 None => {}
             },

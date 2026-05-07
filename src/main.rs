@@ -451,11 +451,32 @@ impl App {
                     return iced::exit();
                 }
 
-                if let Some((id, state)) = self.loggers.iter_mut().find(|a| a.0 == &id) {
-                    return state.update(logging::Event::Close, id).discard();
-                }
+                // drop unused loggers after the window closes
+                let id_clone;
+                let path_clone;
 
-                return Task::none();
+                // create a scope so self.loggers.iter_mut() can be dropped and we can safely remove
+                let task = {
+                    let Some((id, state)) = self.loggers.iter_mut().find(|a| a.0 == &id) else {
+                        return Task::none();
+                    };
+
+                    id_clone = id.clone();
+                    path_clone = state.path.clone();
+
+                    state.update(logging::Event::Close, &id_clone).discard()
+                };
+
+                self.loggers.remove(&id_clone);
+
+                if let Some(RunningInstance::Streaming { handle, .. }) =
+                    self.running_instances.get(&path_clone)
+                {
+                    tracing::info!(%id, "aborted sipper task for window");
+                    handle.abort();
+                };
+
+                return task;
             }
             Message::ForgeInstall(msg) => return self.handle_forge_install(msg),
             Message::Logging { window, event } => return self.handle_logging(window, event),
