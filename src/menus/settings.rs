@@ -55,23 +55,22 @@ fn locale_display_name(code: &str) -> &str {
 }
 
 impl App {
-    pub(crate) fn view_mod_menu(&self, page: &SettingsPage) -> Element<'_, Message> {
-        // sidebar
-
-        let el = match page {
-            SettingsPage::Theming => self.view_mod_menu_theming().map(Message::SettingMsg),
+    pub(crate) fn view_settings_menu(&self, page: &SettingsPage) -> Element<'_, Message> {
+        let content = match page {
+            SettingsPage::Theming => self.view_theming().map(Message::SettingMsg),
             SettingsPage::About => self.view_about(),
         };
+
         row![
-            self.view_mod_menu_sidebar(),
-            scrollable(el).width(Fill).height(Fill)
+            self.settings_sidebar(),
+            scrollable(content).width(Fill).height(Fill)
         ]
         .height(Fill)
         .width(Fill)
         .into()
     }
 
-    pub(crate) fn view_theming_buttons(&self) -> Element<'_, SettingsMsg> {
+    fn view_theming_buttons(&self) -> Element<'_, SettingsMsg> {
         let selected_theme = self.settings.resolve_theme(
             &self.themes,
             self.system_theme.as_ref().unwrap_or(&Theme::Light),
@@ -152,7 +151,7 @@ impl App {
         theme_row.into()
     }
 
-    pub(crate) fn view_mod_menu_theming(&self) -> Element<'_, SettingsMsg> {
+    fn view_theming(&self) -> Element<'_, SettingsMsg> {
         let current_locale = Locale::all()
             .into_iter()
             .find(|l| l.code == self.settings.locale);
@@ -226,7 +225,7 @@ impl App {
         .into()
     }
 
-    fn view_mod_menu_sidebar(&self) -> Element<'_, Message> {
+    fn settings_sidebar(&self) -> Element<'_, Message> {
         // this sidebar will essentially just be a navigation row for the settings, including theming, jvm, etc
 
         self.view_sidebar(

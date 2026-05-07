@@ -23,7 +23,7 @@ pub const MSA_HANDLE: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../../assets/mojang.svg")));
 
 impl App {
-    pub(crate) fn view_account_base(&self) -> Element<'_, Message> {
+    fn view_account_base(&self) -> Element<'_, Message> {
         if self.pending_refreshes > 0 {
             return center(
                 column![
@@ -75,7 +75,7 @@ impl App {
         .into()
     }
 
-    pub(crate) fn create_account_row(&self, account: &Account) -> Element<'_, Message> {
+    fn create_account_row(&self, account: &Account) -> Element<'_, Message> {
         let head_widget: Element<Message> = if !account.skin.head.is_empty() {
             if let Some(handle) = self.base64_to_image_handle(&account.skin.head) {
                 iced::widget::Image::new(handle).width(64).height(64).into()
@@ -141,7 +141,7 @@ impl App {
         .into()
     }
 
-    pub(crate) fn view_accounts(&self) -> Element<'_, Message> {
+    fn view_accounts(&self) -> Element<'_, Message> {
         let mut columnious = column![].spacing(PAGE_SPACING).padding(PAGE_PADDING);
 
         for (i, account) in self.account_store.accounts.iter().enumerate() {
@@ -154,7 +154,7 @@ impl App {
         columnious.into()
     }
 
-    pub(crate) fn view_account_menu_sidebar(&self) -> Element<'_, Message> {
+    fn view_account_menu_sidebar(&self) -> Element<'_, Message> {
         let msa_enabled = !env!("MSA_CLIENT_ID").is_empty();
         let ely_enabled = !env!("ELYBY_CLIENT_ID").is_empty();
 
@@ -182,7 +182,7 @@ impl App {
         self.view_sidebar(content.into())
     }
 
-    pub(crate) fn view_oauth_card(&self) -> Element<'_, Message> {
+    fn view_oauth_card(&self) -> Element<'_, Message> {
         let link_url = match self.oauth_popup.provider {
             OAuthType::Ely => "https://account.ely.by/code",
             OAuthType::Msa => "https://www.microsoft.com/link",

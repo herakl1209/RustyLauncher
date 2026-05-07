@@ -4,9 +4,8 @@ use crate::widgets::Linear;
 use crate::{
     App, handlers::instance_creation::InstancePopupMessage, instances::Loader, moyang::VersionType,
 };
-
-use iced::Alignment::Center;
 use iced::{
+    Alignment::Center,
     Element,
     Length::Fill,
     widget::{Row, button, column, container, radio, row, scrollable, text, text_input, tooltip},

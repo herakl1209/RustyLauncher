@@ -18,8 +18,7 @@ use iced::{Element, Fill};
 use iced_dialog::dialog;
 
 impl App {
-    pub(crate) fn view_instance_menu_sidebar(&self) -> Element<'_, Message> {
-        // sidebar
+    fn instance_sidebar(&self) -> Element<'_, Message> {
         self.view_sidebar(
             column![
                 self.create_sidebar_button(
@@ -40,8 +39,7 @@ impl App {
         )
     }
 
-    // Move over the instance grid to a separate function, I don't like the view being so cluttered
-    pub(crate) fn view_instance_grid(&self) -> Element<'_, Message> {
+    fn instance_grid(&self) -> Element<'_, Message> {
         let mut instances = sweeten::widget::row![]
             .spacing(FORM_SPACING)
             .on_drag(|drag| Message::InstanceMsg(InstanceMsg::ReorderInstances(drag)));
@@ -154,17 +152,17 @@ impl App {
         }
     }
 
-    pub(crate) fn view_instance_base(&self) -> Element<'_, Message> {
+    fn base(&self) -> Element<'_, Message> {
         row![
-            self.view_instance_menu_sidebar(),
-            scrollable(container(self.view_instance_grid()).padding(PAGE_PADDING))
+            self.instance_sidebar(),
+            scrollable(container(self.instance_grid()).padding(PAGE_PADDING))
                 .width(Fill)
                 .height(Fill)
         ]
         .into()
     }
 
-    pub(crate) fn view_forge_progress(&self) -> Element<'_, Message> {
+    fn forge_progress(&self) -> Element<'_, Message> {
         column![
             row![
                 progress_bar(
@@ -197,7 +195,7 @@ impl App {
         .into()
     }
 
-    pub(crate) fn view_forge_errors(&self) -> Element<'_, Message> {
+    fn forge_errors(&self) -> Element<'_, Message> {
         column![
             scrollable(
                 text(&self.forge_error_popup.error)
@@ -228,7 +226,7 @@ impl App {
         if self.download_progress.is_some() {
             return responsive(|size| {
                 let (element, label) = self.view_downloads_popup();
-                dialog(true, self.view_instance_base(), element)
+                dialog(true, self.base(), element)
                     .title(label)
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.7)
@@ -241,23 +239,19 @@ impl App {
         // Return... if there are errors on downloads
         if self.download_error_popup.open {
             return responsive(|size| {
-                dialog(
-                    true,
-                    self.view_instance_base(),
-                    self.view_download_errors_popup(),
-                )
-                .title(fl!("download-errors-title"))
-                .on_press(Message::Dummy)
-                .max_width(size.width * 0.7)
-                .max_height(size.height * 0.7)
-                .into()
+                dialog(true, self.base(), self.view_download_errors_popup())
+                    .title(fl!("download-errors-title"))
+                    .on_press(Message::Dummy)
+                    .max_width(size.width * 0.7)
+                    .max_height(size.height * 0.7)
+                    .into()
             })
             .into();
         }
 
         // Return SLIGHTLY early if there's download prep
         if self.download_prep.is_some() {
-            return dialog(true, self.view_instance_base(), self.view_download_prep())
+            return dialog(true, self.base(), self.view_download_prep())
                 .title(fl!("download-prep-title"))
                 .on_press(Message::Dummy)
                 .max_width(300)
@@ -269,7 +263,7 @@ impl App {
             let forge_title = self.forge_popup.title.as_str();
 
             return responsive(|size| {
-                dialog(true, self.view_instance_base(), self.view_forge_progress())
+                dialog(true, self.base(), self.forge_progress())
                     .title(fl!("forge-title", name = forge_title))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
@@ -283,7 +277,7 @@ impl App {
             let forge_title = self.forge_error_popup.title.as_str();
 
             return responsive(|size| {
-                dialog(true, self.view_instance_base(), self.view_forge_errors())
+                dialog(true, self.base(), self.forge_errors())
                     .title(fl!("forge-errors", name = forge_title))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
@@ -296,7 +290,7 @@ impl App {
         responsive(|size| {
             dialog(
                 self.instance_popup.open,
-                self.view_instance_base(),
+                self.base(),
                 self.view_instance_creation().map(Message::InstancePopup),
             )
             .title(fl!("inst-creation-title"))

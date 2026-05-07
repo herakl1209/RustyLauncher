@@ -566,7 +566,7 @@ impl App {
 
         let content = match &self.menu {
             Menu::Instance => self.view_instance_menu(),
-            Menu::Settings { page } => self.view_mod_menu(page),
+            Menu::Settings { page } => self.view_settings_menu(page),
             Menu::Account => self.view_account_menu(),
             Menu::InstanceSettings(menu) => self.view_instance_settings(menu),
         };
