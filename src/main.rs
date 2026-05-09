@@ -24,6 +24,7 @@ use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMes
 use crate::handlers::instance_settings::{InstanceConfMsg, InstanceSettingsMenu};
 use crate::handlers::instances::{InstanceMsg, RunningInstance};
 use crate::handlers::logging::{self, MCLogger};
+use crate::handlers::modrinth::{ModrinthMsg, ModrinthState};
 use crate::handlers::settings::{SettingsMsg, SettingsPage};
 use crate::icons::LUCIDE_BYTES;
 use crate::instances::{Instance, initialize_required_dirs, scan_instances};
@@ -212,6 +213,7 @@ pub(crate) enum Message {
     FerryToggle(bool),
     OpenPath(PathBuf),
     OpenLink(String),
+    ModrinthMsg(ModrinthMsg),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -226,6 +228,7 @@ pub(crate) enum Menu {
     Instance,
     Account,
     InstanceSettings(InstanceSettingsMenu),
+    Rinth(ModrinthState),
 }
 
 impl App {
@@ -386,6 +389,7 @@ impl App {
             Message::OAuth(msg) => return self.auth_handler(msg),
             Message::InstancePopup(msg) => return self.instance_handler(msg),
             Message::InstanceConf(msg) => return self.instance_settings_handler(msg),
+            Message::ModrinthMsg(msg) => return self.handle_modrinth_message(msg),
             Message::InstanceMsg(msg) => return self.instance_msg_handler(msg),
             Message::SettingMsg(msg) => return self.settings_msg_handler(msg),
             Message::Dummy => {}
@@ -569,6 +573,7 @@ impl App {
             Menu::Settings { page } => self.view_settings_menu(page),
             Menu::Account => self.view_account_menu(),
             Menu::InstanceSettings(menu) => self.view_instance_settings(menu),
+            Menu::Rinth(state) => state.view().map(Message::ModrinthMsg),
         };
 
         let nav_btn = |icon, txt, message| {
@@ -582,6 +587,12 @@ impl App {
                 fl!("back"),
                 Message::InstanceConf(InstanceConfMsg::Close),
             )),
+            Menu::Rinth(_) => nav_btn(
+                crate::icons::back(),
+                fl!("back"),
+                Message::ModrinthMsg(ModrinthMsg::Close),
+            )
+            .into(),
             _ => row![
                 nav_btn(
                     crate::icons::instances(),

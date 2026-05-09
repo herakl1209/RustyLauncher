@@ -14,9 +14,11 @@ width = Ширина
 height = Длина
 enabled = Включено
 performance = Производительность
+something-went-wrong = Что-то пошло не так... { $error }
 
 java = Джава
 search = Поиск...
+search-and-enter = Введите ваш поиск и нажмите Enter...
 watermelon = Арбуз.
 
 navbar-instances = Профили
@@ -122,6 +124,15 @@ inst-launch-toast-nover = Не удалось загрузить информа�
 inst-launch-toast-autoselecting = Выбираем Джаву { $major }...
 inst-launch-toast-accrefresh = Обновляем Майкрософт аккаунт, пожалуйста подождите..
 inst-launch-toast-internalerr = Не удалось запустить Профиль. Внутренняя ошибка: { $error }.
+
+modrinth-search-type-title = Ищем...
+modrinth-category-title = Категории
+modrinth-show-unsupported = Показывать не поддержанные
+modrinth-show-unsupported-tooltip = { $kind ->
+   *[mod] Показывает моды которые не поддерживают вашу версию Майнкрафта. Это может быть очень багованым, или в некоторых случаях ломать игру.
+    [resourcepack] Показывает ресурспаки которые не поддерживают вашу версию Майнкрафта. Обычно, это не очень сильно влияет, но иногда это может сделать текстуры очень забаговаными/незаконченными.
+    [shaderpack] Показывает шейдеры которые не поддерживают вашу версию Майнкрафта. Обычно, это не влияет ни на что.
+}
 
 offline-acc-title = Создание оффлайн аккаунта
 offline-acc-user = Ник

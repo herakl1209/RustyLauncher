@@ -5,6 +5,7 @@ use iced_toaster::{error_toast, success_toast};
 
 use crate::{
     App, Menu, Message, fl,
+    handlers::modrinth::ModrinthState,
     instances::Instance,
     jarva::{JavaAdvancedMsg, JavaInstall, JavaMsg, JavaRam},
 };
@@ -17,7 +18,7 @@ pub(crate) enum InstConfPage {
     Delete,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) enum InstConfAddon {
     Mods,
     Shaderpacks,
@@ -50,6 +51,7 @@ pub(crate) enum InstanceConfMsg {
     LaunchOptions(LaunchOptions),
     Page(InstConfPage),
     Delete(InstanceDeleteMsg),
+    OpenModrinth(InstConfAddon),
     Close,
     Saved(Result<(), String>),
     Deleted(Result<PathBuf, String>),
@@ -83,6 +85,7 @@ impl Default for InstanceSettingsMenu {
 pub(crate) enum Event {
     Close,
     Delete,
+    Modrinth(InstConfAddon),
 }
 
 impl InstanceSettingsMenu {
@@ -214,6 +217,9 @@ impl InstanceSettingsMenu {
                 _ => {}
             },
             InstanceConfMsg::Close => return (Task::none(), Some(Event::Close)),
+            InstanceConfMsg::OpenModrinth(addon) => {
+                return (Task::none(), Some(Event::Modrinth(addon)));
+            }
             _ => {}
         }
         return (Task::none(), None);
@@ -308,6 +314,20 @@ impl App {
                                 },
                                 |r| Message::InstanceConf(InstanceConfMsg::Deleted(r)),
                             )
+                        }
+                        Event::Modrinth(addon) => {
+                            let settings = inst.settings.clone();
+                            let path = inst.path.clone();
+                            let (state, task) = ModrinthState::new(&inst, addon);
+
+                            self.menu = Menu::Rinth(state);
+                            Task::batch([
+                                Task::perform(
+                                    async move { settings.save(&path).map_err(|e| format!("{e:#}")) },
+                                    |r| Message::InstanceConf(InstanceConfMsg::Saved(r)),
+                                ),
+                                task.map(Message::ModrinthMsg),
+                            ])
                         }
                     };
                     return Task::batch([task.map(Message::InstanceConf), event_task]);

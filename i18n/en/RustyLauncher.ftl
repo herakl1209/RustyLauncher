@@ -14,9 +14,11 @@ width = Width
 height = Height
 enabled = Enabled
 performance = Performance
+something-went-wrong = Something went wrong... { $error }
 
 java = Java
 search = Search...
+search-and-enter = Type in your search and press Enter...
 watermelon = Watermelon.
 
 navbar-instances = Profiles
@@ -122,6 +124,15 @@ inst-launch-toast-nover = Failed to load version detail, error: { $error }.
 inst-launch-toast-autoselecting = Autoselecting Java { $major }...
 inst-launch-toast-accrefresh = Refreshing Microsoft account, please wait...
 inst-launch-toast-internalerr = Failed to launch Profile. Internal error: { $error }.
+
+modrinth-search-type-title = Searching for...
+modrinth-category-title = Categories
+modrinth-show-unsupported = Show unsupported
+modrinth-show-unsupported-tooltip = { $kind ->
+   *[mod] Shows mods that don't support your Minecraft version. This may be very buggy and even game breaking sometimes.
+    [resourcepack] Shows resourcepacks that don't support your Minecraft version. Usually this doesn't affect much, or it becomes very buggy/doesn't texture everything.
+    [shader] Shows shaderpacks that don't support your Minecraft version. Usually, this barely has any effect.
+}
 
 offline-acc-title = Offline account creation
 offline-acc-user = Username

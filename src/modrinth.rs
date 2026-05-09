@@ -1,5 +1,6 @@
 // I'll leave a bit more comments here than usual.
 
+use iced::widget::{image, svg};
 use serde::Deserialize;
 use snafu::prelude::*;
 use std::collections::HashMap;
@@ -18,7 +19,7 @@ type ModrinthResult<T> = Result<T, ModrinthError>;
 
 const CATEGORY_URL: &str = "https://api.modrinth.com/v2/tag/category";
 
-#[derive(Deserialize, PartialEq)]
+#[derive(Deserialize, PartialEq, Debug, Clone, Eq, Copy, Hash)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ModrinthProjectType {
     Mod,
@@ -41,18 +42,33 @@ impl std::fmt::Display for ModrinthProjectType {
     }
 }
 
-#[derive(Deserialize)]
+fn deserialize_svg<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<svg::Handle>, D::Error> {
+    let s = String::deserialize(d)?;
+    if s.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(svg::Handle::from_memory(s.into_bytes())))
+    }
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
 pub struct ModrinthCategoryUnit {
     pub name: String,
-    pub icon: String, // possibly used later!
+    #[serde(deserialize_with = "deserialize_svg")]
+    pub icon: Option<svg::Handle>, // possibly used later!
     pub project_type: ModrinthProjectType,
 }
 
 /// Fetch Modrinth categories by type.
-async fn categories(
+pub async fn categories(
     project_type: ModrinthProjectType,
+    client: &reqwest::Client,
 ) -> ModrinthResult<Vec<ModrinthCategoryUnit>> {
-    let mut category_units: Vec<ModrinthCategoryUnit> = reqwest::get(CATEGORY_URL)
+    let mut category_units: Vec<ModrinthCategoryUnit> = client
+        .get(CATEGORY_URL)
+        .send()
         .await
         .context(NetworkSnafu)?
         .error_for_status()
@@ -97,10 +113,11 @@ pub struct ModrinthVersion {
 }
 
 /// Fetches a project's versions.
-async fn versions(
+pub async fn versions(
     id: &str,
     loader: Option<Loader>, // not needed for resourcepacks, shaderpacks
     game_version: &str,
+    client: &reqwest::Client,
 ) -> ModrinthResult<Vec<ModrinthVersion>> {
     let mut url = format!(
         "https://api.modrinth.com/v2/project/{}/version?game_versions=[%22{}%22]&include_changelog=false",
@@ -111,7 +128,9 @@ async fn versions(
         url.push_str(&format!("&loaders=[%22{}%22]", loader));
     }
 
-    Ok(reqwest::get(url)
+    Ok(client
+        .get(url)
+        .send()
         .await
         .context(NetworkSnafu)?
         .error_for_status()
@@ -123,44 +142,50 @@ async fn versions(
 
 const SEARCH_URL: &str = "https://api.modrinth.com/v2/search";
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, Clone)]
 pub struct ModrinthSearchHit {
     pub project_id: String,
     pub title: String,
     pub description: String,
+    pub categories: Vec<String>,
     pub downloads: u64,
     pub icon_url: String,
-    pub color: u64, // this is a color picked based on the icon_url, so used when you don't quite have the icon yet but need to show something. should also be pretty good as a bg
+    pub color: Option<u64>, // this is a color picked based on the icon_url, so used when you don't quite have the icon yet but need to show something. should also be pretty good as a bg
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize)]
 pub struct ModrinthSearchResult {
     pub hits: Vec<ModrinthSearchHit>,
+    pub total_hits: u64,
 }
 
 /// Do a search through Modrinth, sorted by downloads.
 /// Query (obviously!) dictates the query used, if it is None - the most downloaded mods are returned.
 /// Offset is used to tell how many mods we've skipped past, so pagination
-async fn search(
+pub async fn search(
     query: Option<&str>,
     offset: u32,
-    category: Option<Vec<&str>>,
+    search_amount: u8,
+    categories: Vec<ModrinthCategoryUnit>,
     project_type: Option<ModrinthProjectType>,
     loader: Option<Loader>, // lumped in with categories, per modrinth docs
-    version: &str,
+    version: Option<String>,
+    client: &reqwest::Client,
 ) -> ModrinthResult<ModrinthSearchResult> {
-    let mut base_url = format!("{SEARCH_URL}?offset={}", offset);
+    let mut base_url = format!("{SEARCH_URL}?offset={}&limit={}", offset, search_amount);
 
     if let Some(query) = query {
         base_url.push_str(&format!("&query={}", query));
     }
 
-    let mut facets: Vec<(&str, String)> = vec![("versions", version.to_string())];
+    let mut facets: Vec<(&str, String)> = Vec::new();
 
-    if let Some(categories) = category {
-        for selected_category in categories.into_iter() {
-            facets.push(("categories", selected_category.to_owned()));
-        }
+    if let Some(version) = version {
+        facets.push(("versions", version));
+    }
+
+    for selected_category in categories {
+        facets.push(("categories", selected_category.name));
     }
 
     if let Some(project_type) = project_type {
@@ -182,7 +207,9 @@ async fn search(
 
     base_url.push_str("]");
 
-    Ok(reqwest::get(base_url)
+    Ok(client
+        .get(base_url)
+        .send()
         .await
         .context(NetworkSnafu)?
         .error_for_status()
@@ -190,4 +217,16 @@ async fn search(
         .json()
         .await
         .context(SerializationSnafu)?)
+}
+
+/// Fetch Icon by URL.
+pub async fn fetch_icon(url: &str) -> ModrinthResult<image::Handle> {
+    let data = reqwest::get(url)
+        .await
+        .context(NetworkSnafu)?
+        .bytes()
+        .await
+        .context(NetworkSnafu)?;
+
+    Ok(image::Handle::from_bytes(data))
 }

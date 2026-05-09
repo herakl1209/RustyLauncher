@@ -15,7 +15,8 @@ use iced::{
     Length::Fill,
     mouse, time,
     widget::{
-        Row, button, column, container, row, scrollable, space::vertical, text, text_input, tooltip,
+        Row, button, center, column, container, row, scrollable, space::vertical, text, text_input,
+        tooltip,
     },
 };
 
@@ -40,7 +41,7 @@ impl InstanceSettingsMenu {
     ) -> Element<'a, InstanceConfMsg> {
         scrollable(match &self.page {
             InstConfPage::Java => self.java(inst, cached_javas).map(InstanceConfMsg::Java),
-            InstConfPage::Addons(_) => self.addons(),
+            InstConfPage::Addons(kind) => self.addons(kind),
             InstConfPage::LaunchOptions => self
                 .launch_options(inst, gamemode, mangohud)
                 .map(InstanceConfMsg::LaunchOptions),
@@ -173,8 +174,10 @@ impl InstanceSettingsMenu {
         .into()
     }
 
-    pub fn addons<'a>(&'a self) -> Element<'a, InstanceConfMsg> {
-        todo!()
+    pub fn addons<'a>(&'a self, addon: &InstConfAddon) -> Element<'a, InstanceConfMsg> {
+        button("Open Modrinth")
+            .on_press(InstanceConfMsg::OpenModrinth(*addon))
+            .into()
     }
 
     pub fn launch_options<'a>(
