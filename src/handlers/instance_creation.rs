@@ -34,7 +34,10 @@ pub(crate) enum InstancePopupMessage {
         version: Option<String>,
     },
     VersionChange(String),
-    VersionTypeChange(VersionType),
+    VersionTypeChange {
+        kind: &'static VersionType,
+        toggle: bool,
+    },
     SearchChange(String),
     ScrollResults(Option<iced::Rectangle>),
     Refresh,
@@ -48,7 +51,7 @@ pub(crate) struct InstanceCreationPopup {
     pub slugified_name: String, // preview
     pub name_changed: bool, // default version name = version, if the user doesn't change the name then it shall keep changing for each version
     pub meta: InstanceMetadata,
-    pub ver_type: VersionType,
+    pub ver_type: Vec<VersionType>,
     pub ver_search: String,
     pub column_id: position::Id,
     pub scrollable_id: Id,
@@ -63,7 +66,7 @@ impl InstanceCreationPopup {
             slugified_name: "@my-profile".to_string(),
             name_changed: true,
             meta: InstanceMetadata::default(),
-            ver_type: VersionType::Release,
+            ver_type: vec![VersionType::Release],
             ver_search: String::new(),
             column_id: position::Id::unique(),
             scrollable_id: Id::unique(),
@@ -307,7 +310,7 @@ impl App {
                                 return Task::none();
                             };
 
-                            self.instance_popup.ver_type = found.version_type;
+                            self.instance_popup.ver_type = vec![found.version_type];
 
                             let Some(index) = vm
                                 .versions
@@ -342,8 +345,12 @@ impl App {
             InstancePopupMessage::ScrollResults(None) => {
                 tracing::info!("didn't find anything in scrollable :(");
             }
-            InstancePopupMessage::VersionTypeChange(ver_type) => {
-                self.instance_popup.ver_type = ver_type;
+            InstancePopupMessage::VersionTypeChange { kind, toggle } => {
+                if toggle {
+                    self.instance_popup.ver_type.push(*kind);
+                } else {
+                    self.instance_popup.ver_type.retain(|i| i != kind);
+                }
             }
             InstancePopupMessage::SearchChange(new) => {
                 self.instance_popup.ver_search = new.to_lowercase()

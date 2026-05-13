@@ -6,6 +6,7 @@ use crate::widgets::Linear;
 use crate::{
     App, handlers::instance_creation::InstancePopupMessage, instances::Loader, moyang::VersionType,
 };
+use iced::widget::checkbox;
 use iced::{
     Alignment::Center,
     Element,
@@ -35,7 +36,7 @@ impl App {
             Some(vm) => scrollable(
                 vm.versions
                     .iter()
-                    .filter(|v| v.version_type == self.instance_popup.ver_type)
+                    .filter(|v| self.instance_popup.ver_type.contains(&v.version_type))
                     .filter(|v| v.id.contains(&self.instance_popup.ver_search))
                     .fold(
                         Column::new()
@@ -91,9 +92,6 @@ impl App {
                 .then(|| InstancePopupMessage::Refresh),
         );
 
-        let selected_ver_type = Some(self.instance_popup.ver_type);
-        let on_ver_type = |v| InstancePopupMessage::VersionTypeChange(v);
-
         let type_str = |t: &VersionType| match t {
             VersionType::Release => "release",
             VersionType::Snapshot => "snapshot",
@@ -103,20 +101,16 @@ impl App {
 
         let loader = self.instance_popup.meta.install.loader();
 
-        let version_row = VERSION_TYPES
-            .iter()
-            .fold(Row::new().spacing(FORM_SPACING), |r, kind| {
-                let t = type_str(kind);
-                r.push(rounded_tooltip(
-                    radio(
-                        fl!("version-type", kind = t),
-                        *kind,
-                        selected_ver_type,
-                        on_ver_type,
-                    ),
-                    fl!("version-type-desc", kind = t),
-                ))
-            });
+        let version_row = Row::with_children(VERSION_TYPES.iter().map(|kind| {
+            let t = type_str(kind);
+            rounded_tooltip(
+                checkbox(self.instance_popup.ver_type.contains(kind))
+                    .label(fl!("version-type", kind = t))
+                    .on_toggle(|toggle| InstancePopupMessage::VersionTypeChange { kind, toggle }),
+                fl!("version-type-desc", kind = t),
+            )
+        }))
+        .spacing(FORM_SPACING);
 
         let selected_loader = Some(loader);
         let on_loader = |l| InstancePopupMessage::LoaderChange {
