@@ -17,6 +17,7 @@ use crate::{
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
+use snafu::prelude::*;
 use sweeten::widget::drag::DragEvent;
 
 fn get_installer_path(install: &LoaderInstall, mc_version: &str) -> Option<std::path::PathBuf> {
@@ -33,7 +34,13 @@ fn get_installer_path(install: &LoaderInstall, mc_version: &str) -> Option<std::
 
 #[derive(Debug, Clone)]
 pub(crate) enum InstanceMsg {
+    // when the user presses the play button the play is triggered, and then the play performs an async Task. once that is done, launch is fired with the needed info
     Play,
+    Launch {
+        instance: Instance,
+        detail: VersionDetail,
+    },
+    LaunchError(String),
     HoveredInstance(Option<Instance>),
     ReorderInstances(DragEvent),
     KillRequest,
@@ -47,6 +54,16 @@ pub(crate) enum RunningInstance {
         handle: iced::task::Handle,
     },
 }
+
+#[derive(Debug, Snafu)]
+enum LaunchError {
+    #[snafu(display("io error: {source}"))]
+    IoError { source: std::io::Error },
+    #[snafu(display("json parsing error: {source}"))]
+    JsonError { source: serde_json::Error },
+}
+
+type LaunchResult<T> = Result<T, LaunchError>;
 
 impl App {
     pub(crate) fn instance_msg_handler(&mut self, msg: InstanceMsg) -> Task<Message> {
@@ -85,28 +102,6 @@ impl App {
                     return task;
                 }
 
-                let Some(ref active_uuid) = self.account_store.active_account else {
-                    self.toaster
-                        .push(error_toast!(fl!("inst-launch-toast-noacc")));
-                    return Task::none();
-                };
-
-                let Some(account) = self
-                    .account_store
-                    .accounts
-                    .iter()
-                    .find(|a| a.uuid == *active_uuid)
-                else {
-                    self.toaster
-                        .push(error_toast!(fl!("inst-launch-toast-noselectedacc")));
-                    return Task::none();
-                };
-
-                // if account.kind == AccountType::Msa {
-                //     // attempt something
-                //     let refresh_task = self.attempt_msa_acc_refresh(&account);
-                // }
-
                 let base_versions_folder = self.data_path.join("versions");
                 let vanilla_detail_path = base_versions_folder
                     .join(&inst.metadata.version)
@@ -115,48 +110,38 @@ impl App {
                     .join(&prefix)
                     .join(format!("{prefix}.json"));
 
-                let vanilla_detail: VersionDetail =
-                    match std::fs::read_to_string(&vanilla_detail_path)
-                        .map_err(anyhow::Error::from)
-                        .and_then(|s| serde_json::from_str(&s).map_err(Into::into))
-                    {
-                        Ok(d) => d,
-                        Err(e) => {
-                            tracing::error!(?e, "failed to load vanilla version detail");
-                            self.toaster.push(error_toast!(fl!(
-                                "inst-launch-toast-nover",
-                                error = format!("{e:#}")
-                            )));
-                            return Task::none();
-                        }
-                    };
+                return Task::perform(
+                    async move {
+                        let vanilla_detail: VersionDetail = serde_json::from_str(
+                            &std::fs::read_to_string(&vanilla_detail_path).context(IoSnafu)?,
+                        )
+                        .context(JsonSnafu)?;
 
-                let final_detail = if vanilla_detail_path != modded_detail_path {
-                    let modded_detail: VersionDetail =
-                        match std::fs::read_to_string(&modded_detail_path)
-                            .map_err(anyhow::Error::from)
-                            .and_then(|s| serde_json::from_str(&s).map_err(Into::into))
-                        {
-                            Ok(d) => d,
-                            Err(e) => {
-                                tracing::error!(?e, "failed to load modded version detail");
-                                self.toaster.push(error_toast!(fl!(
-                                    "inst-launch-toast-nover",
-                                    error = format!("{e:#}")
-                                )));
-                                return Task::none();
-                            }
+                        let final_detail = if vanilla_detail_path != modded_detail_path {
+                            let modded_detail: VersionDetail = serde_json::from_str(
+                                &std::fs::read_to_string(&modded_detail_path).context(IoSnafu)?,
+                            )
+                            .context(JsonSnafu)?;
+                            modded_detail.merge_with_base(vanilla_detail)
+                        } else {
+                            vanilla_detail
                         };
-                    modded_detail.merge_with_base(vanilla_detail)
-                } else {
-                    vanilla_detail
-                };
 
-                // Since we have version detail, now we can set a Java :)
-                let needed = final_detail
+                        Ok((inst, final_detail))
+                    },
+                    |r: LaunchResult<(Instance, VersionDetail)>| match r {
+                        Ok((instance, detail)) => {
+                            Message::InstanceMsg(InstanceMsg::Launch { instance, detail })
+                        }
+                        Err(e) => Message::InstanceMsg(InstanceMsg::LaunchError(e.to_string())),
+                    },
+                );
+            }
+            InstanceMsg::Launch { instance, detail } => {
+                let required_java = detail
                     .java_version
                     .as_ref()
-                    .map(|j| j.major_version)
+                    .map(|java| java.major_version)
                     .unwrap_or(8);
 
                 let Some(javas) = self.cached_javas.as_ref() else {
@@ -165,22 +150,20 @@ impl App {
                     return Task::none();
                 };
 
-                let java = inst.settings.java_install.clone().or_else(|| {
+                let Some(java) = instance.settings.java_install.clone().or_else(|| {
                     self.toaster.push(info_toast!(fl!(
                         "inst-launch-toast-autoselecting",
-                        major = needed
+                        major = required_java
                     )));
-                    javas.iter().find(|j| j.major == needed).cloned()
-                });
-
-                let Some(java) = java else {
+                    javas.iter().find(|j| j.major == required_java).cloned()
+                }) else {
                     self.toaster
                         .push(error_toast!(fl!("inst-launch-toast-nojvm")));
                     return Task::none();
                 };
 
                 if let Some(installer_path) =
-                    get_installer_path(&inst.metadata.install, &inst.metadata.version)
+                    get_installer_path(&instance.metadata.install, &instance.metadata.version)
                 {
                     if installer_path.exists() {
                         let profile = match forge::read_install_profile(&installer_path) {
@@ -196,10 +179,10 @@ impl App {
                                 installer_path,
                                 self.data_path.clone(),
                                 java.clone(),
-                                inst.metadata.version.clone(),
+                                instance.metadata.version.clone(),
                             ));
 
-                            let loader_name = match &inst.metadata.install {
+                            let loader_name = match &instance.metadata.install {
                                 LoaderInstall::Forge { .. } => "Forge",
                                 LoaderInstall::NeoForge { .. } => "NeoForge",
                                 _ => unreachable!(),
@@ -215,19 +198,25 @@ impl App {
                     }
                 };
 
-                let task = if inst.settings.java_settings.spawn_term {
+                let Some(account) = self.active_account() else {
+                    self.toaster
+                        .push(error_toast!(fl!("inst-launch-toast-noselectedacc")));
+                    return Task::none();
+                };
+
+                let task = if instance.settings.java_settings.spawn_term {
                     let mut state = MCLogger::new(
-                        inst.path.clone(),
-                        inst.settings.java_settings.term_limit,
-                        final_detail.logging.is_none(),
+                        instance.path.clone(),
+                        instance.settings.java_settings.term_limit,
+                        detail.logging.is_none(),
                     );
                     let (id, open_task) = state.start();
 
-                    match llaunch(&final_detail, &inst, account, &java, &self.data_path, id) {
+                    match llaunch(&detail, &instance, account, &java, &self.data_path, id) {
                         Ok((child, stream_task)) => {
                             let (real_task, handle) = Task::abortable(stream_task);
                             self.running_instances.insert(
-                                inst.path.clone(),
+                                instance.path.clone(),
                                 RunningInstance::Streaming { child, handle },
                             );
 
@@ -244,10 +233,10 @@ impl App {
                         }
                     }
                 } else {
-                    match launch(&final_detail, &inst, account, &java, &self.data_path) {
+                    match launch(&detail, &instance, account, &java, &self.data_path) {
                         Ok(child) => {
                             self.running_instances
-                                .insert(inst.path.clone(), RunningInstance::Silent(child));
+                                .insert(instance.path.clone(), RunningInstance::Silent(child));
                             Task::none()
                         }
                         Err(e) => {
@@ -261,7 +250,7 @@ impl App {
                     }
                 };
 
-                self.update_cached_instance(&inst.path, |c| {
+                self.update_cached_instance(&instance.path, |c| {
                     c.settings.java_install = Some(java.clone());
 
                     match c.settings.save(&c.path) {
@@ -271,9 +260,14 @@ impl App {
                         }
                     }
                 });
-                self.hovered_instance = Some(inst);
 
                 return task;
+            }
+            InstanceMsg::LaunchError(e) => {
+                self.toaster.push(error_toast!(fl!(
+                    "inst-launch-toast-internalerr",
+                    error = e
+                )));
             }
             InstanceMsg::HoveredInstance(inst) => self.hovered_instance = inst,
             InstanceMsg::ReorderInstances(dragger) => match dragger {

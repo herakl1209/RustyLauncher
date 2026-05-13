@@ -159,12 +159,6 @@ impl App {
         Some(handle)
     }
 
-    // pub(crate) fn all_themes(&self) -> Vec<Theme> {
-    //     let mut themes: Vec<Theme> = Theme::ALL.to_vec();
-    //     themes.extend(self.custom_themes.clone());
-    //     themes
-    // }
-
     pub(crate) fn active_account(&self) -> Option<&Account> {
         let uuid = self.account_store.active_account.as_deref()?;
         self.account_store.accounts.iter().find(|a| a.uuid == uuid)

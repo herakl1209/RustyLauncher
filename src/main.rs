@@ -95,6 +95,19 @@ pub fn create_core_dirs(data_path: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn check_mangohud_gamemode() -> (bool, bool) {
+    (
+        which::which("mangohud").is_ok(),
+        which::which("gamemoderun").is_ok(),
+    )
+}
+
+#[cfg(not(target_os = "linux"))]
+fn check_mangohud_gamemode() -> (bool, bool) {
+    (false, false)
+}
+
 static INTER_BYTES: &[u8] = include_bytes!("../assets/fonts/Inter.ttf");
 
 fn main() -> iced::Result {
@@ -317,12 +330,7 @@ impl App {
             .easing(iced::animation::Easing::EaseOut)
             .quick();
 
-        let mangohud_available = cfg!(target_os = "linux")
-            .then(|| which::which("mangohud").is_ok())
-            .unwrap_or(false);
-        let gamemode_available = cfg!(target_os = "linux")
-            .then(|| which::which("gamemoderun").is_ok())
-            .unwrap_or(false);
+        let (mangohud_available, gamemode_available) = check_mangohud_gamemode();
 
         let mut theme_vec = Theme::ALL.to_vec();
         let custom_themes = themes::load_custom_themes(&data_dir);
