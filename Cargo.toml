@@ -9,7 +9,7 @@ rust-version = "1.92.0"
 
 [dependencies]
 iced.version = "0.15.0-dev"
-iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection", "lazy", "advanced", "canvas", "debug", "sipper", "qr_code"]
+iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection", "lazy", "advanced", "canvas", "debug", "sipper", "qr_code", "markdown"]
 sipper = "0.1" # used for reexports
 
 iced_toaster = "0.2"
@@ -17,6 +17,7 @@ iced_dialog = "0.15.0-dev"
 iced_selection = "0.6"
 iced_palace = "0.15.0-dev"
 sweeten = "0.15.0-dev"
+iced_split = "0.2.0-dev"
 
 serde.version = "1"
 serde.features = ["derive"]
@@ -102,6 +103,9 @@ iced_selection.rev = "cf43ae6f73b4a409e6d912163b040424223ebc8c"
 
 sweeten.git = "https://github.com/airstrike/sweeten.git"
 sweeten.rev = "ec0e56acacfdcf6c3fd5f1e99f9a89ea90513f28"
+
+iced_split.git = "https://github.com/edwloef/iced_split.git"
+iced_split.rev = "b7541a450302315e90dcd7af259600645cfdc3ba"
 
 [profile.release]
 opt-level = 3

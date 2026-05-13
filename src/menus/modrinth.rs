@@ -1,11 +1,11 @@
 use iced::{
     Alignment::Center,
-    Background, Color, ContentFit, Element,
+    Background, Color, ContentFit, Element, Font,
     Length::{Fill, FillPortion, Shrink},
     Theme, border,
     widget::{
-        Column, Row, button, center, column, container, image, row, rule, space, svg, text,
-        text_input, tooltip,
+        Column, Row, button, center, center_x, column, container, image, row, rule, space, svg,
+        text, text_input,
     },
 };
 use sweeten::{pick_list, scrollable, toggler};
@@ -13,49 +13,47 @@ use sweeten::{pick_list, scrollable, toggler};
 use crate::{
     fl,
     handlers::modrinth::{ModrinthMsg, ModrinthState, PAGE_OPTIONS},
-    modrinth::{ModrinthCategoryUnit, ModrinthProjectType},
+    icons::SEARCH_TEXT_INPUT_ICON,
+    modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit},
+    stylefns::{button_with_radius, rounded_tooltip},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
         SUB_TITLE_SIZE, TIGHT_SPACING,
     },
-    widgets::Linear,
+    widgets::{Circular, Linear},
 };
-
-fn button_with_radius(
-    f: impl Fn(&Theme, button::Status) -> button::Style,
-    r: impl Into<border::Radius>,
-) -> impl Fn(&Theme, button::Status) -> button::Style {
-    let r = r.into();
-    move |t, s| {
-        let mut style = f(t, s);
-        style.border.radius = r;
-        style
-    }
-}
 
 fn construct_category_content<'a>(
     category: &'a ModrinthCategoryUnit,
-    width: f32,
+    is_text: bool,
 ) -> Element<'a, ModrinthMsg> {
+    let category_text = text(&category.name)
+        .height(20)
+        .ellipsis(text::Ellipsis::End);
+
     row![
-        category
-            .icon
-            .clone()
-            .map(|icon| svg::Svg::new(icon).width(20).height(20).style(
-                |theme: &iced::Theme, _status: svg::Status| {
-                    let seed = theme.seed();
-                    svg::Style {
-                        color: Some(seed.text),
-                    }
+        match category.icon.clone() {
+            Some(handle) => Element::from(svg::Svg::new(handle).width(20).height(20).style(
+                move |theme: &iced::Theme, _status: svg::Status| {
+                    let color = if is_text {
+                        let seed = theme.seed();
+                        seed.text
+                    } else {
+                        button::primary(theme, button::Status::Active).text_color
+                    };
+
+                    svg::Style { color: Some(color) }
                 }
             )),
-        text(&category.name)
-            .width(Fill)
-            .center()
-            .height(20)
-            .ellipsis(text::Ellipsis::End)
+            None => space().width(20).into(),
+        },
+        if is_text {
+            Element::from(category_text)
+        } else {
+            center_x(category_text).into()
+        }
     ]
-    .width(width)
+    .width(if is_text { Shrink } else { Fill })
     .align_y(Center)
     .spacing(2.0)
     .into()
@@ -70,279 +68,322 @@ fn fmt_downloads(n: u64) -> String {
     }
 }
 
+const PROJECT_TYPES: [(&str, ModrinthProjectType, crate::icons::Icon); 3] = [
+    ("mods", ModrinthProjectType::Mod, crate::icons::mods()),
+    (
+        "resource",
+        ModrinthProjectType::Resourcepack,
+        crate::icons::resourcepacks(),
+    ),
+    (
+        "shader",
+        ModrinthProjectType::Shader,
+        crate::icons::shaderpacks(),
+    ),
+];
+
 impl ModrinthState {
-    pub fn view<'a>(&self) -> Element<'_, ModrinthMsg> {
-        let project_types = [
-            ("mods", ModrinthProjectType::Mod, crate::icons::mods()),
-            (
-                "resource",
-                ModrinthProjectType::Resourcepack,
-                crate::icons::resourcepacks(),
-            ),
-            (
-                "shader",
-                ModrinthProjectType::Shader,
-                crate::icons::shaderpacks(),
-            ),
-        ];
-        let count = project_types.len() - 1;
-        let category_info = self.categories.get(&self.project_type);
+    fn project_types<'a>(&self) -> Element<'_, ModrinthMsg> {
+        let count = PROJECT_TYPES.len() - 1;
 
-        column![
-            text("Modrinth").size(PAGE_TITLE_SIZE),
-            row![
-                // Category/type picker -> List
-                column![
-                    tooltip(
-                        toggler(self.show_unsupported)
-                            .on_toggle(ModrinthMsg::ShowUnsupported)
-                            .label(fl!("modrinth-show-unsupported")),
-                        container(text(fl!(
-                            "modrinth-show-unsupported-tooltip",
-                            kind = self.project_type.to_string()
-                        )))
-                        .max_width(250)
-                        .style(container::rounded_box),
-                        tooltip::Position::FollowCursor
-                    ),
-                    text(fl!("modrinth-search-type-title"))
-                        .size(SECTION_HEADER_SIZE)
-                        .align_x(Center),
-                    project_types.into_iter().enumerate().fold(
-                        Column::new().spacing(1),
-                        |mut col, (index, (term, kind, icon))| {
-                            let border = if index == count {
-                                border::bottom(5)
-                            } else if index == 0 {
-                                border::top(5)
+        PROJECT_TYPES
+            .into_iter()
+            .enumerate()
+            .fold(
+                Column::new().spacing(1),
+                |mut col, (index, (term, kind, icon))| {
+                    let border = if index == count {
+                        border::bottom(5)
+                    } else if index == 0 {
+                        border::top(5)
+                    } else {
+                        border::radius(0)
+                    };
+
+                    let selected = self.project_type == kind;
+
+                    col = col.push(
+                        button(
+                            row![
+                                icon,
+                                center_x(text(fl!("mc-terms", term = term, number = 3)))
+                            ]
+                            .spacing(2.0),
+                        )
+                        .style(button_with_radius(
+                            if selected {
+                                button::primary
                             } else {
-                                border::radius(0)
-                            };
+                                button::secondary
+                            },
+                            border,
+                        ))
+                        .on_press(ModrinthMsg::ProjectType(kind))
+                        .width(Fill),
+                    );
 
-                            let selected = self.project_type == kind;
+                    col
+                },
+            )
+            .into()
+    }
 
-                            col = col.push(
-                                button(
-                                    row![icon, text(fl!("mc-terms", term = term, number = 3))]
-                                        .spacing(2.0),
-                                )
-                                .style(button_with_radius(
-                                    if selected {
+    fn category_view<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
+        match self.categories.get(&self.project_type) {
+            None => {
+                let children: [Element<'_, ModrinthMsg>; 2] =
+                    if let Some(ref error) = self.category_error {
+                        [
+                            text(fl!("something-went-wrong")).into(),
+                            text(error).font(mono_font).into(),
+                        ]
+                    } else {
+                        [
+                            Linear::new().into(),
+                            text(fl!("loading")).size(SUB_TITLE_SIZE).into(),
+                        ]
+                    };
+
+                center(
+                    Column::with_children(children)
+                        .align_x(Center)
+                        .spacing(TIGHT_SPACING),
+                )
+                .height(Fill)
+                .into()
+            }
+            Some(categories) => column![
+                text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
+                text_input("", &self.category_search)
+                    .on_input(ModrinthMsg::CategorySearch)
+                    .icon(SEARCH_TEXT_INPUT_ICON),
+                scrollable(
+                    Column::with_children(
+                        categories
+                            .iter()
+                            .filter(|c| c.name.contains(&self.category_search))
+                            .map(|item| {
+                                let selected = self.category_type.contains(&item);
+                                button(construct_category_content(item, false))
+                                    .width(Fill)
+                                    .style(if selected {
                                         button::primary
                                     } else {
                                         button::secondary
-                                    },
-                                    border,
-                                ))
-                                .on_press(ModrinthMsg::ProjectType(kind))
-                                .width(Fill),
-                            );
+                                    })
+                                    .width(Fill)
+                                    .on_press_with(|| ModrinthMsg::SetCategoryType(item.clone()))
+                                    .into()
+                            })
+                    )
+                    .padding([10, 20])
+                    .spacing(TIGHT_SPACING)
+                )
+            ]
+            .align_x(Center)
+            .spacing(TIGHT_SPACING)
+            .into(),
+        }
+    }
 
-                            col
-                        }
-                    ),
-                    rule::horizontal(5),
-                    category_info
-                        .map(|categories| {
-                            Element::from(
-                                column![
-                                    text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
-                                    text_input(&fl!("search"), &self.category_search)
-                                        .on_input(ModrinthMsg::CategorySearch),
-                                    scrollable(
-                                        categories
-                                            .iter()
-                                            .filter(|c| c.name.contains(&self.category_search))
-                                            .fold(
-                                                Column::new()
-                                                    .padding(PAGE_PADDING)
-                                                    .spacing(TIGHT_SPACING),
-                                                |mut col, category| {
-                                                    let selected =
-                                                        self.category_type.contains(category);
-                                                    col = col.push(
-                                                        button(construct_category_content(
-                                                            category, 150.0,
-                                                        ))
-                                                        .width(Fill)
-                                                        .style(if selected {
-                                                            button::primary
-                                                        } else {
-                                                            button::secondary
-                                                        })
-                                                        .on_press_with(|| {
-                                                            ModrinthMsg::SetCategoryType(
-                                                                category.clone(),
-                                                            )
-                                                        }),
-                                                    );
+    fn card_view<'a>(&'a self, hit: &'a ModrinthSearchHit) -> Element<'a, ModrinthMsg> {
+        let color = hit.color.map(|numb| {
+            let r = (numb >> 16) as u8;
+            let g = (numb >> 8) as u8;
+            let b = numb as u8;
+            Color::from_rgb8(r, g, b)
+        });
 
-                                                    col
-                                                },
-                                            )
-                                    )
-                                    .height(Fill)
-                                ]
-                                .align_x(Center)
-                                .spacing(TIGHT_SPACING),
-                            )
-                        })
-                        .unwrap_or(
-                            container(center(
-                                column![Linear::new(), text(fl!("loading"))]
-                                    .align_x(Center)
-                                    .spacing(TIGHT_SPACING)
-                            ))
-                            .height(300)
-                            .into()
-                        ),
+        let icon: Element<'_, ModrinthMsg> = if hit.icon_url.is_empty() {
+            crate::icons::question().size(64.0).into()
+        } else if let Some(handle) = self.icon_cache.get(&hit.icon_url) {
+            image(handle)
+                .height(64.0)
+                .width(64.0)
+                .content_fit(ContentFit::Cover)
+                .into()
+        } else {
+            Circular::new().size(64.0).into()
+        };
+
+        let all_categories = self.categories.get(&self.project_type);
+
+        let category_footer = if let Some(total_categories) = all_categories {
+            Row::with_children(hit.categories.iter().take(3).filter_map(|item| {
+                let Some(category) = total_categories.iter().find(|a| &a.name == item) else {
+                    return None;
+                };
+
+                Some(construct_category_content(category, true))
+            }))
+            .spacing(TIGHT_SPACING)
+        } else {
+            Row::new()
+        };
+
+        let download_footer = row![crate::icons::download(), text(fmt_downloads(hit.downloads))]
+            .spacing(TIGHT_SPACING);
+
+        let main_content = column![
+            text(&hit.title).size(SUB_TITLE_SIZE),
+            text(&hit.description)
+                .size(12.0)
+                .height(Shrink)
+                .ellipsis(text::Ellipsis::End),
+            space().height(50),
+            row![download_footer, category_footer].spacing(TIGHT_SPACING)
+        ]
+        .spacing(TIGHT_SPACING);
+
+        let content = row![icon, main_content.width(FillPortion(5))]
+            .padding(PAGE_PADDING)
+            .spacing(FORM_SPACING);
+
+        container(content)
+            .width(Fill)
+            .max_height(350)
+            .style(move |theme: &Theme| {
+                if let Some(color) = color {
+                    let palette = theme.palette();
+                    let mixed = palette.background.neutral.color.mix(color, 0.7);
+
+                    let mut style = container::background(Background::Color(mixed));
+                    style.text_color = Some(palette.background.neutral.text);
+                    style
+                } else {
+                    container::primary(theme)
+                }
+            })
+            .into()
+    }
+
+    fn view_page_switch<'a>(&self) -> Element<'_, ModrinthMsg> {
+        center_x(
+            row![
+                button(crate::icons::arrow_left())
+                    .on_press_maybe((self.page != 1).then(|| ModrinthMsg::Page(self.page - 1))),
+                text(format!("{} / {}", self.page, self.total_pages.unwrap_or(0))),
+                button(crate::icons::arrow_right()).on_press_maybe(
+                    (self.page != self.total_pages.unwrap_or(0))
+                        .then(|| ModrinthMsg::Page(self.page + 1))
+                )
+            ]
+            .align_y(Center)
+            .spacing(FORM_SPACING),
+        )
+        .into()
+    }
+
+    fn project_picker_column<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
+        column![
+            rounded_tooltip(
+                toggler(self.show_unsupported)
+                    .on_toggle(ModrinthMsg::ShowUnsupported)
+                    .label(fl!("modrinth-show-unsupported")),
+                fl!(
+                    "modrinth-show-unsupported-tooltip",
+                    kind = self.project_type.to_string()
+                )
+            ),
+            text(fl!("modrinth-search-type-title")).size(SECTION_HEADER_SIZE),
+            self.project_types(),
+            rule::horizontal(2),
+            self.category_view(mono_font)
+        ]
+        .align_x(Center)
+        .padding(PAGE_PADDING)
+        .spacing(FORM_SPACING)
+        .into()
+    }
+
+    fn mod_list<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
+        match self.list.as_ref() {
+            None => {
+                let children: [Element<'_, ModrinthMsg>; 2] =
+                    if let Some(ref error) = self.category_error {
+                        [
+                            text(fl!("something-went-wrong")).into(),
+                            text(error).font(mono_font).into(),
+                        ]
+                    } else {
+                        [
+                            Linear::new().into(),
+                            text(fl!("loading")).size(SUB_TITLE_SIZE).into(),
+                        ]
+                    };
+
+                center(
+                    Column::with_children(children)
+                        .align_x(Center)
+                        .spacing(TIGHT_SPACING),
+                )
+                .height(Fill)
+                .into()
+            }
+            Some(l) if l.is_empty() => center(
+                column![
+                    crate::icons::search_x(),
+                    text(fl!("no-search-results")).size(SUB_TITLE_SIZE),
                 ]
                 .align_x(Center)
-                .padding(PAGE_PADDING)
-                .spacing(FORM_SPACING)
-                .width(FillPortion(1))
-                .height(Fill),
-                space().width(100),
-                column![
+                .spacing(TIGHT_SPACING),
+            )
+            .height(Fill)
+            .into(),
+            Some(list) => column![
+                scrollable(
+                    Column::with_children(list.iter().map(|hit| self.card_view(hit)))
+                        .padding([10, 20])
+                        .width(Fill)
+                        .height(Fill)
+                        .spacing(FORM_SPACING),
+                )
+                .height(FillPortion(2))
+                .id(self.list_scrollable_id.clone()),
+                self.view_page_switch(),
+                center_x(
                     row![
-                        text_input(&fl!("search-and-enter"), &self.search)
-                            .on_input(ModrinthMsg::SearchInput)
-                            .on_submit(ModrinthMsg::Search),
+                        text(fl!("per-page")),
                         pick_list(
                             PAGE_OPTIONS,
                             Some(self.show_amount),
                             ModrinthMsg::ShowAmount
                         ),
                     ]
-                    .spacing(2),
-                    scrollable(
-                        self.list
-                            .as_ref()
-                            .map(|list| {
-                                list.iter()
-                                    .fold(
-                                        Column::new().width(Fill).spacing(FORM_SPACING),
-                                        |mut col, hit| {
-                                            let color = hit.color.map(|numb| {
-                                                let r = (numb >> 16) as u8;
-                                                let g = (numb >> 8) as u8;
-                                                let b = numb as u8;
-                                                Color::from_rgb8(r, g, b)
-                                            });
-
-                                            let content_column = row![
-                                                self.icon_cache.get(&hit.icon_url).map(|handle| {
-                                                    image(handle)
-                                                        .height(64)
-                                                        .width(64)
-                                                        .content_fit(ContentFit::Cover)
-                                                }),
-                                                column![
-                                                    text(&hit.title).size(SUB_TITLE_SIZE),
-                                                    text(&hit.description).size(12.0),
-                                                    space::vertical(),
-                                                    row![
-                                                        crate::icons::download(),
-                                                        text(fmt_downloads(hit.downloads)),
-                                                        space().width(15),
-                                                        category_info.map(|available_categories| {
-                                                            hit.categories.iter().take(3).fold(
-                                                                Row::new().spacing(TIGHT_SPACING),
-                                                                |mut col, category| {
-                                                                    let Some(found_category) =
-                                                                        available_categories
-                                                                            .iter()
-                                                                            .find(|a| {
-                                                                                &a.name == category
-                                                                            })
-                                                                    else {
-                                                                        return col;
-                                                                    };
-
-                                                                    col = col.push(
-                                                                        construct_category_content(
-                                                                            found_category,
-                                                                            96.0,
-                                                                        ),
-                                                                    );
-
-                                                                    col
-                                                                },
-                                                            )
-                                                        })
-                                                    ]
-                                                    .width(Fill)
-                                                    .height(20)
-                                                    .align_y(Center)
-                                                    .spacing(TIGHT_SPACING)
-                                                ]
-                                                .padding([10, 5])
-                                                .spacing(TIGHT_SPACING)
-                                            ]
-                                            .spacing(TIGHT_SPACING);
-
-                                            col = col.push(
-                                                container(content_column)
-                                                    .width(Fill)
-                                                    .height(200)
-                                                    .style(move |theme: &Theme| {
-                                                        if let Some(col) = color {
-                                                            let palette = theme.palette();
-
-                                                            container::background(
-                                                                Background::Color(col.mix(
-                                                                    palette.background.weak.color,
-                                                                    0.6,
-                                                                )),
-                                                            )
-                                                        } else {
-                                                            container::primary(theme)
-                                                        }
-                                                    }),
-                                            );
-
-                                            col
-                                        },
-                                    )
-                                    .push(center(
-                                        row![
-                                            button(crate::icons::arrow_left()).on_press_maybe(
-                                                (self.page != 1)
-                                                    .then(|| ModrinthMsg::Page(self.page - 1))
-                                            ),
-                                            text(format!(
-                                                "{}..{}",
-                                                self.page,
-                                                self.total_pages.unwrap_or(0)
-                                            )),
-                                            button(crate::icons::arrow_right()).on_press_maybe(
-                                                (self.page != self.total_pages.unwrap_or(0))
-                                                    .then(|| ModrinthMsg::Page(self.page + 1))
-                                            )
-                                        ]
-                                        .align_y(Center)
-                                        .spacing(FORM_SPACING),
-                                    ))
-                                    .into()
-                            })
-                            .unwrap_or(Element::from(center(
-                                column![Linear::new(), text(fl!("loading"))]
-                                    .align_x(Center)
-                                    .spacing(TIGHT_SPACING)
-                            )))
-                    )
-                    .id(self.list_scrollable_id.clone())
-                    .height(Fill)
-                    .width(Fill)
-                ]
-                .spacing(TIGHT_SPACING)
+                    .align_y(Center)
+                    .spacing(TIGHT_SPACING)
+                )
             ]
+            .spacing(FORM_SPACING)
             .height(Fill)
             .width(Fill)
+            .into(),
+        }
+    }
+
+    fn main_content<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
+        column![
+            text("Modrinth").size(PAGE_TITLE_SIZE),
+            row![
+                self.project_picker_column(mono_font),
+                column![
+                    text_input(&fl!("search-and-enter"), &self.search)
+                        .on_input(ModrinthMsg::SearchInput)
+                        .on_submit(ModrinthMsg::Search)
+                        .icon(SEARCH_TEXT_INPUT_ICON),
+                    self.mod_list(mono_font)
+                ]
+                .spacing(PAGE_SPACING)
+            ]
             .spacing(PAGE_SPACING)
+            .padding(PAGE_PADDING)
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
         .into()
+    }
+
+    pub fn view<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
+        self.main_content(mono_font) // for now
     }
 }

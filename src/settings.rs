@@ -1,4 +1,4 @@
-use crate::io::{load_json, load_ron, save_json, save_ron};
+use crate::io::{IoResult, load_json, load_ron, save_json, save_ron};
 use iced::font::Family;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -76,21 +76,13 @@ impl Default for Settings {
     }
 }
 
-// the response for loading Settings, AccountStore
-pub enum LoadResponse {
-    Success,
-    FileDoesNotExist,
-    FailedToReadFile,
-    FailedToConvert,
-}
-
-// Loading and saving Settings. Before, this had code but now this has been replaced by the functions from misc/utilities.rs
+// Loading and saving Settings. Before, this had code but now this has been replaced by the functions from misc/io.rs
 impl Settings {
-    pub fn load(data_path: &Path) -> (Self, LoadResponse) {
+    pub fn load(data_path: &Path) -> IoResult<Settings> {
         load_ron::<Settings>(data_path, "settings.ron")
     }
 
-    pub fn save(&self, data_path: &Path) -> anyhow::Result<()> {
+    pub fn save(&self, data_path: &Path) -> IoResult<()> {
         save_ron(&self, data_path, "settings.ron")
     }
 
@@ -119,14 +111,12 @@ pub struct AccountStore {
     pub active_account: Option<String>,
 }
 
-// sadly we have to store unencrypted, any other solutions just don't work, you can't truly protect something
-// clientside
 impl AccountStore {
-    pub fn load(data_path: &Path) -> (Self, LoadResponse) {
+    pub fn load(data_path: &Path) -> IoResult<AccountStore> {
         load_json::<AccountStore>(data_path, "accounts.json")
     }
 
-    pub fn save(&self, data_path: &Path) -> anyhow::Result<()> {
+    pub fn save(&self, data_path: &Path) -> IoResult<()> {
         save_json(&self, data_path, "accounts.json")
     }
 }

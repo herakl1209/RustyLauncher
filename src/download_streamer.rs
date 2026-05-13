@@ -133,7 +133,7 @@ pub fn extract_archive(archive: &Path, dest: &Path) -> DownloadResult<()> {
 
     if archive.extension().is_some_and(|e| e == "gz") {
         let file = std::fs::File::open(archive).context(IoSnafu {
-            path: archive.to_string_lossy().into_owned(),
+            path: archive.display().to_string(),
         })?;
         tar::Archive::new(flate2::read::GzDecoder::new(file))
             .unpack(&tmp)

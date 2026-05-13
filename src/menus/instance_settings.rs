@@ -5,6 +5,7 @@ use crate::{
         InstConfAddon, InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
     },
     jarva::JavaAdvancedMsg,
+    stylefns::rounded_tooltip,
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
         SUB_TITLE_SIZE, TIGHT_SPACING,
@@ -14,10 +15,7 @@ use iced::{
     Alignment::Center,
     Length::Fill,
     mouse, time,
-    widget::{
-        Row, button, center, column, container, row, scrollable, space::vertical, text, text_input,
-        tooltip,
-    },
+    widget::{Row, button, column, container, row, scrollable, space::vertical, text, text_input},
 };
 
 use crate::{
@@ -52,7 +50,7 @@ impl InstanceSettingsMenu {
     }
 
     fn java_btn<'a>(&'a self, install: &JavaInstall, selected: bool) -> Element<'a, JavaMsg> {
-        tooltip(
+        rounded_tooltip(
             button(text(fl!(
                 "inst-settings-jvm-btn-title",
                 major = install.major
@@ -63,15 +61,12 @@ impl InstanceSettingsMenu {
                 button::secondary
             })
             .on_press(JavaMsg::JavaChange(install.clone())),
-            container(text(fl!(
+            fl!(
                 "inst-settings-jvm-tooltip",
                 vendor = install.vendor.as_str(),
                 path = install.home.to_string_lossy(),
                 version = install.version.as_str()
-            )))
-            .max_width(250)
-            .style(container::bordered_box),
-            tooltip::Position::FollowCursor,
+            ),
         )
         .into()
     }
@@ -126,7 +121,7 @@ impl InstanceSettingsMenu {
             text(fl!("inst-settings-jvm-title")).size(SECTION_HEADER_SIZE),
             java_row,
             text(fl!("or")),
-            tooltip(
+            rounded_tooltip(
                 row![
                     text_input(
                         &fl!("inst-settings-jvm-custom-path"),
@@ -137,24 +132,18 @@ impl InstanceSettingsMenu {
                         .on_press(JavaMsg::Checker(JavaAdvancedMsg::CheckPath))
                 ]
                 .spacing(TIGHT_SPACING),
-                container(text(fl!("inst-settings-jvm-custom-note")))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor
+                fl!("inst-settings-jvm-custom-note")
             ),
             self.java_state
                 .check
                 .map(|results| text(fl!("inst-settings-jvm-check", kind = results))),
-            tooltip(
+            rounded_tooltip(
                 toggler(inst.settings.java_settings.optimized_defaults)
                     .on_toggle(|t| JavaMsg::OptimizedDefaults(t))
                     .interaction(mouse::Interaction::Pointer)
                     .label(fl!("inst-settings-jvm-defaults"))
                     .size(18.0),
-                container(text(fl!("inst-settings-jvm-defaults-tooltip")))
-                    .max_width(250)
-                    .style(container::bordered_box),
-                tooltip::Position::FollowCursor
+                fl!("inst-settings-jvm-defaults-tooltip")
             ),
             toggler(inst.settings.java_settings.spawn_term)
                 .on_toggle(|t| JavaMsg::Term(t))
@@ -210,25 +199,19 @@ impl InstanceSettingsMenu {
         #[cfg(target_os = "linux")]
         {
             view = view.push(text(fl!("performance")).size(SECTION_HEADER_SIZE));
-            view = view.push(tooltip(
+            view = view.push(rounded_tooltip(
                 toggler(inst.settings.linux_settings.mangohud)
                     .label(fl!("inst-settings-launch-options-mangohud"))
                     .on_toggle_maybe(mangohud.then(|| LaunchOptions::MangoHud))
                     .interaction(mouse::Interaction::Pointer),
-                container(text(fl!("inst-settings-launch-options-mangohud-tooltip")))
-                    .max_width(250)
-                    .style(container::rounded_box),
-                tooltip::Position::FollowCursor,
+                fl!("inst-settings-launch-options-mangohud-tooltip"),
             ));
-            view = view.push(tooltip(
+            view = view.push(rounded_tooltip(
                 toggler(inst.settings.linux_settings.gamemode)
                     .label(fl!("inst-settings-launch-options-gamemode"))
                     .on_toggle_maybe(gamemode.then(|| LaunchOptions::Gamemode))
                     .interaction(mouse::Interaction::Pointer),
-                container(text(fl!("inst-settings-launch-options-gamemode-tooltip")))
-                    .max_width(250)
-                    .style(container::rounded_box),
-                tooltip::Position::FollowCursor,
+                fl!("inst-settings-launch-options-gamemode-tooltip"),
             ));
         }
 

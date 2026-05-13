@@ -2,7 +2,7 @@ use iced::{
     Element, Font,
     font::Family,
     padding,
-    widget::{container, text},
+    widget::{container, text, text_input},
 };
 
 pub static LUCIDE_BYTES: &[u8] = include_bytes!("../assets/fonts/Lucide.ttf");
@@ -56,6 +56,14 @@ macro_rules! icon {
     };
 }
 
+pub const SEARCH_TEXT_INPUT_ICON: text_input::Icon<Font> = text_input::Icon {
+    font: LUCIDE_FONT,
+    code_point: char::from_u32(57681).unwrap(),
+    size: Some(iced::Pixels(20.8)),
+    spacing: 10.0,
+    side: text_input::Side::Left,
+};
+
 // https://unpkg.com/lucide-static@latest/font/codepoints.json
 icon!(coffee = 57494);
 icon!(info = 57593);
@@ -79,3 +87,4 @@ icon!(download = 57522);
 icon!(clipboard = 57893);
 icon!(back = 57454);
 icon!(pause = 57646);
+icon!(search_x = 58541);

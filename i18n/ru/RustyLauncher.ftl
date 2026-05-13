@@ -14,7 +14,9 @@ width = Ширина
 height = Длина
 enabled = Включено
 performance = Производительность
-something-went-wrong = Что-то пошло не так... { $error }
+something-went-wrong = Что-то пошло не так...
+no-search-results = Пока что здесь ничего нет.
+per-page = на странице
 
 java = Джава
 search = Поиск...
@@ -31,6 +33,7 @@ inst-zero = У Вас ещё нету ни одного Профиля! Нажм
 inst-loading = Загружаем Профили...
 
 inst-settings-title = Настройки Профиля для { $value }
+inst-settings-back-title = Настройки Профиля
 
 inst-settings-mem-title = Настройки памяти
 inst-settings-mem-min = Минимум
@@ -133,6 +136,7 @@ modrinth-show-unsupported-tooltip = { $kind ->
     [resourcepack] Показывает ресурспаки которые не поддерживают вашу версию Майнкрафта. Обычно, это не очень сильно влияет, но иногда это может сделать текстуры очень забаговаными/незаконченными.
     [shaderpack] Показывает шейдеры которые не поддерживают вашу версию Майнкрафта. Обычно, это не влияет ни на что.
 }
+modrinth-icon-error-toast = Не удалось загрузить иконку. Ошибка: { $error }.
 
 offline-acc-title = Создание оффлайн аккаунта
 offline-acc-user = Ник
@@ -201,6 +205,11 @@ auth-toast-cancel = Вход отменён.
 
 io-conversion = Не удалось превратить { $file } в JSON/TOML. Приложение возможно будет работать некорректно.
 io-read = Не удалось прочитать { $file }. Приложение может работать некорректно.
+
+io-startup-error = { $kind ->
+   *[settings] Не удалось загрузить настройки
+   [account-store] Не удалось загрузить аккаунты
+}
 
 try-save-settings = Не удалось сохранить настройки, ошибка: { $error }.
 try-save-account-data = Не удалось сохранить данные об аккаунтах, ошибка: { $error }.

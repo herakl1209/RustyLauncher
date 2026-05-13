@@ -253,26 +253,6 @@ pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
     instances
 }
 
-pub fn initialize_required_dirs(data_path: &Path) -> anyhow::Result<()> {
-    for path in [
-        &data_path.join("java"),
-        &data_path.join("libraries"),
-        &data_path.join("assets"),
-        &data_path.join("instances"),
-        &data_path.join("rusty_logs"),
-        &data_path.join("themes"),
-        &data_path.join("versions"),
-        &data_path.join("log4j_config"),
-    ] {
-        std::fs::create_dir_all(path)?;
-    }
-
-    // create launcher_profiles.json so Forge's installer is satisfied
-    std::fs::write(data_path.join("launcher_profiles.json"), "{}")?;
-
-    Ok(())
-}
-
 #[derive(Debug, Clone)]
 pub enum CreateResponse {
     Success,

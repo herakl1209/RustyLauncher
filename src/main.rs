@@ -12,6 +12,7 @@ mod menus;
 mod modrinth;
 mod moyang;
 mod settings;
+mod stylefns;
 mod themes;
 mod utils;
 mod widgets;
@@ -27,8 +28,7 @@ use crate::handlers::logging::{self, MCLogger};
 use crate::handlers::modrinth::{ModrinthMsg, ModrinthState};
 use crate::handlers::settings::{SettingsMsg, SettingsPage};
 use crate::icons::LUCIDE_BYTES;
-use crate::instances::{Instance, initialize_required_dirs, scan_instances};
-use crate::io::match_load_response;
+use crate::instances::{Instance, scan_instances};
 use crate::jarva::{JavaInstall, find_all_javas};
 use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
 use crate::moyang::VersionManifest;
@@ -40,11 +40,12 @@ use iced::widget::space::horizontal;
 use iced::widget::{Image, button, column, combo_box, container, row, space, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
 use iced::{Font, time};
-use iced_toaster::{ToastId, Toaster, error_toast, info_toast, success_toast, toaster};
+use iced_dialog::dialog;
+use iced_toaster::{ToastId, Toaster, info_toast, success_toast, toaster};
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tracing_appender::rolling;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
@@ -74,6 +75,26 @@ pub(crate) fn crash(message: &str) -> ! {
     std::process::exit(1);
 }
 
+pub fn create_core_dirs(data_path: &Path) -> anyhow::Result<()> {
+    for path in [
+        &data_path.join("java"),
+        &data_path.join("libraries"),
+        &data_path.join("assets"),
+        &data_path.join("instances"),
+        &data_path.join("rusty_logs"),
+        &data_path.join("themes"),
+        &data_path.join("versions"),
+        &data_path.join("log4j_config"),
+    ] {
+        std::fs::create_dir_all(path)?;
+    }
+
+    // create launcher_profiles.json so Forge's installer is satisfied
+    std::fs::write(data_path.join("launcher_profiles.json"), "{}")?;
+
+    Ok(())
+}
+
 static INTER_BYTES: &[u8] = include_bytes!("../assets/fonts/Inter.ttf");
 
 fn main() -> iced::Result {
@@ -83,7 +104,9 @@ fn main() -> iced::Result {
         None => crash("Could not determine your system data directory."),
     };
 
-    match initialize_required_dirs(&data_dir) {
+    let root_exists = data_dir.exists();
+
+    match create_core_dirs(&data_dir) {
         Ok(_) => {}
         Err(e) => crash(&format!("Failed to create directory: {e}")),
     }
@@ -110,7 +133,7 @@ fn main() -> iced::Result {
     let data_dir_arc = Arc::new(data_dir);
 
     iced::daemon(
-        move || App::new((*data_dir_arc).clone()),
+        move || App::new((*data_dir_arc).clone(), root_exists),
         App::update,
         App::view,
     )
@@ -143,7 +166,7 @@ pub(crate) struct App {
     loggers: HashMap<window::Id, MCLogger>,
     account_store: AccountStore,
     toaster: Toaster<Message>,
-    startup_errors: Vec<String>,
+    startup_errors: Vec<(String, String)>,
     themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
     hovered_account: Option<String>,
@@ -168,15 +191,15 @@ impl Drop for App {
     fn drop(&mut self) {
         match self.account_store.save(&self.data_path) {
             Ok(_) => {}
-            Err(e) => tracing::error!(?e, "failed to save accounts on exit"),
+            Err(e) => tracing::error!(%e, "failed to save accounts on exit"),
         }
 
         match self.settings.save(&self.data_path) {
             Ok(_) => {}
-            Err(e) => tracing::error!(?e, "failed to save settings on exit"),
+            Err(e) => tracing::error!(%e, "failed to save settings on exit"),
         }
 
-        println!("Goodbye!");
+        tracing::info!("Goodbye!");
     }
 }
 
@@ -214,6 +237,7 @@ pub(crate) enum Message {
     OpenPath(PathBuf),
     OpenLink(String),
     ModrinthMsg(ModrinthMsg),
+    DismissStartupError(String),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -232,20 +256,28 @@ pub(crate) enum Menu {
 }
 
 impl App {
-    fn new(data_dir: PathBuf) -> (Self, Task<Message>) {
-        // create settings
-        let (settings, settings_load_response) = Settings::load(data_dir.as_path());
-        let (account_store, account_load_response) = AccountStore::load(data_dir.as_path());
-
+    fn new(data_dir: PathBuf, root_existed: bool) -> (Self, Task<Message>) {
         let mut errors = Vec::new();
 
-        if let Some(err) = match_load_response(settings_load_response, "settings.toml") {
-            errors.push(err);
-        }
+        let settings = match Settings::load(data_dir.as_path()) {
+            Ok(settings) => settings,
+            Err(e) => {
+                if root_existed {
+                    errors.push(("settings".to_string(), e.to_string()));
+                }
+                Settings::default()
+            }
+        };
 
-        if let Some(account_err) = match_load_response(account_load_response, "accounts.json") {
-            errors.push(account_err);
-        }
+        let account_store = match AccountStore::load(data_dir.as_path()) {
+            Ok(account_store) => account_store,
+            Err(e) => {
+                if root_existed {
+                    errors.push(("account-store".to_string(), e.to_string()));
+                }
+                AccountStore::default()
+            }
+        };
 
         localize::localize();
         localize::set_locale(&settings.locale);
@@ -374,17 +406,9 @@ impl App {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
-        // Clean startup errors...
-        if !self.startup_errors.is_empty() {
-            for err in self.startup_errors.drain(..) {
-                tracing::error!(?err, "startup error");
-                self.toaster.push(error_toast!(err));
-            }
-        }
+        // peel your eyes
 
-        // Half of these are just return handler(msg) lmao
         match message {
-            // Menu switch
             Message::MenuSwitch(instances) => return self.switch_menu(instances),
             Message::OAuth(msg) => return self.auth_handler(msg),
             Message::InstancePopup(msg) => return self.instance_handler(msg),
@@ -498,6 +522,7 @@ impl App {
             Message::OpenPath(path) => {
                 let _ = open::that(&path);
             }
+            Message::DismissStartupError(key) => self.startup_errors.retain(|i| i.0 != key),
         }
         Task::none()
     }
@@ -573,23 +598,41 @@ impl App {
             Menu::Settings { page } => self.view_settings_menu(page),
             Menu::Account => self.view_account_menu(),
             Menu::InstanceSettings(menu) => self.view_instance_settings(menu),
-            Menu::Rinth(state) => state.view().map(Message::ModrinthMsg),
+            Menu::Rinth(state) => state.view(self.monospace_font()).map(Message::ModrinthMsg),
         };
 
         let nav_btn = |icon, txt, message| {
             button(row![icon, text(txt)].spacing(TIGHT_SPACING).align_y(Center)).on_press(message)
         };
 
+        let back_btn = |icon: crate::icons::Icon, txt, message| {
+            button(
+                container(
+                    row![icon.size(16.0), text(txt).size(16.0)]
+                        .spacing(TIGHT_SPACING)
+                        .align_y(Center),
+                )
+                .style(|theme: &Theme| {
+                    let seed = theme.seed();
+                    let mut style = container::transparent(theme);
+                    style.text_color = Some(seed.primary);
+                    style
+                }),
+            )
+            .style(button::text)
+            .on_press(message)
+        };
+
         // also match
         let navbar = container(match &self.menu {
-            Menu::InstanceSettings(_) => Element::from(nav_btn(
+            Menu::InstanceSettings(_) => Element::from(back_btn(
                 crate::icons::back(),
-                fl!("back"),
+                fl!("navbar-instances"),
                 Message::InstanceConf(InstanceConfMsg::Close),
             )),
-            Menu::Rinth(_) => nav_btn(
+            Menu::Rinth(_) => back_btn(
                 crate::icons::back(),
-                fl!("back"),
+                fl!("inst-settings-back-title"),
                 Message::ModrinthMsg(ModrinthMsg::Close),
             )
             .into(),
@@ -613,10 +656,22 @@ impl App {
         })
         .padding([10, 5])
         .width(Fill);
-
         let main = column![navbar, content].height(Fill);
+
+        let view: Element<'_, Message> = if let Some(error) = self.startup_errors.first() {
+            dialog(true, main, text(&error.1).font(self.monospace_font()))
+                .title(fl!("io-startup-error", kind = error.0.as_str()))
+                .push_button(iced_dialog::button(
+                    "OK",
+                    Message::DismissStartupError(error.0.clone()),
+                ))
+                .into()
+        } else {
+            main.into()
+        };
+
         self.toaster
-            .view(main, Message::DismissToast, Message::HoverToast)
+            .view(view, Message::DismissToast, Message::HoverToast)
     }
 
     fn current_theme(&self) -> Theme {

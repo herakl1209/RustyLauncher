@@ -57,7 +57,7 @@ fn deserialize_svg<'de, D: serde::Deserializer<'de>>(
 pub struct ModrinthCategoryUnit {
     pub name: String,
     #[serde(deserialize_with = "deserialize_svg")]
-    pub icon: Option<svg::Handle>, // possibly used later!
+    pub icon: Option<svg::Handle>,
     pub project_type: ModrinthProjectType,
 }
 
@@ -220,8 +220,10 @@ pub async fn search(
 }
 
 /// Fetch Icon by URL.
-pub async fn fetch_icon(url: &str) -> ModrinthResult<image::Handle> {
-    let data = reqwest::get(url)
+pub async fn fetch_icon(url: &str, client: &reqwest::Client) -> ModrinthResult<image::Handle> {
+    let data = client
+        .get(url)
+        .send()
         .await
         .context(NetworkSnafu)?
         .bytes()

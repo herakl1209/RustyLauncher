@@ -1,6 +1,7 @@
 use std::sync::LazyLock;
 
 use crate::accounts::base::{Account, AccountType, OAuthType};
+use crate::stylefns::rounded_tooltip;
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE,
     TIGHT_SPACING,
@@ -11,7 +12,7 @@ use iced::Alignment::Center;
 use iced::Length::Shrink;
 use iced::widget::{
     button, center, column, container, mouse_area, qr_code, responsive, rich_text, row, rule,
-    scrollable, space::vertical, span, svg, text, text_input, tooltip,
+    scrollable, space::vertical, span, svg, text, text_input,
 };
 use iced::{Alignment, Element, Fill, mouse};
 use iced_dialog::dialog;
@@ -89,10 +90,9 @@ impl App {
         let username = &account.name;
         let uuid = account.uuid.clone();
 
-        let hint = tooltip(
+        let hint = rounded_tooltip(
             button("?").on_press(Message::Dummy),
-            container(text(format!("UUID: {uuid}"))).style(container::bordered_box),
-            tooltip::Position::FollowCursor,
+            format!("UUID: {uuid}"),
         );
 
         let icon: Element<'_, Message> = match account.kind {

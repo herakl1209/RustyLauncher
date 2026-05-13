@@ -14,7 +14,9 @@ width = Width
 height = Height
 enabled = Enabled
 performance = Performance
-something-went-wrong = Something went wrong... { $error }
+something-went-wrong = Something went wrong...
+no-search-results = Nothing here yet.
+per-page = per page
 
 java = Java
 search = Search...
@@ -31,6 +33,7 @@ inst-zero = It looks like you don't have any Profiles yet! Click the Add profile
 inst-loading = Loading Profiles...
 
 inst-settings-title = Profile settings for { $value }
+inst-settings-back-title = Profile settings
 
 inst-settings-mem-title = Memory settings
 inst-settings-mem-min = Min
@@ -133,6 +136,7 @@ modrinth-show-unsupported-tooltip = { $kind ->
     [resourcepack] Shows resourcepacks that don't support your Minecraft version. Usually this doesn't affect much, or it becomes very buggy/doesn't texture everything.
     [shader] Shows shaderpacks that don't support your Minecraft version. Usually, this barely has any effect.
 }
+modrinth-icon-error-toast = Failed to fetch icon. Error: { $error }.
 
 offline-acc-title = Offline account creation
 offline-acc-user = Username
@@ -201,6 +205,11 @@ auth-toast-cancel = Sign in cancelled.
 
 io-conversion = Failed to turn { $file } into JSON/TOML. App may work incorrectly.
 io-read = Failed to read { $file }. App may work incorrectly.
+
+io-startup-error = { $kind ->
+   *[settings] Failed to load settings
+   [account-store] Failed to load account data
+}
 
 try-save-settings = Failed to save settings, error: { $error }.
 try-save-account-data = Failed to save account data, error: { $error }.

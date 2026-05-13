@@ -1,11 +1,12 @@
 use iced::{
-    Task,
+    Task, task,
     widget::{self, image},
 };
+use iced_toaster::error_toast;
 use sweeten::scrollable::RelativeOffset;
 
 use crate::{
-    App, Menu, Message,
+    App, Menu, Message, fl,
     handlers::instance_settings::{InstConfAddon, InstanceConfMsg},
     instances::{Instance, Loader},
     modrinth::{self, ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit},
@@ -27,6 +28,9 @@ pub(crate) struct ModrinthState {
     pub selected_instance: PathBuf,
     pub show_unsupported: bool,
     pub list_scrollable_id: widget::Id,
+    pub search_error: Option<String>,
+    pub category_error: Option<String>,
+    pub research_handle: Option<task::Handle>,
 }
 
 pub const PAGE_OPTIONS: [u8; 3] = [10, 50, 100];
@@ -39,7 +43,9 @@ pub(crate) enum ModrinthMsg {
         project_type: ModrinthProjectType,
         category_units: Vec<ModrinthCategoryUnit>,
     },
-    Error(String),
+    SearchError(String),
+    CategoryError(String),
+    IconError(String),
     SetCategoryType(ModrinthCategoryUnit),
     CategorySearch(String),
     FetchedList {
@@ -81,7 +87,7 @@ impl ModrinthState {
             category_search: "".to_string(),
             category_type: Vec::new(),
             reqwest_client: reqwest::Client::builder()
-                .user_agent("RustyLauncher")
+                .user_agent("RustyLauncher/0.0.0")
                 .build()
                 .unwrap(),
             icon_cache: HashMap::new(),
@@ -89,6 +95,9 @@ impl ModrinthState {
             selected_instance: path,
             show_unsupported: false,
             list_scrollable_id: widget::Id::unique(),
+            search_error: None,
+            category_error: None,
+            research_handle: None,
         };
 
         let search_task = state.search_task(instance);
@@ -112,6 +121,12 @@ impl ModrinthState {
         let show_unsupported = self.show_unsupported;
 
         self.list = None;
+
+        if let Some(handle) = self.research_handle.take()
+            && !handle.is_aborted()
+        {
+            handle.abort();
+        }
 
         Task::perform(
             async move {
@@ -138,7 +153,7 @@ impl ModrinthState {
                     list: content.hits,
                     total_hits: content.total_hits,
                 },
-                Err(e) => ModrinthMsg::Error(e),
+                Err(e) => ModrinthMsg::SearchError(e),
             },
         )
     }
@@ -159,7 +174,7 @@ impl ModrinthState {
             },
             Err(e) => {
                 tracing::error!(?e, "failed to fetch modrinth categories");
-                ModrinthMsg::Error(e)
+                ModrinthMsg::CategoryError(e)
             }
         })
     }
@@ -168,6 +183,7 @@ impl ModrinthState {
         &mut self,
         msg: ModrinthMsg,
         held_instance: &Instance,
+        toaster: &mut iced_toaster::Toaster<Message>,
     ) -> (Task<ModrinthMsg>, Option<Event>) {
         match msg {
             ModrinthMsg::Page(page) => {
@@ -182,6 +198,7 @@ impl ModrinthState {
                 self.project_type = kind;
                 self.category_type = Vec::new();
                 self.icon_cache.clear();
+                self.page = 1;
 
                 let search_task = self.search_task(held_instance);
 
@@ -221,6 +238,15 @@ impl ModrinthState {
                     return (Task::none(), None);
                 };
 
+                if total_hits == 0 {
+                    // if empty, return this...
+
+                    self.list = Some(vec![]);
+                    self.total_pages = Some(1);
+                    self.page = 1;
+                    return (Task::none(), None);
+                }
+
                 let calculated_pages = (total_hits as f32 / self.show_amount as f32).ceil() as u16;
                 self.total_pages = Some(calculated_pages);
 
@@ -233,12 +259,14 @@ impl ModrinthState {
                 let mut tasks = list
                     .iter()
                     .filter(|a| !self.icon_cache.contains_key(&a.icon_url))
+                    .filter(|a| !a.icon_url.is_empty())
                     .map(|hit| {
                         let icon_url_clone = hit.icon_url.clone();
+                        let reqwest_clone = self.reqwest_client.clone();
 
                         Task::perform(
                             async move {
-                                let r = modrinth::fetch_icon(&icon_url_clone)
+                                let r = modrinth::fetch_icon(&icon_url_clone, &reqwest_clone)
                                     .await
                                     .map_err(|e| e.to_string());
                                 (r, icon_url_clone)
@@ -247,7 +275,7 @@ impl ModrinthState {
                                 Ok(handle) => ModrinthMsg::ImageLoaded { url, handle },
                                 Err(e) => {
                                     tracing::error!(?e, "failed to fetch image for Modrinth");
-                                    ModrinthMsg::Error(e)
+                                    ModrinthMsg::IconError(e)
                                 }
                             },
                         )
@@ -261,13 +289,23 @@ impl ModrinthState {
                     RelativeOffset::START,
                 ));
 
-                return (Task::batch(tasks), None);
+                let (task, handle) = Task::batch(tasks).abortable();
+
+                self.research_handle = Some(handle);
+
+                return (task, None);
             }
             ModrinthMsg::ImageLoaded { url, handle } => {
                 self.icon_cache.insert(url, handle);
             }
-            ModrinthMsg::Error(_) => {
-                return (Task::none(), None);
+            ModrinthMsg::SearchError(e) => {
+                self.search_error = Some(e);
+            }
+            ModrinthMsg::CategoryError(e) => {
+                self.category_error = Some(e);
+            }
+            ModrinthMsg::IconError(e) => {
+                toaster.push(error_toast!(fl!("modrinth-icon-error-toast", error = e)));
             }
             ModrinthMsg::ShowAmount(amount) => {
                 self.show_amount = amount;
@@ -277,7 +315,15 @@ impl ModrinthState {
                 self.show_unsupported = show;
                 return (self.search_task(held_instance), None);
             }
-            ModrinthMsg::Close => return (Task::none(), Some(Event::Close)),
+            ModrinthMsg::Close => {
+                if let Some(handle) = self.research_handle.take()
+                    && !handle.is_aborted()
+                {
+                    handle.abort()
+                };
+
+                return (Task::none(), Some(Event::Close));
+            }
             _ => todo!(),
         };
 
@@ -301,7 +347,7 @@ impl App {
             return Task::none();
         };
 
-        let (task, event) = state.update(msg, inst);
+        let (task, event) = state.update(msg, inst, &mut self.toaster);
 
         if let Some(event) = event {
             let additional_task = match event {

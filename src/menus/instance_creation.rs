@@ -1,4 +1,6 @@
 use crate::fl;
+use crate::icons::SEARCH_TEXT_INPUT_ICON;
+use crate::stylefns::rounded_tooltip;
 use crate::utils::{FORM_SPACING, PAGE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
 use crate::widgets::Linear;
 use crate::{
@@ -8,7 +10,7 @@ use iced::{
     Alignment::Center,
     Element,
     Length::Fill,
-    widget::{Row, button, column, container, radio, row, scrollable, text, text_input, tooltip},
+    widget::{Row, button, column, container, radio, row, scrollable, text, text_input},
 };
 use sweeten::widget::Column;
 
@@ -105,17 +107,14 @@ impl App {
             .iter()
             .fold(Row::new().spacing(FORM_SPACING), |r, kind| {
                 let t = type_str(kind);
-                r.push(tooltip(
+                r.push(rounded_tooltip(
                     radio(
                         fl!("version-type", kind = t),
                         *kind,
                         selected_ver_type,
                         on_ver_type,
                     ),
-                    container(text(fl!("version-type-desc", kind = t)))
-                        .max_width(250)
-                        .style(container::bordered_box),
-                    tooltip::Position::FollowCursor,
+                    fl!("version-type-desc", kind = t),
                 ))
             });
 
@@ -144,7 +143,7 @@ impl App {
             |r, kind| {
                 let t = loader_info(kind);
                 let mut c = t.0.chars();
-                r.push(tooltip(
+                r.push(rounded_tooltip(
                     if t.1 {
                         radio(
                             c.next()
@@ -158,10 +157,7 @@ impl App {
                     } else {
                         Element::from(Linear::new())
                     },
-                    container(text(fl!("modloader-desc", loader = t.0)))
-                        .max_width(250)
-                        .style(container::bordered_box),
-                    tooltip::Position::FollowCursor,
+                    fl!("modloader-desc", loader = t.0),
                 ))
             },
         );
@@ -180,8 +176,9 @@ impl App {
             .ellipsis(text::Ellipsis::End)
             .size(12.0)),
             version_row,
-            text_input(&fl!("search"), &self.instance_popup.ver_search)
-                .on_input(|s| InstancePopupMessage::SearchChange(s)),
+            text_input("", &self.instance_popup.ver_search)
+                .icon(SEARCH_TEXT_INPUT_ICON)
+                .on_input(InstancePopupMessage::SearchChange),
             game_versions,
             loader_row,
             is_modded.then(|| {
