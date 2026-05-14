@@ -9,7 +9,9 @@ use crate::{
     App, Menu, Message, fl,
     handlers::instance_settings::{InstConfAddon, InstanceConfMsg},
     instances::{Instance, Loader},
-    modrinth::{self, ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit},
+    modrinth::{
+        self, ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex,
+    },
 };
 use std::{collections::HashMap, path::PathBuf};
 
@@ -25,6 +27,7 @@ pub(crate) struct ModrinthState {
     pub reqwest_client: reqwest::Client,
     pub icon_cache: HashMap<String, image::Handle>,
     pub show_amount: u8,
+    pub index: ModrinthSearchIndex,
     pub selected_instance: PathBuf,
     pub show_unsupported: bool,
     pub list_scrollable_id: widget::Id,
@@ -60,6 +63,7 @@ pub(crate) enum ModrinthMsg {
         handle: image::Handle,
     },
     ShowAmount(u8),
+    Index(ModrinthSearchIndex),
     ShowUnsupported(bool),
     Close,
 }
@@ -92,6 +96,7 @@ impl ModrinthState {
                 .unwrap(),
             icon_cache: HashMap::new(),
             show_amount: 10,
+            index: ModrinthSearchIndex::Downloads,
             selected_instance: path,
             show_unsupported: false,
             list_scrollable_id: widget::Id::unique(),
@@ -119,6 +124,7 @@ impl ModrinthState {
         let loader = held_instance.metadata.install.loader();
         let version = held_instance.metadata.version.clone();
         let show_unsupported = self.show_unsupported;
+        let index = self.index;
 
         self.list = None;
 
@@ -141,6 +147,7 @@ impl ModrinthState {
                             || project_clone == ModrinthProjectType::Modpack))
                         .then(|| loader),
                     (!show_unsupported).then(|| version),
+                    index,
                     &client_clone,
                 )
                 .await
@@ -309,6 +316,10 @@ impl ModrinthState {
             }
             ModrinthMsg::ShowAmount(amount) => {
                 self.show_amount = amount;
+                return (self.search_task(held_instance), None);
+            }
+            ModrinthMsg::Index(index) => {
+                self.index = index;
                 return (self.search_task(held_instance), None);
             }
             ModrinthMsg::ShowUnsupported(show) => {

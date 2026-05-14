@@ -8,7 +8,7 @@ use crate::{
         CreateResponse, InstanceMetadata, Loader, LoaderInstall, create_instance, scan_instances,
     },
     loaders::{fabric_quilt, forge, neoforge},
-    moyang::{self, VersionManifest, VersionType},
+    moyang::{self, VersionManifest, VersionType, VersionVM},
 };
 use iced::{Task, widget::Id};
 use iced_toaster::{error_toast, success_toast};
@@ -85,6 +85,21 @@ fn fetch_manifest<T: Send + 'static>(
             Message::InstancePopup(InstancePopupMessage::ManifestsLoaded(result.map(wrap)))
         },
     )
+}
+
+fn nearest_version<'a>(
+    all_versions: &'a Vec<VersionVM>,
+    supported: impl Fn(&str) -> bool,
+    target: &str,
+) -> Option<&'a str> {
+    let target_idx = all_versions.iter().position(|v| v.id == target)?;
+
+    all_versions
+        .iter()
+        .enumerate()
+        .filter(|(_, v)| supported(&v.id))
+        .min_by_key(|(i, _)| i.abs_diff(target_idx))
+        .map(|(_, v)| v.id.as_str())
 }
 
 impl App {
@@ -298,11 +313,41 @@ impl App {
                 };
 
                 if !loader_versions.contains(&self.instance_popup.meta.version.as_str()) {
-                    if let Some(&fallback) = loader_versions.first() {
+                    let Some(all_versions) = self.cached_vm.as_ref() else {
+                        return Task::none();
+                    };
+
+                    let loader_ver = &loader_versions;
+
+                    if let Some(fallback) = nearest_version(
+                        &all_versions.versions,
+                        |v| loader_ver.contains(&v),
+                        &self.instance_popup.meta.version,
+                    ) {
                         self.instance_popup.meta.version = fallback.to_owned();
                         if !self.instance_popup.name_changed {
                             self.instance_popup.name = fallback.to_owned();
                         }
+
+                        // Set the Loader's version.
+                        let new_loader_version = match loader {
+                            Loader::Fabric => self.cached_fabric_loaders.first(),
+                            Loader::Quilt => self.cached_quilt_loaders.first(),
+                            Loader::Forge => {
+                                self.cached_forge_versions.get(fallback).unwrap().first()
+                            }
+                            Loader::NeoForge => {
+                                self.cached_neoforge_versions.get(fallback).unwrap().first()
+                            }
+                            Loader::Vanilla => unreachable!(),
+                        }
+                        .unwrap()
+                        .to_owned(); // Theoretically, unwrap here should NEVER error as we already know this version exists...
+
+                        self.instance_popup.meta.install = LoaderInstall::Pending {
+                            loader,
+                            loader_version: new_loader_version,
+                        };
 
                         // put UI into the version type, attempt to scroll the scrollable to the version
                         if let Some(vm) = self.cached_vm.as_ref() {

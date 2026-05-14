@@ -159,7 +159,28 @@ pub struct ModrinthSearchResult {
     pub total_hits: u64,
 }
 
-/// Do a search through Modrinth, sorted by downloads.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ModrinthSearchIndex {
+    Relevance,
+    Downloads,
+    Follows,
+    Newest,
+    Updated,
+}
+
+impl std::fmt::Display for ModrinthSearchIndex {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ModrinthSearchIndex::Downloads => write!(f, "downloads"),
+            ModrinthSearchIndex::Relevance => write!(f, "relevance"),
+            ModrinthSearchIndex::Follows => write!(f, "follows"),
+            ModrinthSearchIndex::Newest => write!(f, "newest"),
+            ModrinthSearchIndex::Updated => write!(f, "updated"),
+        }
+    }
+}
+
+/// Do a search through Modrinth, sorted by `index`.
 /// Query (obviously!) dictates the query used, if it is None - the most downloaded mods are returned.
 /// Offset is used to tell how many mods we've skipped past, so pagination
 pub async fn search(
@@ -170,6 +191,7 @@ pub async fn search(
     project_type: Option<ModrinthProjectType>,
     loader: Option<Loader>, // lumped in with categories, per modrinth docs
     version: Option<String>,
+    index: ModrinthSearchIndex,
     client: &reqwest::Client,
 ) -> ModrinthResult<ModrinthSearchResult> {
     let mut base_url = format!("{SEARCH_URL}?offset={}&limit={}", offset, search_amount);
@@ -177,6 +199,8 @@ pub async fn search(
     if let Some(query) = query {
         base_url.push_str(&format!("&query={}", query));
     }
+
+    base_url.push_str(&format!("&index={}", index.to_string()));
 
     let mut facets: Vec<(&str, String)> = Vec::new();
 

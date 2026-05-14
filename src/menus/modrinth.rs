@@ -4,17 +4,17 @@ use iced::{
     Length::{Fill, FillPortion, Shrink},
     Theme, border,
     widget::{
-        Column, Row, button, center, center_x, column, container, image, row, rule, space, svg,
-        text, text_input,
+        Column, Row, button, center, center_x, column, container, image, pick_list, row, rule,
+        space, svg, text, text_input,
     },
 };
-use sweeten::{pick_list, scrollable, toggler};
+use sweeten::{scrollable, toggler};
 
 use crate::{
     fl,
     handlers::modrinth::{ModrinthMsg, ModrinthState, PAGE_OPTIONS},
     icons::SEARCH_TEXT_INPUT_ICON,
-    modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit},
+    modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex},
     stylefns::{button_with_radius, rounded_tooltip},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
@@ -80,6 +80,14 @@ const PROJECT_TYPES: [(&str, ModrinthProjectType, crate::icons::Icon); 3] = [
         ModrinthProjectType::Shader,
         crate::icons::shaderpacks(),
     ),
+];
+
+const INDEXES: [ModrinthSearchIndex; 5] = [
+    ModrinthSearchIndex::Downloads,
+    ModrinthSearchIndex::Relevance,
+    ModrinthSearchIndex::Follows,
+    ModrinthSearchIndex::Updated,
+    ModrinthSearchIndex::Newest,
 ];
 
 impl ModrinthState {
@@ -344,11 +352,14 @@ impl ModrinthState {
                 center_x(
                     row![
                         text(fl!("per-page")),
-                        pick_list(
-                            PAGE_OPTIONS,
-                            Some(self.show_amount),
-                            ModrinthMsg::ShowAmount
-                        ),
+                        pick_list(Some(self.show_amount), PAGE_OPTIONS, |a| a.to_string())
+                            .on_select(ModrinthMsg::ShowAmount),
+                        text(fl!("sort-by")),
+                        pick_list(Some(self.index), INDEXES, |a| fl!(
+                            "modrinth-index",
+                            kind = a.to_string()
+                        ))
+                        .on_select(ModrinthMsg::Index)
                     ]
                     .align_y(Center)
                     .spacing(TIGHT_SPACING)

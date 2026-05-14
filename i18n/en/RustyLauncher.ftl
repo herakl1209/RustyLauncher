@@ -17,6 +17,7 @@ performance = Performance
 something-went-wrong = Something went wrong...
 no-search-results = Nothing here yet.
 per-page = per page
+sort-by = sort by
 
 java = Java
 search = Search...
@@ -135,6 +136,13 @@ modrinth-show-unsupported-tooltip = { $kind ->
    *[mod] Shows mods that don't support your Minecraft version. This may be very buggy and even game breaking sometimes.
     [resourcepack] Shows resourcepacks that don't support your Minecraft version. Usually this doesn't affect much, or it becomes very buggy/doesn't texture everything.
     [shader] Shows shaderpacks that don't support your Minecraft version. Usually, this barely has any effect.
+}
+modrinth-index = { $kind ->
+   *[downloads] Downloads
+    [relevance] Relevance
+    [newest] Newest
+    [updated] Recently updated
+    [follows] Followers
 }
 modrinth-icon-error-toast = Failed to fetch icon. Error: { $error }.
 
