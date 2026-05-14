@@ -43,12 +43,13 @@ inst-settings-mem-max = Max
 inst-settings-jvm-loading = Loading Java installation(s)...
 inst-settings-jvm-zero = No Java installations found, one will be automatically installed during a Profile's download.
 inst-settings-jvm-defaults = Load optimized defaults
-inst-settings-jvm-defaults-tooltip = Loads G1GC with Aikar flags for Java 8-16, ZGC for Java 17-20, ZGC (Generational) for Java 21 and above.
+inst-settings-jvm-defaults-tooltip = This attempts to use Mojang's default optimized settings OR pick the most optimal GC settings for the Java version.
 inst-settings-jvm-term = Real time logging
 inst-settings-jvm-term-line = Log line limit
 inst-settings-jvm-title = Java installations
 inst-settings-jvm-custom-path = Enter custom Java path here...
 inst-settings-jvm-custom-note = If your Java installation isn't shown here, you can enter your own custom Java path.
+inst-settings-jvm-arg-title = Java arguments
 
 inst-settings-jvm-check-title = Java check results
 inst-settings-jvm-check = { $kind ->
@@ -72,6 +73,7 @@ inst-settings-launch-options-mangohud = Use MangoHud
 inst-settings-launch-options-mangohud-tooltip = Attempts to enable the MangoHud overlay. This requires MangoHud to be globally installed on your Linux system.
 inst-settings-launch-options-gamemode = Use Gamemode
 inst-settings-launch-options-gamemode-tooltip = Attempts to enable Gamemode. This requires Gamemode to be globally installed on your Linux system.
+inst-settings-launch-options-arg-title = Game arguments
 
 inst-delete-title = Delete profile
 inst-delete-msg = This will permanently delete all WORLDS, MODS, SHADERPACKS, RESOURCEPACKS and OTHER DATA. Are you sure?

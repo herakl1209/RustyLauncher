@@ -111,6 +111,9 @@ pub(crate) enum Argument {
         rules: Vec<Rule>,
         value: ArgumentValue,
     },
+    DefaultValue {
+        value: ArgumentValue,
+    },
     Unknown(serde_json::Value),
 }
 

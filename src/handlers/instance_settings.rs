@@ -1,6 +1,6 @@
 use std::{path::PathBuf, process::Stdio};
 
-use iced::{Animation, Task, animation::Easing, time};
+use iced::{Animation, Task, animation::Easing, time, widget::text_editor};
 use iced_toaster::{error_toast, success_toast};
 
 use crate::{
@@ -36,6 +36,7 @@ pub(crate) enum LaunchOptions {
     Width(String),
     Height(String),
     WindowSizeEnabled(bool),
+    GameArgAction(text_editor::Action),
 
     // linux
     #[cfg(target_os = "linux")]
@@ -62,6 +63,8 @@ pub(crate) struct InstanceSettingsMenu {
     pub page: InstConfPage,
     pub delete: Animation<bool>,
     pub java_state: JavaState,
+    pub custom_java_args: text_editor::Content,
+    pub custom_game_args: text_editor::Content,
 }
 
 #[derive(Default)]
@@ -77,6 +80,8 @@ impl Default for InstanceSettingsMenu {
             page: InstConfPage::Java,
             delete: Animation::new(false).duration(time::Duration::from_secs(3)),
             java_state: JavaState::default(),
+            custom_java_args: text_editor::Content::new(),
+            custom_game_args: text_editor::Content::new(),
         }
     }
 }
@@ -122,6 +127,7 @@ impl InstanceSettingsMenu {
                         inst.settings.java_settings.term_limit = parsed;
                     }
                 }
+                JavaMsg::JavaArgEditor(action) => self.custom_java_args.perform(action),
                 JavaMsg::Checker(adv) => match adv {
                     JavaAdvancedMsg::EnterPath(s) => self.java_state.entered = s,
                     JavaAdvancedMsg::CheckPath => {
@@ -195,6 +201,7 @@ impl InstanceSettingsMenu {
                     }
                 }
                 LaunchOptions::WindowSizeEnabled(t) => inst.settings.window_settings.enabled = t,
+                LaunchOptions::GameArgAction(action) => self.custom_game_args.perform(action),
 
                 // linux settings. sorry, there appears to be no better way to do this, i hope im wrong
                 #[cfg(target_os = "linux")]
@@ -230,6 +237,19 @@ impl App {
     pub(crate) fn instance_settings_handler(&mut self, msg: InstanceConfMsg) -> Task<Message> {
         match msg {
             InstanceConfMsg::Open(target) => {
+                // attempt to find the custom args text. the issue is that we need a text editor state, so we cant just... forward the instance stuff directly
+                let (java_arg_text, game_arg_text) = self
+                    .cached_instances
+                    .as_ref()
+                    .and_then(|cache| cache.iter().find(|a| a.path == target))
+                    .map(|a| {
+                        (
+                            a.settings.java_settings.custom_args.clone(),
+                            a.settings.game_args.clone(),
+                        )
+                    })
+                    .unwrap_or(("".to_owned(), "".to_owned()));
+
                 self.menu = Menu::InstanceSettings(InstanceSettingsMenu {
                     target,
                     page: InstConfPage::Java,
@@ -237,6 +257,8 @@ impl App {
                         .duration(time::Duration::from_secs(3))
                         .easing(Easing::Linear),
                     java_state: JavaState::default(),
+                    custom_java_args: text_editor::Content::with_text(&java_arg_text),
+                    custom_game_args: text_editor::Content::with_text(&game_arg_text),
                 });
             }
             InstanceConfMsg::Saved(r) => match r {
@@ -273,6 +295,8 @@ impl App {
                         .duration(time::Duration::from_secs(3))
                         .easing(Easing::Linear),
                     java_state: JavaState::default(),
+                    custom_java_args: text_editor::Content::new(),
+                    custom_game_args: text_editor::Content::new(),
                 })
             }
             _ => {
@@ -295,7 +319,10 @@ impl App {
                 if let Some(event) = event {
                     let event_task = match event {
                         Event::Close => {
+                            inst.settings.game_args = menu.custom_game_args.text();
+                            inst.settings.java_settings.custom_args = menu.custom_java_args.text();
                             let settings = inst.settings.clone();
+
                             self.menu = Menu::Instance;
                             Task::perform(
                                 async move { settings.save(&path).map_err(|e| format!("{e:#}")) },

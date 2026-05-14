@@ -15,7 +15,10 @@ use iced::{
     Alignment::Center,
     Length::Fill,
     mouse, time,
-    widget::{Row, button, column, container, row, scrollable, space::vertical, text, text_input},
+    widget::{
+        Row, button, column, container, row, scrollable, space::vertical, text, text_editor,
+        text_input,
+    },
 };
 
 use crate::{
@@ -153,10 +156,12 @@ impl InstanceSettingsMenu {
             inst.settings.java_settings.spawn_term.then(|| row![
                 text(fl!("inst-settings-jvm-term-line")),
                 text_input("0", &inst.settings.java_settings.term_limit.to_string())
-                    .on_input(JavaMsg::TermSize)
+                    .on_input(JavaMsg::TermSize),
             ]
             .align_y(Center)
-            .spacing(TIGHT_SPACING))
+            .spacing(TIGHT_SPACING)),
+            text(fl!("inst-settings-jvm-arg-title")).size(SECTION_HEADER_SIZE),
+            text_editor(&self.custom_java_args).on_action(JavaMsg::JavaArgEditor)
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -192,6 +197,8 @@ impl InstanceSettingsMenu {
             ]
             .align_y(Center)
             .spacing(FORM_SPACING)),
+            text(fl!("inst-settings-launch-options-arg-title")).size(SECTION_HEADER_SIZE),
+            text_editor(&self.custom_game_args).on_action(LaunchOptions::GameArgAction)
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING);

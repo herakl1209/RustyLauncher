@@ -87,7 +87,6 @@ pub struct InstanceMetadata {
     pub display_name: String,
     pub version: String,
     pub install: LoaderInstall,
-    pub java_args: String,
     pub index: i32,
     pub uuid: Uuid, // fast quick identifier, rather than comparing paths everywhere.
     #[serde(default)]
@@ -103,7 +102,6 @@ impl InstanceMetadata {
                 loader: Loader::Vanilla,
                 loader_version: "".into(),
             },
-            java_args: String::new(),
             index: -1,
             uuid: Uuid::new_v4(),
             java_major: None,
@@ -150,6 +148,7 @@ pub struct InstanceSettings {
     pub java_settings: JavaSettings,
     pub java_install: Option<JavaInstall>,
     pub window_settings: WindowSettings,
+    pub game_args: String,
 
     // linux specific settings
     #[cfg(target_os = "linux")]
@@ -162,6 +161,7 @@ impl InstanceSettings {
             java_settings: JavaSettings::default(),
             java_install: None,
             window_settings: WindowSettings::default(),
+            game_args: "".to_owned(),
 
             #[cfg(target_os = "linux")]
             linux_settings: LinuxSettings::default(),

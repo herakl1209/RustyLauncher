@@ -45,16 +45,18 @@ pub struct JavaSettings {
     pub spawn_term: bool,
     pub term_limit: usize,
     pub optimized_defaults: bool,
+    pub custom_args: String,
 }
 
 impl Default for JavaSettings {
     fn default() -> Self {
         Self {
-            min_mb: 512,
+            min_mb: 2048,
             max_mb: 4096,
             spawn_term: false,
             term_limit: 1000,
             optimized_defaults: true,
+            custom_args: String::new(),
         }
     }
 }

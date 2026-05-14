@@ -72,7 +72,15 @@ fn collect_args(args: &[Argument]) -> Vec<String> {
                     vec![]
                 }
             }
+            Argument::DefaultValue { value } => match value {
+                ArgumentValue::Single(s) => vec![s.clone()],
+                ArgumentValue::Multiple(v) => v.clone(),
+            },
             Argument::Unknown(_) => vec![],
+        })
+        .filter(|s| {
+            let lowercase = s.to_lowercase();
+            !lowercase.starts_with("-xmx") && !lowercase.starts_with("-xms") // Skip memory args, these will be set by the launcher.
         })
         .collect()
 }
@@ -276,31 +284,56 @@ fn build_launch_config(
         ("${classpath_separator}", classpath_separator),
     ];
 
-    let (jvm_args, mut game_args): (Vec<String>, Vec<String>) =
-        if let Some(ref arguments) = detail.arguments {
-            let jvm = collect_args(&arguments.jvm)
-                .iter()
-                .map(|a| substitute(a, &vars))
-                .collect();
-            let game = collect_args(&arguments.game)
-                .iter()
-                .map(|a| substitute(a, &vars))
-                .collect();
-            (jvm, game)
-        } else if let Some(ref legacy) = detail.minecraft_arguments {
-            let jvm = vec![
-                format!("-Djava.library.path={}", game_dir.join("natives").display()),
-                "-cp".to_string(),
-                classpath.clone(),
-            ];
-            let game = legacy
-                .split_whitespace()
-                .map(|a| substitute(a, &vars))
-                .collect();
-            (jvm, game)
+    let (jvm_args, mut game_args, default_jvm_args): (
+        Vec<String>,
+        Vec<String>,
+        Option<Vec<String>>,
+    ) = if let Some(ref arguments) = detail.arguments {
+        tracing::debug!(mojang_args=?arguments.default_user_jvm, "default user jvm settings");
+        let jvm = collect_args(&arguments.jvm)
+            .iter()
+            .map(|a| substitute(a, &vars))
+            .collect();
+        let game = collect_args(&arguments.game)
+            .iter()
+            .map(|a| substitute(a, &vars))
+            .collect();
+        let default_args = if let Some(ref default_args) = arguments.default_user_jvm {
+            Some(
+                collect_args(&default_args)
+                    .iter()
+                    .map(|a| substitute(a, &vars))
+                    .collect(),
+            )
         } else {
-            anyhow::bail!("version has neither arguments nor minecraftArguments")
+            None
         };
+        (jvm, game, default_args)
+    } else if let Some(ref legacy) = detail.minecraft_arguments {
+        let jvm = vec![
+            format!("-Djava.library.path={}", game_dir.join("natives").display()),
+            "-cp".to_string(),
+            classpath.clone(),
+        ];
+        let game = legacy
+            .split_whitespace()
+            .map(|a| substitute(a, &vars))
+            .collect();
+        (jvm, game, None)
+    } else {
+        anyhow::bail!("version has neither arguments nor minecraftArguments")
+    };
+
+    if !instance.settings.game_args.is_empty() {
+        let extra_args: Vec<String> = instance
+            .settings
+            .game_args
+            .split_whitespace()
+            .map(|s| s.to_string())
+            .collect();
+
+        game_args.extend(extra_args);
+    }
 
     if instance.settings.window_settings.enabled {
         game_args.extend(vec![
@@ -317,20 +350,30 @@ fn build_launch_config(
         format!("-Xms{}M", instance.settings.java_settings.min_mb),
     ];
 
+    if !instance.settings.java_settings.custom_args.is_empty() {
+        final_jvm_args.push(instance.settings.java_settings.custom_args.clone())
+    }
+
     if !authlib.is_empty() {
         apply_authlib(&mut final_jvm_args, data_path, authlib);
     }
 
     // Load optimized defaults
     if instance.settings.java_settings.optimized_defaults {
-        let flags: &[&str] = match java.major {
-            8..=16 => &AIKAR_FLAGS,
-            17..=20 | 24.. => &ZGC,
-            21..=23 => &GENERATIONAL_ZGC,
-            _ => &[],
-        };
+        if let Some(optimized_defaults) = default_jvm_args {
+            final_jvm_args.extend(optimized_defaults);
+        } else {
+            // fallback to custom flags. i hope this is fine...
 
-        final_jvm_args.extend(flags.iter().map(|s| s.to_string()));
+            let flags: &[&str] = match java.major {
+                8..=16 => &AIKAR_FLAGS,
+                17..=20 | 24.. => &ZGC,
+                21..=23 => &GENERATIONAL_ZGC,
+                _ => &[],
+            };
+
+            final_jvm_args.extend(flags.iter().map(|s| s.to_string()));
+        }
     }
 
     final_jvm_args.extend(jvm_args);

@@ -43,12 +43,13 @@ inst-settings-mem-max = Максимум
 inst-settings-jvm-loading = Загружаем системные установки Джавы...
 inst-settings-jvm-zero = Джава не установлена на вашей системе, она будет автоматически установлена при скачивании Профиля.
 inst-settings-jvm-defaults = Оптимизированные настройки
-inst-settings-jvm-defaults-tooltip = Загружает G1GC с Aikar flags для Джавы 8-16, ZGC для Джавы 17-20, ZGC (Generational) для Джавы 21 и выше.
+inst-settings-jvm-defaults-tooltip = Пробует использовать оптимизированные настройки Моджанг ИЛИ выбрать оптимальные GC настройки для версии Джавы.
 inst-settings-jvm-term = Логи в реальном времени
 inst-settings-jvm-term-line = Лимит линий логов
 inst-settings-jvm-title = Установки Джавы
 inst-settings-jvm-custom-path = Введите путь к Джаве здесь...
 inst-settings-jvm-custom-note = Если ваша Джава не отображается здесь, то вы можете ввести свой путь к Джаве.
+inst-settings-jvm-arg-title = Аргументы Джава
 
 inst-settings-jvm-check-title = Результаты проверки Джавы
 inst-settings-jvm-check = { $kind ->
@@ -72,6 +73,7 @@ inst-settings-launch-options-mangohud = Использовать MangoHud
 inst-settings-launch-options-mangohud-tooltip = Пробует включить MangoHud поверх Майнкрафта. Для этого нужно чтобы MangoHud был глобально установлен на вашей Linux системе.
 inst-settings-launch-options-gamemode = Использовать Gamemode
 inst-settings-launch-options-gamemode-tooltip = Пробует включить Gamemode. Для этого нужно чтобы Gamemode был глобально установлен на вашей Linux системе.
+inst-settings-launch-options-arg-title = Аргументы игры
 
 inst-delete-title = Удалить профиль
 inst-delete-msg = Это удалит все МИРЫ, МОДЫ, ШЕЙДЕРПАКИ, РЕСУРСПАКИ и ДРУГИЕ ДАННЫЕ. Вы уверены?

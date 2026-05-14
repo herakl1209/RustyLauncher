@@ -25,6 +25,7 @@ pub(crate) enum JavaMsg {
     Term(bool),
     TermSize(String),
     OptimizedDefaults(bool),
+    JavaArgEditor(iced::widget::text_editor::Action),
     Checker(JavaAdvancedMsg),
 }
 
