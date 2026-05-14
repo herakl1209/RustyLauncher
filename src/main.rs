@@ -333,8 +333,10 @@ impl App {
         let (mangohud_available, gamemode_available) = check_mangohud_gamemode();
 
         let mut theme_vec = Theme::ALL.to_vec();
-        let custom_themes = themes::load_custom_themes(&data_dir);
-        theme_vec.extend(custom_themes);
+        match themes::load_custom_themes(&data_dir) {
+            Ok(custom_themes) => theme_vec.extend(custom_themes),
+            Err(e) => errors.push(("themes".to_string(), e.to_string())),
+        };
 
         let app = Self {
             menu: Menu::Instance,

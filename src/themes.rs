@@ -5,6 +5,7 @@ use iced::Theme;
 use iced::theme::palette::Seed;
 use iced::widget::svg;
 use serde::{Deserialize, Serialize};
+use snafu::prelude::*;
 use std::sync::LazyLock;
 
 #[derive(Debug, Deserialize)]
@@ -22,6 +23,20 @@ pub fn color_map((r, g, b, a): (f32, f32, f32, f32)) -> Color {
     Color::from_rgba(r, g, b, a)
 }
 
+#[derive(Debug, Snafu)]
+pub enum ThemeError {
+    #[snafu(display("No file picked!"))]
+    NoHandleError,
+    #[snafu(display("io error: {source}"))]
+    IoError { source: std::io::Error },
+    #[snafu(display("ron parsing error: {source}"))]
+    RonError { source: ron::de::SpannedError },
+    #[snafu(display("utf8 error: {source}"))]
+    Utf8Error { source: std::string::FromUtf8Error },
+}
+
+type ThemeResult<T> = Result<T, ThemeError>;
+
 impl ThemeFile {
     pub fn convert(&self) -> Theme {
         let palette = Seed {
@@ -37,17 +52,11 @@ impl ThemeFile {
     }
 }
 
-pub fn load_custom_themes(data_path: &Path) -> Vec<Theme> {
+pub fn load_custom_themes(data_path: &Path) -> ThemeResult<Vec<Theme>> {
     let themes_dir = data_path.join("themes");
     let mut themes = Vec::new();
 
-    let entries = match std::fs::read_dir(themes_dir) {
-        Ok(e) => e,
-        Err(e) => {
-            tracing::warn!(?e, "failed to read custom themes");
-            return themes;
-        }
-    };
+    let entries = std::fs::read_dir(themes_dir).context(IoSnafu)?;
 
     for entry in entries.flatten() {
         let path = entry.path();
@@ -57,58 +66,37 @@ pub fn load_custom_themes(data_path: &Path) -> Vec<Theme> {
             continue;
         }
 
-        match std::fs::read_to_string(&path) {
-            Ok(s) => {
-                if let Ok(theme) = ron::from_str::<ThemeFile>(&s) {
-                    themes.push(theme.convert());
-                }
-            }
-            Err(e) => {
-                tracing::warn!(?path, ?e, "failed to read theme file");
-                continue;
-            }
-        }
+        let read = std::fs::read_to_string(&path).context(IoSnafu)?;
+        themes.push(
+            ron::from_str::<ThemeFile>(&read)
+                .context(RonSnafu)?
+                .convert(),
+        );
     }
 
-    themes
+    Ok(themes)
 }
 
-pub async fn import_theme(data_path: &Path) -> Option<Theme> {
+pub async fn import_theme(data_path: &Path) -> ThemeResult<Theme> {
     use rfd::AsyncFileDialog;
 
     let path = AsyncFileDialog::new()
         .add_filter("Theme", &["ron"])
         .pick_file()
-        .await?;
+        .await
+        .context(NoHandleSnafu)?;
 
-    let read = match String::from_utf8(path.read().await) {
-        Ok(h) => h,
-        Err(e) => {
-            tracing::warn!(?e, "failed to turn bytes into string");
-            return None;
-        }
-    };
+    let read = String::from_utf8(path.read().await).context(Utf8Snafu)?;
 
-    let theme_file: ThemeFile = match ron::from_str(&read) {
-        Ok(h) => h,
-        Err(e) => {
-            tracing::warn!(?e, ?path, "failed to parse theme file");
-            return None;
-        }
-    };
+    let theme_file: ThemeFile = ron::from_str(&read).context(RonSnafu)?;
 
     let theme = theme_file.convert();
 
     let dest = data_path.join("themes").join(path.file_name());
-    match std::fs::copy(path.path(), &dest) {
-        Ok(_) => {}
-        Err(e) => {
-            tracing::warn!(?e, ?path, "failed to copy theme file");
-            return None;
-        }
-    };
 
-    Some(theme)
+    std::fs::copy(path.path(), &dest).context(IoSnafu)?;
+
+    Ok(theme)
 }
 
 // ferris and stuff idk

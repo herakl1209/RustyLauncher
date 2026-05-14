@@ -25,7 +25,8 @@ pub(crate) enum SettingsMsg {
     IconSwitch(SillyIcon),
     LocaleSwitch(String),
     ImportTheme,
-    ImportThemeFinal(Option<Theme>),
+    Import(Theme),
+    ImportError(String),
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
     SystemMode(iced::theme::Mode),
@@ -53,16 +54,17 @@ impl App {
             SettingsMsg::ImportTheme => {
                 let data_path = self.data_path.clone();
                 return Task::perform(async move { themes::import_theme(&data_path).await }, |r| {
-                    Message::SettingMsg(SettingsMsg::ImportThemeFinal(r))
+                    match r {
+                        Ok(theme) => Message::SettingMsg(SettingsMsg::Import(theme)),
+                        Err(e) => Message::SettingMsg(SettingsMsg::ImportError(e.to_string())),
+                    }
                 });
             }
-            SettingsMsg::ImportThemeFinal(r) => match r {
-                Some(t) => {
-                    self.settings.theming.theme = t.to_string();
-                    self.themes.push(t);
-                }
-                None => {}
-            },
+            SettingsMsg::Import(theme) => {
+                self.settings.theming.theme = theme.to_string();
+                self.themes.push(theme);
+            }
+            SettingsMsg::ImportError(e) => self.startup_errors.push(("themes".to_string(), e)),
             SettingsMsg::DeleteThings(stuff) => match stuff {
                 DeleteSomething::SettingsRequest => {
                     return Task::perform(
