@@ -120,8 +120,16 @@ impl App {
                 let theme = match mode {
                     iced::theme::Mode::Dark => Theme::Dark,
                     iced::theme::Mode::Light => Theme::Light,
-                    iced::theme::Mode::None => Theme::Light,
+                    iced::theme::Mode::None => return Task::none(),
                 };
+
+                let dark = theme.palette().is_dark;
+                let current_dark = self.current_theme().palette().is_dark;
+
+                if dark && !current_dark || !dark && current_dark {
+                    self.settings.theming.theme = theme.to_string();
+                }
+
                 self.system_theme = Some(theme);
             }
             SettingsMsg::FontsLoaded(fonts) => match fonts {

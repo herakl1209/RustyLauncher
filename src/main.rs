@@ -322,7 +322,7 @@ impl App {
                 async { tokio::task::spawn_blocking(find_all_javas).await.unwrap() },
                 Message::JavasRefreshed,
             ), // find javas
-            iced::system::theme().map(|m| Message::SettingMsg(SettingsMsg::SystemMode(m))), // match system theme,
+            iced::system::theme().map(|mode| Message::SettingMsg(SettingsMsg::SystemMode(mode))), // match system theme,
             iced::font::list().map(|r| Message::SettingMsg(SettingsMsg::FontsLoaded(r))),
         ];
 
@@ -386,7 +386,10 @@ impl App {
         let skins = time::every(time::Duration::from_secs(1800)).map(|_| Message::RefreshTick);
         let now = time::Instant::now();
 
-        let mut subs = vec![skins];
+        let theme_change = iced::system::theme_changes()
+            .map(|mode| Message::SettingMsg(SettingsMsg::SystemMode(mode)));
+
+        let mut subs = vec![skins, theme_change];
 
         if !self.toaster.is_empty() {
             let tick = time::every(time::Duration::from_millis(200)).map(|_| Message::ToastTick);
@@ -685,9 +688,7 @@ impl App {
     }
 
     fn current_theme(&self) -> Theme {
-        let Some(ref fallback) = self.system_theme else {
-            return Theme::Light;
-        };
+        let fallback = self.system_theme.as_ref().unwrap_or(&Theme::Light);
 
         self.settings.resolve_theme(&self.themes, fallback)
     }
