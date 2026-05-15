@@ -36,6 +36,8 @@ inst-loading = Загружаем Профили...
 inst-settings-title = Настройки Профиля для { $value }
 inst-settings-back-title = Настройки Профиля
 
+inst-settings-open-mc-folder = Открыть папку .minecraft
+
 inst-settings-mem-title = Настройки памяти
 inst-settings-mem-min = Минимум
 inst-settings-mem-max = Максимум

@@ -289,7 +289,6 @@ fn build_launch_config(
         Vec<String>,
         Option<Vec<String>>,
     ) = if let Some(ref arguments) = detail.arguments {
-        tracing::debug!(mojang_args=?arguments.default_user_jvm, "default user jvm settings");
         let jvm = collect_args(&arguments.jvm)
             .iter()
             .map(|a| substitute(a, &vars))

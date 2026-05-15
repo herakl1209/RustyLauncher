@@ -18,16 +18,27 @@ pub async fn fetch_version(game_version: &str, loader_version: &str) -> anyhow::
     let modern = format!(
         "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-installer.jar"
     );
-
+    let modern_with_suffix = format!(
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}-{game_version}/forge-{game_version}-{loader_version}-{game_version}-installer.jar"
+    );
     let legacy = format!(
         "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-universal.zip"
     );
 
     // send a little request to check if it exists, as version format changed sometimes
-    let response = reqwest::Client::new().head(&modern).send().await?;
+    let client = reqwest::Client::new();
+    let response = client.head(&modern).send().await?;
 
     let url = if response.status().is_success() {
         modern
+    } else if client
+        .head(&modern_with_suffix)
+        .send()
+        .await?
+        .status()
+        .is_success()
+    {
+        modern_with_suffix
     } else {
         legacy
     };

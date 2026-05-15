@@ -296,7 +296,6 @@ impl App {
                     return Task::none();
                 };
 
-                // windows fix: we have to move native_dialog to another thread because... windows
                 let path = inst.path.clone();
 
                 return Task::perform(

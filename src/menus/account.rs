@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use crate::accounts::base::{Account, AccountType, OAuthType};
-use crate::stylefns::rounded_tooltip;
+use crate::stylefns::{rounded_tooltip, sidebar, sidebar_button};
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE,
     TIGHT_SPACING,
@@ -45,6 +45,7 @@ impl App {
             self.view_account_menu_sidebar(),
             scrollable(self.view_accounts())
         ]
+        .padding(PAGE_PADDING)
         .width(Fill)
         .height(Fill)
         .into()
@@ -159,27 +160,30 @@ impl App {
         let ely_enabled = !env!("ELYBY_CLIENT_ID").is_empty();
 
         let content = column![
-            self.create_sidebar_button(
+            sidebar_button(
+                crate::icons::plus(),
                 fl!("acc-add-offline"),
+                self.offline_popup.open
+            )
+            .on_press(Message::OfflinePopup(OfflinePopupMessage::Open)),
+            msa_enabled.then(|| sidebar_button(
                 crate::icons::plus(),
-                Message::OfflinePopup(OfflinePopupMessage::Open)
-            ),
-            msa_enabled.then(|| self.create_sidebar_button(
                 fl!("acc-add", provider = "Microsoft"),
+                false
+            )
+            .on_press(Message::OAuth(OAuthMessage::CodeStart(OAuthType::Msa)))),
+            ely_enabled.then(|| sidebar_button(
                 crate::icons::plus(),
-                Message::OAuth(OAuthMessage::CodeStart(OAuthType::Msa))
-            )),
-            ely_enabled.then(|| self.create_sidebar_button(
                 fl!("acc-add", provider = "Ely.by"),
-                crate::icons::plus(),
-                Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely))
-            )),
+                false
+            )
+            .on_press(Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)))),
             vertical(),
             self.get_silly_icon()
         ]
         .spacing(FORM_SPACING);
 
-        self.view_sidebar(content.into())
+        sidebar(content)
     }
 
     fn view_oauth_card(&self) -> Element<'_, Message> {

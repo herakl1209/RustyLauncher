@@ -13,7 +13,7 @@ use iced::{
 use iced_toaster::success_toast;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SettingsPage {
     Theming,
     About,

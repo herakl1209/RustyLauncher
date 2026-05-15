@@ -5,7 +5,7 @@ use crate::{
         InstConfAddon, InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
     },
     jarva::JavaAdvancedMsg,
-    stylefns::rounded_tooltip,
+    stylefns::{rounded_tooltip, sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
         SUB_TITLE_SIZE, TIGHT_SPACING,
@@ -16,8 +16,7 @@ use iced::{
     Length::Fill,
     mouse, time,
     widget::{
-        Row, button, column, container, row, scrollable, space::vertical, text, text_editor,
-        text_input,
+        Row, button, column, row, rule, scrollable, space::vertical, text, text_editor, text_input,
     },
 };
 
@@ -158,6 +157,7 @@ impl InstanceSettingsMenu {
                 text_input("0", &inst.settings.java_settings.term_limit.to_string())
                     .on_input(JavaMsg::TermSize),
             ]
+            .padding([5, 10])
             .align_y(Center)
             .spacing(TIGHT_SPACING)),
             text(fl!("inst-settings-jvm-arg-title")).size(SECTION_HEADER_SIZE),
@@ -195,6 +195,7 @@ impl InstanceSettingsMenu {
                 text_input("0", &inst.settings.window_settings.height.to_string())
                     .on_input(LaunchOptions::Height)
             ]
+            .padding([5, 10])
             .align_y(Center)
             .spacing(FORM_SPACING)),
             text(fl!("inst-settings-launch-options-arg-title")).size(SECTION_HEADER_SIZE),
@@ -268,63 +269,75 @@ impl App {
         {
             Some(inst) => {
                 // construct a sidebar and title
-
-                column![
-                    fit_text(fl!(
-                        "inst-settings-title",
-                        value = format!(
-                            "{}, {}",
-                            &inst.metadata.display_name, &inst.metadata.version
-                        )
-                    ))
-                    .width(Fill),
-                    row![
-                        container(
-                            column![
-                                self.create_sidebar_button(
-                                    fl!("mc-terms", term = "mod", number = 2),
-                                    crate::icons::mods(),
-                                    Message::InstanceConf(InstanceConfMsg::Page(
-                                        InstConfPage::Addons(InstConfAddon::Mods)
-                                    ))
-                                ),
-                                self.create_sidebar_button(
-                                    fl!("mc-terms", term = "resource", number = 2),
-                                    crate::icons::resourcepacks(),
-                                    Message::InstanceConf(InstanceConfMsg::Page(
-                                        InstConfPage::Addons(InstConfAddon::Resourcepacks)
-                                    ))
-                                ),
-                                self.create_sidebar_button(
-                                    fl!("mc-terms", term = "shader", number = 2),
-                                    crate::icons::shaderpacks(),
-                                    Message::InstanceConf(InstanceConfMsg::Page(
-                                        InstConfPage::Addons(InstConfAddon::Shaderpacks)
-                                    ))
-                                ),
-                                self.create_sidebar_button(
-                                    fl!("java"),
-                                    crate::icons::coffee(),
-                                    Message::InstanceConf(InstanceConfMsg::Page(
-                                        InstConfPage::Java
-                                    ))
-                                ),
-                                self.create_sidebar_button(
-                                    fl!("inst-settings-launch-options-title"),
-                                    crate::icons::settings(),
-                                    Message::InstanceConf(InstanceConfMsg::Page(
-                                        InstConfPage::LaunchOptions
-                                    ))
-                                ),
-                                vertical(),
-                                self.get_silly_icon()
-                            ]
-                            .spacing(PAGE_SPACING)
-                        )
-                        .padding(PAGE_PADDING)
-                        .style(container::bordered_box)
-                        .width(180)
-                        .height(Fill),
+                let active = &menu.page;
+                row![
+                    sidebar(
+                        column![
+                            sidebar_button(
+                                crate::icons::mods(),
+                                fl!("mc-terms", term = "mod", number = 2),
+                                InstConfPage::Addons(InstConfAddon::Mods) == *active
+                            )
+                            .on_press(Message::InstanceConf(
+                                InstanceConfMsg::Page(InstConfPage::Addons(InstConfAddon::Mods))
+                            )),
+                            sidebar_button(
+                                crate::icons::resourcepacks(),
+                                fl!("mc-terms", term = "resource", number = 2),
+                                InstConfPage::Addons(InstConfAddon::Resourcepacks) == *active
+                            )
+                            .on_press(Message::InstanceConf(
+                                InstanceConfMsg::Page(InstConfPage::Addons(
+                                    InstConfAddon::Resourcepacks
+                                ))
+                            )),
+                            sidebar_button(
+                                crate::icons::shaderpacks(),
+                                fl!("mc-terms", term = "shader", number = 2),
+                                InstConfPage::Addons(InstConfAddon::Shaderpacks) == *active
+                            )
+                            .on_press(Message::InstanceConf(
+                                InstanceConfMsg::Page(InstConfPage::Addons(
+                                    InstConfAddon::Shaderpacks
+                                ))
+                            )),
+                            sidebar_button(
+                                crate::icons::coffee(),
+                                fl!("java"),
+                                InstConfPage::Java == *active
+                            )
+                            .on_press(Message::InstanceConf(
+                                InstanceConfMsg::Page(InstConfPage::Java)
+                            )),
+                            sidebar_button(
+                                crate::icons::settings(),
+                                fl!("inst-settings-launch-options-title"),
+                                InstConfPage::LaunchOptions == *active
+                            )
+                            .on_press(Message::InstanceConf(
+                                InstanceConfMsg::Page(InstConfPage::LaunchOptions)
+                            )),
+                            rule::horizontal(2),
+                            sidebar_button(
+                                crate::icons::folder(),
+                                fl!("inst-settings-open-mc-folder"),
+                                false
+                            )
+                            .on_press(Message::InstanceConf(InstanceConfMsg::OpenMinecraftFolder)),
+                            vertical(),
+                            self.get_silly_icon()
+                        ]
+                        .spacing(PAGE_SPACING)
+                    ),
+                    column![
+                        fit_text(fl!(
+                            "inst-settings-title",
+                            value = format!(
+                                "{} - {}",
+                                &inst.metadata.display_name, &inst.metadata.version
+                            )
+                        ))
+                        .width(Fill),
                         scrollable(
                             menu.view(
                                 inst,
@@ -335,9 +348,9 @@ impl App {
                             .map(Message::InstanceConf)
                         )
                     ]
-                    .spacing(PAGE_SPACING)
+                    .spacing(TIGHT_SPACING)
                 ]
-                .spacing(FORM_SPACING)
+                .spacing(PAGE_SPACING)
                 .padding(PAGE_PADDING)
                 .into()
             }

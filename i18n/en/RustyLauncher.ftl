@@ -36,6 +36,8 @@ inst-loading = Loading Profiles...
 inst-settings-title = Profile settings for { $value }
 inst-settings-back-title = Profile settings
 
+inst-settings-open-mc-folder = Open .minecraft folder
+
 inst-settings-mem-title = Memory settings
 inst-settings-mem-min = Min
 inst-settings-mem-max = Max

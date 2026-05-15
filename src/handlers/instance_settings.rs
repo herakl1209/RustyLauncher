@@ -10,7 +10,7 @@ use crate::{
     jarva::{JavaAdvancedMsg, JavaInstall, JavaMsg, JavaRam},
 };
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum InstConfPage {
     Java,
     Addons(InstConfAddon), // serves as basically the entire mods, shaderpacks, resourcepacks entry,
@@ -18,7 +18,7 @@ pub(crate) enum InstConfPage {
     Delete,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum InstConfAddon {
     Mods,
     Shaderpacks,
@@ -53,6 +53,7 @@ pub(crate) enum InstanceConfMsg {
     Page(InstConfPage),
     Delete(InstanceDeleteMsg),
     OpenModrinth(InstConfAddon),
+    OpenMinecraftFolder,
     Close,
     Saved(Result<(), String>),
     Deleted(Result<PathBuf, String>),
@@ -209,6 +210,9 @@ impl InstanceSettingsMenu {
                 #[cfg(target_os = "linux")]
                 LaunchOptions::MangoHud(t) => inst.settings.linux_settings.mangohud = t,
             },
+            InstanceConfMsg::OpenMinecraftFolder => {
+                let _ = open::that(inst.path.join(".minecraft"));
+            }
             InstanceConfMsg::Delete(dmsg) => match dmsg {
                 InstanceDeleteMsg::Confirm => {
                     // check animation state, dispatch based on...

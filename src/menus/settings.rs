@@ -1,3 +1,4 @@
+use crate::stylefns::{sidebar, sidebar_button};
 use crate::themes::SillyIcon;
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
@@ -62,11 +63,11 @@ impl App {
         };
 
         row![
-            self.settings_sidebar(),
+            self.settings_sidebar(page),
             scrollable(content).width(Fill).height(Fill)
         ]
-        .height(Fill)
-        .width(Fill)
+        .padding(PAGE_PADDING)
+        .spacing(PAGE_SPACING)
         .into()
     }
 
@@ -200,7 +201,6 @@ impl App {
                 ))
                 .width(250),
         ]
-        .padding(PAGE_PADDING)
         .spacing(PAGE_SPACING)
         .into()
     }
@@ -221,30 +221,32 @@ impl App {
             text(fl!("watermelon")).font(Font::MONOSPACE).size(8.0)
         ]
         .spacing(PAGE_SPACING)
-        .padding(PAGE_PADDING)
         .into()
     }
 
-    fn settings_sidebar(&self) -> Element<'_, Message> {
-        // this sidebar will essentially just be a navigation row for the settings, including theming, jvm, etc
-
-        self.view_sidebar(
+    fn settings_sidebar(&self, page: &SettingsPage) -> Element<'_, Message> {
+        sidebar(
             column![
-                self.create_sidebar_button(
-                    fl!("settings-general"),
+                sidebar_button(
                     crate::icons::settings(),
-                    Message::SettingMsg(SettingsMsg::PageSwitch(SettingsPage::Theming))
-                ),
-                self.create_sidebar_button(
-                    fl!("settings-about"),
+                    fl!("settings-general"),
+                    *page == SettingsPage::Theming
+                )
+                .on_press(Message::SettingMsg(SettingsMsg::PageSwitch(
+                    SettingsPage::Theming
+                ))),
+                sidebar_button(
                     crate::icons::info(),
-                    Message::SettingMsg(SettingsMsg::PageSwitch(SettingsPage::About))
-                ),
+                    fl!("settings-about"),
+                    *page == SettingsPage::About
+                )
+                .on_press(Message::SettingMsg(SettingsMsg::PageSwitch(
+                    SettingsPage::About
+                ))),
                 vertical(),
                 self.get_silly_icon()
             ]
-            .spacing(FORM_SPACING)
-            .into(),
+            .spacing(FORM_SPACING),
         )
     }
 }

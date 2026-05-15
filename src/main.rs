@@ -33,7 +33,7 @@ use crate::jarva::{JavaInstall, find_all_javas};
 use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
 use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
-use crate::utils::{PAGE_SPACING, TIGHT_SPACING};
+use crate::utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING};
 use iced::Alignment::Center;
 use iced::font::Family;
 use iced::widget::space::horizontal;
@@ -109,6 +109,7 @@ fn check_mangohud_gamemode() -> (bool, bool) {
 }
 
 static INTER_BYTES: &[u8] = include_bytes!("../assets/fonts/Inter.ttf");
+pub static INTER_FONT: Font = Font::new("Inter");
 
 fn main() -> iced::Result {
     // handle directories
@@ -154,7 +155,7 @@ fn main() -> iced::Result {
     .theme(App::theme)
     .subscription(App::subscription)
     .antialiasing(true)
-    .default_font(Font::new("Inter"))
+    .default_font(INTER_FONT)
     .font(INTER_BYTES)
     .font(LUCIDE_BYTES)
     .run()
@@ -667,7 +668,7 @@ impl App {
             .spacing(PAGE_SPACING)
             .into(),
         })
-        .padding([10, 5])
+        .padding(PAGE_PADDING)
         .width(Fill);
         let main = column![navbar, content].height(Fill);
 

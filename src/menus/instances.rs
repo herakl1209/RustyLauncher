@@ -1,8 +1,9 @@
 use crate::handlers::instance_settings::InstanceDeleteMsg;
 use crate::instances::LoaderInstall;
+use crate::stylefns::{sidebar, sidebar_button};
 use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE,
-    TIGHT_SPACING,
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE,
+    SUB_TITLE_SIZE, TIGHT_SPACING,
 };
 use crate::widgets::Circular;
 use crate::{
@@ -10,6 +11,7 @@ use crate::{
     loaders::forge::InstallEvent,
 };
 use iced::Alignment::Center;
+use iced::widget::rule;
 use iced::widget::{
     button, center, column, container, mouse_area, progress_bar, responsive, row, scrollable,
     space::vertical, text, text::Ellipsis, text::Wrapping,
@@ -19,23 +21,21 @@ use iced_dialog::dialog;
 
 impl App {
     fn instance_sidebar(&self) -> Element<'_, Message> {
-        self.view_sidebar(
+        sidebar(
             column![
-                self.create_sidebar_button(
-                    fl!("inst-add"),
+                sidebar_button(
                     crate::icons::plus(),
-                    Message::InstancePopup(InstancePopupMessage::Open)
-                ),
-                self.create_sidebar_button(
-                    fl!("inst-folder"),
-                    crate::icons::folder(),
-                    Message::OpenPath(self.data_path.join("instances"))
-                ),
+                    fl!("inst-add"),
+                    self.instance_popup.open
+                )
+                .on_press(Message::InstancePopup(InstancePopupMessage::Open)),
+                rule::horizontal(2),
+                sidebar_button(crate::icons::folder(), fl!("inst-folder"), false)
+                    .on_press_with(|| Message::OpenPath(self.data_path.join("instances"))),
                 vertical(),
                 self.get_silly_icon()
             ]
-            .spacing(FORM_SPACING)
-            .into(),
+            .spacing(FORM_SPACING),
         )
     }
 
@@ -155,10 +155,10 @@ impl App {
     fn base(&self) -> Element<'_, Message> {
         row![
             self.instance_sidebar(),
-            scrollable(container(self.instance_grid()).padding(PAGE_PADDING))
-                .width(Fill)
-                .height(Fill)
+            scrollable(self.instance_grid()).width(Fill).height(Fill)
         ]
+        .spacing(PAGE_SPACING)
+        .padding(PAGE_PADDING)
         .into()
     }
 

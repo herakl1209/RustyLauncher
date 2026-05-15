@@ -4,12 +4,10 @@ use crate::fl;
 use std::path::Path;
 
 use crate::accounts::base::Account;
-use crate::icons::Icon;
 use crate::instances::Instance;
 use crate::themes::{BLOBCAT, BLOBCAT_HISS, FERRIS, FERRIS_EYES, SillyIcon};
 use crate::{App, Message};
-use iced::widget::text::Ellipsis;
-use iced::widget::{Button, Space, button, container, mouse_area, row, svg, text};
+use iced::widget::{Space, mouse_area, svg};
 use iced::{Element, Fill, Font, Theme, time};
 use iced_toaster::error_toast;
 
@@ -33,18 +31,6 @@ pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
 
 // App utils
 impl App {
-    pub(crate) fn view_sidebar<'a>(&self, element: Element<'a, Message>) -> Element<'a, Message> {
-        container(
-            container(element)
-                .style(container::bordered_box)
-                .height(Fill)
-                .padding(10)
-                .width(180),
-        )
-        .padding(8)
-        .into()
-    }
-
     pub(crate) fn try_save_settings(&mut self) {
         match self.settings.save(&self.data_path) {
             Ok(_) => {}
@@ -79,26 +65,6 @@ impl App {
         }
     }
 
-    pub(crate) fn create_sidebar_button(
-        &self,
-        human_readable_text: impl ToString,
-        icon: Icon,
-        message: impl Into<Option<Message>>,
-    ) -> Button<'static, Message> {
-        button(
-            row![
-                icon.size(16.0),
-                text(human_readable_text.to_string()) // ellipsized text, just in case
-                    .width(Fill)
-                    .ellipsis(Ellipsis::End)
-                    .center(),
-            ]
-            .align_y(iced::Center),
-        )
-        .width(Fill)
-        .on_press_maybe(message.into())
-    }
-
     pub(crate) fn get_silly_icon(&self) -> Element<'_, Message> {
         let chooser = match self.settings.theming.icon {
             SillyIcon::Ferris => FERRIS.clone(),
@@ -115,7 +81,7 @@ impl App {
                 .height(100)
                 .opacity(val)
                 .style(|theme: &Theme, _| svg::Style {
-                    color: Some(theme.palette().background.neutral.color),
+                    color: Some(theme.palette().background.stronger.color),
                 }),
         )
         .on_enter(Message::FerryToggle(true))
