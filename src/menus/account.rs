@@ -1,15 +1,16 @@
 use std::sync::LazyLock;
 
 use crate::accounts::base::{Account, AccountType, OAuthType};
-use crate::stylefns::{rounded_tooltip, sidebar, sidebar_button};
+use crate::stylefns::{sidebar, sidebar_button};
 use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE,
-    TIGHT_SPACING,
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING, SPINNER_LG_BAR,
+    SPINNER_LG_SIZE, TIGHT_SPACING,
 };
 use crate::widgets::Circular;
 use crate::{App, Message, OAuthMessage, OfflinePopupMessage, fl};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
+use iced::widget::tooltip;
 use iced::widget::{
     button, center, column, container, mouse_area, qr_code, responsive, rich_text, row, rule,
     scrollable, space::vertical, span, svg, text, text_input,
@@ -43,7 +44,7 @@ impl App {
 
         row![
             self.view_account_menu_sidebar(),
-            scrollable(self.view_accounts())
+            scrollable(self.view_accounts()).spacing(SCROLLABLE_SPACING)
         ]
         .padding(PAGE_PADDING)
         .width(Fill)
@@ -91,9 +92,10 @@ impl App {
         let username = &account.name;
         let uuid = account.uuid.clone();
 
-        let hint = rounded_tooltip(
+        let hint = tooltip(
             button("?").on_press(Message::Dummy),
-            format!("UUID: {uuid}"),
+            container(text(format!("UUID: {uuid}"))).style(container::bordered_box),
+            tooltip::Position::Bottom,
         );
 
         let icon: Element<'_, Message> = match account.kind {

@@ -43,8 +43,12 @@ pub async fn fetch_version(game_version: &str, loader_version: &str) -> anyhow::
         legacy
     };
 
-    let real_req = reqwest::get(url)
+    let real_req = client
+        .get(url)
+        .send()
         .await
+        .context("failed to GET installer")?
+        .error_for_status()
         .context("failed to GET installer")?
         .bytes()
         .await

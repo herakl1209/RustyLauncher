@@ -11,7 +11,7 @@ use crate::{
 #[derive(Deserialize, Debug)]
 pub struct FabricLoaderEntry {
     pub loader: FabricLoader,
-    pub intermediary: FabricIntermediary,
+    pub intermediary: Option<FabricIntermediary>,
     #[serde(rename = "launcherMeta")]
     pub launcher_meta: LauncherMeta,
 }
@@ -154,25 +154,27 @@ pub fn apply_loader(
         rules: None,
     });
 
-    // Intermediary is always a Fabric artifact, even for Quilt
-    let inter_path = moyang::maven_to_path(&entry.intermediary.maven);
-    downloads.push(DownloadEntry {
-        url: format!("{FABRIC_MAVEN}/{inter_path}"),
-        path: data_path.join("libraries").join(&inter_path),
-        checksum: None,
-        size: None,
-        extract_to: None,
-        executable: false,
-    });
+    // Intermediary is always a Fabric artifact, even for Quilt... also intermediary is optional since Minecraft removed obfuscation on modern releases!
+    if let Some(ref intermediary) = entry.intermediary {
+        let inter_path = moyang::maven_to_path(&intermediary.maven);
+        downloads.push(DownloadEntry {
+            url: format!("{FABRIC_MAVEN}/{inter_path}"),
+            path: data_path.join("libraries").join(&inter_path),
+            checksum: None,
+            size: None,
+            extract_to: None,
+            executable: false,
+        });
 
-    libraries.push(Library {
-        name: entry.intermediary.maven.clone(),
-        url: Some(FABRIC_MAVEN.into()),
-        downloads: None,
-        natives: None,
-        extract: None,
-        rules: None,
-    });
+        libraries.push(Library {
+            name: intermediary.maven.clone(),
+            url: Some(FABRIC_MAVEN.into()),
+            downloads: None,
+            natives: None,
+            extract: None,
+            rules: None,
+        });
+    }
 
     (
         Batch {

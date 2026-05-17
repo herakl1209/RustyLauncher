@@ -1,19 +1,21 @@
 use crate::fl;
 use crate::icons::SEARCH_TEXT_INPUT_ICON;
-use crate::stylefns::rounded_tooltip;
-use crate::utils::{FORM_SPACING, PAGE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
+use crate::stylefns::quick_tooltip;
+use crate::utils::{FORM_SPACING, PAGE_SPACING, SCROLLABLE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
 use crate::widgets::Linear;
 use crate::{
     App, handlers::instance_creation::InstancePopupMessage, instances::Loader, moyang::VersionType,
 };
-use iced::widget::checkbox;
 use iced::{
     Alignment::Center,
     Element,
     Length::Fill,
-    widget::{Row, button, column, container, radio, row, scrollable, text, text_input},
+    widget::{
+        Row, button, column, combo_box, container, radio, row, scrollable, svg, text, text_input,
+        tooltip,
+    },
 };
-use sweeten::widget::Column;
+use sweeten::widget::{Column, checkbox};
 
 pub const VERSION_TYPES: [VersionType; 4] = [
     VersionType::Release,
@@ -82,6 +84,7 @@ impl App {
             )
             .id(self.instance_popup.scrollable_id.clone())
             .height(150)
+            .spacing(SCROLLABLE_SPACING)
             .into(),
             None => container(Linear::new()).center_x(Fill).into(),
         };
@@ -103,12 +106,14 @@ impl App {
 
         let version_row = Row::with_children(VERSION_TYPES.iter().map(|kind| {
             let t = type_str(kind);
-            rounded_tooltip(
+            tooltip(
                 checkbox(self.instance_popup.ver_type.contains(kind))
                     .label(fl!("version-type", kind = t))
                     .on_toggle(|toggle| InstancePopupMessage::VersionTypeChange { kind, toggle }),
-                fl!("version-type-desc", kind = t),
+                quick_tooltip(fl!("version-type-desc", kind = t)),
+                tooltip::Position::Bottom,
             )
+            .into()
         }))
         .spacing(FORM_SPACING);
 
@@ -137,7 +142,7 @@ impl App {
             |r, kind| {
                 let t = loader_info(kind);
                 let mut c = t.0.chars();
-                r.push(rounded_tooltip(
+                r.push(tooltip(
                     if t.1 {
                         radio(
                             c.next()
@@ -151,18 +156,18 @@ impl App {
                     } else {
                         Element::from(Linear::new())
                     },
-                    fl!("modloader-desc", loader = t.0),
+                    quick_tooltip(fl!("modloader-desc", loader = t.0)),
+                    tooltip::Position::Bottom,
                 ))
             },
         );
-
-        let is_modded = !matches!(loader, Loader::Vanilla);
 
         column![
             text(fl!("inst-creation-name")).size(SUB_TITLE_SIZE),
             text_input(&fl!("inst-creation-name-input"), &self.instance_popup.name)
                 .on_input(|s| InstancePopupMessage::NameChange(s)),
-            (!self.instance_popup.slugified_name.is_empty()).then(|| text(
+            (!self.instance_popup.slugified_name.is_empty()).then(|| text!(
+                "@{}",
                 &self.instance_popup.slugified_name
             )
             .style(text::secondary)
@@ -175,55 +180,45 @@ impl App {
                 .on_input(InstancePopupMessage::SearchChange),
             game_versions,
             loader_row,
-            is_modded.then(|| {
-                let loader_list: Vec<&str> = match loader {
-                    Loader::Fabric => self
-                        .cached_fabric_loaders
-                        .iter()
-                        .map(|s| s.as_str())
-                        .collect(),
-                    Loader::Quilt => self
-                        .cached_quilt_loaders
-                        .iter()
-                        .map(|s| s.as_str())
-                        .collect(),
-                    Loader::NeoForge => self
-                        .cached_neoforge_versions
-                        .get(&self.instance_popup.meta.version)
-                        .map(|v| v.iter().rev().map(|s| s.as_str()).collect())
-                        .unwrap_or_default(),
-                    Loader::Forge => self
-                        .cached_forge_versions
-                        .get(&self.instance_popup.meta.version)
-                        .map(|v| v.iter().map(|s| s.as_str()).collect())
-                        .unwrap_or_default(),
-                    Loader::Vanilla => unreachable!(),
-                };
-                // It is never going to be empty. We know this because of the fallback versions, etc
-                scrollable(loader_list.iter().fold(
-                    Column::new().spacing(TIGHT_SPACING),
-                    |col, version| {
-                        col.push(
-                            button(*version)
-                                .on_press(InstancePopupMessage::LoaderChange {
-                                    loader: loader,
-                                    version: Some(version.to_string()),
-                                })
-                                .style(
-                                    if Some(*version)
-                                        == self.instance_popup.meta.install.loader_version()
-                                    {
-                                        button::primary
-                                    } else {
-                                        button::secondary
-                                    },
-                                )
-                                .width(Fill),
+            self.instance_popup
+                .modloader_state
+                .as_ref()
+                .map(move |state| {
+                    // Combobox is arguably better here, because it allows the users to search and most people just want the stable version.
+                    let loader_version = self
+                        .instance_popup
+                        .meta
+                        .install
+                        .loader_version()
+                        .map(String::from);
+                    row![
+                        svg(match loader {
+                            Loader::Fabric => crate::icons::FABRIC_SVG.clone(),
+                            Loader::Quilt => crate::icons::QUILT_SVG.clone(),
+                            Loader::NeoForge => crate::icons::NEOFORGE_SVG.clone(),
+                            Loader::Forge => crate::icons::FORGE_SVG.clone(),
+                            Loader::Vanilla => unreachable!(),
+                        })
+                        .style(|theme: &iced::Theme, _status: svg::Status| {
+                            svg::Style {
+                                color: Some(theme.seed().text),
+                            }
+                        })
+                        .height(32)
+                        .width(32),
+                        combo_box(
+                            state,
+                            &fl!("inst-creation-pick-modloader-version"),
+                            loader_version.as_ref(),
+                            move |version| InstancePopupMessage::LoaderChange {
+                                loader,
+                                version: Some(version),
+                            },
                         )
-                    },
-                ))
-                .height(100)
-            }),
+                    ]
+                    .align_y(Center)
+                    .spacing(TIGHT_SPACING)
+                }),
             // Sadly, in this row we have to use raw buttons, no way around it...
             row![
                 button(text(fl!("create"))).on_press(InstancePopupMessage::Create),

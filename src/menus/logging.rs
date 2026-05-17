@@ -14,7 +14,7 @@ use crate::{
     fl,
     handlers::logging::{Event, LogKind, MCLogger},
     instances::Instance,
-    utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING},
+    utils::{PAGE_PADDING, PAGE_SPACING, SCROLLABLE_SPACING, TIGHT_SPACING},
 };
 
 impl MCLogger {
@@ -69,7 +69,6 @@ impl MCLogger {
                 button(text(fl!("go-to-bottom"))).on_press(Event::ScrollBottom),
                 button(text(fl!("go-to-top"))).on_press(Event::ScrollTop)
             ]
-            .padding(PAGE_PADDING)
             .spacing(TIGHT_SPACING),
             container(
                 scrollable(
@@ -82,14 +81,15 @@ impl MCLogger {
                 })
                 .width(Fill)
                 .height(Fill)
+                .spacing(SCROLLABLE_SPACING)
                 .id(self.scrollable_id.clone())
                 .anchor_bottom()
             )
             .style(container::dark)
             .width(Fill)
             .height(Fill)
-            .padding(PAGE_PADDING)
         ]
+        .padding(PAGE_PADDING)
         .spacing(PAGE_SPACING)
         .into()
     }

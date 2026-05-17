@@ -1,4 +1,7 @@
-use crate::utils::{FORM_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING};
+use crate::utils::{
+    FORM_SPACING, SCROLLABLE_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE,
+    TIGHT_SPACING,
+};
 use crate::widgets::{Circular, Linear};
 use crate::{
     App, Message,
@@ -11,8 +14,9 @@ use iced::widget::space::horizontal;
 use iced::{
     Center, Element,
     Length::{Fill, Fixed},
-    widget::{Column, button, column, container, progress_bar, row, scrollable, text},
+    widget::{Column, button, column, container, row, scrollable, text},
 };
+use sweeten::widget::progress_bar;
 
 impl App {
     pub(crate) fn view_downloads_popup(&self) -> (Element<'_, Message>, String) {
@@ -118,12 +122,13 @@ impl App {
             ]
             .spacing(TIGHT_SPACING)
             .align_y(Center),
-            show_details.then(|| scrollable(details).height(150).direction(
-                scrollable::Direction::Both {
+            show_details.then(|| scrollable(details)
+                .spacing(SCROLLABLE_SPACING)
+                .height(150)
+                .direction(scrollable::Direction::Both {
                     vertical: scrollable::Scrollbar::default(),
                     horizontal: scrollable::Scrollbar::default()
-                }
-            )),
+                })),
             iced_dialog::button("OK", Message::DownloadErrors(DownloadErrorMsg::Cancel))
         ]
         .spacing(FORM_SPACING)

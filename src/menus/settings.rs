@@ -1,7 +1,8 @@
 use crate::stylefns::{sidebar, sidebar_button};
 use crate::themes::SillyIcon;
 use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
+    SECTION_HEADER_SIZE,
 };
 use crate::{
     App, Message, fl,
@@ -64,7 +65,10 @@ impl App {
 
         row![
             self.settings_sidebar(page),
-            scrollable(content).width(Fill).height(Fill)
+            scrollable(content)
+                .width(Fill)
+                .height(Fill)
+                .spacing(SCROLLABLE_SPACING)
         ]
         .padding(PAGE_PADDING)
         .spacing(PAGE_SPACING)

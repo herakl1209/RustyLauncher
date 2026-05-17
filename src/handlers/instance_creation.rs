@@ -10,7 +10,10 @@ use crate::{
     loaders::{fabric_quilt, forge, neoforge},
     moyang::{self, VersionManifest, VersionType, VersionVM},
 };
-use iced::{Task, widget::Id};
+use iced::{
+    Task,
+    widget::{Id, combo_box},
+};
 use iced_toaster::{error_toast, success_toast};
 use slug::slugify;
 use sweeten::{scrollable::AbsoluteOffset, widget::operation::position};
@@ -53,6 +56,7 @@ pub(crate) struct InstanceCreationPopup {
     pub meta: InstanceMetadata,
     pub ver_type: Vec<VersionType>,
     pub ver_search: String,
+    pub modloader_state: Option<combo_box::State<String>>,
     pub column_id: position::Id,
     pub scrollable_id: Id,
     pub errors: Vec<&'static str>,
@@ -63,11 +67,12 @@ impl InstanceCreationPopup {
         Self {
             open: false,
             name: "My profile".to_string(),
-            slugified_name: "@my-profile".to_string(),
-            name_changed: true,
+            slugified_name: "my-profile".to_string(),
+            name_changed: false,
             meta: InstanceMetadata::default(),
             ver_type: vec![VersionType::Release],
             ver_search: String::new(),
+            modloader_state: None,
             column_id: position::Id::unique(),
             scrollable_id: Id::unique(),
             errors: Vec::new(),
@@ -108,13 +113,11 @@ impl App {
             InstancePopupMessage::Open => {
                 self.instance_popup.open = true;
 
+                let mut tasks = Vec::new();
                 if let Some(cache) = self.cached_vm.as_ref() {
                     self.instance_popup.meta.version = cache.latest.release.clone();
-                }
-
-                let mut tasks = vec![];
-
-                if self.cached_vm.is_none() {
+                    self.instance_popup.slugified_name = slugify(&self.instance_popup.name);
+                } else {
                     tasks.push(fetch_manifest(
                         moyang::fetch_version_manifest(),
                         ManifestKind::Mojang,
@@ -165,6 +168,8 @@ impl App {
                 self.cached_forge_versions = HashMap::new();
                 self.cached_neoforge_versions = HashMap::new();
 
+                self.instance_popup.modloader_state = None;
+                self.instance_popup.meta.version = "".to_string();
                 self.instance_popup.meta.install = LoaderInstall::Pending {
                     loader: Loader::Vanilla,
                     loader_version: "".to_string(),
@@ -219,6 +224,7 @@ impl App {
                 };
                 if !self.instance_popup.name_changed {
                     self.instance_popup.name = ver.clone();
+                    self.instance_popup.slugified_name = slugify(&self.instance_popup.name);
                 }
             }
             InstancePopupMessage::ManifestsLoaded(manifest) => match manifest {
@@ -228,8 +234,8 @@ impl App {
                             && !self.instance_popup.name_changed
                         {
                             self.instance_popup.meta.version = m.latest.release.clone();
-                            self.instance_popup.name_changed = false;
                             self.instance_popup.name = m.latest.release.clone();
+                            self.instance_popup.slugified_name = slugify(&self.instance_popup.name);
                         }
                         self.cached_vm = Some(m);
                     }
@@ -257,8 +263,7 @@ impl App {
                 self.instance_popup.name = name;
 
                 if !self.instance_popup.name.is_empty() {
-                    self.instance_popup.slugified_name =
-                        format!("@{}", slugify(&self.instance_popup.name));
+                    self.instance_popup.slugified_name = slugify(&self.instance_popup.name)
                 } else {
                     self.instance_popup.slugified_name = "".to_string();
                 }
@@ -309,21 +314,30 @@ impl App {
                         .keys()
                         .map(|s| s.as_str())
                         .collect(),
-                    Loader::Vanilla => return Task::none(),
+                    Loader::Vanilla => {
+                        self.instance_popup.modloader_state = None;
+                        return Task::none();
+                    }
                 };
 
-                if !loader_versions.contains(&self.instance_popup.meta.version.as_str()) {
-                    let Some(all_versions) = self.cached_vm.as_ref() else {
-                        return Task::none();
-                    };
+                // Introduce a block for this so it... doesn't exit the whole function. First time using this, this is so funny
+                let scroll_task: Task<Message> = 'block: {
+                    if !loader_versions.contains(&self.instance_popup.meta.version.as_str()) {
+                        let Some(vm) = self.cached_vm.as_ref() else {
+                            break 'block Task::none();
+                        };
 
-                    let loader_ver = &loader_versions;
+                        let loader_ver = &loader_versions;
 
-                    if let Some(fallback) = nearest_version(
-                        &all_versions.versions,
-                        |v| loader_ver.contains(&v),
-                        &self.instance_popup.meta.version,
-                    ) {
+                        let Some(fallback) = nearest_version(
+                            &vm.versions,
+                            |v| loader_ver.contains(&v),
+                            &self.instance_popup.meta.version,
+                        ) else {
+                            tracing::warn!(%self.instance_popup.meta.version, "failed to find fallback for version");
+                            break 'block Task::none();
+                        };
+
                         self.instance_popup.meta.version = fallback.to_owned();
                         if !self.instance_popup.name_changed {
                             self.instance_popup.name = fallback.to_owned();
@@ -350,33 +364,50 @@ impl App {
                         };
 
                         // put UI into the version type, attempt to scroll the scrollable to the version
-                        if let Some(vm) = self.cached_vm.as_ref() {
-                            let Some(found) = vm.versions.iter().find(|v| v.id == fallback) else {
-                                return Task::none();
-                            };
+                        let Some(found) = vm.versions.iter().find(|v| v.id == fallback) else {
+                            break 'block Task::none();
+                        };
 
-                            self.instance_popup.ver_type = vec![found.version_type];
+                        self.instance_popup.ver_type = vec![found.version_type];
 
-                            let Some(index) = vm
-                                .versions
-                                .iter()
-                                .filter(|v| v.version_type == found.version_type)
-                                .enumerate()
-                                .position(|v| v.1.id == found.id)
-                            else {
-                                return Task::none();
-                            };
+                        let Some(index) = vm
+                            .versions
+                            .iter()
+                            .filter(|v| v.version_type == found.version_type)
+                            .enumerate()
+                            .position(|v| v.1.id == found.id)
+                        else {
+                            break 'block Task::none();
+                        };
 
-                            return position::find_position(
-                                self.instance_popup.column_id.clone(),
-                                index,
-                            )
-                            .map(|a| {
-                                Message::InstancePopup(InstancePopupMessage::ScrollResults(a))
-                            });
-                        }
+                        position::find_position(self.instance_popup.column_id.clone(), index)
+                            .map(|a| Message::InstancePopup(InstancePopupMessage::ScrollResults(a)))
+                    } else {
+                        Task::none()
                     }
-                }
+                };
+
+                self.instance_popup.modloader_state = Some(combo_box::State::new(match loader {
+                    Loader::Fabric => self.cached_fabric_loaders.clone(),
+                    Loader::Quilt => self.cached_quilt_loaders.clone(),
+                    Loader::Forge => self
+                        .cached_forge_versions
+                        .get(&self.instance_popup.meta.version)
+                        .unwrap_or(&vec![])
+                        .iter()
+                        .map(|s| s.to_owned())
+                        .collect::<Vec<String>>(),
+                    Loader::NeoForge => self
+                        .cached_neoforge_versions
+                        .get(&self.instance_popup.meta.version)
+                        .unwrap_or(&vec![])
+                        .iter()
+                        .map(|s| s.to_owned())
+                        .collect::<Vec<String>>(),
+                    Loader::Vanilla => unreachable!(),
+                }));
+
+                return scroll_task;
             }
             InstancePopupMessage::ScrollResults(Some(bounds)) => {
                 return iced::widget::operation::scroll_to(

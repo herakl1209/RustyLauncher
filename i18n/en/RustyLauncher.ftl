@@ -89,6 +89,7 @@ inst-creation-manager = Profile manager
 inst-creation-name = Profile name
 inst-creation-modlnotsupported = { $version } (unsupported by your modloader!)
 inst-creation-name-input = Enter your Profile name here...
+inst-creation-pick-modloader-version = Pick modloader version here...
 
 inst-creation-err = { $kind ->
     [empty] Profile name cannot be empty!

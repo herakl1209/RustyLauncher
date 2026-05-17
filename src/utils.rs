@@ -23,6 +23,8 @@ pub const TIGHT_SPACING: f32 = 4.0;
 pub const SPINNER_LG_SIZE: f32 = 64.0;
 pub const SPINNER_LG_BAR: f32 = 4.0;
 
+pub const SCROLLABLE_SPACING: f32 = 6.0;
+
 pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
     let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)?;
     let rgba = img.to_rgba8();

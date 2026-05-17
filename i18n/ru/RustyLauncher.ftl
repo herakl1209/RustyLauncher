@@ -89,6 +89,7 @@ inst-creation-manager = Менеджер профилей
 inst-creation-name = Имя профиля
 inst-creation-modlnotsupported = { $version } (не поддерживается Вашим загрузчиком модов!)
 inst-creation-name-input = Введите имя Профиля здесь...
+inst-creation-pick-modloader-version = Выберите версию загрузчика модов здесь...
 
 inst-creation-err = { $kind ->
     [empty] Имя профиля не может быть пустым!

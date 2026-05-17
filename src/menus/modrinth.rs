@@ -5,7 +5,7 @@ use iced::{
     Theme, border,
     widget::{
         Column, Row, button, center, center_x, column, container, image, pick_list, row, rule,
-        space, svg, text, text_input,
+        space, svg, text, text_input, tooltip,
     },
 };
 use sweeten::{scrollable, toggler};
@@ -15,10 +15,10 @@ use crate::{
     handlers::modrinth::{ModrinthMsg, ModrinthState, PAGE_OPTIONS},
     icons::SEARCH_TEXT_INPUT_ICON,
     modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex},
-    stylefns::{button_with_radius, rounded_tooltip},
+    stylefns::{button_with_radius, quick_tooltip},
     utils::{
-        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE,
-        SUB_TITLE_SIZE, TIGHT_SPACING,
+        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
+        SECTION_HEADER_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
     },
     widgets::{Circular, Linear},
 };
@@ -184,9 +184,9 @@ impl ModrinthState {
                                     .into()
                             })
                     )
-                    .padding([10, 20])
                     .spacing(TIGHT_SPACING)
                 )
+                .spacing(SCROLLABLE_SPACING)
             ]
             .align_x(Center)
             .spacing(TIGHT_SPACING)
@@ -284,14 +284,12 @@ impl ModrinthState {
 
     fn project_picker_column<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
         column![
-            rounded_tooltip(
+            tooltip(
                 toggler(self.show_unsupported)
                     .on_toggle(ModrinthMsg::ShowUnsupported)
                     .label(fl!("modrinth-show-unsupported")),
-                fl!(
-                    "modrinth-show-unsupported-tooltip",
-                    kind = self.project_type.to_string()
-                )
+                quick_tooltip(fl!("modrinth-show-unsupported-tooltip")),
+                tooltip::Position::Right
             ),
             text(fl!("modrinth-search-type-title")).size(SECTION_HEADER_SIZE),
             self.project_types(),
@@ -341,11 +339,11 @@ impl ModrinthState {
             Some(list) => column![
                 scrollable(
                     Column::with_children(list.iter().map(|hit| self.card_view(hit)))
-                        .padding([10, 20])
                         .width(Fill)
                         .height(Fill)
                         .spacing(FORM_SPACING),
                 )
+                .spacing(SCROLLABLE_SPACING)
                 .height(FillPortion(2))
                 .id(self.list_scrollable_id.clone()),
                 self.view_page_switch(),

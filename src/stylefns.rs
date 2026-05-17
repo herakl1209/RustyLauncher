@@ -1,7 +1,7 @@
 use iced::{
     Alignment::Center,
     Background, Element, Font,
-    Length::Fill,
+    Length::{Fill, Shrink},
     Theme, border,
     font::{self, Family},
     widget::{button, container, row, text, tooltip},
@@ -12,18 +12,13 @@ use crate::{
     utils::{FORM_SPACING, PAGE_PADDING},
 };
 
-pub fn rounded_tooltip<'a, Message: 'a>(
-    content: impl Into<Element<'a, Message>>,
+pub fn quick_tooltip<'a, Message: 'a>(
     tooltip_text: impl text::IntoFragment<'a>,
 ) -> Element<'a, Message> {
-    tooltip(
-        content.into(),
-        container(text(tooltip_text))
-            .style(container::rounded_box)
-            .max_width(250),
-        tooltip::Position::FollowCursor,
-    )
-    .into()
+    container(text(tooltip_text))
+        .style(container::rounded_box)
+        .max_width(250)
+        .into()
 }
 
 pub fn button_with_radius(
@@ -87,7 +82,7 @@ pub fn sidebar_button<'a, Message: 'a>(
         .height(Fill),
     )
     .width(Fill)
-    .height(48.0)
+    .height(Shrink)
     .style(move |theme: &Theme, status: button::Status| {
         sidebar_button_style(theme, status, is_active)
     })

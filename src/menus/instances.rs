@@ -2,8 +2,8 @@ use crate::handlers::instance_settings::InstanceDeleteMsg;
 use crate::instances::LoaderInstall;
 use crate::stylefns::{sidebar, sidebar_button};
 use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE,
-    SUB_TITLE_SIZE, TIGHT_SPACING,
+    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING, SPINNER_LG_BAR,
+    SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
 };
 use crate::widgets::Circular;
 use crate::{
@@ -13,11 +13,12 @@ use crate::{
 use iced::Alignment::Center;
 use iced::widget::rule;
 use iced::widget::{
-    button, center, column, container, mouse_area, progress_bar, responsive, row, scrollable,
-    space::vertical, text, text::Ellipsis, text::Wrapping,
+    button, center, column, container, mouse_area, responsive, row, scrollable, space::vertical,
+    text, text::Ellipsis, text::Wrapping,
 };
 use iced::{Element, Fill};
 use iced_dialog::dialog;
+use sweeten::widget::progress_bar;
 
 impl App {
     fn instance_sidebar(&self) -> Element<'_, Message> {
@@ -163,22 +164,24 @@ impl App {
     }
 
     fn forge_progress(&self) -> Element<'_, Message> {
+        let progress = if self.forge_popup.total == 0 || self.forge_popup.step == 0 {
+            0.0
+        } else {
+            self.forge_popup.step as f32 / self.forge_popup.total as f32
+        };
         column![
             row![
-                progress_bar(
-                    0.0..=1.0,
-                    self.forge_popup.step as f32 / self.forge_popup.total as f32
-                )
-                .girth(8)
-                .style(|theme: &iced::Theme| {
-                    let mut style = progress_bar::primary(theme);
-                    style.border = iced::Border {
-                        color: iced::Color::TRANSPARENT,
-                        width: 0.0,
-                        radius: 6.0.into(),
-                    };
-                    style
-                }),
+                progress_bar(0.0..=1.0, progress)
+                    .girth(8)
+                    .style(|theme: &iced::Theme| {
+                        let mut style = progress_bar::primary(theme);
+                        style.border = iced::Border {
+                            color: iced::Color::TRANSPARENT,
+                            width: 0.0,
+                            radius: 6.0.into(),
+                        };
+                        style
+                    }),
                 text!("{} / {}", self.forge_popup.step, self.forge_popup.total)
             ]
             .spacing(TIGHT_SPACING)
@@ -202,6 +205,7 @@ impl App {
                     .font(self.monospace_font())
                     .size(16.0)
             )
+            .spacing(SCROLLABLE_SPACING)
             .direction(scrollable::Direction::Both {
                 horizontal: scrollable::Scrollbar::default(),
                 vertical: scrollable::Scrollbar::default()
