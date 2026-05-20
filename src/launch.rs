@@ -25,6 +25,31 @@ use std::{
     sync::LazyLock,
 };
 
+fn get_os_version() -> String {
+    let info = os_info::get();
+    info.version().to_string()
+}
+
+fn parse_version(v: &str) -> Vec<u32> {
+    v.split('.').map(|p| p.parse().unwrap_or(0)).collect()
+}
+
+fn cmp_version(a: &[u32], b: &[u32]) -> std::cmp::Ordering {
+    let len = a.len().max(b.len());
+    for i in 0..len {
+        match a
+            .get(i)
+            .copied()
+            .unwrap_or(0)
+            .cmp(&b.get(i).copied().unwrap_or(0))
+        {
+            std::cmp::Ordering::Equal => continue,
+            other => return other,
+        }
+    }
+    std::cmp::Ordering::Equal
+}
+
 fn evaluate_rules(rules: &[Rule]) -> bool {
     if rules.is_empty() {
         return true;
@@ -45,7 +70,25 @@ fn evaluate_rules(rules: &[Rule]) -> bool {
                 let arch_ok = os.arch.as_deref().is_none_or(|a| {
                     a == std::env::consts::ARCH || (a == "x86" && cfg!(target_pointer_width = "32"))
                 });
-                name_ok && arch_ok
+                // version check!
+                let version_ok = match (&os.version, &os.version_range) {
+                    (Some(pattern), _) => regex::Regex::new(pattern)
+                        .map(|re| re.is_match(&get_os_version()))
+                        .unwrap_or(false),
+                    (None, Some(range)) => {
+                        let actual = parse_version(&get_os_version());
+                        let min_ok = range.min.as_deref().is_none_or(|m| {
+                            cmp_version(&actual, &parse_version(m)) != std::cmp::Ordering::Less
+                        });
+                        let max_ok = range.max.as_deref().is_none_or(|m| {
+                            cmp_version(&actual, &parse_version(m)) != std::cmp::Ordering::Greater
+                        });
+                        min_ok && max_ok
+                    }
+                    (None, None) => true,
+                };
+
+                name_ok && arch_ok && version_ok
             }
         };
 
@@ -350,7 +393,16 @@ fn build_launch_config(
     ];
 
     if !instance.settings.java_settings.custom_args.is_empty() {
-        final_jvm_args.push(instance.settings.java_settings.custom_args.clone())
+        let normalized = instance
+            .settings
+            .java_settings
+            .custom_args
+            .clone()
+            .replace("\n", " ");
+
+        for arg in normalized.split_whitespace() {
+            final_jvm_args.push(arg.to_string());
+        }
     }
 
     if !authlib.is_empty() {
@@ -549,13 +601,12 @@ pub fn llaunch(
                     .send(logging::LogLine {
                         line: line_content,
                         kind,
-                        timestamp: 0,
+                        timestamp_str: "UNKNOWN".to_string(),
                         thread: String::new(),
                     })
                     .await;
             } else {
                 // Modern log4j, great :)
-
                 match line {
                     InternalLog::Stderr(l) => {
                         // immediately assume this is an error. usually, VERY unexpected crashes are printed here
@@ -563,7 +614,7 @@ pub fn llaunch(
                             .send(logging::LogLine {
                                 line: l,
                                 kind: logging::LogKind::Error,
-                                timestamp: 0,
+                                timestamp_str: "UNKNOWN".to_string(),
                                 thread: String::new(),
                             })
                             .await;
@@ -591,13 +642,13 @@ pub fn llaunch(
 
     let task = Task::sip(
         sip,
-        move |l| Message::Logging {
+        move |line| Message::Logging {
             window: window_id,
-            event: logging::Event::Line(l),
+            event: logging::Event::Line(line),
         },
         move |_| Message::Logging {
             window: window_id,
-            event: logging::Event::Close,
+            event: logging::Event::Stopped,
         },
     );
 

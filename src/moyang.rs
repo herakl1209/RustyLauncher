@@ -63,11 +63,19 @@ pub(crate) async fn fetch_version_manifest() -> anyhow::Result<VersionManifest> 
 
 // Version specific manifest
 #[derive(Serialize, Deserialize, Debug, Clone)]
+pub(crate) struct VersionRange {
+    pub min: Option<String>,
+    pub max: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub(crate) struct OsRule {
     pub name: Option<String>,
     pub arch: Option<String>,
     /// Regex pattern for OS version matching (e.g. "^10\\.5\\.\\d$")
     pub version: Option<String>,
+    #[serde(rename = "versionRange")]
+    pub version_range: Option<VersionRange>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -279,7 +287,13 @@ impl VersionDetail {
         self.assets = self.assets.or(base.assets);
         self.downloads = self.downloads.or(base.downloads);
         self.java_version = self.java_version.or(base.java_version);
-        self.logging = self.logging.or(base.logging);
+
+        // fix logging (where forge/1.20.1 neoforge hijacks it)
+        self.logging = match self.logging {
+            Some(Logging { client: None }) => base.logging,
+            Some(stuff) => Some(stuff),
+            None => base.logging,
+        };
         self.main_class = self.main_class.or(base.main_class);
         self.compliance_level = self.compliance_level.or(base.compliance_level);
 

@@ -5,15 +5,17 @@ use std::{collections::VecDeque, path::PathBuf, sync::LazyLock};
 use iced::{Size, Task, widget, window};
 use memchr::memmem;
 
-use crate::{App, Message};
+use crate::{App, Message, SYSTEM_TIME_ZONE};
 
 #[derive(Debug)]
 pub(crate) struct MCLogger {
-    pub content: VecDeque<LogLine>,
+    pub content: VecDeque<(u64, LogLine)>, // id, line
     pub capacity: usize,
     pub path: PathBuf,
     pub scrollable_id: widget::Id,
     pub legacy: bool,
+    pub next_id: u64,
+    pub is_alive: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -21,6 +23,7 @@ pub enum Event {
     Line(LogLine),
     ScrollBottom,
     ScrollTop,
+    Stopped,
     Close,
 }
 
@@ -35,7 +38,7 @@ pub enum LogKind {
 pub struct LogLine {
     pub line: String,
     pub kind: LogKind,
-    pub timestamp: i64,
+    pub timestamp_str: String,
     pub thread: String,
 }
 
@@ -113,15 +116,22 @@ impl Log4jParser {
             b"WARN" => LogKind::Warn,
             _ => LogKind::Normal, // pray
         };
-        let timestamp = std::str::from_utf8(raw_timestamp)
+        let raw_timestamp = std::str::from_utf8(raw_timestamp)
             .ok()?
             .parse::<i64>()
             .ok()?;
 
+        // pre-parse timestamp with jiff
+        let jiff_timestamp =
+            jiff::Timestamp::from_millisecond(raw_timestamp).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
+
+        let zoned_timestamp = jiff_timestamp.to_zoned(SYSTEM_TIME_ZONE.clone());
+        let timestamp_str = zoned_timestamp.strftime("%H:%M:%S%.3f").to_string();
+
         Some(LogLine {
             line,
             kind,
-            timestamp,
+            timestamp_str,
             thread,
         })
     }
@@ -141,17 +151,19 @@ impl MCLogger {
             path,
             scrollable_id: widget::Id::unique(),
             legacy,
+            next_id: 0,
+            is_alive: true,
         }
     }
 
-    pub fn start<'a>(&'a self) -> (window::Id, Task<window::Id>) {
+    pub fn start<'a>(&self) -> (window::Id, Task<window::Id>) {
         window::open(window::Settings {
             size: Size::new(600.0, 400.0),
             ..Default::default()
         })
     }
 
-    pub fn update<'a>(&'a mut self, event: Event, window: &window::Id) -> Task<Event> {
+    pub fn update<'a>(&mut self, event: Event, window: &window::Id) -> Task<Event> {
         match event {
             Event::Line(line) => {
                 let amount = self.content.len();
@@ -160,31 +172,26 @@ impl MCLogger {
                     self.content.pop_front();
                 }
 
-                let real_line = if amount > 1 {
-                    format!(" {}", line.line)
-                } else {
-                    line.line
-                };
-                self.content.push_back(LogLine {
-                    line: real_line,
-                    kind: line.kind,
-                    timestamp: line.timestamp,
-                    thread: line.thread,
-                });
+                self.next_id += 1;
+                self.content.push_back((self.next_id, line));
             }
             Event::ScrollBottom => {
                 return widget::operation::snap_to(
                     self.scrollable_id.clone(),
-                    widget::scrollable::RelativeOffset { x: 0.0, y: 0.0 },
+                    widget::scrollable::RelativeOffset::END,
                 );
             }
             Event::ScrollTop => {
                 return widget::operation::snap_to(
                     self.scrollable_id.clone(),
-                    widget::scrollable::RelativeOffset { x: 0.0, y: 1.0 },
+                    widget::scrollable::RelativeOffset::START,
                 );
             }
+            Event::Stopped => {
+                self.is_alive = false; // this will determine the title. Rather than closing, we now actually let the users see the logs! Wow, how shocking!
+            }
             Event::Close => {
+                // used for emergency cases like literally the launch code failing
                 return window::close(*window);
             }
         };
@@ -204,7 +211,7 @@ impl App {
             });
         };
 
-        tracing::debug!("state doesn't exist :(");
+        tracing::info!("state doesn't exist :(");
 
         Task::none()
     }

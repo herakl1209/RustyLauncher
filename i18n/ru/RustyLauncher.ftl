@@ -18,6 +18,8 @@ something-went-wrong = Что-то пошло не так...
 no-search-results = Пока что здесь ничего нет.
 per-page = на странице
 sort-by = сортировать по
+yes = Да
+no = Нет
 
 java = Джава
 search = Поиск...
@@ -261,7 +263,8 @@ forge-cancel = Отменена установка { $name }.
 forge-errors = Фатальная ошибка при установке { $name } :(
 forge-complete = Установка { $name } завершена :)
 
-log-title = Логи для Майнкрафт
+log-window-title = Логи для { $instance }
+log-window-title-stopped = Логи для { $instance } (Завершено)
 
 mc-terms = { $term ->
    *[mods] { $number ->
@@ -279,3 +282,5 @@ mc-terms = { $term ->
 }
 
 open-link = Открыли ссылку, проверьте Ваш браузер!
+link-open-warn = Сейчас вы перейдёте на ссылку { $link }. Вы уверены?
+link-open-title = Открыть ссылку

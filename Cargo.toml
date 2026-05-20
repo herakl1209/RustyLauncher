@@ -9,15 +9,13 @@ rust-version = "1.92.0"
 
 [dependencies]
 iced.version = "0.15.0-dev"
-iced.features = ["svg", "image-without-codecs", "tokio", "linux-theme-detection", "lazy", "advanced", "canvas", "debug", "sipper", "qr_code", "markdown"]
+iced.features = ["svg", "image", "tokio", "linux-theme-detection", "advanced", "canvas", "sipper", "qr_code", "markdown"]
 sipper = "0.1" # used for reexports
 
 iced_toaster = "0.2"
 iced_dialog = "0.15.0-dev"
-iced_selection = "0.6"
 iced_palace = "0.15.0-dev"
 sweeten = "0.15.0-dev"
-iced_split = "0.2.0-dev"
 
 serde.version = "1"
 serde.features = ["derive"]
@@ -64,31 +62,29 @@ rfd = "0.17"
 base64 = "0.22"
 dirs = "6"
 uuid.version = "1"
-uuid.features = ["v3", "v4"]
+uuid.features = ["v3"]
 image.version = "0.25"
 image.features = ["png"]
 lyon_algorithms = "1"
 memchr = "2"
+regex = "1"
+os_info = "3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 which = "8" # for finding MangoHud and gamemode
 
 [patch.crates-io]
 iced.git = "https://github.com/iced-rs/iced.git"
-# iced.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
-iced.branch = "master"
+iced.rev = "0d12e964da8c3f0f7a02d3d731e3187eecfe5779"
 
 iced_core.git = "https://github.com/iced-rs/iced.git"
-# iced_core.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
-iced_core.branch = "master"
+iced_core.rev = "0d12e964da8c3f0f7a02d3d731e3187eecfe5779"
 
 iced_widget.git = "https://github.com/iced-rs/iced.git"
-# iced_widget.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
-iced_widget.branch = "master"
+iced_widget.rev = "0d12e964da8c3f0f7a02d3d731e3187eecfe5779"
 
 iced_runtime.git = "https://github.com/iced-rs/iced.git"
-# iced_runtime.rev = "4e0bdcf54aeaadec6753fffd1b1185087bf03b67"
-iced_runtime.branch = "master"
+iced_runtime.rev = "0d12e964da8c3f0f7a02d3d731e3187eecfe5779"
 
 # iced_palace and iced_toaster are mine, we can rely on them ;)
 iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
@@ -98,14 +94,8 @@ iced_toaster.git = "https://codeberg.org/herakl/iced_toaster.git"
 iced_dialog.git = "git://git.pml68.dev/iced_dialog"
 iced_dialog.rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
 
-iced_selection.git = "git://git.pml68.dev/iced_selection"
-iced_selection.rev = "cf43ae6f73b4a409e6d912163b040424223ebc8c"
-
 sweeten.git = "https://github.com/airstrike/sweeten.git"
 sweeten.rev = "d653c19255919459644c7ec8aeb49b0985479d1b"
-
-iced_split.git = "https://github.com/edwloef/iced_split.git"
-iced_split.rev = "b7541a450302315e90dcd7af259600645cfdc3ba"
 
 [profile.release]
 opt-level = 3

@@ -18,6 +18,8 @@ something-went-wrong = Something went wrong...
 no-search-results = Nothing here yet.
 per-page = per page
 sort-by = sort by
+yes = Yes
+no = No
 
 java = Java
 search = Search...
@@ -259,7 +261,8 @@ forge-cancel = Cancelled installation of { $name }.
 forge-errors = There was a fatal error while installing { $name } :(
 forge-complete = { $name } install complete :)
 
-log-title = Logs for Minecraft
+log-window-title = Logs for { $instance }
+log-window-title-stopped = Logs for { $instance } (Exited)
 
 mc-terms = { $term ->
    *[mods] { $number ->
@@ -277,3 +280,5 @@ mc-terms = { $term ->
 }
 
 open-link = Opened link, check your browser!
+link-open-warn = You are about to open the link { $link }. Are you sure?
+link-open-title = Open link

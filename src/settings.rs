@@ -72,7 +72,7 @@ impl Default for Settings {
                 .split_once('-')
                 .map(|(main, _)| main.to_string())
                 .unwrap_or_else(|| "en".to_string()),
-            logging_font: None,
+            logging_font: Some("Iosevka Term".to_string()),
             family_cache: OnceLock::new(),
         }
     }

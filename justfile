@@ -1,3 +1,5 @@
+set windows-shell := ["powershell", "-NoProfile", "-Command"]
+
 alias b := build
 alias cross := cross-build
 

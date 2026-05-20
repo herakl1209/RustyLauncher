@@ -3,7 +3,6 @@ use crate::settings::JavaSettings;
 use ron::ser::PrettyConfig;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Loader {
@@ -88,7 +87,6 @@ pub struct InstanceMetadata {
     pub version: String,
     pub install: LoaderInstall,
     pub index: i32,
-    pub uuid: Uuid, // fast quick identifier, rather than comparing paths everywhere.
     #[serde(default)]
     pub java_major: Option<u32>,
 }
@@ -103,7 +101,6 @@ impl InstanceMetadata {
                 loader_version: "".into(),
             },
             index: -1,
-            uuid: Uuid::new_v4(),
             java_major: None,
         }
     }

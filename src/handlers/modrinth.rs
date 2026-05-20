@@ -5,6 +5,7 @@ use iced::{
 use iced_toaster::error_toast;
 use sweeten::scrollable::RelativeOffset;
 
+use crate::modrinth::ModrinthProject;
 use crate::{
     App, Menu, Message, fl,
     handlers::instance_settings::{InstConfAddon, InstanceConfMsg},
@@ -13,6 +14,7 @@ use crate::{
         self, ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex,
     },
 };
+use std::collections::HashSet;
 use std::{collections::HashMap, path::PathBuf};
 
 pub(crate) struct ModrinthState {
@@ -26,6 +28,8 @@ pub(crate) struct ModrinthState {
     pub search: String,
     pub reqwest_client: reqwest::Client,
     pub icon_cache: HashMap<String, image::Handle>,
+    pub visible_icons: HashSet<String>,
+    pub loading_icons: HashMap<String, task::Handle>, // handle to cancel the task in FLIGHT
     pub show_amount: u8,
     pub index: ModrinthSearchIndex,
     pub selected_instance: PathBuf,
@@ -33,10 +37,22 @@ pub(crate) struct ModrinthState {
     pub list_scrollable_id: widget::Id,
     pub search_error: Option<String>,
     pub category_error: Option<String>,
+    pub project_error: Option<String>,
     pub research_handle: Option<task::Handle>,
+    pub selected_project: Option<String>, // project id
+    pub cached_projects: HashMap<String, ModrinthProject>,
+    pub link_dialog: Option<String>,
 }
 
 pub const PAGE_OPTIONS: [u8; 3] = [10, 50, 100];
+
+#[derive(Debug, Clone)]
+enum ErrorFrom {
+    Category,
+    Search,
+    Icon,
+    Project,
+}
 
 #[derive(Debug, Clone)]
 pub(crate) enum ModrinthMsg {
@@ -46,9 +62,10 @@ pub(crate) enum ModrinthMsg {
         project_type: ModrinthProjectType,
         category_units: Vec<ModrinthCategoryUnit>,
     },
-    SearchError(String),
-    CategoryError(String),
-    IconError(String),
+    Error {
+        from: ErrorFrom,
+        err: String,
+    },
     SetCategoryType(ModrinthCategoryUnit),
     CategorySearch(String),
     FetchedList {
@@ -62,9 +79,18 @@ pub(crate) enum ModrinthMsg {
         url: String,
         handle: image::Handle,
     },
+    ImageVisible(String),
+    ImageInvisible(String),
     ShowAmount(u8),
     Index(ModrinthSearchIndex),
     ShowUnsupported(bool),
+    ProjectLoaded {
+        id: String,
+        project: ModrinthProject,
+    },
+    ProjectSelected(Option<String>), // By making it an Option, we can effectively deselect.
+    LinkDialog(Option<String>),
+    LinkOpen,
     Close,
 }
 
@@ -95,6 +121,8 @@ impl ModrinthState {
                 .build()
                 .unwrap(),
             icon_cache: HashMap::new(),
+            visible_icons: HashSet::new(),
+            loading_icons: HashMap::new(),
             show_amount: 10,
             index: ModrinthSearchIndex::Downloads,
             selected_instance: path,
@@ -102,7 +130,11 @@ impl ModrinthState {
             list_scrollable_id: widget::Id::unique(),
             search_error: None,
             category_error: None,
+            project_error: None,
             research_handle: None,
+            selected_project: None,
+            cached_projects: HashMap::new(),
+            link_dialog: None,
         };
 
         let search_task = state.search_task(instance);
@@ -127,6 +159,7 @@ impl ModrinthState {
         let index = self.index;
 
         self.list = None;
+        self.search_error = None;
 
         if let Some(handle) = self.research_handle.take()
             && !handle.is_aborted()
@@ -134,7 +167,7 @@ impl ModrinthState {
             handle.abort();
         }
 
-        Task::perform(
+        let (task, handle) = Task::perform(
             async move {
                 let r = modrinth::search(
                     (!query_clone.is_empty()).then(|| query_clone.as_str()),
@@ -160,14 +193,27 @@ impl ModrinthState {
                     list: content.hits,
                     total_hits: content.total_hits,
                 },
-                Err(e) => ModrinthMsg::SearchError(e),
+                Err(e) => {
+                    tracing::error!(%e, "failed to search Modrinth");
+                    ModrinthMsg::Error {
+                        from: ErrorFrom::Search,
+                        err: e,
+                    }
+                }
             },
         )
+        .abortable();
+        self.research_handle = Some(handle);
+
+        task
     }
 
-    fn category_task(&self) -> Task<ModrinthMsg> {
+    fn category_task(&mut self) -> Task<ModrinthMsg> {
         let project_clone = self.project_type;
         let client_clone = self.reqwest_client.clone();
+
+        self.category_error = None;
+
         Task::future(async move {
             let r = modrinth::categories(project_clone, &client_clone)
                 .await
@@ -181,7 +227,10 @@ impl ModrinthState {
             },
             Err(e) => {
                 tracing::error!(?e, "failed to fetch modrinth categories");
-                ModrinthMsg::CategoryError(e)
+                ModrinthMsg::Error {
+                    from: ErrorFrom::Category,
+                    err: e,
+                }
             }
         })
     }
@@ -203,6 +252,11 @@ impl ModrinthState {
                 };
 
                 self.project_type = kind;
+
+                // clear all projects
+                self.selected_project = None;
+                self.cached_projects.clear();
+
                 self.category_type = Vec::new();
                 self.icon_cache.clear();
                 self.page = 1;
@@ -245,6 +299,9 @@ impl ModrinthState {
                     return (Task::none(), None);
                 };
 
+                self.visible_icons.clear();
+                self.loading_icons.clear();
+
                 if total_hits == 0 {
                     // if empty, return this...
 
@@ -263,57 +320,73 @@ impl ModrinthState {
                     return (self.search_task(held_instance), None);
                 }
 
-                let mut tasks = list
-                    .iter()
-                    .filter(|a| !self.icon_cache.contains_key(&a.icon_url))
-                    .filter(|a| !a.icon_url.is_empty())
-                    .map(|hit| {
-                        let icon_url_clone = hit.icon_url.clone();
-                        let reqwest_clone = self.reqwest_client.clone();
-
-                        Task::perform(
-                            async move {
-                                let r = modrinth::fetch_icon(&icon_url_clone, &reqwest_clone)
-                                    .await
-                                    .map_err(|e| e.to_string());
-                                (r, icon_url_clone)
-                            },
-                            |(r, url)| match r {
-                                Ok(handle) => ModrinthMsg::ImageLoaded { url, handle },
-                                Err(e) => {
-                                    tracing::error!(?e, "failed to fetch image for Modrinth");
-                                    ModrinthMsg::IconError(e)
-                                }
-                            },
-                        )
-                    })
-                    .collect::<Vec<_>>();
-
                 self.list = Some(list);
 
-                tasks.push(widget::operation::snap_to(
-                    self.list_scrollable_id.clone(),
-                    RelativeOffset::START,
-                ));
+                return (
+                    widget::operation::snap_to(
+                        self.list_scrollable_id.clone(),
+                        RelativeOffset::START,
+                    ),
+                    None,
+                );
+            }
+            ModrinthMsg::ImageLoaded { url, handle } => {
+                self.visible_icons.insert(url.clone());
+                self.icon_cache.insert(url, handle);
+            }
+            ModrinthMsg::ImageVisible(url) => {
+                if self.icon_cache.contains_key(&url) {
+                    // just add it to the visible ones
+                    self.visible_icons.insert(url);
+                    return (Task::none(), None);
+                };
 
-                let (task, handle) = Task::batch(tasks).abortable();
+                // check if the loading is in progress, fire a task if not
+                if self.loading_icons.contains_key(&url) {
+                    return (Task::none(), None);
+                };
 
-                self.research_handle = Some(handle);
+                let url_clone = url.clone();
+                let reqwest_clone = self.reqwest_client.clone();
+
+                let (task, mut handle) = Task::perform(
+                    async move {
+                        let r = modrinth::fetch_icon(&url_clone, &reqwest_clone)
+                            .await
+                            .map_err(|e| e.to_string());
+                        (r, url_clone)
+                    },
+                    |(r, url)| match r {
+                        Ok(handle) => ModrinthMsg::ImageLoaded { url, handle },
+                        Err(e) => {
+                            tracing::error!(?e, "failed to fetch image for Modrinth");
+                            ModrinthMsg::Error {
+                                from: ErrorFrom::Icon,
+                                err: e,
+                            }
+                        }
+                    },
+                )
+                .abortable();
+
+                handle = handle.abort_on_drop();
+
+                self.loading_icons.insert(url, handle);
 
                 return (task, None);
             }
-            ModrinthMsg::ImageLoaded { url, handle } => {
-                self.icon_cache.insert(url, handle);
+            ModrinthMsg::ImageInvisible(url) => {
+                self.loading_icons.remove(&url); // aborts it automatically. see abort_on_drop()
+                self.visible_icons.remove(&url);
             }
-            ModrinthMsg::SearchError(e) => {
-                self.search_error = Some(e);
-            }
-            ModrinthMsg::CategoryError(e) => {
-                self.category_error = Some(e);
-            }
-            ModrinthMsg::IconError(e) => {
-                toaster.push(error_toast!(fl!("modrinth-icon-error-toast", error = e)));
-            }
+            ModrinthMsg::Error { from, err } => match from {
+                ErrorFrom::Category => self.category_error = Some(err),
+                ErrorFrom::Search => self.search_error = Some(err),
+                ErrorFrom::Icon => {
+                    toaster.push(error_toast!(fl!("modrinth-icon-error-toast", error = err)));
+                }
+                ErrorFrom::Project => self.project_error = Some(err),
+            },
             ModrinthMsg::ShowAmount(amount) => {
                 self.show_amount = amount;
                 return (self.search_task(held_instance), None);
@@ -326,6 +399,42 @@ impl ModrinthState {
                 self.show_unsupported = show;
                 return (self.search_task(held_instance), None);
             }
+            ModrinthMsg::ProjectSelected(opt) => {
+                self.project_error = None;
+
+                let task = if let Some(id) = opt.clone() {
+                    let client = self.reqwest_client.clone();
+
+                    // start fetching
+                    Task::perform(
+                        async move {
+                            let r = modrinth::fetch_project(&id, &client)
+                                .await
+                                .map_err(|e| e.to_string());
+
+                            (r, id)
+                        },
+                        |(r, id)| match r {
+                            Ok(project) => ModrinthMsg::ProjectLoaded { id, project },
+                            Err(e) => {
+                                tracing::error!(?e, "failed to load modrinth project :(");
+                                ModrinthMsg::Error {
+                                    from: ErrorFrom::Project,
+                                    err: e,
+                                }
+                            }
+                        },
+                    )
+                } else {
+                    Task::none()
+                };
+
+                self.selected_project = opt;
+                return (task, None);
+            }
+            ModrinthMsg::ProjectLoaded { id, project } => {
+                self.cached_projects.insert(id, project);
+            }
             ModrinthMsg::Close => {
                 if let Some(handle) = self.research_handle.take()
                     && !handle.is_aborted()
@@ -333,9 +442,23 @@ impl ModrinthState {
                     handle.abort()
                 };
 
+                // abort all icon load handles
+                for (_, handle) in self.loading_icons.iter() {
+                    if !handle.is_aborted() {
+                        handle.abort()
+                    }
+                }
+
                 return (Task::none(), Some(Event::Close));
             }
-            _ => todo!(),
+            ModrinthMsg::LinkDialog(link) => {
+                self.link_dialog = link;
+            }
+            ModrinthMsg::LinkOpen => {
+                if let Some(link) = self.link_dialog.take() {
+                    let _ = open::that(&link);
+                }
+            }
         };
 
         (Task::none(), None)

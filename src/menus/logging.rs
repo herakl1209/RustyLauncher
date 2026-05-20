@@ -1,13 +1,9 @@
+use iced::widget::keyed_column;
 use iced::{
     Alignment::Center,
     Element, Font,
     Length::Fill,
-    theme::palette::Seed,
-    widget::{button, column, container, row, scrollable, text},
-};
-use iced_selection::{
-    span,
-    text::{Rich, Span},
+    widget::{button, column, container, keyed, row, scrollable, text},
 };
 
 use crate::{
@@ -18,46 +14,53 @@ use crate::{
 };
 
 impl MCLogger {
-    pub fn view<'a>(
-        &'a self,
-        held_instance: &'a Instance,
-        font: Font,
-        seed: &Seed,
-    ) -> Element<'a, Event> {
-        let spans: Vec<Span> = self.content.iter().fold(vec![], |mut col, line| {
-            if !self.legacy {
-                let ts = jiff::Timestamp::from_millisecond(line.timestamp)
-                    .unwrap_or(jiff::Timestamp::UNIX_EPOCH);
+    pub fn view<'a>(&'a self, held_instance: &'a Instance, font: Font) -> Element<'a, Event> {
+        // Keyed Column rather than rich_text. Yes we lose the ability to select lots of parts, but this is mostly a temporary solution. But it makes everything much cheaper and less expensive!
 
-                let zoned = ts.to_zoned(jiff::tz::TimeZone::system());
-
-                col.push(span(format!(
-                    "\n{} ",
-                    zoned.strftime("%H:%M:%S%.3f").to_string()
-                )));
-                col.push(span(format!(" {}", line.thread)));
-                col.push(
-                    span(match line.kind {
-                        LogKind::Error => " ERROR ",
-                        LogKind::Warn => " WARN ",
-                        LogKind::Normal => " INFO ",
-                    })
-                    .color(match line.kind {
-                        LogKind::Error => seed.danger,
-                        LogKind::Warn => seed.warning,
-                        LogKind::Normal => seed.text,
-                    }),
-                );
-                col.push(span(&line.line));
-            } else {
-                col.push(span(format!("\n{}", line.line)).color(match line.kind {
-                    LogKind::Error => seed.danger,
-                    LogKind::Warn => seed.warning,
-                    LogKind::Normal => seed.text,
-                }))
-            }
-            col
-        });
+        let log_column: keyed::Column<'_, u64, Event> =
+            keyed_column(self.content.iter().map(|(id, line)| {
+                if !self.legacy {
+                    (
+                        *id,
+                        Element::from(
+                            row![
+                                text(&line.timestamp_str).font(font),
+                                text(&line.thread).font(font),
+                                text(match line.kind {
+                                    LogKind::Error => "ERROR",
+                                    LogKind::Warn => "WARN",
+                                    LogKind::Normal => "INFO",
+                                })
+                                .font(font)
+                                .style(|theme: &iced::Theme| {
+                                    match line.kind {
+                                        LogKind::Error => text::danger(theme),
+                                        LogKind::Warn => text::warning(theme),
+                                        LogKind::Normal => text::base(theme),
+                                    }
+                                }),
+                                text(&line.line)
+                                    .font(font)
+                                    .wrapping(text::Wrapping::WordOrGlyph)
+                            ]
+                            .spacing(TIGHT_SPACING),
+                        ),
+                    )
+                } else {
+                    (
+                        *id,
+                        text(&line.line)
+                            .style(|theme: &iced::Theme| match line.kind {
+                                LogKind::Error => text::danger(theme),
+                                LogKind::Warn => text::warning(theme),
+                                LogKind::Normal => text::base(theme),
+                            })
+                            .font(font)
+                            .wrapping(text::Wrapping::WordOrGlyph)
+                            .into(),
+                    )
+                }
+            }));
 
         column![
             text(&held_instance.metadata.display_name)
@@ -71,23 +74,16 @@ impl MCLogger {
             ]
             .spacing(TIGHT_SPACING),
             container(
-                scrollable(
-                    container(Rich::with_spans(spans).height(Fill).width(Fill).font(font))
-                        .padding(PAGE_PADDING)
-                )
-                .direction(scrollable::Direction::Both {
-                    vertical: scrollable::Scrollbar::default(),
-                    horizontal: scrollable::Scrollbar::default()
-                })
-                .width(Fill)
-                .height(Fill)
-                .spacing(SCROLLABLE_SPACING)
-                .id(self.scrollable_id.clone())
-                .anchor_bottom()
+                scrollable(log_column)
+                    .width(Fill)
+                    .height(Fill)
+                    .spacing(SCROLLABLE_SPACING)
+                    .anchor_bottom()
+                    .id(self.scrollable_id.clone())
             )
-            .style(container::dark)
             .width(Fill)
             .height(Fill)
+            .style(container::dark)
         ]
         .padding(PAGE_PADDING)
         .spacing(PAGE_SPACING)

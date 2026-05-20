@@ -1,6 +1,6 @@
 // I'll leave a bit more comments here than usual.
 
-use iced::widget::{image, svg};
+use iced::widget::{image, markdown, svg};
 use serde::Deserialize;
 use snafu::prelude::*;
 use std::collections::HashMap;
@@ -241,6 +241,42 @@ pub async fn search(
         .json()
         .await
         .context(SerializationSnafu)?)
+}
+
+const PROJECT_URL: &str = "https://api.modrinth.com/v2/project";
+
+fn deserialize_markdown<'de, D>(deserializer: D) -> Result<Vec<markdown::Item>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let s = String::deserialize(deserializer)?;
+    Ok(markdown::parse(&s).collect())
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ModrinthProject {
+    pub title: String,
+    pub description: String, // short description & title, required for titlecard.
+    #[serde(deserialize_with = "deserialize_markdown")]
+    pub body: Vec<markdown::Item>, // long Markdown body describing the project
+    pub icon_url: String,
+}
+
+/// Fetch a Modrinth project by it's ID.
+pub async fn fetch_project(
+    project_id: &str,
+    client: &reqwest::Client,
+) -> ModrinthResult<ModrinthProject> {
+    Ok(client
+        .get(format!("{PROJECT_URL}/{project_id}"))
+        .send()
+        .await
+        .context(NetworkSnafu)?
+        .error_for_status()
+        .context(NetworkSnafu)?
+        .json()
+        .await
+        .context(NetworkSnafu)?)
 }
 
 /// Fetch Icon by URL.

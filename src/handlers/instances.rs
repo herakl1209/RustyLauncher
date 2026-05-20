@@ -269,13 +269,21 @@ impl App {
                     error = e
                 )));
             }
-            InstanceMsg::HoveredInstance(inst) => self.hovered_instance = inst,
+            InstanceMsg::HoveredInstance(inst) => {
+                if !self.is_dragging_instances {
+                    self.hovered_instance = inst;
+                }
+            }
             InstanceMsg::ReorderInstances(dragger) => match dragger {
-                DragEvent::Picked { .. } => {}
+                DragEvent::Picked { .. } => {
+                    self.hovered_instance = None;
+                    self.is_dragging_instances = true;
+                }
                 DragEvent::Dropped {
                     index,
                     target_index,
                 } => {
+                    self.is_dragging_instances = false;
                     if let Some(instances) = self.cached_instances.as_mut()
                         && index < instances.len()
                         && target_index < instances.len()
@@ -289,7 +297,9 @@ impl App {
                         }
                     }
                 }
-                DragEvent::Canceled { .. } => {}
+                DragEvent::Canceled { .. } => {
+                    self.is_dragging_instances = false;
+                }
             },
             InstanceMsg::KillRequest => {
                 let Some(inst) = self.hovered_instance.as_ref() else {

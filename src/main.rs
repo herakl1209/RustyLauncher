@@ -1,4 +1,4 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
 mod download_streamer;
@@ -46,7 +46,7 @@ use rfd::{MessageButtons, MessageDialog, MessageLevel};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use tracing_appender::rolling;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
@@ -109,7 +109,11 @@ fn check_mangohud_gamemode() -> (bool, bool) {
 }
 
 static INTER_BYTES: &[u8] = include_bytes!("../assets/fonts/Inter.ttf");
+static IOSEVKA_TERM_BYTES: &[u8] = include_bytes!("../assets/fonts/IosevkaTerm.ttf");
 pub static INTER_FONT: Font = Font::new("Inter");
+pub static IOSEVKA_TERM_FONT: Font = Font::new("IosevkaTerm");
+pub const SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
+    LazyLock::new(|| jiff::tz::TimeZone::system());
 
 fn main() -> iced::Result {
     // handle directories
@@ -151,13 +155,14 @@ fn main() -> iced::Result {
         App::update,
         App::view,
     )
-    .title("RustyLauncher")
+    .title(App::title)
     .theme(App::theme)
     .subscription(App::subscription)
     .antialiasing(true)
     .default_font(INTER_FONT)
     .font(INTER_BYTES)
     .font(LUCIDE_BYTES)
+    .font(IOSEVKA_TERM_BYTES)
     .run()
 }
 
@@ -183,6 +188,7 @@ pub(crate) struct App {
     startup_errors: Vec<(String, String)>,
     themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
+    is_dragging_instances: bool,
     hovered_account: Option<String>,
     pending_refreshes: usize,
     system_theme: Option<Theme>,
@@ -361,6 +367,7 @@ impl App {
             startup_errors: errors,
             themes: theme_vec,
             hovered_instance: None,
+            is_dragging_instances: false,
             hovered_account: None,
             pending_refreshes,
             system_theme: None,
@@ -371,7 +378,7 @@ impl App {
             download_prep: None,
             main_window_id: Some(id),
             running_instances: HashMap::new(),
-            ferry_anim: ferry_anim,
+            ferry_anim,
             forge_popup: ForgeInstallProgress::default(),
             forge_error_popup: ForgeErrors::default(),
             fonts: None,
@@ -599,11 +606,8 @@ impl App {
                 return space().into();
             };
 
-            let theme = self.current_theme();
-            let seed = theme.seed();
-
             return state
-                .view(inst, self.monospace_font(), &seed)
+                .view(inst, self.monospace_font())
                 .map(move |event| Message::Logging { window: id, event });
         };
 
@@ -612,7 +616,18 @@ impl App {
             Menu::Settings { page } => self.view_settings_menu(page),
             Menu::Account => self.view_account_menu(),
             Menu::InstanceSettings(menu) => self.view_instance_settings(menu),
-            Menu::Rinth(state) => state.view(self.monospace_font()).map(Message::ModrinthMsg),
+            Menu::Rinth(state) => {
+                // find held instance
+                if let Some(cache) = self.cached_instances.as_ref()
+                    && let Some(inst) = cache.iter().find(|a| a.path == state.selected_instance)
+                {
+                    state
+                        .view(self.monospace_font(), self.current_theme(), inst)
+                        .map(Message::ModrinthMsg)
+                } else {
+                    space().into()
+                }
+            }
         };
 
         let nav_btn = |icon, txt, message| {
@@ -696,5 +711,27 @@ impl App {
 
     fn theme(&self, _: window::Id) -> Theme {
         self.current_theme()
+    }
+
+    fn title(&self, id: window::Id) -> String {
+        if let Some(state) = self.loggers.get(&id) {
+            let Some(inst) = self
+                .cached_instances
+                .as_ref()
+                .and_then(|cache| cache.iter().find(|a| a.path == state.path))
+            else {
+                return String::new();
+            };
+
+            let display = inst.metadata.display_name.as_str();
+
+            if state.is_alive {
+                fl!("log-window-title", instance = display)
+            } else {
+                fl!("log-window-title-stopped", instance = display)
+            }
+        } else {
+            String::from("RustyLauncher")
+        }
     }
 }

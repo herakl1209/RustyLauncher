@@ -90,6 +90,7 @@ icon!(clipboard = 57893);
 icon!(back = 57454);
 icon!(pause = 57646);
 icon!(search_x = 58541);
+icon!(x = 57778);
 
 pub static FABRIC_SVG: LazyLock<svg::Handle> = LazyLock::new(|| {
     svg::Handle::from_memory(r#"<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" fill-rule="evenodd" stroke-linecap="round" stroke-linejoin="round" clip-rule="evenodd" viewBox="0 0 24 24">
