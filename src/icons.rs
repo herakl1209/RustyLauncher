@@ -58,13 +58,19 @@ macro_rules! icon {
     };
 }
 
-pub const SEARCH_TEXT_INPUT_ICON: text_input::Icon<Font> = text_input::Icon {
-    font: LUCIDE_FONT,
-    code_point: char::from_u32(57681).unwrap(),
-    size: Some(iced::Pixels(20.8)),
-    spacing: 10.0,
-    side: text_input::Side::Left,
-};
+macro_rules! input_icon {
+    ($name:ident = $icon:literal) => {
+        pub const fn $name() -> text_input::Icon<Font> {
+            text_input::Icon {
+                font: LUCIDE_FONT,
+                code_point: char::from_u32($icon).unwrap(),
+                size: Some(iced::Pixels(20.8)),
+                spacing: 10.0,
+                side: text_input::Side::Left,
+            }
+        }
+    };
+}
 
 // https://unpkg.com/lucide-static@latest/font/codepoints.json
 icon!(coffee = 57494);
@@ -74,8 +80,7 @@ icon!(play = 57660);
 icon!(delete = 57741);
 icon!(plus = 57661);
 icon!(settings = 58123);
-icon!(user = 57759);
-icon!(offline = 57775);
+icon!(user = 58478);
 icon!(question = 57474);
 icon!(shaderpacks = 58780);
 icon!(mods = 57641);
@@ -91,6 +96,7 @@ icon!(back = 57454);
 icon!(pause = 57646);
 icon!(search_x = 58541);
 icon!(x = 57778);
+input_icon!(search_input = 57681);
 
 pub static FABRIC_SVG: LazyLock<svg::Handle> = LazyLock::new(|| {
     svg::Handle::from_memory(r#"<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" fill-rule="evenodd" stroke-linecap="round" stroke-linejoin="round" clip-rule="evenodd" viewBox="0 0 24 24">

@@ -296,7 +296,6 @@ pub fn version_libraries_to_batch(version_id: &str, data_path: &Path) -> anyhow:
                     path: data_path.join("libraries").join(&art.path),
                     checksum: Some(Checksum::Sha1(art.sha1.clone())),
                     size: Some(art.size),
-                    extract_to: None,
                     executable: false,
                 })
             } else if lib.natives.is_none() {
@@ -310,7 +309,6 @@ pub fn version_libraries_to_batch(version_id: &str, data_path: &Path) -> anyhow:
                     path: data_path.join("libraries").join(&path),
                     checksum: None,
                     size: None,
-                    extract_to: None,
                     executable: false,
                 })
             } else {
@@ -349,7 +347,6 @@ pub fn profile_libraries_to_batch(libs: &[Library], data_path: &Path) -> Batch {
                         .join(moyang::maven_to_path(&lib.name)),
                     checksum: Some(Checksum::Sha1(lib.downloads.artifact.sha1.clone())),
                     size: Some(lib.downloads.artifact.size),
-                    extract_to: None,
                     executable: false,
                 }
             })

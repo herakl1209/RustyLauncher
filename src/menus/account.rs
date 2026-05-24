@@ -1,5 +1,3 @@
-use std::sync::LazyLock;
-
 use crate::accounts::base::{Account, AccountType, OAuthType};
 use crate::stylefns::{sidebar, sidebar_button};
 use crate::utils::{
@@ -10,19 +8,14 @@ use crate::widgets::Circular;
 use crate::{App, Message, OAuthMessage, OfflinePopupMessage, fl};
 use iced::Alignment::Center;
 use iced::Length::Shrink;
-use iced::widget::tooltip;
+use iced::widget::space::horizontal;
+use iced::widget::{Column, tooltip};
 use iced::widget::{
-    button, center, column, container, mouse_area, qr_code, responsive, rich_text, row, rule,
-    scrollable, space::vertical, span, svg, text, text_input,
+    button, center, column, container, mouse_area, qr_code, responsive, row, rule, scrollable,
+    space::vertical, text, text_input,
 };
-use iced::{Alignment, Element, Fill, mouse};
+use iced::{Alignment, Element, Fill, mouse, padding};
 use iced_dialog::dialog;
-
-pub const ELY_HANDLE: LazyLock<svg::Handle> =
-    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../../assets/ely.svg")));
-
-pub const MSA_HANDLE: LazyLock<svg::Handle> =
-    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../../assets/mojang.svg")));
 
 impl App {
     fn view_account_base(&self) -> Element<'_, Message> {
@@ -42,9 +35,25 @@ impl App {
             .into();
         }
 
+        let acc_count = self.account_store.accounts.len().saturating_sub(1);
+
         row![
             self.view_account_menu_sidebar(),
-            scrollable(self.view_accounts()).spacing(SCROLLABLE_SPACING)
+            scrollable(
+                Column::with_children(self.account_store.accounts.iter().enumerate().flat_map(
+                    |(index, acc)| {
+                        [
+                            self.create_account_row(acc),
+                            (index != acc_count)
+                                .then(|| rule::horizontal(2).style(rule::weak))
+                                .into(),
+                        ]
+                    }
+                ))
+                .spacing(PAGE_SPACING)
+                .padding(PAGE_PADDING)
+            )
+            .spacing(SCROLLABLE_SPACING)
         ]
         .padding(PAGE_PADDING)
         .width(Fill)
@@ -93,22 +102,17 @@ impl App {
         let uuid = account.uuid.clone();
 
         let hint = tooltip(
-            button("?").on_press(Message::Dummy),
+            button(crate::icons::question()).on_press(Message::Dummy),
             container(text(format!("UUID: {uuid}"))).style(container::bordered_box),
             tooltip::Position::Bottom,
         );
 
-        let icon: Element<'_, Message> = match account.kind {
-            AccountType::Ely => svg::Svg::new(ELY_HANDLE.clone())
-                .width(24)
-                .height(24)
-                .into(),
-            AccountType::Msa => svg::Svg::new(MSA_HANDLE.clone())
-                .width(24)
-                .height(24)
-                .into(),
-            AccountType::Offline => crate::icons::offline().size(24.0).into(),
-        };
+        let kind_text: Element<'_, Message> = text(match account.kind {
+            AccountType::Ely => "Ely.by".to_string(),
+            AccountType::Msa => "Microsoft".to_string(),
+            AccountType::Offline => fl!("offline"),
+        })
+        .into();
 
         let selected = self.hovered_account.as_ref().is_some_and(|u| *u == uuid);
         let is_active = self.account_store.active_account.as_deref() == Some(uuid.as_str());
@@ -117,9 +121,13 @@ impl App {
             container(
                 row![
                     head_widget,
-                    row![text(username.clone()), icon].spacing(TIGHT_SPACING),
+                    text(username.clone()).width(64.0),
+                    horizontal(),
+                    kind_text,
+                    horizontal(),
                     hint
                 ]
+                .padding(padding::right(PAGE_PADDING))
                 .spacing(PAGE_SPACING)
                 .align_y(Alignment::Center)
                 .width(Fill),
@@ -142,19 +150,6 @@ impl App {
             mouse::Interaction::Pointer
         })
         .into()
-    }
-
-    fn view_accounts(&self) -> Element<'_, Message> {
-        let mut columnious = column![].spacing(PAGE_SPACING).padding(PAGE_PADDING);
-
-        for (i, account) in self.account_store.accounts.iter().enumerate() {
-            if i > 0 {
-                columnious = columnious.push(rule::horizontal(3));
-            }
-            columnious = columnious.push(self.create_account_row(account))
-        }
-
-        columnious.into()
     }
 
     fn view_account_menu_sidebar(&self) -> Element<'_, Message> {
@@ -196,14 +191,12 @@ impl App {
 
         column![
             self.oauth_popup.qr_code.as_ref().map(|data| qr_code(data)),
-            rich_text![
-                span(fl!(
-                    "acc-oauth-sub",
-                    code = self.oauth_popup.user_code.as_str()
-                ))
-                .link(link_url)
-            ]
-            .on_link_click(Message::OpenLink),
+            button(text(fl!(
+                "acc-oauth-sub",
+                code = self.oauth_popup.user_code.as_str()
+            )))
+            .style(button::text)
+            .on_press_with(|| Message::OpenLink(link_url.to_owned())),
             row![
                 button(crate::icons::clipboard())
                     .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))

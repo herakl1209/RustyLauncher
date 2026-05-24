@@ -385,7 +385,6 @@ pub(crate) async fn build_download_plan(
                     path: data_path.join("libraries").join(&art.path),
                     checksum: Some(Checksum::Sha1(art.sha1.clone())),
                     size: Some(art.size),
-                    extract_to: None,
                     executable: false,
                 });
             } else if lib.natives.is_none() {
@@ -400,7 +399,6 @@ pub(crate) async fn build_download_plan(
                     path: data_path.join("libraries").join(&path),
                     checksum: None,
                     size: None,
-                    extract_to: None,
                     executable: false,
                 });
             }
@@ -422,7 +420,6 @@ pub(crate) async fn build_download_plan(
                         path: data_path.join("libraries").join(&art.path),
                         checksum: Some(Checksum::Sha1(art.sha1.clone())),
                         size: Some(art.size),
-                        extract_to: None,
                         executable: false,
                     });
                 }
@@ -444,7 +441,6 @@ pub(crate) async fn build_download_plan(
         path: version_folder.join(format!("{game_version}.jar")),
         checksum: Some(Checksum::Sha1(client.sha1.clone())),
         size: Some(client.size),
-        extract_to: None,
         executable: false,
     };
 
@@ -457,7 +453,6 @@ pub(crate) async fn build_download_plan(
         path: data_path.join(format!("assets/indexes/{}.json", ai.id)),
         checksum: Some(Checksum::Sha1(ai.sha1.clone())),
         size: Some(ai.size),
-        extract_to: None,
         executable: false,
     };
 
@@ -483,7 +478,6 @@ pub(crate) async fn build_download_plan(
                 path: data_path.join(format!("assets/objects/{prefix}/{}", obj.hash)),
                 checksum: Some(Checksum::Sha1(obj.hash.clone())),
                 size: Some(obj.size),
-                extract_to: None,
                 executable: false,
             }
         })
@@ -513,7 +507,6 @@ pub(crate) async fn build_download_plan(
                 size: Some(client.file.size),
                 path: data_path.join("log4j_config").join(&client.file.id),
                 executable: false,
-                extract_to: None,
             }],
             max_parallel: 1,
         })

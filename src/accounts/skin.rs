@@ -1,9 +1,11 @@
-use anyhow::Context;
+use super::msa::MsaProfile;
 use base64::{Engine, engine::general_purpose};
 use serde::{Deserialize, Serialize};
+use snafu::prelude::*;
 
-pub fn crop_head(skin_bytes: &[u8]) -> anyhow::Result<String> {
-    let img = image::load_from_memory_with_format(skin_bytes, image::ImageFormat::Png)?;
+pub fn crop_head(skin_bytes: &[u8]) -> SkinResult<String> {
+    let img = image::load_from_memory_with_format(skin_bytes, image::ImageFormat::Png)
+        .context(ImageSnafu)?;
 
     let face = img.crop_imm(8, 8, 8, 8);
     let hat = img.crop_imm(40, 8, 8, 8);
@@ -14,7 +16,9 @@ pub fn crop_head(skin_bytes: &[u8]) -> anyhow::Result<String> {
     let resized = image::imageops::resize(&head, 64, 64, image::imageops::FilterType::Nearest);
 
     let mut buf = Vec::new();
-    resized.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)?;
+    resized
+        .write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)
+        .context(ImageSnafu)?;
 
     Ok(general_purpose::STANDARD.encode(&buf))
 }
@@ -25,32 +29,30 @@ pub struct Skin {
     pub head: String,
 }
 
+#[derive(Debug, Snafu)]
+pub enum SkinError {
+    #[snafu(display("network error: {source}"))]
+    NetworkError { source: reqwest::Error },
+    #[snafu(display("image parsing error: {source}"))]
+    ImageError { source: image::ImageError },
+    #[snafu(whatever, display("{message}"))]
+    Whatever { message: String },
+}
+
+type SkinResult<T> = Result<T, SkinError>;
+
+const ELY_SKIN_URL: &str = "https://skinsystem.ely.by/skins";
+
 impl Skin {
-    pub async fn from_ely(username: &str) -> anyhow::Result<Self> {
-        let skin_texture_data =
-            reqwest::get(format!("https://skinsystem.ely.by/textures/{username}"))
-                .await
-                .with_context(|| {
-                    format!("Failed to fetch skin addresses for Ely.by skin {username}")
-                })?;
-
-        if skin_texture_data.status().as_u16() == 204 {
-            // Not Found :(
-            anyhow::bail!("No textures found for {username} :(")
-        }
-
-        let textures: serde_json::Value = skin_texture_data.json().await?;
-        let skin_url = textures["SKIN"]["url"]
-            .as_str()
-            .context("SKIN url not found in textures")?;
-
-        let skin_bytes = reqwest::get(skin_url)
-            .await?
+    pub async fn from_ely(username: &str) -> SkinResult<Self> {
+        let skin_bytes = reqwest::get(format!("{ELY_SKIN_URL}/{username}.png"))
+            .await
+            .context(NetworkSnafu)?
             .error_for_status()
-            .context("Failed to fetch SKIN texture")?
+            .context(NetworkSnafu)?
             .bytes()
             .await
-            .context("Failed to read SKIN texture bytes")?;
+            .context(NetworkSnafu)?;
 
         let head = crop_head(&skin_bytes)?;
 
@@ -58,18 +60,19 @@ impl Skin {
     }
 
     // we require the profile from mojang
-    pub async fn from_mojang(profile: &serde_json::Value) -> anyhow::Result<Self> {
-        let skin_url = profile["skins"][0]["url"]
-            .as_str()
-            .context("No skin URL in MC profile")?;
+    pub async fn from_mojang(profile: &MsaProfile) -> SkinResult<Self> {
+        let Some(skin) = profile.skins.get(0) else {
+            whatever!("no skins available")
+        };
 
-        let skin_bytes = reqwest::get(skin_url)
-            .await?
+        let skin_bytes = reqwest::get(&skin.url)
+            .await
+            .context(NetworkSnafu)?
             .error_for_status()
-            .context("Failed to fetch Mojang SKIN texture")?
+            .context(NetworkSnafu)?
             .bytes()
             .await
-            .context("Failed to read Mojang SKIN texture bytes")?;
+            .context(NetworkSnafu)?;
 
         let head = crop_head(&skin_bytes)?;
 

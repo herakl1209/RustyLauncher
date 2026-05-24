@@ -102,7 +102,7 @@ impl App {
             .width(width)
             .height(height)
             .style(|theme: &Theme, _| svg::Style {
-                color: Some(theme.palette().background.neutral.color),
+                color: Some(theme.palette().background.stronger.color),
             })
             .into()
     }

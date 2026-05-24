@@ -4,11 +4,15 @@
 use crate::accounts::skin::Skin;
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct DeviceCode {
+    pub user_code: String,
+    pub device_code: String,
+}
+
 #[derive(Debug, Clone)]
 pub enum DeviceCodeResponse {
-    Success(serde_json::Value),
-    FetchFail,
-    InvalidData,
+    Success(DeviceCode),
     EdgeCase(String),
 }
 
@@ -29,8 +33,6 @@ pub enum OAuthResponse {
 #[derive(Debug, Clone)]
 pub enum AuthResult {
     Success(Account),
-    InfoFetchFailure,
-    InvalidData,
     EdgeCase(String),
 }
 

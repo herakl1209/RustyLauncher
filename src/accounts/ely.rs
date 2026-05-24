@@ -1,9 +1,13 @@
 // Ely.by uses standard protocols for OAuth :)
 
 use anyhow::Context;
+use serde::Deserialize;
 
 use super::{
-    base::{Account, AccountToken, AccountType, AuthResult, DeviceCodeResponse, OAuthResponse},
+    base::{
+        Account, AccountToken, AccountType, AuthResult, DeviceCode, DeviceCodeResponse,
+        OAuthResponse,
+    },
     skin::Skin,
 };
 
@@ -16,7 +20,7 @@ pub async fn ely_device_code() -> anyhow::Result<DeviceCodeResponse> {
         crash("Tried to call ely_device_code() while env variable ELY_CLIENT_ID is empty.")
     }
 
-    let response = reqwest::Client::new()
+    let response: DeviceCode = reqwest::Client::new()
         .post("https://account.ely.by/api/oauth2/v1/devicecode")
         .form(&[
             ("client_id", client_id),
@@ -24,22 +28,14 @@ pub async fn ely_device_code() -> anyhow::Result<DeviceCodeResponse> {
         ])
         .send()
         .await
-        .context("Failed code request")?;
-
-    if !response.status().is_success() {
-        return Ok(DeviceCodeResponse::FetchFail);
-    }
-
-    let code_json: serde_json::Value = response
+        .context("Failed code request")?
+        .error_for_status()
+        .context("Failed code request")?
         .json()
         .await
-        .context("Failed to parse device code JSON from Ely.by")?;
+        .context("Failed to parse code request")?;
 
-    if code_json["device_code"].is_null() || code_json["user_code"].is_null() {
-        return Ok(DeviceCodeResponse::InvalidData);
-    }
-
-    Ok(DeviceCodeResponse::Success(code_json))
+    Ok(DeviceCodeResponse::Success(response))
 }
 
 pub async fn ely_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
@@ -103,34 +99,28 @@ pub async fn ely_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
     }))
 }
 
+#[derive(Deserialize)]
+struct ElyAccount {
+    username: String,
+    uuid: String,
+}
+
 pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult> {
     let access_token = token.access_token;
 
-    let response = reqwest::Client::new()
+    let account: ElyAccount = reqwest::Client::new()
         .post("https://account.ely.by/api/account/v1/info")
         .header("Authorization", &format!("Bearer {access_token}"))
         .send()
         .await
-        .context("failed to fetch account info from Ely.by")?;
-
-    if !response.status().is_success() {
-        return Ok(AuthResult::InfoFetchFailure);
-    }
-
-    let info_json: serde_json::Value = response
+        .context("failed to fetch account info from Ely.by")?
+        .error_for_status()
+        .context("failed to fetch account info from Ely.by")?
         .json()
         .await
-        .context("failed to parse JSON from received account info (Ely.by)")?;
+        .context("failed to parse account info from Ely.by")?;
 
-    let Some(username) = info_json["username"].as_str() else {
-        return Ok(AuthResult::InvalidData);
-    };
-
-    let Some(uuid) = info_json["uuid"].as_str() else {
-        return Ok(AuthResult::InvalidData);
-    };
-
-    let skin = match Skin::from_ely(username).await {
+    let skin = match Skin::from_ely(&account.username).await {
         Ok(skin) => skin,
         Err(e) => {
             tracing::error!(?e, "failed to get Ely.by skin");
@@ -146,8 +136,8 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
             expires_at: None,
         }),
         skin,
-        uuid: uuid.into(),
-        name: username.into(),
+        uuid: account.uuid,
+        name: account.username,
         kind: AccountType::Ely,
     };
 

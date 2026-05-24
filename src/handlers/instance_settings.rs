@@ -66,6 +66,8 @@ pub(crate) struct InstanceSettingsMenu {
     pub java_state: JavaState,
     pub custom_java_args: text_editor::Content,
     pub custom_game_args: text_editor::Content,
+    pub window_width: String,
+    pub window_height: String,
 }
 
 #[derive(Default)]
@@ -83,6 +85,8 @@ impl Default for InstanceSettingsMenu {
             java_state: JavaState::default(),
             custom_java_args: text_editor::Content::new(),
             custom_game_args: text_editor::Content::new(),
+            window_width: String::new(),
+            window_height: String::new(),
         }
     }
 }
@@ -184,7 +188,7 @@ impl InstanceSettingsMenu {
                             }
                         }
                         Err(e) => {
-                            tracing::debug!(?e, "failed to spawn java -version process");
+                            tracing::error!(?e, "failed to spawn java -version process");
                             self.java_state.check = Some("unknown");
                         }
                     },
@@ -195,11 +199,15 @@ impl InstanceSettingsMenu {
                     if let Ok(parsed) = w.parse::<u32>() {
                         inst.settings.window_settings.width = parsed;
                     }
+
+                    self.window_width = w;
                 }
                 LaunchOptions::Height(h) => {
                     if let Ok(parsed) = h.parse::<u32>() {
                         inst.settings.window_settings.height = parsed;
                     }
+
+                    self.window_height = h;
                 }
                 LaunchOptions::WindowSizeEnabled(t) => inst.settings.window_settings.enabled = t,
                 LaunchOptions::GameArgAction(action) => self.custom_game_args.perform(action),
@@ -242,7 +250,7 @@ impl App {
         match msg {
             InstanceConfMsg::Open(target) => {
                 // attempt to find the custom args text. the issue is that we need a text editor state, so we cant just... forward the instance stuff directly
-                let (java_arg_text, game_arg_text) = self
+                let (java_arg_text, game_arg_text, width, height) = self
                     .cached_instances
                     .as_ref()
                     .and_then(|cache| cache.iter().find(|a| a.path == target))
@@ -250,9 +258,11 @@ impl App {
                         (
                             a.settings.java_settings.custom_args.clone(),
                             a.settings.game_args.clone(),
+                            a.settings.window_settings.width.to_string(),
+                            a.settings.window_settings.height.to_string(),
                         )
                     })
-                    .unwrap_or(("".to_owned(), "".to_owned()));
+                    .unwrap_or((String::new(), String::new(), String::new(), String::new()));
 
                 self.menu = Menu::InstanceSettings(InstanceSettingsMenu {
                     target,
@@ -263,6 +273,8 @@ impl App {
                     java_state: JavaState::default(),
                     custom_java_args: text_editor::Content::with_text(&java_arg_text),
                     custom_game_args: text_editor::Content::with_text(&game_arg_text),
+                    window_width: width,
+                    window_height: height,
                 });
             }
             InstanceConfMsg::Saved(r) => match r {
@@ -301,6 +313,8 @@ impl App {
                     java_state: JavaState::default(),
                     custom_java_args: text_editor::Content::new(),
                     custom_game_args: text_editor::Content::new(),
+                    window_width: String::new(),
+                    window_height: String::new(),
                 })
             }
             _ => {

@@ -1,5 +1,4 @@
 use crate::fl;
-use crate::icons::SEARCH_TEXT_INPUT_ICON;
 use crate::stylefns::quick_tooltip;
 use crate::utils::{FORM_SPACING, PAGE_SPACING, SCROLLABLE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
 use crate::widgets::Linear;
@@ -176,7 +175,7 @@ impl App {
             .size(12.0)),
             version_row,
             text_input("", &self.instance_popup.ver_search)
-                .icon(SEARCH_TEXT_INPUT_ICON)
+                .icon(crate::icons::search_input())
                 .on_input(InstancePopupMessage::SearchChange),
             game_versions,
             loader_row,

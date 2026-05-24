@@ -39,7 +39,6 @@ pub struct DownloadEntry {
     pub path: PathBuf,
     pub checksum: Option<Checksum>,
     pub size: Option<u64>,
-    pub extract_to: Option<PathBuf>,
     pub executable: bool,
 }
 
@@ -105,108 +104,35 @@ pub(crate) enum DownloadError {
         path: String,
         source: std::io::Error,
     },
-    #[snafu(display("failed to extract archive due to it being empty"))]
-    EmptyArchiveError { path: String },
-    #[snafu(display("zip extractor error: {source}"))]
-    ZipError {
-        source: zip::result::ZipError,
-        path: String,
-    },
     #[snafu(display("network error: {source}"))]
     NetworkError { source: reqwest::Error },
     #[snafu(display("checksum mismatch: expected {expected}, got {got}"))]
     ChecksumMismatch { expected: String, got: String },
-    #[snafu(display("tokio join error: {source}"))]
-    TokioJoinError { source: tokio::task::JoinError },
 }
 
 type DownloadResult<T> = Result<T, DownloadError>;
 
-pub fn extract_archive(archive: &Path, dest: &Path) -> DownloadResult<()> {
-    std::fs::create_dir_all(dest).context(IoSnafu {
-        path: dest.to_string_lossy().into_owned(),
-    })?;
-
-    let tmp = tempfile::tempdir().context(IoSnafu {
-        path: "temporary dir",
-    })?;
-
-    if archive.extension().is_some_and(|e| e == "gz") {
-        let file = std::fs::File::open(archive).context(IoSnafu {
-            path: archive.display().to_string(),
-        })?;
-        tar::Archive::new(flate2::read::GzDecoder::new(file))
-            .unpack(&tmp)
-            .context(IoSnafu {
-                path: archive.display().to_string(),
-            })?;
-        let extracted = std::fs::read_dir(&tmp)
-            .context(IoSnafu {
-                path: tmp.path().display().to_string(),
-            })?
-            .next()
-            .context(EmptyArchiveSnafu {
-                path: tmp.path().display().to_string(),
-            })?
-            .context(IoSnafu {
-                path: tmp.path().display().to_string(),
-            })?
-            .path();
-        std::fs::rename(&extracted, dest).context(IoSnafu {
-            path: extracted.display().to_string(),
-        })?;
-    } else {
-        zip::ZipArchive::new(std::fs::File::open(archive).context(IoSnafu {
-            path: archive.display().to_string(),
-        })?)
-        .context(ZipSnafu {
-            path: archive.display().to_string(),
-        })?
-        .extract(&tmp)
-        .context(ZipSnafu {
-            path: archive.display().to_string(),
-        })?;
-        let extracted = std::fs::read_dir(&tmp)
-            .context(IoSnafu {
-                path: tmp.path().display().to_string(),
-            })?
-            .next()
-            .context(EmptyArchiveSnafu {
-                path: tmp.path().display().to_string(),
-            })?
-            .context(IoSnafu {
-                path: tmp.path().display().to_string(),
-            })?
-            .path();
-        std::fs::rename(&extracted, dest).context(IoSnafu {
-            path: extracted.display().to_string(),
-        })?;
-    }
-
-    Ok(())
+enum Hasher {
+    Sha1(sha1_smol::Sha1),
+    Sha256(sha2::Sha256),
 }
 
-pub trait StreamHasher: Send {
-    fn update(&mut self, data: &[u8]);
-    fn finalize_hex(self: Box<Self>) -> String;
-}
-
-impl StreamHasher for sha1_smol::Sha1 {
+impl Hasher {
     fn update(&mut self, data: &[u8]) {
-        self.update(data);
+        match self {
+            Self::Sha1(h) => h.update(data),
+            Self::Sha256(h) => sha2::Sha256::update(h, data),
+        }
     }
-    fn finalize_hex(self: Box<Self>) -> String {
-        self.digest().to_string()
-    }
-}
 
-impl StreamHasher for sha2::Sha256 {
-    fn update(&mut self, data: &[u8]) {
-        <Self as sha2::Digest>::update(self, data);
-    }
-    fn finalize_hex(self: Box<Self>) -> String {
-        let digest = <Self as sha2::Digest>::finalize(*self);
-        digest.iter().map(|b| format!("{b:02x}")).collect()
+    fn finalize_hex(self) -> String {
+        match self {
+            Self::Sha1(h) => h.digest().to_string(),
+            Self::Sha256(h) => {
+                let digest = sha2::Digest::finalize(h);
+                digest.iter().map(|b| format!("{b:02x}")).collect()
+            }
+        }
     }
 }
 
@@ -229,37 +155,23 @@ async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
     })?;
     let mut buf = [0u8; 8192];
 
-    let file_hash = match checksum {
-        Checksum::Sha1(_) => {
-            let mut h = sha1_smol::Sha1::new();
-            loop {
-                let n = file.read(&mut buf).context(IoSnafu {
-                    path: path.display().to_string(),
-                })?;
-                if n == 0 {
-                    break;
-                }
-                h.update(&buf[..n]);
-            }
-            h.digest().to_string()
-        }
-        Checksum::Sha256(_) => {
-            let mut h = sha2::Sha256::new();
-            loop {
-                let n = file.read(&mut buf).context(IoSnafu {
-                    path: path.to_string_lossy().into_owned(),
-                })?;
-                if n == 0 {
-                    break;
-                }
-                sha2::Digest::update(&mut h, &buf[..n]);
-            }
-            sha2::Digest::finalize(h)
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect()
-        }
+    let mut hasher: Hasher = match checksum {
+        Checksum::Sha1(_) => Hasher::Sha1(sha1_smol::Sha1::new()),
+        Checksum::Sha256(_) => Hasher::Sha256(sha2::Sha256::new()),
     };
+
+    loop {
+        let n = file.read(&mut buf).context(IoSnafu {
+            path: path.display().to_string(),
+        })?;
+        if n == 0 {
+            break;
+        }
+
+        hasher.update(&buf[..n]);
+    }
+
+    let file_hash = hasher.finalize_hex();
 
     let expected = match checksum {
         Checksum::Sha1(h) | Checksum::Sha256(h) => h,
@@ -278,14 +190,7 @@ async fn try_download_once(
         .send(DownloadProgressMessage::FileStarted(entry.url.clone()))
         .await;
 
-    if let Some(ref extract) = entry.extract_to
-        && extract.exists()
-    {
-        output
-            .send(DownloadProgressMessage::Chonk(entry.size.unwrap_or(0)))
-            .await;
-        return Ok(());
-    } else if entry.path.exists() && entry.checksum.is_none() {
+    if entry.path.exists() && entry.checksum.is_none() {
         output
             .send(DownloadProgressMessage::Chonk(entry.size.unwrap_or(0)))
             .await;
@@ -310,9 +215,10 @@ async fn try_download_once(
     let mut file = std::fs::File::create(&entry.path).context(IoSnafu {
         path: &entry.path.display().to_string(),
     })?;
-    let mut hasher: Option<Box<dyn StreamHasher>> = match &entry.checksum {
-        Some(Checksum::Sha1(_)) => Some(Box::new(sha1_smol::Sha1::new())),
-        Some(Checksum::Sha256(_)) => Some(Box::new(sha2::Sha256::new())),
+
+    let mut hasher: Option<Hasher> = match &entry.checksum {
+        Some(Checksum::Sha1(_)) => Some(Hasher::Sha1(sha1_smol::Sha1::new())),
+        Some(Checksum::Sha256(_)) => Some(Hasher::Sha256(sha2::Sha256::new())),
         None => None,
     };
 
@@ -336,8 +242,10 @@ async fn try_download_once(
         output.send(DownloadProgressMessage::Chonk(n)).await;
     }
 
-    if let Some(checksum) = &entry.checksum {
-        let got = hasher.unwrap().finalize_hex();
+    if let Some(checksum) = &entry.checksum
+        && let Some(hasher) = hasher
+    {
+        let got = hasher.finalize_hex();
         let expected = match checksum {
             Checksum::Sha1(h) | Checksum::Sha256(h) => h,
         };
@@ -357,14 +265,6 @@ async fn try_download_once(
                 path: &entry.path.display().to_string(),
             },
         )?;
-    }
-
-    if let Some(ref extract_to) = entry.extract_to {
-        let archive = entry.path.clone();
-        let dest = extract_to.clone();
-        tokio::task::spawn_blocking(move || extract_archive(&archive, &dest))
-            .await
-            .context(TokioJoinSnafu)??;
     }
 
     Ok(())

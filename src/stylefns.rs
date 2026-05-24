@@ -2,15 +2,11 @@ use iced::{
     Alignment::Center,
     Background, Element, Font,
     Length::{Fill, Shrink},
-    Theme, border,
-    font::{self, Family},
-    widget::{button, container, row, text, tooltip},
+    Theme, border, font,
+    widget::{button, container, row, text},
 };
 
-use crate::{
-    INTER_FONT,
-    utils::{FORM_SPACING, PAGE_PADDING},
-};
+use crate::utils::{FORM_SPACING, PAGE_PADDING};
 
 pub fn quick_tooltip<'a, Message: 'a>(
     tooltip_text: impl text::IntoFragment<'a>,
@@ -56,11 +52,12 @@ fn sidebar_button_style(theme: &Theme, status: button::Status, is_active: bool) 
     style
 }
 
-pub const INTER_BOLD: Font = Font {
-    family: Family::Name("Inter"),
-    weight: font::Weight::Bold,
-    ..Font::DEFAULT
-};
+// pub const INTER_BOLD: Font = Font {
+//     family: Family::Name("Inter"),
+//     weight: font::Weight::Bold,
+//     ..Font::DEFAULT
+// };
+pub const BOLD_FONT: Font = Font::DEFAULT.weight(font::Weight::Bold);
 
 pub fn sidebar_button<'a, Message: 'a>(
     icon: crate::icons::Icon,
@@ -71,7 +68,7 @@ pub fn sidebar_button<'a, Message: 'a>(
         row![
             icon,
             text(label)
-                .font(if is_active { INTER_BOLD } else { INTER_FONT })
+                .font(if is_active { BOLD_FONT } else { Font::DEFAULT })
                 .ellipsis(text::Ellipsis::End)
                 .width(Fill)
                 .center()

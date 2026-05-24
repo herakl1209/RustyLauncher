@@ -10,7 +10,7 @@ use iced::{
     window,
 };
 use memchr::memmem;
-use tokio_util::codec::{FramedRead, LinesCodec};
+use tokio_util::codec::{BytesCodec, FramedRead, LinesCodec};
 
 use crate::{
     Message,
@@ -565,20 +565,26 @@ pub fn llaunch(
     let legacy = detail.logging.is_none();
 
     let sip = sipper(move |mut output| async move {
-        let stdout_stream = FramedRead::new(stdout, LinesCodec::new()).filter_map(|l| async move {
+        let stdout_stream = FramedRead::new(stdout, BytesCodec::new()).filter_map(|l| async move {
             match l {
-                Ok(nl) => Some(InternalLog::Stdout(nl)),
+                Ok(bytes) => {
+                    let s = String::from_utf8_lossy(&bytes).into_owned();
+                    Some(InternalLog::Stdout(s))
+                }
                 Err(e) => {
-                    tracing::debug!(?e, "failed to get log from stdout :(");
+                    tracing::warn!(?e, "failed to get log from stdout :(");
                     None
                 }
             }
         });
-        let stderr_stream = FramedRead::new(stderr, LinesCodec::new()).filter_map(|l| async move {
+        let stderr_stream = FramedRead::new(stderr, BytesCodec::new()).filter_map(|l| async move {
             match l {
-                Ok(nl) => Some(InternalLog::Stderr(nl)),
+                Ok(bytes) => {
+                    let s = String::from_utf8_lossy(&bytes).into_owned();
+                    Some(InternalLog::Stderr(s))
+                }
                 Err(e) => {
-                    tracing::debug!(?e, "failed to get log from stderr :(");
+                    tracing::warn!(?e, "failed to get log from stderr :(");
                     None
                 }
             }
@@ -601,7 +607,7 @@ pub fn llaunch(
                     .send(logging::LogLine {
                         line: line_content,
                         kind,
-                        timestamp_str: "UNKNOWN".to_string(),
+                        timestamp_str: String::new(),
                         thread: String::new(),
                     })
                     .await;
@@ -614,7 +620,7 @@ pub fn llaunch(
                             .send(logging::LogLine {
                                 line: l,
                                 kind: logging::LogKind::Error,
-                                timestamp_str: "UNKNOWN".to_string(),
+                                timestamp_str: String::new(),
                                 thread: String::new(),
                             })
                             .await;

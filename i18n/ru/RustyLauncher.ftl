@@ -192,6 +192,7 @@ settings-about-git = Git репозиторий на Codeberg
 settings-about-iced = Iced версия { $version }
 
 acc-add-offline = Добавить оффлайн аккаунт
+offline = Offline
 acc-add = Добавить { $provider } аккаунт
 
 acc-manager = Менеджер аккаунтов
@@ -207,14 +208,10 @@ dialogs-setting-reset = Успешно сбросили настройки до 
 dialogs-account-reset = Успешно удалили все данные об аккаунтах.
 
 auth-toast-success = Успешно вошли в { $user }!
-auth-toast-code = Не удалось войти. Не удалось получить код устройства.
-auth-toast-invalid-code = Не удалось войти. Получены некорректные данные от запроса кода устройства.
 auth-toast-code-edge = Не удалось войти. Внутренняя ошибка во время запроса кода устройства: { $error }
 auth-toast-polling = Не удалось войти. Не удалось получить токен.
 auth-toast-invalid-polling = Не удалось войти. Получены некорректные данные от запроса токена.
 auth-toast-polling-edge = Не удалось войти. Внутренняя ошибка во время запроса токена: { $error }
-auth-toast-info = Не удалось войти. Не удалось получить информацию об аккаунте.
-auth-toast-invalid-info = Не удалось войти. Получены некорректные данные от запроса информации о аккаунте.
 auth-toast-info-edge = Не удалось зайти. Внутренняя ошибка от запроса информации о аккаунте: { $error }
 auth-toast-cancel = Вход отменён.
 

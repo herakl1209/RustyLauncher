@@ -330,7 +330,6 @@ pub async fn make_java_plan(data_path: &Path, component_name: String) -> anyhow:
                 path: java_dir.join(path),
                 checksum: Some(Checksum::Sha1(downloads.raw.sha1.clone())),
                 size: Some(downloads.raw.size),
-                extract_to: None,
                 executable: *executable,
             }),
             JavaFileEntry::Link { target } => {

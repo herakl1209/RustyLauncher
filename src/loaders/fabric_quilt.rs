@@ -121,7 +121,6 @@ pub fn apply_loader(
             path: data_path.join("libraries").join(&path),
             checksum,
             size: lib.size,
-            extract_to: None,
             executable: false,
         });
 
@@ -141,7 +140,6 @@ pub fn apply_loader(
         path: data_path.join("libraries").join(&loader_path),
         checksum: None,
         size: None,
-        extract_to: None,
         executable: false,
     });
 
@@ -162,7 +160,6 @@ pub fn apply_loader(
             path: data_path.join("libraries").join(&inter_path),
             checksum: None,
             size: None,
-            extract_to: None,
             executable: false,
         });
 

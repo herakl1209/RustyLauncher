@@ -265,7 +265,7 @@ impl App {
                 if !self.instance_popup.name.is_empty() {
                     self.instance_popup.slugified_name = slugify(&self.instance_popup.name)
                 } else {
-                    self.instance_popup.slugified_name = "".to_string();
+                    self.instance_popup.slugified_name = "...".to_string();
                 }
             }
             InstancePopupMessage::LoaderChange { loader, version } => {

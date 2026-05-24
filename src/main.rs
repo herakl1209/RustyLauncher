@@ -108,9 +108,7 @@ fn check_mangohud_gamemode() -> (bool, bool) {
     (false, false)
 }
 
-static INTER_BYTES: &[u8] = include_bytes!("../assets/fonts/Inter.ttf");
 static IOSEVKA_TERM_BYTES: &[u8] = include_bytes!("../assets/fonts/IosevkaTerm.ttf");
-pub static INTER_FONT: Font = Font::new("Inter");
 pub static IOSEVKA_TERM_FONT: Font = Font::new("IosevkaTerm");
 pub const SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
     LazyLock::new(|| jiff::tz::TimeZone::system());
@@ -159,8 +157,6 @@ fn main() -> iced::Result {
     .theme(App::theme)
     .subscription(App::subscription)
     .antialiasing(true)
-    .default_font(INTER_FONT)
-    .font(INTER_BYTES)
     .font(LUCIDE_BYTES)
     .font(IOSEVKA_TERM_BYTES)
     .run()

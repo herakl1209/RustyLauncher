@@ -47,21 +47,16 @@ impl App {
                 task
             }
             OAuthMessage::CodeEnd(result) => {
-                let prefix = match self.oauth_popup.provider {
-                    OAuthType::Ely => "Ely.by",
-                    OAuthType::Msa => "Microsoft",
-                };
                 self.oauth_popup.cancel = None;
 
                 match result {
                     DeviceCodeResponse::Success(val) => {
                         // Device code and user code are already validated, no point in testing further
-                        let device_code = val["device_code"].as_str().unwrap().to_string();
-                        let user_code = val["user_code"].as_str().unwrap().to_string();
+                        // comment above is false. lolol, apparently I didn't know about deserializing to... structs.. which is more efficient and convenient
 
                         self.oauth_popup.open = true;
                         self.offline_popup = OfflinePopup::default();
-                        self.oauth_popup.user_code = user_code;
+                        self.oauth_popup.user_code = val.user_code;
 
                         self.oauth_popup.qr_code =
                             qr_code::Data::new(match self.oauth_popup.provider {
@@ -78,8 +73,12 @@ impl App {
                         let (task, handle) = Task::abortable(Task::perform(
                             async move {
                                 match provider {
-                                    OAuthType::Ely => accounts::ely::ely_flow(&device_code).await,
-                                    OAuthType::Msa => accounts::msa::msa_flow(&device_code).await,
+                                    OAuthType::Ely => {
+                                        accounts::ely::ely_flow(&val.device_code).await
+                                    }
+                                    OAuthType::Msa => {
+                                        accounts::msa::msa_flow(&val.device_code).await
+                                    }
                                 }
                             },
                             |result| match result {
@@ -96,18 +95,6 @@ impl App {
                         self.oauth_popup.cancel = Some(handle);
 
                         return task;
-                    }
-                    DeviceCodeResponse::FetchFail => {
-                        tracing::error!(provider = %prefix, "failed to fetch device code");
-                        self.toaster.push(error_toast!(fl!("auth-toast-code")));
-                    }
-                    DeviceCodeResponse::InvalidData => {
-                        tracing::error!(
-                            provider = %prefix,
-                            "received invalid data while trying to fetch device code"
-                        );
-                        self.toaster
-                            .push(error_toast!(fl!("auth-toast-invalid-code")));
                     }
                     DeviceCodeResponse::EdgeCase(err) => {
                         self.toaster.push(error_toast!(fl!(
@@ -174,11 +161,6 @@ impl App {
                 Task::none()
             }
             OAuthMessage::AuthEnd(result) => {
-                let prefix = match self.oauth_popup.provider {
-                    OAuthType::Ely => "Ely.by",
-                    OAuthType::Msa => "Microsoft",
-                };
-
                 match result {
                     AuthResult::Success(client) => {
                         self.account_store.accounts.push(client.clone());
@@ -190,18 +172,6 @@ impl App {
                             "auth-toast-success",
                             user = client.name
                         )));
-                    }
-                    AuthResult::InfoFetchFailure => {
-                        tracing::error!(provider = %prefix, "failed to fetch account info");
-                        self.toaster.push(error_toast!(fl!("auth-toast-info")));
-                    }
-                    AuthResult::InvalidData => {
-                        tracing::error!(
-                            provider = %prefix,
-                            "received invalid data while fetching account info"
-                        );
-                        self.toaster
-                            .push(error_toast!(fl!("auth-toast-invalid-info")));
                     }
                     AuthResult::EdgeCase(err) => {
                         self.toaster.push(error_toast!(fl!(

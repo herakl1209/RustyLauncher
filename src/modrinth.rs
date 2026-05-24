@@ -150,7 +150,6 @@ pub struct ModrinthSearchHit {
     pub categories: Vec<String>,
     pub downloads: u64,
     pub icon_url: String,
-    pub color: Option<u64>, // this is a color picked based on the icon_url, so used when you don't quite have the icon yet but need to show something. should also be pretty good as a bg
 }
 
 #[derive(Deserialize)]

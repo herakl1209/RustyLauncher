@@ -68,7 +68,6 @@ pub async fn fetch_ely_authlib(version: &str, data_path: &Path) -> Option<Batch>
                 .join(maven_to_path(&format!("by.ely:authlib:{real_version}"))),
             checksum: None,
             size: None,
-            extract_to: None,
             executable: false,
         }],
         max_parallel: 1,

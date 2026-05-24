@@ -192,6 +192,7 @@ settings-about-git = Git repository hosted on Codeberg
 settings-about-iced = Iced toolkit version { $version }
 
 acc-add-offline = Add offline account
+offline = Offline
 acc-add = Add { $provider } account
 
 acc-manager = Account manager
@@ -207,14 +208,10 @@ dialogs-setting-reset = Successfully reset all settings to their defaults.
 dialogs-account-reset = Successfully deleted all account data.
 
 auth-toast-success = Successfully signed in with { $user }!
-auth-toast-code = Failed to sign in. Failed to fetch device code.
-auth-toast-invalid-code = Failed to sign in. Invalid code response.
 auth-toast-code-edge = Failed to sign in. Internal error while making code request: { $error }
 auth-toast-polling = Failed to sign in. Failed to poll token.
 auth-toast-invalid-polling = Failed to sign in. Invalid token response.
 auth-toast-polling-edge = Failed to sign in. Internal error while polling token: { $error }
-auth-toast-info = Failed to sign in. Failed to fetch account info.
-auth-toast-invalid-info = Failed to sign in. Invalid account info.
 auth-toast-info-edge = Failed to sign in. Internal error while fetching account info: { $error }
 auth-toast-cancel = Sign in cancelled.
 

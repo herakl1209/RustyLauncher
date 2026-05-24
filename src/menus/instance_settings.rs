@@ -20,6 +20,7 @@ use iced::{
         tooltip,
     },
 };
+use iced_palace::widget::labeled_slider;
 
 use crate::{
     App, Element, InstanceConfMsg, Message, fl,
@@ -27,10 +28,9 @@ use crate::{
     jarva::JavaRam,
     jarva::{JavaInstall, JavaMsg},
 };
-use iced_palace::widget::labeled_slider;
-use sweeten::{fit_text, widget::toggler};
+use sweeten::{fit_text, toggler};
 
-pub const MEMORY_SLIDER_LIMITS: (RangeInclusive<u32>, u32) = (512..=16384, 512u32);
+pub const MEMORY_SLIDER_LIMITS: (RangeInclusive<u32>, u32) = (512..=32768, 512);
 
 impl InstanceSettingsMenu {
     pub fn view<'a>(
@@ -194,11 +194,9 @@ impl InstanceSettingsMenu {
                 .interaction(mouse::Interaction::Pointer),
             inst.settings.window_settings.enabled.then(|| row![
                 text(fl!("width")),
-                text_input("0", &inst.settings.window_settings.width.to_string())
-                    .on_input(LaunchOptions::Width),
+                text_input("x", &self.window_width).on_input(LaunchOptions::Width),
                 text(fl!("height")),
-                text_input("0", &inst.settings.window_settings.height.to_string())
-                    .on_input(LaunchOptions::Height)
+                text_input("y", &self.window_height).on_input(LaunchOptions::Height)
             ]
             .padding([5, 10])
             .align_y(Center)
@@ -345,15 +343,13 @@ impl App {
                             )
                         ))
                         .width(Fill),
-                        scrollable(
-                            menu.view(
-                                inst,
-                                self.cached_javas.as_deref(),
-                                self.gamemode_available,
-                                self.mangohud_available
-                            )
-                            .map(Message::InstanceConf)
+                        menu.view(
+                            inst,
+                            self.cached_javas.as_deref(),
+                            self.gamemode_available,
+                            self.mangohud_available,
                         )
+                        .map(Message::InstanceConf)
                     ]
                     .spacing(TIGHT_SPACING)
                 ]

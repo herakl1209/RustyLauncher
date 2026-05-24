@@ -1,12 +1,12 @@
 use iced::widget::{markdown, sensor};
 use iced::{
     Alignment::Center,
-    Background, Color, ContentFit, Element, Font,
+    Background, ContentFit, Element, Font,
     Length::{Fill, FillPortion, Shrink},
     Theme, border,
     widget::{
-        Column, Row, button, center, center_x, column, container, image, mouse_area, pick_list,
-        row, rule, space, svg, text, text_input, tooltip,
+        Column, Row, button, center, center_x, column, container, image, pick_list, row, rule,
+        space, svg, text, text_input, tooltip,
     },
 };
 use iced_dialog::Dialog;
@@ -14,9 +14,8 @@ use sweeten::{scrollable, toggler};
 
 use crate::instances::{Instance, Loader};
 use crate::{
-    SYSTEM_TIME_ZONE, fl,
+    fl,
     handlers::modrinth::{ModrinthMsg, ModrinthState, PAGE_OPTIONS},
-    icons::SEARCH_TEXT_INPUT_ICON,
     modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex},
     stylefns::{button_with_radius, quick_tooltip},
     utils::{
@@ -97,54 +96,48 @@ impl ModrinthState {
     fn project_types<'a>(&self, instance: &Instance) -> Element<'_, ModrinthMsg> {
         let count = PROJECT_TYPES.len() - 1;
 
-        PROJECT_TYPES
-            .into_iter()
-            .enumerate()
-            .fold(
-                Column::new().spacing(1),
-                |mut col, (index, (term, kind, icon))| {
-                    let border = if index == count {
-                        border::bottom(5)
-                    } else if index == 0 {
-                        border::top(5)
+        Column::with_children(PROJECT_TYPES.into_iter().enumerate().map(
+            |(index, (term, kind, icon))| {
+                let border = if index == count {
+                    border::bottom(5)
+                } else if index == 0 {
+                    border::top(5)
+                } else {
+                    border::radius(0)
+                };
+
+                let selected = self.project_type == kind;
+
+                let available = if kind == ModrinthProjectType::Mod {
+                    instance.metadata.install.loader() != Loader::Vanilla
+                } else {
+                    true
+                };
+
+                button(
+                    row![
+                        icon,
+                        center_x(text(fl!("mc-terms", term = term, number = 3)))
+                    ]
+                    .spacing(2.0),
+                )
+                .style(button_with_radius(
+                    if !available {
+                        button::subtle
+                    } else if selected {
+                        button::primary
                     } else {
-                        border::radius(0)
-                    };
-
-                    let selected = self.project_type == kind;
-
-                    let available = if kind == ModrinthProjectType::Mod {
-                        instance.metadata.install.loader() != Loader::Vanilla
-                    } else {
-                        true
-                    };
-
-                    col = col.push(
-                        button(
-                            row![
-                                icon,
-                                center_x(text(fl!("mc-terms", term = term, number = 3)))
-                            ]
-                            .spacing(2.0),
-                        )
-                        .style(button_with_radius(
-                            if !available {
-                                button::subtle
-                            } else if selected {
-                                button::primary
-                            } else {
-                                button::secondary
-                            },
-                            border,
-                        ))
-                        .on_press_maybe(available.then(|| ModrinthMsg::ProjectType(kind)))
-                        .width(Fill),
-                    );
-
-                    col
-                },
-            )
-            .into()
+                        button::secondary
+                    },
+                    border,
+                ))
+                .on_press_maybe(available.then(|| ModrinthMsg::ProjectType(kind)))
+                .width(Fill)
+                .into()
+            },
+        ))
+        .spacing(1)
+        .into()
     }
 
     fn category_view<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
@@ -175,7 +168,7 @@ impl ModrinthState {
                 text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
                 text_input("", &self.category_search)
                     .on_input(ModrinthMsg::CategorySearch)
-                    .icon(SEARCH_TEXT_INPUT_ICON),
+                    .icon(crate::icons::search_input()),
                 scrollable(
                     Column::with_children(
                         categories
@@ -235,13 +228,6 @@ impl ModrinthState {
     }
 
     fn card_view<'a>(&'a self, hit: &'a ModrinthSearchHit) -> Element<'a, ModrinthMsg> {
-        let color = hit.color.map(|numb| {
-            let r = (numb >> 16) as u8;
-            let g = (numb >> 8) as u8;
-            let b = numb as u8;
-            Color::from_rgb8(r, g, b)
-        });
-
         let icon = self.quick_icon(&hit.icon_url, true);
 
         let all_categories = self.categories.get(&self.project_type);
@@ -281,28 +267,6 @@ impl ModrinthState {
             .width(Fill)
             .max_height(350)
             .style(container::bordered_box);
-        // .style(move |theme: &Theme| {
-        //     if let Some(color) = color {
-        //         let palette = theme.palette();
-        //         let seed = theme.seed();
-        //         let mixed = palette.background.neutral.color.mix(color, 0.5);
-        //         let mut oklch = Color::into_oklch(mixed);
-        //
-        //         oklch.l = oklch.l.clamp(0.35, 0.72);
-        //         oklch.c = oklch.c.min(0.12);
-        //
-        //         let bg = Color::from_oklch(oklch);
-        //         let mut style = container::background(Background::Color(bg));
-        //         style.text_color = Some(if seed.text.is_readable_on(bg) {
-        //             seed.text
-        //         } else {
-        //             palette.primary.base.text
-        //         });
-        //         style
-        //     } else {
-        //         container::primary(theme)
-        //     }
-        // });
 
         button(card)
             .style(button::text)
@@ -428,7 +392,7 @@ impl ModrinthState {
                     text_input(&fl!("search-and-enter"), &self.search)
                         .on_input(ModrinthMsg::SearchInput)
                         .on_submit(ModrinthMsg::Search)
-                        .icon(SEARCH_TEXT_INPUT_ICON),
+                        .icon(crate::icons::search_input()),
                     self.mod_list(mono_font)
                 ]
                 .spacing(PAGE_SPACING)
@@ -442,7 +406,12 @@ impl ModrinthState {
         .into()
     }
 
-    fn view_project<'a>(&self, project: &str, theme: Theme) -> Element<'_, ModrinthMsg> {
+    fn view_project<'a>(
+        &self,
+        project: &str,
+        theme: Theme,
+        mono_font: Font,
+    ) -> Element<'_, ModrinthMsg> {
         let Some(info) = self.cached_projects.get(project) else {
             return center(
                 column![Linear::new(), text(fl!("loading")).size(SUB_TITLE_SIZE)]
@@ -471,7 +440,16 @@ impl ModrinthState {
             .spacing(TIGHT_SPACING),
             rule::horizontal(2),
             scrollable(
-                markdown::view(&info.body, theme).map(|link| ModrinthMsg::LinkDialog(Some(link)))
+                markdown::view(
+                    &info.body,
+                    markdown::Settings::with_style(markdown::Style {
+                        font: Font::DEFAULT,
+                        inline_code_font: mono_font,
+                        code_block_font: mono_font,
+                        ..markdown::Style::from_palette(theme.seed())
+                    })
+                )
+                .map(|link| ModrinthMsg::LinkDialog(Some(link)))
             )
             .spacing(SCROLLABLE_SPACING)
         ]
@@ -491,7 +469,7 @@ impl ModrinthState {
             // SO, what we will do is just make a fixed sidebar; the clamped split doesn't give much use anyway...
             row![
                 self.main_content(mono_font, instance),
-                container(self.view_project(&project, theme))
+                container(self.view_project(&project, theme, mono_font))
                     .style(|theme: &Theme| {
                         let palette = theme.palette();
                         container::background(Background::Color(palette.background.weaker.color))

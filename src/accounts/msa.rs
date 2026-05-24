@@ -1,13 +1,16 @@
 // i hate this
 
 use super::{
-    base::{Account, AccountToken, AccountType, AuthResult, DeviceCodeResponse, OAuthResponse},
+    base::{
+        Account, AccountToken, AccountType, AuthResult, DeviceCode, DeviceCodeResponse,
+        OAuthResponse,
+    },
     skin::Skin,
 };
 
 use crate::crash;
 use anyhow::Context;
-
+use serde::Deserialize;
 // The main Microsoft auth chain. Made to be used in other functions so they don't have to go through this chain
 // XBL -> XSTS -> MC token
 pub async fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
@@ -106,6 +109,7 @@ pub async fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
 }
 
 // Standard OAuth
+
 pub async fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
     let client_id = env!("MSA_CLIENT_ID");
 
@@ -113,7 +117,7 @@ pub async fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
         crash("Tried to call msa_device_code() while MSA_CLIENT_ID is empty.")
     }
 
-    let response = reqwest::Client::new()
+    let response: DeviceCode = reqwest::Client::new()
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
         .form(&[
             ("client_id", &*client_id),
@@ -121,22 +125,14 @@ pub async fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
         ])
         .send()
         .await
-        .context("Failed code request")?;
-
-    if !response.status().is_success() {
-        return Ok(DeviceCodeResponse::FetchFail);
-    }
-
-    let code_json: serde_json::Value = response
+        .context("Failed code request")?
+        .error_for_status()
+        .context("Failed code request")?
         .json()
         .await
-        .context("Failed to parse device code JSON from Microsoft")?;
+        .context("failed to parse code request")?;
 
-    if code_json["device_code"].is_null() || code_json["user_code"].is_null() {
-        return Ok(DeviceCodeResponse::InvalidData);
-    }
-
-    Ok(DeviceCodeResponse::Success(code_json))
+    Ok(DeviceCodeResponse::Success(response))
 }
 
 pub async fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
@@ -202,8 +198,20 @@ pub async fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
     Ok(OAuthResponse::Success(mc_token))
 }
 
+#[derive(Deserialize)]
+pub struct MsaSkin {
+    pub url: String,
+}
+
+#[derive(Deserialize)]
+pub struct MsaProfile {
+    pub name: String,
+    pub id: String,
+    pub skins: Vec<MsaSkin>,
+}
+
 pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
-    let profile: serde_json::Value = reqwest::Client::new()
+    let profile: MsaProfile = reqwest::Client::new()
         .get("https://api.minecraftservices.com/minecraft/profile")
         .header("Authorization", &format!("Bearer {}", token.access_token))
         .send()
@@ -214,14 +222,6 @@ pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult
         .json()
         .await
         .context("Failed to parse MC profile JSON")?;
-
-    let Some(username) = profile["name"].as_str() else {
-        return Ok(AuthResult::InvalidData);
-    };
-
-    let Some(uuid) = profile["id"].as_str() else {
-        return Ok(AuthResult::InvalidData);
-    };
 
     let skin = match Skin::from_mojang(&profile).await {
         Ok(skin) => skin,
@@ -234,8 +234,8 @@ pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult
     Ok(AuthResult::Success(Account {
         token: Some(token),
         skin,
-        uuid: uuid.into(),
-        name: username.into(),
+        uuid: profile.id,
+        name: profile.name,
         kind: AccountType::Msa,
     }))
 }
