@@ -62,7 +62,7 @@ pub fn load_custom_themes(data_path: &Path) -> ThemeResult<Vec<Theme>> {
         let path = entry.path();
 
         if !path.extension().is_some_and(|ext| ext == "ron") {
-            tracing::warn!(?path, "wrong file extension detected in themes folder");
+            spdlog::warn!("wrong file extension detected in themes folder: {:?}", path);
             continue;
         }
 

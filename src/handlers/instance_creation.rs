@@ -251,7 +251,7 @@ impl App {
                     ManifestKind::NeoForge(m) => self.cached_neoforge_versions = m,
                 },
                 Err(err) => {
-                    tracing::error!(?err, "failed to fetch manifest");
+                    spdlog::error!("failed to fetch version manifest: {:?}", err);
                     self.toaster.push(error_toast!(fl!(
                         "inst-creation-toast-manifest",
                         error = format!("{err:#}")
@@ -334,7 +334,10 @@ impl App {
                             |v| loader_ver.contains(&v),
                             &self.instance_popup.meta.version,
                         ) else {
-                            tracing::warn!(%self.instance_popup.meta.version, "failed to find fallback for version");
+                            spdlog::warn!(
+                                "failed to find modloader fallback for mc version: {}",
+                                self.instance_popup.meta.version
+                            );
                             break 'block Task::none();
                         };
 
@@ -419,7 +422,7 @@ impl App {
                 );
             }
             InstancePopupMessage::ScrollResults(None) => {
-                tracing::info!("didn't find anything in scrollable :(");
+                spdlog::warn!("didn't find any results in scrollable for modloader fallback :(");
             }
             InstancePopupMessage::VersionTypeChange { kind, toggle } => {
                 if toggle {
@@ -512,7 +515,7 @@ impl App {
                         );
                     }
                     Err(e) => {
-                        tracing::error!(?e, "failed to create instance");
+                        spdlog::error!("failed to create instance: {:?}", e);
                         self.toaster.push(
                             error_toast!(fl!(
                                 "inst-creation-toast-creation",

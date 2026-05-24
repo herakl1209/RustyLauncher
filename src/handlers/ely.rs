@@ -34,7 +34,7 @@ impl App {
                     |result| match result {
                         Ok(response) => Message::OAuth(OAuthMessage::CodeEnd(response)),
                         Err(e) => {
-                            tracing::error!(?e, "device code request failed");
+                            spdlog::error!("device code OAuth request failed: {:?}", e);
                             Message::OAuth(OAuthMessage::CodeEnd(DeviceCodeResponse::EdgeCase(
                                 format!("{e:#}"),
                             )))
@@ -84,7 +84,7 @@ impl App {
                             |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::PollEnd(val)),
                                 Err(e) => {
-                                    tracing::error!(?e, "token polling failed");
+                                    spdlog::error!("OAuth token polling failed: {:?}", e);
                                     Message::OAuth(OAuthMessage::PollEnd(OAuthResponse::EdgeCase(
                                         format!("{e:#}"),
                                     )))
@@ -131,7 +131,11 @@ impl App {
                             move |result| match result {
                                 Ok(val) => Message::OAuth(OAuthMessage::AuthEnd(val)),
                                 Err(err) => {
-                                    tracing::error!(provider = %prefix, "failed to fetch account info");
+                                    spdlog::error!(
+                                        "failed to fetch account info: auth_provider={}, error={:?}",
+                                        prefix,
+                                        err
+                                    );
                                     Message::OAuth(OAuthMessage::AuthEnd(AuthResult::EdgeCase(
                                         format!("{err:#}"),
                                     )))
@@ -140,14 +144,21 @@ impl App {
                         );
                     }
                     OAuthResponse::PollingFailure(err) => {
-                        tracing::error!(provider = %prefix, error = ?err, "oauth token polling failed");
+                        spdlog::error!(
+                            "OAuth token polling failed: auth_proivder={}, error={:?}",
+                            prefix,
+                            err
+                        );
                         self.toaster.push(error_toast!(fl!(
                             "auth-toast-polling-edge",
                             error = format!("{err:#}")
                         )));
                     }
                     OAuthResponse::InvalidData => {
-                        tracing::error!(provider = %prefix, "received invalid data during oauth");
+                        spdlog::error!(
+                            "OAuth token polling: received invalid data. auth_provider={}",
+                            prefix
+                        );
                         self.toaster
                             .push(error_toast!(fl!("auth-toast-invalid-polling")));
                     }
@@ -188,12 +199,12 @@ impl App {
                 self.oauth_popup.user_code = String::new();
 
                 let Some(handle) = self.oauth_popup.cancel.take() else {
-                    tracing::warn!("tried to cancel oauth popup with no handle");
+                    spdlog::warn!("tried to cancel OAuth popup with NO handle");
                     return Task::none();
                 };
 
                 if handle.is_aborted() {
-                    tracing::warn!("tried to cancel oauth popup when it was already aborted");
+                    spdlog::warn!("tried to cancel OAuth popup handle WHEN IT WAS ALREADY ABORTED");
                     return Task::none();
                 };
 

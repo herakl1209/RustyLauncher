@@ -166,7 +166,7 @@ pub async fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
                     match body["error"].as_str().unwrap_or("") {
                         "authorization_pending" | "slow_down" => {}
                         _ => {
-                            tracing::error!(%body, "device code polling failed for MSA");
+                            spdlog::warn!("token polling for MSA had a silly error: {}", body);
                         }
                     }
                 } else {
@@ -174,7 +174,7 @@ pub async fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
                 }
             }
             Err(err) => {
-                tracing::error!(?err, "fatal error while polling token for MSA");
+                spdlog::error!("fatal error while polling token for MSA: {:?}", err);
                 break (serde_json::json!([]), err.to_string());
             }
         };
@@ -226,7 +226,7 @@ pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult
     let skin = match Skin::from_mojang(&profile).await {
         Ok(skin) => skin,
         Err(e) => {
-            tracing::error!(?e, "Failed to get Microsoft skin");
+            spdlog::error!("failed to get MSA account skin: {:?}", e);
             Skin::default()
         }
     };

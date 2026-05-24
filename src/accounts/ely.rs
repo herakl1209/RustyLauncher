@@ -69,7 +69,7 @@ pub async fn ely_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
                     match body["error"].as_str().unwrap_or("") {
                         "authorization_pending" | "slow_down" => {}
                         _ => {
-                            tracing::error!(%body, "device code polling failed for ely.by");
+                            spdlog::warn!("token polling for Ely.by had a silly error: {}", body);
                         }
                     }
                 } else {
@@ -77,7 +77,7 @@ pub async fn ely_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
                 }
             }
             Err(err) => {
-                tracing::error!(?err, "fatal error while polling token for ely.by");
+                spdlog::error!("fatal error while polling token for Ely.by: {:?}", err);
                 break (serde_json::json!([]), err.to_string());
             }
         }
@@ -123,7 +123,7 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
     let skin = match Skin::from_ely(&account.username).await {
         Ok(skin) => skin,
         Err(e) => {
-            tracing::error!(?e, "failed to get Ely.by skin");
+            spdlog::error!("failed to get Ely.by account skin: {:?}", e);
             Skin::default()
         }
     };

@@ -43,12 +43,12 @@ use iced::{Font, time};
 use iced_dialog::dialog;
 use iced_toaster::{ToastId, Toaster, info_toast, success_toast, toaster};
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
+use spdlog::prelude::*;
+use spdlog::sink::{RotatingFileSink, RotationPolicy};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
-use tracing_appender::rolling;
-use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
 pub(crate) use accounts::types::*;
 pub(crate) mod handlers;
@@ -131,20 +131,32 @@ fn main() -> iced::Result {
     let _lock = std::net::TcpListener::bind("127.0.0.1:29170")
         .unwrap_or_else(|_| crash("RustyLauncher is already running!"));
 
-    let log_filter =
-        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("RustyLauncher=debug"));
-    let file_appender = rolling::Builder::new()
-        .filename_prefix("rustylauncher")
-        .filename_suffix("log")
-        .rotation(rolling::Rotation::DAILY)
-        .build(data_dir.join("rusty_logs"))
+    // let log_filter =
+    //     EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("RustyLauncher=debug"));
+    // let file_appender = rolling::Builder::new()
+    //     .filename_prefix("rustylauncher")
+    //     .filename_suffix("log")
+    //     .rotation(rolling::Rotation::DAILY)
+    //     .build(data_dir.join("rusty_logs"))
+    //     .unwrap();
+
+    // tracing_subscriber::registry()
+    //     .with(log_filter)
+    //     .with(fmt::layer())
+    //     .with(fmt::layer().with_writer(file_appender).with_ansi(false))
+    //     .init();
+
+    let file_sink = RotatingFileSink::builder()
+        .base_path(data_dir.join("rusty_logs/launcher.log"))
+        .rotation_policy(RotationPolicy::Daily { hour: 0, minute: 0 })
+        .build_arc()
         .unwrap();
 
-    tracing_subscriber::registry()
-        .with(log_filter)
-        .with(fmt::layer())
-        .with(fmt::layer().with_writer(file_appender).with_ansi(false))
-        .init();
+    let mut sinks = spdlog::default_logger().sinks().to_vec();
+    sinks.push(file_sink);
+
+    let logger = Logger::builder().sinks(sinks).build_arc().unwrap();
+    spdlog::set_default_logger(logger);
 
     let data_dir_arc = Arc::new(data_dir);
 
@@ -207,15 +219,15 @@ impl Drop for App {
     fn drop(&mut self) {
         match self.account_store.save(&self.data_path) {
             Ok(_) => {}
-            Err(e) => tracing::error!(%e, "failed to save accounts on exit"),
+            Err(e) => error!("failed to save accounts on exit: {:?}", e),
         }
 
         match self.settings.save(&self.data_path) {
             Ok(_) => {}
-            Err(e) => tracing::error!(%e, "failed to save settings on exit"),
+            Err(e) => error!("failed to save settings on exit: {:?}", e),
         }
 
-        tracing::info!("Goodbye!");
+        info!("Goodbye!");
     }
 }
 
@@ -459,12 +471,15 @@ impl App {
                             acc.token = refreshed.token;
                             acc.skin = refreshed.skin;
                             acc.name = refreshed.name;
-                            tracing::debug!(%acc.name, "refreshed account");
+                            info!("refreshed account: {}", acc.name);
                         }
                         self.try_save_accounts();
                     }
                     other => {
-                        tracing::warn!(%uuid, ?other, "failed to refresh account");
+                        warn!(
+                            "failed to refresh account: uuid={}, result={:?}",
+                            uuid, other
+                        );
                     }
                 }
             }
@@ -485,7 +500,7 @@ impl App {
             Message::HoverAccount(acc) => self.hovered_account = acc,
             Message::SelectAccount => {
                 let Some(ref uuid) = self.hovered_account else {
-                    tracing::warn!("tried to set primary account while none was hovered");
+                    warn!("tried to set primary account while none were hovered");
                     return Task::none();
                 };
                 self.account_store.active_account = Some(uuid.clone());
@@ -517,7 +532,7 @@ impl App {
                 if let Some(RunningInstance::Streaming { handle, .. }) =
                     self.running_instances.get(&path_clone)
                 {
-                    tracing::info!(%id, "aborted sipper task for window");
+                    info!("aborted sipper task for logging window: {}", id);
                     handle.abort();
                 };
 
@@ -598,7 +613,7 @@ impl App {
                 .as_ref()
                 .and_then(|a| a.iter().find(|i| i.path == state.path))
             else {
-                tracing::error!("failed to get instance for logging...");
+                error!("failed to get instance for logging: path={:?}", state.path);
                 return space().into();
             };
 

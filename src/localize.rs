@@ -25,7 +25,7 @@ pub fn localize() {
     let localizer = localizer();
     let requested = i18n_embed::DesktopLanguageRequester::requested_languages();
     if let Err(e) = localizer.select(&requested) {
-        tracing::error!(?e, "Failed to load language");
+        spdlog::error!("failed to load language: {:?}", e);
     }
 }
 
@@ -33,6 +33,6 @@ pub fn set_locale(locale: &str) {
     let localizer = localizer();
     let lang = locale.parse().expect("invalid locale");
     if let Err(e) = localizer.select(&[lang]) {
-        tracing::error!(?e, "Failed to switch language");
+        spdlog::error!("failed to switch language: {:?}", e);
     }
 }

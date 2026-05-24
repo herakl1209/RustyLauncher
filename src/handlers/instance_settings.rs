@@ -188,7 +188,7 @@ impl InstanceSettingsMenu {
                             }
                         }
                         Err(e) => {
-                            tracing::error!(?e, "failed to spawn java -version process");
+                            spdlog::error!("failed to spawn java -version process: {:?}", e);
                             self.java_state.check = Some("unknown");
                         }
                     },

@@ -517,7 +517,7 @@ pub fn run_processors(
     .map(|event| match event {
         Ok(msg) => Message::ForgeInstall(msg),
         Err(e) => {
-            tracing::error!(?e, "failed to apply forge patches");
+            spdlog::error!("failed to apply forge patches: {:?}", e);
             Message::ForgeInstall(InstallEvent::Error(format!("{e:#}")))
         }
     })
@@ -562,12 +562,12 @@ impl App {
                 )));
 
                 self.forge_popup = ForgeInstallProgress::default();
-                tracing::info!(":)"); // suffering over
+                spdlog::info!("FORGE PATCHES APPLIED SUCCESFULLY! YAY!!") // suffering over
             }
             InstallEvent::Error(e) => {
                 // ...
 
-                tracing::info!(":("); // suffering back
+                spdlog::error!("Suffering. Failed to apply forge patches: {:?}", e); // suffering back
                 self.forge_error_popup.error = e;
                 self.forge_error_popup.title = self.forge_popup.title.clone();
                 self.forge_popup = ForgeInstallProgress::default();
@@ -578,12 +578,14 @@ impl App {
             }
             InstallEvent::Cancel => {
                 let Some(handle) = self.forge_popup.cancel.take() else {
-                    tracing::warn!("tried to cancel while there was no cancel handle");
+                    spdlog::warn!("tried to cancel Forge while there was no handle");
                     return Task::none();
                 };
 
                 if handle.is_aborted() {
-                    tracing::warn!("tried to cancel an already aborted handle ???");
+                    spdlog::warn!(
+                        "tried to cancel Forge while the handle was already aborted? wat"
+                    );
                     self.forge_popup = ForgeInstallProgress::default();
                     return Task::none();
                 }

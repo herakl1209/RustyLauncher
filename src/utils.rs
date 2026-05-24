@@ -37,7 +37,7 @@ impl App {
         match self.settings.save(&self.data_path) {
             Ok(_) => {}
             Err(e) => {
-                tracing::error!(?e, "failed to save settings");
+                spdlog::error!("failed to save settings: {:?}", e);
                 self.toaster.push(error_toast!(fl!(
                     "try-save-settings",
                     error = format!("{e:#}")
@@ -50,7 +50,7 @@ impl App {
         match self.account_store.save(&self.data_path) {
             Ok(_) => {}
             Err(e) => {
-                tracing::error!(?e, "failed to save accounts");
+                spdlog::error!("failed to save account store: {:?}", e);
                 self.toaster.push(error_toast!(fl!(
                     "try-save-account-data",
                     error = format!("{e:#}")

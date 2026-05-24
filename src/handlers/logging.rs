@@ -211,7 +211,7 @@ impl App {
             });
         };
 
-        tracing::info!("state doesn't exist :(");
+        spdlog::info!("log state doesn't exist for window: {}", id);
 
         Task::none()
     }

@@ -41,10 +41,7 @@ i18n-embed.features = ["fluent-system", "desktop-requester"]
 i18n-embed-fl = "0.10"
 rust-embed = "8"
 
-tracing = "0.1"
-tracing-subscriber.version = "0.3"
-tracing-subscriber.features = ["env-filter"]
-tracing-appender = "0.2"
+spdlog-rs = "0.5"
 
 jiff = "0.2"
 

@@ -134,7 +134,7 @@ impl App {
             }
             SettingsMsg::FontsLoaded(fonts) => match fonts {
                 Ok(families) => self.fonts = Some(combo_box::State::new(families)),
-                Err(e) => tracing::error!(?e, "???"),
+                Err(e) => spdlog::error!("failed to load all available system fonts: {:?}", e),
             },
             SettingsMsg::ChangeLoggingFont(family) => match family {
                 Family::Name(s) => self.settings.set_logging_font(Some(s.to_owned())),

@@ -184,8 +184,8 @@ impl InstanceSettings {
         let instance_settings = InstanceSettings::default();
 
         match instance_settings.save(path) {
-            Ok(_) => tracing::debug!("successfully saved default instance settings!"),
-            Err(e) => tracing::error!(?e, "failed to save default instance settings"),
+            Ok(_) => spdlog::info!("successfully saved default instance settings"),
+            Err(e) => spdlog::error!("failed to save default instance settings: {:?}", e),
         }
 
         instance_settings

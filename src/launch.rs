@@ -572,7 +572,7 @@ pub fn llaunch(
                     Some(InternalLog::Stdout(s))
                 }
                 Err(e) => {
-                    tracing::warn!(?e, "failed to get log from stdout :(");
+                    spdlog::error!("failed to get log from stdout: {:?}", e);
                     None
                 }
             }
@@ -584,7 +584,7 @@ pub fn llaunch(
                     Some(InternalLog::Stderr(s))
                 }
                 Err(e) => {
-                    tracing::warn!(?e, "failed to get log from stderr :(");
+                    spdlog::error!("failed to get log from stderr: {:?}", e);
                     None
                 }
             }

@@ -305,7 +305,7 @@ impl App {
             }
             PrepMessage::Failed(e) => {
                 self.download_prep = None;
-                tracing::error!(?e, "failed to prep version install");
+                spdlog::error!("failed to prep download: {:?}", e);
                 self.toaster.push(error_toast!(fl!(
                     "download-prep-fail",
                     error = format!("{e:#}")
@@ -320,20 +320,20 @@ impl App {
             }
             PrepMessage::Cancel => {
                 let Some(prep) = self.download_prep.as_mut() else {
-                    tracing::warn!(
-                        "tried to cancel download preparation when there was NO download preparation"
+                    spdlog::warn!(
+                        "tried to cancel download preparation when there was, in fact, no download preparation."
                     );
                     return Task::none();
                 };
 
                 let Some(handle) = prep.cancel.take() else {
-                    tracing::warn!("tried to cancel download preparation when there was no handle");
+                    spdlog::warn!("tried to cancel download preparation when there was no handle");
                     return Task::none();
                 };
 
                 if handle.is_aborted() {
-                    tracing::warn!(
-                        "tried to cancel download preparation when it was already aborted"
+                    spdlog::warn!(
+                        "tried to cancel download preparation when IT WAS ALREADY CANCELLED"
                     );
                     self.download_prep = None;
                     return Task::none();

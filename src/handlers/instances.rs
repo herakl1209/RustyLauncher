@@ -169,7 +169,7 @@ impl App {
                         let profile = match forge::read_install_profile(&installer_path) {
                             Ok(p) => p,
                             Err(e) => {
-                                tracing::error!(?e, "Watermelon");
+                                spdlog::error!("forging watermelon: {:?}", e);
                                 return Task::none();
                             }
                         };
@@ -224,7 +224,7 @@ impl App {
                             Task::batch([real_task, open_task.discard()])
                         }
                         Err(e) => {
-                            tracing::error!(?e, "failed to launch instance");
+                            spdlog::error!("failed to launch instance (streaming): {:?}", e);
                             self.toaster.push(error_toast!(fl!(
                                 "inst-launch-toast-internalerr",
                                 error = format!("{e:#}")
@@ -240,7 +240,7 @@ impl App {
                             Task::none()
                         }
                         Err(e) => {
-                            tracing::error!(?e, "failed to launch instance");
+                            spdlog::error!("failed to launch instance (regular): {:?}", e);
                             self.toaster.push(error_toast!(fl!(
                                 "inst-launch-toast-internalerr",
                                 error = format!("{e:#}")
@@ -256,7 +256,7 @@ impl App {
                     match c.settings.save(&c.path) {
                         Ok(_) => {}
                         Err(e) => {
-                            tracing::warn!(?e, "failed to save cached instance settings");
+                            spdlog::warn!("failed to save cached instance settings: {:?}", e);
                         }
                     }
                 });

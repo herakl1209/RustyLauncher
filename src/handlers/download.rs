@@ -145,12 +145,12 @@ impl App {
             }
             DownloadMessage::Cancel => {
                 let Some(handle) = self.download_cancel.take() else {
-                    tracing::warn!("tried to cancel without download cancel handle");
+                    spdlog::warn!("tried to cancel download with no handle");
                     return Task::none();
                 };
 
                 if handle.is_aborted() {
-                    tracing::warn!("tried to abort already aborted cancel handle");
+                    spdlog::warn!("tried to cancel download when IT WAS ALREADY CANCELLED");
                     return Task::none();
                 }
 

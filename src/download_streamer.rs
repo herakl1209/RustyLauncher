@@ -297,10 +297,10 @@ async fn download_one(
                     .await;
                 return;
             }
-            Err(e) => tracing::warn!(?e, url=%entry.url, "retrying"),
+            Err(e) => spdlog::warn!("retrying download: url={}, error={:?}", entry.url, e),
         }
     }
-    unreachable!()
+    unreachable!("as you can see above, the match statement should return in every case")
 }
 
 const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);

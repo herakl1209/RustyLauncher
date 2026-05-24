@@ -194,7 +194,7 @@ impl ModrinthState {
                     total_hits: content.total_hits,
                 },
                 Err(e) => {
-                    tracing::error!(%e, "failed to search Modrinth");
+                    spdlog::error!("failed to search Modrinth: {:?}", e);
                     ModrinthMsg::Error {
                         from: ErrorFrom::Search,
                         err: e,
@@ -226,7 +226,7 @@ impl ModrinthState {
                 category_units: stuff,
             },
             Err(e) => {
-                tracing::error!(?e, "failed to fetch modrinth categories");
+                spdlog::error!("failed to fetch available Modrinth categories: {:?}", e);
                 ModrinthMsg::Error {
                     from: ErrorFrom::Category,
                     err: e,
@@ -359,7 +359,7 @@ impl ModrinthState {
                     |(r, url)| match r {
                         Ok(handle) => ModrinthMsg::ImageLoaded { url, handle },
                         Err(e) => {
-                            tracing::error!(?e, "failed to fetch image for Modrinth");
+                            spdlog::error!("failed to fetch icon from Modrinth's CDN: {:?}", e);
                             ModrinthMsg::Error {
                                 from: ErrorFrom::Icon,
                                 err: e,
@@ -417,7 +417,7 @@ impl ModrinthState {
                         |(r, id)| match r {
                             Ok(project) => ModrinthMsg::ProjectLoaded { id, project },
                             Err(e) => {
-                                tracing::error!(?e, "failed to load modrinth project :(");
+                                spdlog::error!("failed to load Modrinth project: {:?}", e);
                                 ModrinthMsg::Error {
                                     from: ErrorFrom::Project,
                                     err: e,
@@ -468,7 +468,7 @@ impl ModrinthState {
 impl App {
     pub(crate) fn handle_modrinth_message(&mut self, msg: ModrinthMsg) -> Task<Message> {
         let Menu::Rinth(ref mut state) = self.menu else {
-            tracing::warn!("No Modrinth state found :(");
+            spdlog::warn!("no Modrinth state found :(");
             return Task::none();
         };
 
@@ -477,7 +477,7 @@ impl App {
             .as_ref()
             .and_then(|cache| cache.iter().find(|a| a.path == state.selected_instance))
         else {
-            tracing::warn!("Modrinth state instance not found :(");
+            spdlog::warn!("instance selected in Modrinth state is missing :(");
             return Task::none();
         };
 
