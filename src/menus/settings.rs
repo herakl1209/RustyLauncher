@@ -1,24 +1,21 @@
-use crate::stylefns::{sidebar, sidebar_button};
-use crate::themes::SillyIcon;
-use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-    SECTION_HEADER_SIZE,
-};
 use crate::{
-    App, Message, fl,
-    handlers::settings::{DeleteSomething, SettingsMsg, SettingsPage},
+    App, Message, SettingsMsg, SettingsPage, fl,
+    handlers::settings::DeleteSomething,
+    stylefns::{sidebar, sidebar_button},
+    themes::SillyIcon,
+    utils::{
+        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
+        SECTION_HEADER_SIZE,
+    },
 };
 use i18n_embed::LanguageLoader;
-use iced::Alignment::Center;
-use iced::Length::FillPortion;
-use iced::widget::grid::Sizing;
-use iced::widget::space::vertical;
-use iced::widget::{Grid, right_center};
-use iced::widget::{
-    button, column, combo_box, container, iced, pick_list, rich_text, row, scrollable, space, span,
-    text,
+use iced::{
+    Center, Element, Fill, FillPortion, Font, Theme, border,
+    widget::{
+        Grid, button, column, combo_box, container, grid::Sizing, iced, pick_list, rich_text,
+        right_center, row, scrollable, space, span, text,
+    },
 };
-use iced::{Element, Fill, Font, Theme, border};
 
 // this is purely for UI so it stays here
 
@@ -186,7 +183,7 @@ impl App {
                 Some(f) => Element::from(combo_box(
                     f,
                     &fl!("settings-logging-picker"),
-                    self.settings.logging_family(),
+                    self.settings.logging_font.as_ref(),
                     |fam| { SettingsMsg::ChangeLoggingFont(fam) }
                 )),
                 None => text(fl!("loading")).into(),
@@ -216,7 +213,8 @@ impl App {
             text!("RustyLauncher {ver}").size(PAGE_TITLE_SIZE),
             iced(32.0),
             rich_text![
-                span(fl!("settings-about-git")).link("https://codeberg.org/herakl/RustyLauncher")
+                span(fl!("settings-about-git"))
+                    .link("https://codeberg.org/RustyLauncher/RustyLauncher")
             ]
             .on_link_click(Message::OpenLink),
             button(text(fl!("settings-about-logs")))
@@ -247,7 +245,7 @@ impl App {
                 .on_press(Message::SettingMsg(SettingsMsg::PageSwitch(
                     SettingsPage::About
                 ))),
-                vertical(),
+                space::vertical(),
                 self.get_silly_icon()
             ]
             .spacing(FORM_SPACING),

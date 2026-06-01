@@ -15,7 +15,7 @@ use crate::{
     moyang::{VersionDetail, maven_to_path},
 };
 use iced::Task;
-use iced_toaster::{error_toast, info_toast};
+use iced_toaster::{error_toast, info_toast, warning_toast};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use snafu::prelude::*;
 use sweeten::widget::drag::DragEvent;

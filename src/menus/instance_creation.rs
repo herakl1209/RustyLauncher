@@ -1,5 +1,5 @@
 use crate::fl;
-use crate::stylefns::quick_tooltip;
+use crate::stylefns::{inverted_radio, quick_tooltip};
 use crate::utils::{FORM_SPACING, PAGE_SPACING, SCROLLABLE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
 use crate::widgets::Linear;
 use crate::{
@@ -151,6 +151,7 @@ impl App {
                             selected_loader,
                             on_loader,
                         )
+                        .style(inverted_radio)
                         .into()
                     } else {
                         Element::from(Linear::new())

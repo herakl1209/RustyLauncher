@@ -211,8 +211,10 @@ async fn try_download_once(
             path: parent.display().to_string(),
         })?;
     }
+    // todo: add Range support, continuing .part files if they are already there rather than truncating automatically with std::fs::File::create
+    let part_path = entry.path.with_added_extension("part"); // create a Part file. this is overall cleaner, and... more useful for resuming unfinished downloads! Mojang's CDN supports RANGE!!!
 
-    let mut file = std::fs::File::create(&entry.path).context(IoSnafu {
+    let mut file = std::fs::File::create(&part_path).context(IoSnafu {
         path: &entry.path.display().to_string(),
     })?;
 
@@ -250,12 +252,16 @@ async fn try_download_once(
             Checksum::Sha1(h) | Checksum::Sha256(h) => h,
         };
         if got != *expected {
-            std::fs::remove_file(&entry.path).context(IoSnafu {
+            std::fs::remove_file(&part_path).context(IoSnafu {
                 path: &entry.path.display().to_string(),
             })?;
             return ChecksumMismatchSnafu { expected, got }.fail();
         }
     }
+    // rename part file back to normal lol
+    std::fs::rename(&part_path, &entry.path).context(IoSnafu {
+        path: part_path.display().to_string(),
+    })?;
 
     #[cfg(unix)]
     if entry.executable {

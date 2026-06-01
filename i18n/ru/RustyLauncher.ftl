@@ -21,7 +21,6 @@ sort-by = сортировать по
 yes = Да
 no = Нет
 
-java = Джава
 search = Поиск...
 search-and-enter = Введите ваш поиск и нажмите Enter...
 watermelon = Арбуз.
@@ -45,36 +44,27 @@ inst-settings-mem-min = Минимум
 inst-settings-mem-max = Максимум
 
 inst-settings-jvm-loading = Загружаем системные установки Джавы...
-inst-settings-jvm-zero = Джава не установлена на вашей системе, она будет автоматически установлена при скачивании Профиля.
+inst-settings-jvm-zero = Java не установлена на вашей системе, она будет автоматически установлена при скачивании Профиля.
 inst-settings-jvm-defaults = Оптимизированные настройки
 inst-settings-jvm-defaults-tooltip = Пробует использовать оптимизированные настройки Моджанг ИЛИ выбрать оптимальные GC настройки для версии Джавы.
 inst-settings-jvm-term = Логи в реальном времени
 inst-settings-jvm-term-line = Лимит линий логов
 inst-settings-jvm-title = Установки Джавы
-inst-settings-jvm-custom-path = Введите путь к Джаве здесь...
-inst-settings-jvm-custom-note = Если ваша Джава не отображается здесь, то вы можете ввести свой путь к Джаве.
-inst-settings-jvm-arg-title = Аргументы Джава
-
-inst-settings-jvm-check-title = Результаты проверки Джавы
-inst-settings-jvm-check = { $kind ->
-    [success] Эта Джава работает исправно!
-    [pathnone] Путь, введённый Вами не существует.
-    [invalid] Исполняемое вернуло неисправные данные при тестировании.
-   *[unknown] Неизвестные результаты :(
-}
+inst-settings-jvm-arg-title = Аргументы Java
 
 inst-settings-savefail = Не удалось сохранить настройки Профиля, ошибка: { $error }
 
-inst-settings-jvm-btn-title = Джава { $major }
-inst-settings-jvm-tooltip =
-    Версия: { $version }
-    Вендор: { $vendor }
-    Путь: { $path }
+inst-settings-jvm-dialog-btn = Открыть выбор Java
+inst-settings-jvm-dialog-input-placeholder = Поиск по версии...
+inst-settings-jvm-dialog-title = Выбор Java
+inst-settings-jvm-dialog-major = Старшая
+inst-settings-jvm-dialog-vendor = Вендор
+inst-settings-jvm-dialog-version = Версия
 
 inst-settings-launch-options-title = Параметры запуска
 inst-settings-launch-options-window-size = Размер окна
 inst-settings-launch-options-mangohud = Использовать MangoHud
-inst-settings-launch-options-mangohud-tooltip = Пробует включить MangoHud поверх Майнкрафта. Для этого нужно чтобы MangoHud был глобально установлен на вашей Linux системе.
+inst-settings-launch-options-mangohud-tooltip = Пробует включить MangoHud поверх Minecraft. Для этого нужно чтобы MangoHud был глобально установлен на вашей Linux системе.
 inst-settings-launch-options-gamemode = Использовать Gamemode
 inst-settings-launch-options-gamemode-tooltip = Пробует включить Gamemode. Для этого нужно чтобы Gamemode был глобально установлен на вашей Linux системе.
 inst-settings-launch-options-arg-title = Аргументы игры
@@ -114,14 +104,14 @@ version-type = { $kind ->
 }
 
 version-type-desc = { $kind ->
-   *[release] Стабильные версии Майнкрафта. Рекоммендовано.
-    [snapshot] Нестабильные релизы Майнкрафта чтобы проверить самые последние обновления.
-    [beta] Бета версии Майнкрафта, до версии 1.0 но после альфы.
-    [alpha] Самые ранние версии майнкрафта.
+   *[release] Стабильные версии Minecraft. Рекоммендовано.
+    [snapshot] Нестабильные релизы Minecraft чтобы проверить самые последние обновления.
+    [beta] Бета версии Minecraft, до версии 1.0 но после альфы.
+    [alpha] Самые ранние версии Minecraft.
 }
 
 modloader-desc = { $loader ->
-   *[vanilla] Обычный Майнкрафт.
+   *[vanilla] Обычный Minecraft.
     [fabric] Самый популярный вариант для новых версий. Очень хорошо работает на слабых ПК, используется многими оптимизационными модами.
     [quilt] Форк Fabric с дополнительными фишками.
     [neoforge] Современная алтернатива Forge. Обычно поддерживает моды Forge но это не гарантировано.
@@ -130,8 +120,9 @@ modloader-desc = { $loader ->
 
 inst-launch-toast-noacc = Не выбран аккаунт!
 inst-launch-toast-noselectedacc = Выберите аккаунт!
-inst-launch-toast-nojvm = Не найдена подходящая Джава для этой версии :(
+inst-launch-toast-nojvm = Не найдена подходящая Java для этой версии :(
 inst-launch-toast-nover = Не удалось загрузить информацию о версии, ошибка: { $error }.
+inst-launch-toast-in-download = Профиль уже скачивается!
 inst-launch-toast-autoselecting = Выбираем Джаву { $major }...
 inst-launch-toast-accrefresh = Обновляем Майкрософт аккаунт, пожалуйста подождите..
 inst-launch-toast-internalerr = Не удалось запустить Профиль. Внутренняя ошибка: { $error }.
@@ -140,9 +131,9 @@ modrinth-search-type-title = Ищем...
 modrinth-category-title = Категории
 modrinth-show-unsupported = Показывать не поддержанные
 modrinth-show-unsupported-tooltip = { $kind ->
-   *[mod] Показывает моды которые не поддерживают вашу версию Майнкрафта. Это может быть очень багованым, или в некоторых случаях ломать игру.
-    [resourcepack] Показывает ресурспаки которые не поддерживают вашу версию Майнкрафта. Обычно, это не очень сильно влияет, но иногда это может сделать текстуры очень забаговаными/незаконченными.
-    [shaderpack] Показывает шейдеры которые не поддерживают вашу версию Майнкрафта. Обычно, это не влияет ни на что.
+   *[mod] Показывает моды которые не поддерживают вашу версию Minecraft. Это может быть очень багованым, или в некоторых случаях ломать игру.
+    [resourcepack] Показывает ресурспаки которые не поддерживают вашу версию Minecraft. Обычно, это не очень сильно влияет, но иногда это может сделать текстуры очень забаговаными/незаконченными.
+    [shaderpack] Показывает шейдеры которые не поддерживают вашу версию Minecraft. Обычно, это не влияет ни на что.
 }
 modrinth-index = { $kind ->
    *[downloads] Скачиваниям
@@ -249,7 +240,7 @@ download-cancel = Скачивание отменено.
 
 download-prep-title = Подготавливаемся к скачиванию...
 download-prep-sub = { $kind ->
-   *[manifest] Запускаем скачивание Майнкрафта...
+   *[manifest] Запускаем скачивание Minecraft...
     [skin] Запускаем скачивание системы скинов...
     [forge] Запускаем скачивание { $name }...
 }
@@ -281,3 +272,9 @@ mc-terms = { $term ->
 open-link = Открыли ссылку, проверьте Ваш браузер!
 link-open-warn = Сейчас вы перейдёте на ссылку { $link }. Вы уверены?
 link-open-title = Открыть ссылку
+
+generic-error = { $kind ->
+    [network] Не удалось подключится к { $what }, пожалуйста проверьте Ваше подключение к интернету. Ошибка: { $error }.
+    [serialization] Произошла ошибка при получении данных от { $what }. Ошибка: { $error }.
+   *[unknown] Неизвестная ошибка от { $what }: { $error }
+}

@@ -2,9 +2,11 @@
 
 use iced::widget::{image, markdown, svg};
 use serde::Deserialize;
+use snafu::Error;
 use snafu::prelude::*;
 use std::collections::HashMap;
 
+use crate::fl;
 use crate::instances::Loader;
 
 #[derive(Debug, Snafu)]
@@ -13,6 +15,23 @@ pub(crate) enum ModrinthError {
     NetworkError { source: reqwest::Error },
     #[snafu(display("serialization error: {source}"))]
     SerializationError { source: reqwest::Error },
+}
+
+impl ModrinthError {
+    pub fn prettify(&self, what: &str) -> String {
+        fl!(
+            "generic-error",
+            what = what,
+            error = self
+                .source()
+                .map(|e| e.to_string())
+                .unwrap_or_else(|| self.to_string()),
+            kind = match self {
+                ModrinthError::NetworkError { .. } => "network",
+                ModrinthError::SerializationError { .. } => "serialization",
+            }
+        )
+    }
 }
 
 type ModrinthResult<T> = Result<T, ModrinthError>;
@@ -152,7 +171,7 @@ pub struct ModrinthSearchHit {
     pub icon_url: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, Clone)]
 pub struct ModrinthSearchResult {
     pub hits: Vec<ModrinthSearchHit>,
     pub total_hits: u64,

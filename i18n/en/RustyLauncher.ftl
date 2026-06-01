@@ -21,7 +21,6 @@ sort-by = sort by
 yes = Yes
 no = No
 
-java = Java
 search = Search...
 search-and-enter = Type in your search and press Enter...
 watermelon = Watermelon.
@@ -51,25 +50,16 @@ inst-settings-jvm-defaults-tooltip = This attempts to use Mojang's default optim
 inst-settings-jvm-term = Real time logging
 inst-settings-jvm-term-line = Log line limit
 inst-settings-jvm-title = Java installations
-inst-settings-jvm-custom-path = Enter custom Java path here...
-inst-settings-jvm-custom-note = If your Java installation isn't shown here, you can enter your own custom Java path.
 inst-settings-jvm-arg-title = Java arguments
-
-inst-settings-jvm-check-title = Java check results
-inst-settings-jvm-check = { $kind ->
-    [success] This Java works correctly!
-    [pathnone] Path doesn't exist.
-    [invalid] Java executable returned invalid data while testing.
-   *[unknown] Unknown results :(
-}
 
 inst-settings-savefail = Failed to save Profile settings, error: { $error }
 
-inst-settings-jvm-btn-title = Java { $major }
-inst-settings-jvm-tooltip =
-    Version: { $version }
-    Vendor: { $vendor }
-    Path: { $path }
+inst-settings-jvm-dialog-btn = Open Java picker
+inst-settings-jvm-dialog-input-placeholder = Search by version...
+inst-settings-jvm-dialog-title = Java picker
+inst-settings-jvm-dialog-major = Major
+inst-settings-jvm-dialog-vendor = Vendor
+inst-settings-jvm-dialog-version = Version
 
 inst-settings-launch-options-title = Launch options
 inst-settings-launch-options-window-size = Window size
@@ -132,6 +122,7 @@ inst-launch-toast-noacc = No account selected!
 inst-launch-toast-noselectedacc = Select an account to use!
 inst-launch-toast-nojvm = No Java compatible with this version found :(
 inst-launch-toast-nover = Failed to load version detail, error: { $error }.
+inst-launch-toast-in-download = Profile already in download!
 inst-launch-toast-autoselecting = Autoselecting Java { $major }...
 inst-launch-toast-accrefresh = Refreshing Microsoft account, please wait...
 inst-launch-toast-internalerr = Failed to launch Profile. Internal error: { $error }.
@@ -279,3 +270,9 @@ mc-terms = { $term ->
 open-link = Opened link, check your browser!
 link-open-warn = You are about to open the link { $link }. Are you sure?
 link-open-title = Open link
+
+generic-error = { $kind ->
+    [network] Couldn't reach { $what }, please check your internet connection. Error: { $error }.
+    [serialization] Received invalid data from { $what }. Error: { $error }.
+   *[unknown] { $what } unknown error: { $error }.
+}

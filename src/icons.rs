@@ -7,9 +7,9 @@ use iced::{
     widget::{container, svg, text, text_input},
 };
 
-pub static LUCIDE_BYTES: &[u8] = include_bytes!("../assets/fonts/Lucide.ttf");
-pub static LUCIDE_FONT: Font = Font {
-    family: Family::Name("lucide"),
+pub static PHOSPHOR_BYTES: &[u8] = include_bytes!("../assets/fonts/Phosphor.ttf");
+pub static PHOSPHOR_FONT: Font = Font {
+    family: Family::Name("Phosphor"),
     ..Font::MONOSPACE
 };
 
@@ -31,7 +31,8 @@ impl<'a, Message: 'a> From<Icon> for Element<'a, Message> {
     fn from(value: Icon) -> Self {
         container(
             text(value.character)
-                .font(LUCIDE_FONT)
+                // .font(LUCIDE_FONT)
+                .font(PHOSPHOR_FONT)
                 .shaping(text::Shaping::Basic)
                 .line_height(1.0)
                 .size(value.size)
@@ -62,7 +63,8 @@ macro_rules! input_icon {
     ($name:ident = $icon:literal) => {
         pub const fn $name() -> text_input::Icon<Font> {
             text_input::Icon {
-                font: LUCIDE_FONT,
+                // font: LUCIDE_FONT,
+                font: PHOSPHOR_FONT,
                 code_point: char::from_u32($icon).unwrap(),
                 size: Some(iced::Pixels(20.8)),
                 spacing: 10.0,
@@ -72,31 +74,31 @@ macro_rules! input_icon {
     };
 }
 
-// https://unpkg.com/lucide-static@latest/font/codepoints.json
-icon!(coffee = 57494);
-icon!(info = 57593);
-icon!(instances = 58623);
-icon!(play = 57660);
-icon!(delete = 57741);
-icon!(plus = 57661);
-icon!(settings = 58123);
-icon!(user = 58478);
-icon!(question = 57474);
-icon!(shaderpacks = 58780);
-icon!(mods = 57641);
-icon!(resourcepacks = 57590);
-icon!(folder = 57559);
-icon!(arrow_up = 57456);
-icon!(arrow_down = 57453);
-icon!(arrow_left = 57454);
-icon!(arrow_right = 57455);
-icon!(download = 57522);
-icon!(clipboard = 57893);
-icon!(back = 57454);
-icon!(pause = 57646);
-icon!(search_x = 58541);
-icon!(x = 57778);
-input_icon!(search_input = 57681);
+// https://phosphoricons.com/
+icon!(coffee = 0xE1C2);
+icon!(info = 0xE2CE);
+icon!(instances = 0xE464);
+icon!(play = 0xE3D0);
+icon!(delete = 0xE4A8);
+icon!(plus = 0xE3D4);
+icon!(settings = 0xE22A);
+icon!(user = 0xE4D6);
+icon!(question = 0xE608);
+icon!(mods = 0xE390);
+icon!(resourcepacks = 0xEAA2);
+icon!(shaderpacks = 0xE00A);
+icon!(folder = 0xE256);
+icon!(arrow_up = 0xE13C);
+icon!(arrow_down = 0xE136);
+icon!(arrow_left = 0xE138);
+icon!(arrow_right = 0xE13A);
+icon!(download = 0xE20C);
+icon!(clipboard = 0xE198);
+icon!(pause = 0xE39E);
+icon!(search_x = 0xE30E);
+icon!(x = 0xE4F6);
+icon!(star = 0xE46A);
+input_icon!(search_input = 0xE30C);
 
 pub static FABRIC_SVG: LazyLock<svg::Handle> = LazyLock::new(|| {
     svg::Handle::from_memory(r#"<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" fill-rule="evenodd" stroke-linecap="round" stroke-linejoin="round" clip-rule="evenodd" viewBox="0 0 24 24">

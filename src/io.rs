@@ -41,20 +41,9 @@ pub(crate) fn load_json<T: DeserializeOwned + Default>(path: &Path, filename: &s
         }
     );
 
-    // let Ok(content) = std::fs::read_to_string(&file_path) else {
-    //     let _ = std::fs::rename(&file_path, path.join(format!("{filename}.bak")));
-    //     return (T::default(), LoadResponse::FailedToReadFile);
-    // };
-
     let content = std::fs::read_to_string(&file_path).context(IoSnafu {
         path: file_path.display().to_string(),
     })?;
-
-    // let Ok(val) = serde_json::from_str::<T>(&content) else {
-    //     return (T::default(), LoadResponse::FailedToConvert);
-    // };
-
-    // (val, LoadResponse::Success)
 
     let value = serde_json::from_str::<T>(&content).context(JsonSnafu {
         path: file_path.display().to_string(),
@@ -112,13 +101,3 @@ pub(crate) fn save_ron<T: Serialize>(value: &T, path: &Path, filename: &str) -> 
     })?;
     Ok(())
 }
-
-// // turns load response into a helpful error message :D
-// pub(crate) fn match_load_response(response: LoadResponse, filename: &str) -> Option<String> {
-//     match response {
-//         LoadResponse::Success => None,
-//         LoadResponse::FailedToConvert => Some(fl!("io-conversion", file = filename)),
-//         LoadResponse::FileDoesNotExist => None,
-//         LoadResponse::FailedToReadFile => Some(fl!("io-read", file = filename)),
-//     }
-// }

@@ -1,21 +1,19 @@
-use iced::widget::{markdown, sensor};
 use iced::{
     Alignment::Center,
     Background, ContentFit, Element, Font,
     Length::{Fill, FillPortion, Shrink},
-    Theme, border,
+    Theme, border, mouse,
     widget::{
-        Column, Row, button, center, center_x, column, container, image, pick_list, row, rule,
-        space, svg, text, text_input, tooltip,
+        Column, Row, button, center, center_x, column, container, image, markdown, pick_list,
+        right, row, rule, sensor, space, svg, text, text_input, tooltip,
     },
 };
 use iced_dialog::Dialog;
 use sweeten::{scrollable, toggler};
 
-use crate::instances::{Instance, Loader};
 use crate::{
     fl,
-    handlers::modrinth::{ModrinthMsg, ModrinthState, PAGE_OPTIONS},
+    handlers::modrinth::{Loadable, ModrinthMsg, ModrinthState, PAGE_OPTIONS},
     modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex},
     stylefns::{button_with_radius, quick_tooltip},
     utils::{
@@ -23,6 +21,10 @@ use crate::{
         SECTION_HEADER_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
     },
     widgets::{Circular, Linear},
+};
+use crate::{
+    instances::{Instance, Loader},
+    utils::{SPINNER_LG_BAR, SPINNER_LG_SIZE},
 };
 
 fn construct_category_content<'a>(
@@ -142,29 +144,27 @@ impl ModrinthState {
 
     fn category_view<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
         match self.categories.get(&self.project_type) {
-            None => {
-                let children: [Element<'_, ModrinthMsg>; 2] =
-                    if let Some(ref error) = self.category_error {
-                        [
-                            text(fl!("something-went-wrong")).into(),
-                            text(error).font(mono_font).into(),
-                        ]
-                    } else {
-                        [
-                            Linear::new().into(),
-                            text(fl!("loading")).size(SUB_TITLE_SIZE).into(),
-                        ]
-                    };
-
-                center(
-                    Column::with_children(children)
-                        .align_x(Center)
-                        .spacing(TIGHT_SPACING),
-                )
-                .height(Fill)
-                .into()
-            }
-            Some(categories) => column![
+            // the none case is pretty weird, but show a loading screen anyway
+            None | Some(Loadable::Loading) => center(
+                column![
+                    Circular::new()
+                        .size(SPINNER_LG_SIZE)
+                        .bar_height(SPINNER_LG_BAR),
+                    text(fl!("loading")).size(SUB_TITLE_SIZE)
+                ]
+                .align_x(Center)
+                .spacing(TIGHT_SPACING),
+            )
+            .height(Fill)
+            .into(),
+            Some(Loadable::Failed(e)) => center(
+                text(e.prettify("Modrinth"))
+                    .font(mono_font)
+                    .size(SUB_TITLE_SIZE),
+            )
+            .height(Fill)
+            .into(),
+            Some(Loadable::Loaded(categories)) => column![
                 text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
                 text_input("", &self.category_search)
                     .on_input(ModrinthMsg::CategorySearch)
@@ -177,14 +177,13 @@ impl ModrinthState {
                             .map(|item| {
                                 let selected = self.category_type.contains(&item);
                                 button(construct_category_content(item, false))
+                                    .on_press_with(|| ModrinthMsg::SetCategoryType(item.clone()))
                                     .width(Fill)
                                     .style(if selected {
                                         button::primary
                                     } else {
                                         button::secondary
                                     })
-                                    .width(Fill)
-                                    .on_press_with(|| ModrinthMsg::SetCategoryType(item.clone()))
                                     .into()
                             })
                     )
@@ -232,7 +231,7 @@ impl ModrinthState {
 
         let all_categories = self.categories.get(&self.project_type);
 
-        let category_footer = if let Some(total_categories) = all_categories {
+        let category_footer = if let Some(Loadable::Loaded(total_categories)) = all_categories {
             Row::with_children(hit.categories.iter().take(3).filter_map(|item| {
                 let Some(category) = total_categories.iter().find(|a| &a.name == item) else {
                     return None;
@@ -300,7 +299,8 @@ impl ModrinthState {
             tooltip(
                 toggler(self.show_unsupported)
                     .on_toggle(ModrinthMsg::ShowUnsupported)
-                    .label(fl!("modrinth-show-unsupported")),
+                    .label(fl!("modrinth-show-unsupported"))
+                    .interaction(mouse::Interaction::Pointer),
                 quick_tooltip(fl!("modrinth-show-unsupported-tooltip")),
                 tooltip::Position::Right
             ),
@@ -316,49 +316,44 @@ impl ModrinthState {
     }
 
     fn mod_list<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
-        match self.list.as_ref() {
-            None => {
-                let children: [Element<'_, ModrinthMsg>; 2] =
-                    if let Some(ref error) = self.category_error {
-                        [
-                            text(fl!("something-went-wrong")).into(),
-                            text(error).font(mono_font).into(),
-                        ]
-                    } else {
-                        [
-                            Linear::new().into(),
-                            text(fl!("loading")).size(SUB_TITLE_SIZE).into(),
-                        ]
-                    };
-
-                center(
-                    Column::with_children(children)
-                        .align_x(Center)
-                        .spacing(TIGHT_SPACING),
-                )
-                .height(Fill)
-                .into()
-            }
-            Some(l) if l.is_empty() => center(
+        match &self.list {
+            Loadable::Loading => center(
                 column![
-                    crate::icons::search_x(),
-                    text(fl!("no-search-results")).size(SUB_TITLE_SIZE),
+                    Linear::new().width(128),
+                    text(fl!("loading")).size(SUB_TITLE_SIZE)
                 ]
                 .align_x(Center)
                 .spacing(TIGHT_SPACING),
             )
             .height(Fill)
             .into(),
-            Some(list) => column![
+            Loadable::Failed(e) => center(
+                text(e.prettify("Modrinth"))
+                    .font(mono_font)
+                    .size(SUB_TITLE_SIZE),
+            )
+            .height(Fill)
+            .into(),
+            Loadable::Loaded(list) if list.is_empty() => center(
+                column![
+                    crate::icons::search_x(),
+                    text(fl!("no-search-results")).size(SUB_TITLE_SIZE)
+                ]
+                .align_x(Center)
+                .spacing(TIGHT_SPACING),
+            )
+            .height(Fill)
+            .into(),
+            Loadable::Loaded(list) => column![
                 scrollable(
                     Column::with_children(list.iter().map(|hit| self.card_view(hit)))
+                        .spacing(FORM_SPACING)
                         .width(Fill)
                         .height(Fill)
-                        .spacing(FORM_SPACING),
                 )
+                .id(self.list_scrollable_id.clone())
                 .spacing(SCROLLABLE_SPACING)
-                .height(FillPortion(2))
-                .id(self.list_scrollable_id.clone()),
+                .height(FillPortion(2)),
                 self.view_page_switch(),
                 center_x(
                     row![
@@ -408,54 +403,68 @@ impl ModrinthState {
 
     fn view_project<'a>(
         &self,
-        project: &str,
+        id: &str,
         theme: Theme,
         mono_font: Font,
     ) -> Element<'_, ModrinthMsg> {
-        let Some(info) = self.cached_projects.get(project) else {
-            return center(
-                column![Linear::new(), text(fl!("loading")).size(SUB_TITLE_SIZE)]
+        match self.cached_projects.get(id) {
+            None | Some(Loadable::Loading) => {
+                // again the none case here is very weird, shouldn't happen but rust can get angy
+                center(
+                    column![
+                        Circular::new()
+                            .size(SPINNER_LG_SIZE)
+                            .bar_height(SPINNER_LG_BAR),
+                        text(fl!("loading")).size(SUB_TITLE_SIZE)
+                    ]
                     .spacing(TIGHT_SPACING)
                     .align_x(Center),
+                )
+                .into()
+            }
+            Some(Loadable::Failed(e)) => center(
+                text(e.prettify("Modrinth"))
+                    .font(mono_font)
+                    .size(SUB_TITLE_SIZE),
             )
-            .into();
-        };
-
-        column![
-            button(crate::icons::x())
-                .on_press_with(|| ModrinthMsg::ProjectSelected(None))
-                .style(button::text),
-            row![
-                self.quick_icon(&info.icon_url, false),
-                column![
-                    text(&info.title).size(PAGE_TITLE_SIZE),
-                    text(&info.description)
-                        .size(12.0)
-                        .height(Shrink)
-                        .width(Fill),
+            .into(),
+            Some(Loadable::Loaded(project)) => column![
+                right(
+                    button(crate::icons::x())
+                        .on_press_with(|| ModrinthMsg::ProjectSelected(None))
+                        .style(button::text)
+                ),
+                row![
+                    self.quick_icon(&project.icon_url, false),
+                    column![
+                        text(&project.title),
+                        text(&project.description)
+                            .size(12.0)
+                            .height(Shrink)
+                            .width(Fill)
+                    ]
+                    .spacing(TIGHT_SPACING)
                 ]
                 .spacing(TIGHT_SPACING)
-            ]
-            .align_y(Center)
-            .spacing(TIGHT_SPACING),
-            rule::horizontal(2),
-            scrollable(
-                markdown::view(
-                    &info.body,
-                    markdown::Settings::with_style(markdown::Style {
-                        font: Font::DEFAULT,
-                        inline_code_font: mono_font,
-                        code_block_font: mono_font,
-                        ..markdown::Style::from_palette(theme.seed())
-                    })
+                .align_y(Center),
+                rule::horizontal(2),
+                scrollable(
+                    markdown::view(
+                        &project.body,
+                        markdown::Settings::with_style(markdown::Style {
+                            inline_code_font: mono_font,
+                            code_block_font: mono_font,
+                            ..markdown::Style::from_palette(theme.seed())
+                        })
+                    )
+                    .map(|link| ModrinthMsg::LinkDialog(Some(link)))
                 )
-                .map(|link| ModrinthMsg::LinkDialog(Some(link)))
-            )
-            .spacing(SCROLLABLE_SPACING)
-        ]
-        .spacing(PAGE_SPACING)
-        .padding(PAGE_PADDING)
-        .into()
+                .spacing(SCROLLABLE_SPACING)
+            ]
+            .spacing(PAGE_SPACING)
+            .padding(PAGE_PADDING)
+            .into(),
+        }
     }
 
     pub fn view<'a>(

@@ -3,120 +3,119 @@ use iced::Task;
 use crate::{
     App, Message,
     accounts::{
-        self,
-        base::{AccountType, AuthResult},
+        base::{Account, AccountType, AuthResult},
+        ely, msa,
     },
 };
 
+#[derive(Debug, Clone)]
+pub enum AccountMsg {
+    Hover(Option<String>),
+    Select,
+    Delete,
+}
+
 impl App {
-    // account refreshing, will refresh both accounts & skins
+    pub(crate) fn handle_account_msg(&mut self, msg: AccountMsg) -> Task<Message> {
+        match msg {
+            AccountMsg::Hover(acc) => self.hovered_account = acc,
+            AccountMsg::Select => {
+                self.account_store.active_account = self.hovered_account.clone();
+            }
+            AccountMsg::Delete => {
+                let Some(uuid) = self.hovered_account.take() else {
+                    return Task::none();
+                };
+
+                if self.account_store.active_account == Some(uuid.clone()) {
+                    self.account_store.active_account = None;
+                }
+                self.account_store.accounts.retain(|i| i.uuid != uuid);
+            }
+        }
+        Task::none()
+    }
+
     pub(crate) fn refresh_accounts(&mut self) -> Task<Message> {
-        let mut tasks = Vec::new();
+        let tasks = self
+            .account_store
+            .accounts
+            .iter()
+            .filter_map(|acc| {
+                let Some(token) = acc.token.clone() else {
+                    return None;
+                };
+                let uuid = acc.uuid.clone();
 
-        for account in &self.account_store.accounts {
-            let uuid = account.uuid.clone();
-
-            match account.kind {
-                AccountType::Msa => {
-                    if let Some(ref token) = account.token {
-                        let is_expired = token
+                match acc.kind {
+                    AccountType::Msa => {
+                        // check whether it has expired or not; update profile if not - update BOTH if token did expire
+                        let expired = token
                             .expires_at
-                            .map(|exp| jiff::Timestamp::now().as_second() >= exp - 300)
+                            .map(|expiry| jiff::Timestamp::now().as_second() >= expiry)
                             .unwrap_or(true);
 
-                        if is_expired {
-                            if let Some(ref refresh) = token.refresh_token {
-                                let refresh = refresh.clone();
-                                tasks.push(Task::perform(
-                                    async move { accounts::msa::msa_refresh(&refresh).await },
-                                    move |r| match r {
-                                        Ok(result) => Message::RefreshResult(uuid.clone(), result),
-                                        Err(e) => {
-                                            spdlog::error!("msa account refresh error: {:?}", e);
-                                            Message::RefreshResult(
-                                                uuid.clone(),
-                                                AuthResult::EdgeCase(format!("{e:#}")),
-                                            )
-                                        }
-                                    },
-                                ));
-                            }
+                        if expired && let Some(refresh_token) = token.refresh_token {
+                            Some(Task::perform(
+                                async move {
+                                    (
+                                        msa::msa_refresh(&refresh_token)
+                                            .await
+                                            .map_err(|e| format!("{e:#}")),
+                                        uuid,
+                                    )
+                                },
+                                |(r, uuid)| match r {
+                                    Ok(data) => Message::RefreshResult(uuid, data),
+                                    Err(e) => Message::RefreshResult(uuid, AuthResult::EdgeCase(e)),
+                                },
+                            ))
+                        } else if expired {
+                            spdlog::warn!(
+                                "expired token, but no refresh token. weird... uuid: {}",
+                                uuid
+                            );
+                            None
                         } else {
-                            let token_clone = token.clone();
-                            tasks.push(Task::perform(
-                                async move { accounts::msa::fetch_msa_account(token_clone).await },
-                                move |r| match r {
-                                    Ok(response) => Message::RefreshResult(uuid.clone(), response),
-                                    Err(e) => {
-                                        spdlog::error!("msa profile refresh error: {:?}", e);
-                                        Message::RefreshResult(
-                                            uuid.clone(),
-                                            AuthResult::EdgeCase(format!("{e:#}")),
-                                        )
-                                    }
+                            // token ISN'T expired but we need to refresh the MSA profile
+                            Some(Task::perform(
+                                async move {
+                                    (
+                                        msa::fetch_msa_account(token)
+                                            .await
+                                            .map_err(|e| format!("{e:#}")),
+                                        uuid,
+                                    )
+                                },
+                                |(r, uuid)| match r {
+                                    Ok(data) => Message::RefreshResult(uuid, data),
+                                    Err(e) => Message::RefreshResult(uuid, AuthResult::EdgeCase(e)),
                                 },
                             ))
                         }
                     }
-                }
-                AccountType::Ely => {
-                    if let Some(ref token) = account.token {
-                        let token = token.clone();
-                        tasks.push(Task::perform(
-                            async move { accounts::ely::fetch_ely_account(token).await },
-                            move |r| match r {
-                                Ok(result) => Message::RefreshResult(uuid.clone(), result),
-                                Err(e) => {
-                                    spdlog::error!("ely.by account refresh fail: {:?}", e);
-                                    Message::RefreshResult(
-                                        uuid.clone(),
-                                        AuthResult::EdgeCase(format!("{e:#}")),
-                                    )
-                                }
+                    AccountType::Ely => {
+                        // ely.by accounts never expire (atleast in the current system) so here we can just refresh the profile
+                        Some(Task::perform(
+                            async move {
+                                (
+                                    ely::fetch_ely_account(token)
+                                        .await
+                                        .map_err(|e| format!("{e:#}")),
+                                    uuid,
+                                )
                             },
-                        ));
+                            |(r, uuid)| match r {
+                                Ok(data) => Message::RefreshResult(uuid, data),
+                                Err(e) => Message::RefreshResult(uuid, AuthResult::EdgeCase(e)),
+                            },
+                        ))
                     }
+                    AccountType::Offline => None,
                 }
-                AccountType::Offline => {}
-            }
-        }
+            })
+            .collect::<Vec<Task<Message>>>();
 
-        self.pending_refreshes = tasks.len();
         Task::batch(tasks)
     }
-
-    // pub(crate) fn attempt_msa_acc_refresh(
-    //     &mut self,
-    //     acc: &Account,
-    // ) -> Task<Result<AuthResult, String>> {
-    //     let Some(ref token) = acc.token else {
-    //         tracing::warn!("tried to refresh msa account with no token?");
-    //         return Task::none();
-    //     };
-
-    //     let is_expired = token
-    //         .expires_at
-    //         .map(|exp| jiff::Timestamp::now().as_second() >= exp - 300)
-    //         .unwrap_or(true);
-
-    //     if !is_expired {
-    //         return Task::none();
-    //     };
-
-    //     let Some(ref refresh_token) = token.refresh_token else {
-    //         tracing::warn!("tried to refresh msa account with no refresh token :(");
-    //         return Task::none();
-    //     };
-
-    //     self.toaster
-    //         .push(info_toast!(fl!("inst-launch-toast-accrefresh")));
-
-    //     let refresh_clone = refresh_token.clone();
-
-    //     Task::future(async move {
-    //         accounts::msa::msa_refresh(&refresh_clone)
-    //             .await
-    //             .map_err(|e| format!("{e:#}"))
-    //     })
-    // }
 }

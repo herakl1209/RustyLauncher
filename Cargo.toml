@@ -3,7 +3,7 @@ name = "RustyLauncher"
 authors = ["herakl"]
 version = "0.0.0"
 edition = "2024"
-license = "MIT"
+license = "GPL-3.0-only"
 description = "A Minecraft launcher built with the Iced toolkit."
 rust-version = "1.92.0"
 
@@ -22,7 +22,7 @@ reqwest.version = "0.13"
 reqwest.default-features = false
 reqwest.features = ["json", "rustls", "form", "http2"]
 
-sha1_smol = "1.0"
+sha1_smol = "1"
 sha2 = "0.11"
 
 zip.version = "8"
@@ -54,7 +54,7 @@ rfd = "0.17"
 base64 = "0.22"
 dirs = "6"
 uuid.version = "1"
-uuid.features = ["v3"]
+uuid.features = ["v3", "v4"]
 image.version = "0.25"
 image.features = ["png"]
 lyon_algorithms = "1"
@@ -66,6 +66,10 @@ os_info = "3"
 git = "https://github.com/airstrike/sweeten.git"
 rev = "d653c19255919459644c7ec8aeb49b0985479d1b"
 
+[dependencies.fount]
+git = "https://github.com/airstrike/fount.git"
+rev = "2150c97e93310788c2fe07bf5d6b42e436639283"
+
 [dependencies.iced_dialog]
 git = "git://git.pml68.dev/iced_dialog"
 rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
@@ -75,7 +79,6 @@ git = "https://github.com/herakl1209/iced_palace.git"
 
 [dependencies.iced_toaster]
 git = "https://codeberg.org/herakl/iced_toaster.git"
-
 
 [target.'cfg(target_os = "linux")'.dependencies]
 which = "8" # for finding MangoHud and gamemode

@@ -33,19 +33,6 @@ pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
 
 // App utils
 impl App {
-    pub(crate) fn try_save_settings(&mut self) {
-        match self.settings.save(&self.data_path) {
-            Ok(_) => {}
-            Err(e) => {
-                spdlog::error!("failed to save settings: {:?}", e);
-                self.toaster.push(error_toast!(fl!(
-                    "try-save-settings",
-                    error = format!("{e:#}")
-                )));
-            }
-        }
-    }
-
     pub(crate) fn try_save_accounts(&mut self) {
         match self.account_store.save(&self.data_path) {
             Ok(_) => {}
@@ -91,7 +78,11 @@ impl App {
         .into()
     }
 
-    pub(crate) fn get_thinking_icon(&self, width: f32, height: f32) -> Element<'_, Message> {
+    pub(crate) fn get_thinking_icon(
+        &self,
+        width: f32,
+        height: f32,
+    ) -> Element<'_, crate::AccountMsg> {
         let chooser = match self.settings.theming.icon {
             SillyIcon::Ferris => FERRIS_EYES.clone(),
             SillyIcon::Blobcat => BLOBCAT_HISS.clone(),

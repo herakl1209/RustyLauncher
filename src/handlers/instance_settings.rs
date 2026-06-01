@@ -1,13 +1,15 @@
-use std::{path::PathBuf, process::Stdio};
+use std::path::PathBuf;
 
 use iced::{Animation, Task, animation::Easing, time, widget::text_editor};
 use iced_toaster::{error_toast, success_toast};
 
 use crate::{
-    App, Menu, Message, fl,
+    App, Menu, Message,
+    action::Action,
+    fl,
     handlers::modrinth::ModrinthState,
     instances::Instance,
-    jarva::{JavaAdvancedMsg, JavaInstall, JavaMsg, JavaRam},
+    jarva::{JavaMsg, JavaPickerMsg, JavaRam},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,21 +61,21 @@ pub(crate) enum InstanceConfMsg {
     Deleted(Result<PathBuf, String>),
 }
 
+#[derive(Default)]
+pub struct JavaPickerDialog {
+    pub open: bool,
+    pub search: String,
+}
+
 pub(crate) struct InstanceSettingsMenu {
     pub target: PathBuf,
     pub page: InstConfPage,
     pub delete: Animation<bool>,
-    pub java_state: JavaState,
     pub custom_java_args: text_editor::Content,
     pub custom_game_args: text_editor::Content,
     pub window_width: String,
     pub window_height: String,
-}
-
-#[derive(Default)]
-pub(crate) struct JavaState {
-    pub entered: String,
-    pub check: Option<&'static str>, // this is the key we show to the user upon checking ;)
+    pub java_picker: JavaPickerDialog,
 }
 
 impl Default for InstanceSettingsMenu {
@@ -81,12 +83,14 @@ impl Default for InstanceSettingsMenu {
         Self {
             target: PathBuf::new(),
             page: InstConfPage::Java,
-            delete: Animation::new(false).duration(time::Duration::from_secs(3)),
-            java_state: JavaState::default(),
+            delete: Animation::new(false)
+                .duration(time::Duration::from_secs(3))
+                .easing(Easing::Linear),
             custom_java_args: text_editor::Content::new(),
             custom_game_args: text_editor::Content::new(),
             window_width: String::new(),
             window_height: String::new(),
+            java_picker: JavaPickerDialog::default(),
         }
     }
 }
@@ -103,14 +107,13 @@ impl InstanceSettingsMenu {
         &mut self,
         msg: InstanceConfMsg,
         inst: &mut Instance,
-    ) -> (Task<InstanceConfMsg>, Option<Event>) {
+    ) -> Action<Event, InstanceConfMsg> {
         match msg {
             InstanceConfMsg::Page(page) => {
                 self.page = page;
             }
             InstanceConfMsg::Java(jmsg) => match jmsg {
                 JavaMsg::JavaChange(install) => {
-                    self.java_state.entered = install.java_bin.to_string_lossy().into_owned();
                     inst.settings.java_install = Some(install);
                 }
                 JavaMsg::MemChange(kind) => match kind {
@@ -133,65 +136,9 @@ impl InstanceSettingsMenu {
                     }
                 }
                 JavaMsg::JavaArgEditor(action) => self.custom_java_args.perform(action),
-                JavaMsg::Checker(adv) => match adv {
-                    JavaAdvancedMsg::EnterPath(s) => self.java_state.entered = s,
-                    JavaAdvancedMsg::CheckPath => {
-                        let path = PathBuf::from(&self.java_state.entered);
-
-                        if !path.exists() {
-                            self.java_state.check = Some("pathnone".into());
-                            return (Task::none(), None);
-                        };
-
-                        let path_clone = path.clone();
-
-                        return (
-                            Task::perform(
-                                async move {
-                                    (
-                                        path_clone,
-                                        tokio::process::Command::new(path)
-                                            .arg("-version")
-                                            .stdout(Stdio::null())
-                                            .stderr(Stdio::null())
-                                            .status()
-                                            .await
-                                            .map_err(|e| format!("{e:#}")),
-                                    )
-                                },
-                                |r| {
-                                    InstanceConfMsg::Java(JavaMsg::Checker(
-                                        JavaAdvancedMsg::CheckResults {
-                                            path: r.0,
-                                            results: r.1,
-                                        },
-                                    ))
-                                },
-                            ),
-                            None,
-                        );
-                    }
-                    JavaAdvancedMsg::CheckResults { path, results } => match results {
-                        Ok(code) => {
-                            if code.success() {
-                                self.java_state.check = Some("success");
-                                // We can leave a lot of these fields blank, because if a JavaInstall is set major isn't checked, and nothing else is except the java_bin!
-                                inst.settings.java_install = Some(JavaInstall {
-                                    home: PathBuf::new(),
-                                    java_bin: path,
-                                    version: "Unknown".into(),
-                                    major: 0,
-                                    vendor: "Unknown".into(),
-                                });
-                            } else {
-                                self.java_state.check = Some("invalid");
-                            }
-                        }
-                        Err(e) => {
-                            spdlog::error!("failed to spawn java -version process: {:?}", e);
-                            self.java_state.check = Some("unknown");
-                        }
-                    },
+                JavaMsg::JavaPicker(jpmsg) => match jpmsg {
+                    JavaPickerMsg::Visible(t) => self.java_picker.open = t,
+                    JavaPickerMsg::Input(s) => self.java_picker.search = s,
                 },
             },
             InstanceConfMsg::LaunchOptions(lmsg) => match lmsg {
@@ -219,7 +166,7 @@ impl InstanceSettingsMenu {
                 LaunchOptions::MangoHud(t) => inst.settings.linux_settings.mangohud = t,
             },
             InstanceConfMsg::OpenMinecraftFolder => {
-                let _ = open::that(inst.path.join(".minecraft"));
+                let _ = open::that_detached(inst.path.join(".minecraft"));
             }
             InstanceConfMsg::Delete(dmsg) => match dmsg {
                 InstanceDeleteMsg::Confirm => {
@@ -228,20 +175,20 @@ impl InstanceSettingsMenu {
 
                     if !self.delete.is_animating(now) && !self.delete.value() {
                         self.delete.go_mut(true, now);
-                        return (Task::none(), None);
+                        return Action::none();
                     }
 
-                    return (Task::none(), Some(Event::Delete));
+                    return Action::instruction(Event::Delete);
                 }
                 _ => {}
             },
-            InstanceConfMsg::Close => return (Task::none(), Some(Event::Close)),
+            InstanceConfMsg::Close => return Action::instruction(Event::Close),
             InstanceConfMsg::OpenModrinth(addon) => {
-                return (Task::none(), Some(Event::Modrinth(addon)));
+                return Action::instruction(Event::Modrinth(addon));
             }
             _ => {}
         }
-        return (Task::none(), None);
+        return Action::none();
     }
 }
 
@@ -266,15 +213,11 @@ impl App {
 
                 self.menu = Menu::InstanceSettings(InstanceSettingsMenu {
                     target,
-                    page: InstConfPage::Java,
-                    delete: Animation::new(false)
-                        .duration(time::Duration::from_secs(3))
-                        .easing(Easing::Linear),
-                    java_state: JavaState::default(),
                     custom_java_args: text_editor::Content::with_text(&java_arg_text),
                     custom_game_args: text_editor::Content::with_text(&game_arg_text),
                     window_width: width,
                     window_height: height,
+                    ..InstanceSettingsMenu::default()
                 });
             }
             InstanceConfMsg::Saved(r) => match r {
@@ -307,14 +250,7 @@ impl App {
                 self.menu = Menu::InstanceSettings(InstanceSettingsMenu {
                     target,
                     page: InstConfPage::Delete,
-                    delete: Animation::new(false)
-                        .duration(time::Duration::from_secs(3))
-                        .easing(Easing::Linear),
-                    java_state: JavaState::default(),
-                    custom_java_args: text_editor::Content::new(),
-                    custom_game_args: text_editor::Content::new(),
-                    window_width: String::new(),
-                    window_height: String::new(),
+                    ..InstanceSettingsMenu::default()
                 })
             }
             _ => {
@@ -332,9 +268,9 @@ impl App {
                     return Task::none();
                 };
 
-                let (task, event) = menu.update(msg, inst);
+                let action = menu.update(msg, inst);
 
-                if let Some(event) = event {
+                if let Some(event) = action.instruction {
                     let event_task = match event {
                         Event::Close => {
                             inst.settings.game_args = menu.custom_game_args.text();
@@ -375,9 +311,9 @@ impl App {
                             ])
                         }
                     };
-                    return Task::batch([task.map(Message::InstanceConf), event_task]);
+                    return Task::batch([action.task.map(Message::InstanceConf), event_task]);
                 } else {
-                    return task.map(Message::InstanceConf);
+                    return action.task.map(Message::InstanceConf);
                 }
             }
         }

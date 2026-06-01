@@ -1,6 +1,6 @@
 use crate::handlers::instance_settings::InstanceDeleteMsg;
 use crate::instances::LoaderInstall;
-use crate::stylefns::{sidebar, sidebar_button};
+use crate::stylefns::{progress_bar_style, sidebar, sidebar_button};
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING, SPINNER_LG_BAR,
     SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
@@ -153,13 +153,13 @@ impl App {
         }
     }
 
-    fn base(&self) -> Element<'_, Message> {
+    fn instance_base(&self) -> Element<'_, Message> {
         row![
             self.instance_sidebar(),
             scrollable(self.instance_grid()).width(Fill).height(Fill)
         ]
-        .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
+        .spacing(PAGE_SPACING)
         .into()
     }
 
@@ -173,15 +173,7 @@ impl App {
             row![
                 progress_bar(0.0..=1.0, progress)
                     .girth(8)
-                    .style(|theme: &iced::Theme| {
-                        let mut style = progress_bar::primary(theme);
-                        style.border = iced::Border {
-                            color: iced::Color::TRANSPARENT,
-                            width: 0.0,
-                            radius: 6.0.into(),
-                        };
-                        style
-                    }),
+                    .style(progress_bar_style),
                 text!("{} / {}", self.forge_popup.step, self.forge_popup.total)
             ]
             .spacing(TIGHT_SPACING)
@@ -230,7 +222,7 @@ impl App {
         if self.download_progress.is_some() {
             return responsive(|size| {
                 let (element, label) = self.view_downloads_popup();
-                dialog(true, self.base(), element)
+                dialog(true, self.instance_base(), element)
                     .title(label)
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.7)
@@ -243,19 +235,23 @@ impl App {
         // Return... if there are errors on downloads
         if self.download_error_popup.open {
             return responsive(|size| {
-                dialog(true, self.base(), self.view_download_errors_popup())
-                    .title(fl!("download-errors-title"))
-                    .on_press(Message::Dummy)
-                    .max_width(size.width * 0.7)
-                    .max_height(size.height * 0.7)
-                    .into()
+                dialog(
+                    true,
+                    self.instance_base(),
+                    self.view_download_errors_popup(),
+                )
+                .title(fl!("download-errors-title"))
+                .on_press(Message::Dummy)
+                .max_width(size.width * 0.7)
+                .max_height(size.height * 0.7)
+                .into()
             })
             .into();
         }
 
         // Return SLIGHTLY early if there's download prep
         if self.download_prep.is_some() {
-            return dialog(true, self.base(), self.view_download_prep())
+            return dialog(true, self.instance_base(), self.view_download_prep())
                 .title(fl!("download-prep-title"))
                 .on_press(Message::Dummy)
                 .max_width(300)
@@ -267,7 +263,7 @@ impl App {
             let forge_title = self.forge_popup.title.as_str();
 
             return responsive(|size| {
-                dialog(true, self.base(), self.forge_progress())
+                dialog(true, self.instance_base(), self.forge_progress())
                     .title(fl!("forge-title", name = forge_title))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
@@ -281,7 +277,7 @@ impl App {
             let forge_title = self.forge_error_popup.title.as_str();
 
             return responsive(|size| {
-                dialog(true, self.base(), self.forge_errors())
+                dialog(true, self.instance_base(), self.forge_errors())
                     .title(fl!("forge-errors", name = forge_title))
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
@@ -294,7 +290,7 @@ impl App {
         responsive(|size| {
             dialog(
                 self.instance_popup.open,
-                self.base(),
+                self.instance_base(),
                 self.view_instance_creation().map(Message::InstancePopup),
             )
             .title(fl!("inst-creation-title"))

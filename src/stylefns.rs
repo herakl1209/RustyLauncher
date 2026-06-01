@@ -1,10 +1,11 @@
 use iced::{
     Alignment::Center,
-    Background, Element, Font,
+    Background, Color, Element, Font,
     Length::{Fill, Shrink},
-    Theme, border, font,
-    widget::{button, container, row, text},
+    Theme, border, color, font,
+    widget::{button, container, radio, row, text},
 };
+use sweeten::widget::progress_bar;
 
 use crate::utils::{FORM_SPACING, PAGE_PADDING};
 
@@ -36,15 +37,15 @@ fn sidebar_button_style(theme: &Theme, status: button::Status, is_active: bool) 
     style.border = border::rounded(2);
 
     if is_active {
-        style.background = Some(Background::Color(palette.background.neutral.color));
-        style.text_color = palette.primary.base.color;
+        style.background = Some(Background::Color(palette.background.weaker.color));
+        style.text_color = palette.background.weaker.text;
         return style;
     }
 
     match status {
         button::Status::Hovered | button::Status::Pressed => {
-            style.background = Some(Background::Color(palette.background.neutral.color));
-            style.text_color = palette.primary.base.color;
+            style.background = Some(Background::Color(palette.background.weaker.color));
+            style.text_color = palette.background.weaker.text;
         }
         _ => {}
     }
@@ -52,12 +53,7 @@ fn sidebar_button_style(theme: &Theme, status: button::Status, is_active: bool) 
     style
 }
 
-// pub const INTER_BOLD: Font = Font {
-//     family: Family::Name("Inter"),
-//     weight: font::Weight::Bold,
-//     ..Font::DEFAULT
-// };
-pub const BOLD_FONT: Font = Font::DEFAULT.weight(font::Weight::Bold);
+pub const SEMIBOLD_FONT: Font = Font::DEFAULT.weight(font::Weight::Semibold);
 
 pub fn sidebar_button<'a, Message: 'a>(
     icon: crate::icons::Icon,
@@ -68,7 +64,11 @@ pub fn sidebar_button<'a, Message: 'a>(
         row![
             icon,
             text(label)
-                .font(if is_active { BOLD_FONT } else { Font::DEFAULT })
+                .font(if is_active {
+                    SEMIBOLD_FONT
+                } else {
+                    Font::DEFAULT
+                })
                 .ellipsis(text::Ellipsis::End)
                 .width(Fill)
                 .center()
@@ -89,9 +89,40 @@ pub fn sidebar<'a, Message: 'a>(elements: impl Into<Element<'a, Message>>) -> El
     container(elements.into())
         .style(|theme: &Theme| {
             let palette = theme.palette();
-            container::background(Background::Color(palette.background.weaker.color))
+            container::background(Background::Color(palette.background.weakest.color))
         })
         .padding(PAGE_PADDING)
         .width(200)
         .into()
+}
+
+pub fn progress_bar_style(theme: &Theme) -> progress_bar::Style {
+    let mut style = progress_bar::primary(theme);
+    style.border = border::rounded(6.0);
+    style
+}
+
+pub fn inverted_radio(theme: &Theme, status: radio::Status) -> radio::Style {
+    let palette = theme.palette();
+    let default_style = radio::default(theme, status);
+    radio::Style {
+        background: Background::Color(match status {
+            radio::Status::Active { is_selected } => {
+                if is_selected {
+                    palette.primary.base.color
+                } else {
+                    Color::TRANSPARENT
+                }
+            }
+            radio::Status::Hovered { is_selected } => {
+                if is_selected {
+                    palette.primary.weak.color
+                } else {
+                    palette.primary.strong.color
+                }
+            }
+        }),
+        dot_color: color!(0x111111),
+        ..default_style
+    }
 }

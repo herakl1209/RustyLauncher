@@ -1,20 +1,21 @@
-use crate::accounts::base::{Account, AccountType, OAuthType};
-use crate::stylefns::{sidebar, sidebar_button};
-use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING, SPINNER_LG_BAR,
-    SPINNER_LG_SIZE, TIGHT_SPACING,
+use crate::{
+    AccountMsg, App, Message, OAuthMessage, OfflinePopupMessage,
+    accounts::base::{Account, AccountType, OAuthType},
+    fl,
+    stylefns::{sidebar, sidebar_button},
+    utils::{
+        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
+        SPINNER_LG_BAR, SPINNER_LG_SIZE, TIGHT_SPACING,
+    },
+    widgets::Circular,
 };
-use crate::widgets::Circular;
-use crate::{App, Message, OAuthMessage, OfflinePopupMessage, fl};
-use iced::Alignment::Center;
-use iced::Length::Shrink;
-use iced::widget::space::horizontal;
-use iced::widget::{Column, tooltip};
-use iced::widget::{
-    button, center, column, container, mouse_area, qr_code, responsive, row, rule, scrollable,
-    space::vertical, text, text_input,
+use iced::{
+    Center, Element, Fill, Shrink,
+    widget::{
+        Column, button, center, column, container, mouse_area, qr_code, responsive, row,
+        scrollable, space, text, text_input,
+    },
 };
-use iced::{Alignment, Element, Fill, mouse, padding};
 use iced_dialog::dialog;
 
 impl App {
@@ -35,21 +36,15 @@ impl App {
             .into();
         }
 
-        let acc_count = self.account_store.accounts.len().saturating_sub(1);
-
         row![
             self.view_account_menu_sidebar(),
             scrollable(
-                Column::with_children(self.account_store.accounts.iter().enumerate().flat_map(
-                    |(index, acc)| {
-                        [
-                            self.create_account_row(acc),
-                            (index != acc_count)
-                                .then(|| rule::horizontal(2).style(rule::weak))
-                                .into(),
-                        ]
-                    }
-                ))
+                Column::with_children(
+                    self.account_store
+                        .accounts
+                        .iter()
+                        .map(|acc| { self.create_account_row(acc).map(Message::Account) })
+                )
                 .spacing(PAGE_SPACING)
                 .padding(PAGE_PADDING)
             )
@@ -87,8 +82,8 @@ impl App {
         .into()
     }
 
-    fn create_account_row(&self, account: &Account) -> Element<'_, Message> {
-        let head_widget: Element<Message> = if !account.skin.head.is_empty() {
+    fn create_account_row(&self, account: &Account) -> Element<'_, AccountMsg> {
+        let head_widget: Element<AccountMsg> = if !account.skin.head.is_empty() {
             if let Some(handle) = self.base64_to_image_handle(&account.skin.head) {
                 iced::widget::Image::new(handle).width(64).height(64).into()
             } else {
@@ -101,54 +96,47 @@ impl App {
         let username = &account.name;
         let uuid = account.uuid.clone();
 
-        let hint = tooltip(
-            button(crate::icons::question()).on_press(Message::Dummy),
-            container(text(format!("UUID: {uuid}"))).style(container::bordered_box),
-            tooltip::Position::Bottom,
-        );
-
-        let kind_text: Element<'_, Message> = text(match account.kind {
+        let kind_str: String = match account.kind {
             AccountType::Ely => "Ely.by".to_string(),
             AccountType::Msa => "Microsoft".to_string(),
             AccountType::Offline => fl!("offline"),
-        })
-        .into();
+        };
 
-        let selected = self.hovered_account.as_ref().is_some_and(|u| *u == uuid);
+        let hovered = self.hovered_account.as_ref().is_some_and(|u| *u == uuid);
         let is_active = self.account_store.active_account.as_deref() == Some(uuid.as_str());
 
         mouse_area(
             container(
                 row![
                     head_widget,
-                    text(username.clone()).width(64.0),
-                    horizontal(),
-                    kind_text,
-                    horizontal(),
-                    hint
+                    column![
+                        text(username.clone()),
+                        text(kind_str).style(text::secondary)
+                    ]
+                    .spacing(TIGHT_SPACING),
+                    space::horizontal(),
+                    (hovered && !is_active)
+                        .then(|| button(crate::icons::star()).on_press(AccountMsg::Select)),
+                    hovered.then(|| button(crate::icons::delete())
+                        .style(button::danger)
+                        .on_press(AccountMsg::Delete))
                 ]
-                .padding(padding::right(PAGE_PADDING))
+                .padding(PAGE_PADDING)
                 .spacing(PAGE_SPACING)
-                .align_y(Alignment::Center)
+                .align_y(Center)
                 .width(Fill),
             )
             .style(if is_active {
                 container::rounded_box
-            } else if selected {
-                container::secondary
+            } else if hovered {
+                container::bordered_box
             } else {
                 container::transparent
             })
             .width(Fill),
         )
-        .on_enter(Message::HoverAccount(Some(uuid)))
-        .on_exit(Message::HoverAccount(None))
-        .on_press(Message::SelectAccount)
-        .interaction(if is_active {
-            mouse::Interaction::None
-        } else {
-            mouse::Interaction::Pointer
-        })
+        .on_enter(AccountMsg::Hover(Some(uuid)))
+        .on_exit(AccountMsg::Hover(None))
         .into()
     }
 
@@ -175,7 +163,7 @@ impl App {
                 false
             )
             .on_press(Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)))),
-            vertical(),
+            space::vertical(),
             self.get_silly_icon()
         ]
         .spacing(FORM_SPACING);

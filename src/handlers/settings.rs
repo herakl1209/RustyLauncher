@@ -5,11 +5,7 @@ use crate::{
     settings::{AccountStore, Settings},
     themes::{self, SillyIcon},
 };
-use iced::{
-    Task, Theme,
-    font::{Error, Family},
-    widget::combo_box,
-};
+use iced::{Task, Theme, widget::combo_box};
 use iced_toaster::success_toast;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 
@@ -30,8 +26,8 @@ pub(crate) enum SettingsMsg {
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
     SystemMode(iced::theme::Mode),
-    FontsLoaded(Result<Vec<Family>, Error>),
-    ChangeLoggingFont(Family),
+    FontsLoaded(Vec<fount::system::Font>),
+    ChangeLoggingFont(String),
 }
 
 #[derive(Debug, Clone)]
@@ -132,14 +128,17 @@ impl App {
 
                 self.system_theme = Some(theme);
             }
-            SettingsMsg::FontsLoaded(fonts) => match fonts {
-                Ok(families) => self.fonts = Some(combo_box::State::new(families)),
-                Err(e) => spdlog::error!("failed to load all available system fonts: {:?}", e),
-            },
-            SettingsMsg::ChangeLoggingFont(family) => match family {
-                Family::Name(s) => self.settings.set_logging_font(Some(s.to_owned())),
-                _ => {}
-            },
+            SettingsMsg::FontsLoaded(fonts) => {
+                let mut mono_fonts: Vec<String> = fonts
+                    .iter()
+                    .filter(|f| f.is_monospace)
+                    .map(|f| f.family.clone())
+                    .collect();
+                mono_fonts.push("Iosevka Term".to_string()); // push bundled font
+                mono_fonts.dedup(); // for some reason, they can be duplicated. even the fount example shows this
+                self.fonts = Some(combo_box::State::new(mono_fonts));
+            }
+            SettingsMsg::ChangeLoggingFont(family) => self.settings.set_logging_font(Some(family)),
         }
         Task::none()
     }

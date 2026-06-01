@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
+mod action;
 mod download_streamer;
 mod icons;
 mod instances;
@@ -19,6 +20,7 @@ mod widgets;
 
 use crate::accounts::base::AuthResult;
 use crate::download_streamer::{DownloadProgress, DownloadProgressMessage};
+use crate::handlers::account_additionals::AccountMsg;
 use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage};
 use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
 use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};
@@ -27,7 +29,7 @@ use crate::handlers::instances::{InstanceMsg, RunningInstance};
 use crate::handlers::logging::{self, MCLogger};
 use crate::handlers::modrinth::{ModrinthMsg, ModrinthState};
 use crate::handlers::settings::{SettingsMsg, SettingsPage};
-use crate::icons::LUCIDE_BYTES;
+use crate::icons::PHOSPHOR_BYTES;
 use crate::instances::{Instance, scan_instances};
 use crate::jarva::{JavaInstall, find_all_javas};
 use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
@@ -35,7 +37,6 @@ use crate::moyang::VersionManifest;
 use crate::settings::{AccountStore, Settings};
 use crate::utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING};
 use iced::Alignment::Center;
-use iced::font::Family;
 use iced::widget::space::horizontal;
 use iced::widget::{Image, button, column, combo_box, container, row, space, text};
 use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
@@ -109,7 +110,8 @@ fn check_mangohud_gamemode() -> (bool, bool) {
 }
 
 static IOSEVKA_TERM_BYTES: &[u8] = include_bytes!("../assets/fonts/IosevkaTerm.ttf");
-pub static IOSEVKA_TERM_FONT: Font = Font::new("IosevkaTerm");
+pub static IOSEVKA_TERM_FONT: Font = Font::new("Iosevka Term");
+
 pub const SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
     LazyLock::new(|| jiff::tz::TimeZone::system());
 
@@ -130,21 +132,6 @@ fn main() -> iced::Result {
     // instance lock because for some reason nothing else works
     let _lock = std::net::TcpListener::bind("127.0.0.1:29170")
         .unwrap_or_else(|_| crash("RustyLauncher is already running!"));
-
-    // let log_filter =
-    //     EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("RustyLauncher=debug"));
-    // let file_appender = rolling::Builder::new()
-    //     .filename_prefix("rustylauncher")
-    //     .filename_suffix("log")
-    //     .rotation(rolling::Rotation::DAILY)
-    //     .build(data_dir.join("rusty_logs"))
-    //     .unwrap();
-
-    // tracing_subscriber::registry()
-    //     .with(log_filter)
-    //     .with(fmt::layer())
-    //     .with(fmt::layer().with_writer(file_appender).with_ansi(false))
-    //     .init();
 
     let file_sink = RotatingFileSink::builder()
         .base_path(data_dir.join("rusty_logs/launcher.log"))
@@ -169,7 +156,7 @@ fn main() -> iced::Result {
     .theme(App::theme)
     .subscription(App::subscription)
     .antialiasing(true)
-    .font(LUCIDE_BYTES)
+    .font(PHOSPHOR_BYTES)
     .font(IOSEVKA_TERM_BYTES)
     .run()
 }
@@ -210,7 +197,7 @@ pub(crate) struct App {
     ferry_anim: iced::Animation<f32>,
     forge_popup: ForgeInstallProgress,
     forge_error_popup: ForgeErrors,
-    fonts: Option<combo_box::State<Family>>,
+    fonts: Option<combo_box::State<String>>,
     gamemode_available: bool,
     mangohud_available: bool,
 }
@@ -253,8 +240,7 @@ pub(crate) enum Message {
     DownloadProgress(DownloadProgressMessage),
     DownloadErrors(DownloadErrorMsg),
     PrepMessage(PrepMessage),
-    HoverAccount(Option<String>),
-    SelectAccount,
+    Account(AccountMsg),
     Logging {
         window: window::Id,
         event: logging::Event,
@@ -338,7 +324,14 @@ impl App {
                 Message::JavasRefreshed,
             ), // find javas
             iced::system::theme().map(|mode| Message::SettingMsg(SettingsMsg::SystemMode(mode))), // match system theme,
-            iced::font::list().map(|r| Message::SettingMsg(SettingsMsg::FontsLoaded(r))),
+            Task::future(async {
+                tokio::task::spawn_blocking(|| {
+                    fount::system::discover(&fount::system::Config::default())
+                })
+                .await
+                .unwrap_or_default()
+            })
+            .map(|f| Message::SettingMsg(SettingsMsg::FontsLoaded(f))),
         ];
 
         let ferry_anim = iced::Animation::new(1.0)
@@ -497,15 +490,7 @@ impl App {
                 DownloadErrorMsg::Cancel => self.download_error_popup = DownloadErrorPopup::new(),
             },
             Message::PrepMessage(msg) => return self.prep_message_handler(msg),
-            Message::HoverAccount(acc) => self.hovered_account = acc,
-            Message::SelectAccount => {
-                let Some(ref uuid) = self.hovered_account else {
-                    warn!("tried to set primary account while none were hovered");
-                    return Task::none();
-                };
-                self.account_store.active_account = Some(uuid.clone());
-                self.try_save_accounts();
-            }
+            Message::Account(msg) => return self.handle_account_msg(msg),
             Message::WindowCloseRequested(id) => {
                 if self.main_window_id == Some(id) {
                     return iced::exit();
@@ -548,11 +533,11 @@ impl App {
                 }
             }
             Message::OpenLink(url) => {
-                let _ = open::that(&url);
+                let _ = open::that_detached(&url);
                 self.toaster.push(info_toast!(fl!("open-link")));
             }
             Message::OpenPath(path) => {
-                let _ = open::that(&path);
+                let _ = open::that_detached(&path);
             }
             Message::DismissStartupError(key) => self.startup_errors.retain(|i| i.0 != key),
         }
@@ -587,13 +572,11 @@ impl App {
     }
 
     fn construct_account_btn_content(&self) -> Element<'_, Message> {
-        if let Some(account) = self.active_account()
-            && !account.skin.head.is_empty()
-        {
+        if let Some(account) = self.active_account() {
             row![
                 self.base64_to_image_handle(&account.skin.head)
                     .map(|handle| Element::from(Image::new(handle).width(20).height(20)))
-                    .unwrap_or(self.get_thinking_icon(20.0, 20.0)),
+                    .unwrap_or(self.get_thinking_icon(20.0, 20.0).map(|_| Message::Dummy)),
                 text(&account.name)
             ]
         } else {
@@ -666,12 +649,12 @@ impl App {
         // also match
         let navbar = container(match &self.menu {
             Menu::InstanceSettings(_) => Element::from(back_btn(
-                crate::icons::back(),
+                crate::icons::arrow_left(),
                 fl!("navbar-instances"),
                 Message::InstanceConf(InstanceConfMsg::Close),
             )),
             Menu::Rinth(_) => back_btn(
-                crate::icons::back(),
+                crate::icons::arrow_left(),
                 fl!("inst-settings-back-title"),
                 Message::ModrinthMsg(ModrinthMsg::Close),
             )

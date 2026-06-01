@@ -186,7 +186,7 @@ impl App {
                 progress.failed.push(DownloadFailure { url, error })
             }
             DownloadProgressMessage::BatchStarted(label, index) => {
-                progress.batch_index = index;
+                progress.batch_index = index + 1; // this plus 1 is here to go like... 1/5, 2/5, not 0/5, 1/5
                 progress.current_batch = label;
             }
         }

@@ -3,20 +3,9 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    process::ExitStatus,
 };
 
 use crate::download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry};
-
-#[derive(Debug, Clone)]
-pub(crate) enum JavaAdvancedMsg {
-    EnterPath(String),
-    CheckPath,
-    CheckResults {
-        path: PathBuf,
-        results: Result<ExitStatus, String>,
-    },
-}
 
 #[derive(Debug, Clone)]
 pub(crate) enum JavaMsg {
@@ -26,7 +15,13 @@ pub(crate) enum JavaMsg {
     TermSize(String),
     OptimizedDefaults(bool),
     JavaArgEditor(iced::widget::text_editor::Action),
-    Checker(JavaAdvancedMsg),
+    JavaPicker(JavaPickerMsg),
+}
+
+#[derive(Debug, Clone)]
+pub enum JavaPickerMsg {
+    Visible(bool),
+    Input(String),
 }
 
 #[derive(Debug, Clone, Copy)]
