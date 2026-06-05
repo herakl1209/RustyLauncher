@@ -1,11 +1,11 @@
 use iced::{
     Alignment::Center,
-    Background, ContentFit, Element, Font,
+    ContentFit, Element, Font,
     Length::{Fill, FillPortion, Shrink},
     Theme, border, mouse,
     widget::{
-        Column, Row, button, center, center_x, column, container, image, markdown, pick_list,
-        right, row, rule, sensor, space, svg, text, text_input, tooltip,
+        Column, Row, button, center, center_x, column, container, image, markdown, mouse_area,
+        pick_list, right, row, rule, sensor, space, svg, text, text_input, tooltip,
     },
 };
 use iced_dialog::Dialog;
@@ -13,7 +13,7 @@ use sweeten::{scrollable, toggler};
 
 use crate::{
     fl,
-    handlers::modrinth::{Loadable, ModrinthMsg, ModrinthState, PAGE_OPTIONS},
+    handlers::modrinth::{Loadable, ModrinthMsg, ModrinthState, PAGE_OPTIONS, SelectedProject},
     modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex},
     stylefns::{button_with_radius, quick_tooltip},
     utils::{
@@ -158,9 +158,10 @@ impl ModrinthState {
             .height(Fill)
             .into(),
             Some(Loadable::Failed(e)) => center(
-                text(e.prettify("Modrinth"))
+                text(e.to_string())
                     .font(mono_font)
-                    .size(SUB_TITLE_SIZE),
+                    .size(SUB_TITLE_SIZE)
+                    .wrapping(text::Wrapping::WordOrGlyph),
             )
             .height(Fill)
             .into(),
@@ -198,8 +199,10 @@ impl ModrinthState {
     }
 
     fn quick_icon<'a>(&self, url: &'a str, cached: bool) -> Element<'a, ModrinthMsg> {
-        let content = if url.is_empty() {
-            Element::from(crate::icons::question().size(64.0))
+        let is_blank = url.is_empty();
+
+        let content = if is_blank {
+            Element::from(crate::icons::mods().size(64.0))
         } else if let Some(handle) = self.icon_cache.get(url)
             && (if cached {
                 self.visible_icons.contains(url)
@@ -216,7 +219,7 @@ impl ModrinthState {
             Circular::new().size(64.0).into()
         };
 
-        if !cached {
+        if !cached || is_blank {
             return content;
         }
 
@@ -267,9 +270,9 @@ impl ModrinthState {
             .max_height(350)
             .style(container::bordered_box);
 
-        button(card)
-            .style(button::text)
-            .on_press_with(|| ModrinthMsg::ProjectSelected(Some(hit.project_id.clone()))) // lazy build
+        mouse_area(card)
+            .on_press(ModrinthMsg::ProjectSelected(Some(hit.project_id.clone())))
+            .interaction(mouse::Interaction::Pointer)
             .into()
     }
 
@@ -295,13 +298,20 @@ impl ModrinthState {
         mono_font: Font,
         instance: &Instance,
     ) -> Element<'_, ModrinthMsg> {
+        let tooltip_text = match self.project_type {
+            ModrinthProjectType::Mod => fl!("modrinth-show-unsupported-mod-tooltip"),
+            ModrinthProjectType::Resourcepack => fl!("modrinth-show-unsupported-resource-tooltip"),
+            ModrinthProjectType::Shader => fl!("modrinth-show-unsupported-shader-tooltip"),
+            _ => "".to_string(),
+        };
+
         column![
             tooltip(
                 toggler(self.show_unsupported)
                     .on_toggle(ModrinthMsg::ShowUnsupported)
                     .label(fl!("modrinth-show-unsupported"))
                     .interaction(mouse::Interaction::Pointer),
-                quick_tooltip(fl!("modrinth-show-unsupported-tooltip")),
+                quick_tooltip(tooltip_text),
                 tooltip::Position::Right
             ),
             text(fl!("modrinth-search-type-title")).size(SECTION_HEADER_SIZE),
@@ -328,9 +338,10 @@ impl ModrinthState {
             .height(Fill)
             .into(),
             Loadable::Failed(e) => center(
-                text(e.prettify("Modrinth"))
+                text(e.to_string())
                     .font(mono_font)
-                    .size(SUB_TITLE_SIZE),
+                    .size(SUB_TITLE_SIZE)
+                    .wrapping(text::Wrapping::WordOrGlyph),
             )
             .height(Fill)
             .into(),
@@ -403,11 +414,11 @@ impl ModrinthState {
 
     fn view_project<'a>(
         &self,
-        id: &str,
+        state: &SelectedProject,
         theme: Theme,
         mono_font: Font,
     ) -> Element<'_, ModrinthMsg> {
-        match self.cached_projects.get(id) {
+        match self.cached_projects.get(&state.id) {
             None | Some(Loadable::Loading) => {
                 // again the none case here is very weird, shouldn't happen but rust can get angy
                 center(
@@ -423,9 +434,10 @@ impl ModrinthState {
                 .into()
             }
             Some(Loadable::Failed(e)) => center(
-                text(e.prettify("Modrinth"))
+                text(e.to_string())
                     .font(mono_font)
-                    .size(SUB_TITLE_SIZE),
+                    .size(SUB_TITLE_SIZE)
+                    .wrapping(text::Wrapping::WordOrGlyph),
             )
             .into(),
             Some(Loadable::Loaded(project)) => column![
@@ -435,7 +447,11 @@ impl ModrinthState {
                         .style(button::text)
                 ),
                 row![
-                    self.quick_icon(&project.icon_url, false),
+                    project
+                        .icon_url
+                        .as_ref()
+                        .map(|u| self.quick_icon(u, false))
+                        .unwrap_or(crate::icons::mods().size(64.0).into()),
                     column![
                         text(&project.title),
                         text(&project.description)
@@ -460,6 +476,7 @@ impl ModrinthState {
                     .map(|link| ModrinthMsg::LinkDialog(Some(link)))
                 )
                 .spacing(SCROLLABLE_SPACING)
+                .height(FillPortion(2)),
             ]
             .spacing(PAGE_SPACING)
             .padding(PAGE_PADDING)
@@ -479,9 +496,11 @@ impl ModrinthState {
             row![
                 self.main_content(mono_font, instance),
                 container(self.view_project(&project, theme, mono_font))
-                    .style(|theme: &Theme| {
+                    .style(|theme: &iced::Theme| {
                         let palette = theme.palette();
-                        container::background(Background::Color(palette.background.weaker.color))
+                        container::background(iced::Background::Color(
+                            palette.background.weakest.color,
+                        ))
                     })
                     .width(Fill)
                     .height(Fill)

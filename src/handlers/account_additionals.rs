@@ -3,7 +3,7 @@ use iced::Task;
 use crate::{
     App, Message,
     accounts::{
-        base::{Account, AccountType, AuthResult},
+        base::{AccountType, AuthResult},
         ely, msa,
     },
 };

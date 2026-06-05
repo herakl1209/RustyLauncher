@@ -12,6 +12,11 @@ iced.version = "0.15.0-dev"
 iced.features = ["svg", "image", "tokio", "linux-theme-detection", "advanced", "canvas", "sipper", "qr_code", "markdown", "fira-sans"]
 sipper = "0.1" # used for reexports
 
+sweeten = "0.15.0-dev"
+iced_dialog = "0.15.0-dev"
+iced_palace = "0.15.0-dev"
+iced_toaster = "0.2.0"
+
 serde.version = "1"
 serde.features = ["derive"]
 serde_json = "1"
@@ -62,39 +67,31 @@ memchr = "2"
 regex = "1"
 os_info = "3"
 
-[dependencies.sweeten]
-git = "https://github.com/airstrike/sweeten.git"
-rev = "d653c19255919459644c7ec8aeb49b0985479d1b"
-
-[dependencies.fount]
-git = "https://github.com/airstrike/fount.git"
-rev = "2150c97e93310788c2fe07bf5d6b42e436639283"
-
-[dependencies.iced_dialog]
-git = "git://git.pml68.dev/iced_dialog"
-rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
-
-[dependencies.iced_palace]
-git = "https://github.com/herakl1209/iced_palace.git"
-
-[dependencies.iced_toaster]
-git = "https://codeberg.org/herakl/iced_toaster.git"
-
 [target.'cfg(target_os = "linux")'.dependencies]
 which = "8" # for finding MangoHud and gamemode
 
 [patch.crates-io]
 iced.git = "https://github.com/iced-rs/iced.git"
-iced.rev = "d4f568a4b3589bc73c41259804dc1fa3d785161a"
+iced.rev = "7d83bf20756ca0d17d0062cb3ed666bcaa0dbc79"
 
 iced_core.git = "https://github.com/iced-rs/iced.git"
-iced_core.rev = "d4f568a4b3589bc73c41259804dc1fa3d785161a"
+iced_core.rev = "7d83bf20756ca0d17d0062cb3ed666bcaa0dbc79"
 
 iced_widget.git = "https://github.com/iced-rs/iced.git"
-iced_widget.rev = "d4f568a4b3589bc73c41259804dc1fa3d785161a"
+iced_widget.rev = "7d83bf20756ca0d17d0062cb3ed666bcaa0dbc79"
 
 iced_runtime.git = "https://github.com/iced-rs/iced.git"
-iced_runtime.rev = "d4f568a4b3589bc73c41259804dc1fa3d785161a"
+iced_runtime.rev = "7d83bf20756ca0d17d0062cb3ed666bcaa0dbc79"
+
+sweeten.git = "https://github.com/airstrike/sweeten.git"
+sweeten.rev = "d653c19255919459644c7ec8aeb49b0985479d1b"
+
+iced_dialog.git = "git://git.pml68.dev/iced_dialog"
+iced_dialog.rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
+
+# iced_palace is a fork and iced_toaster is mine, so we can rely on them :)
+iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
+iced_toaster.git = "https://codeberg.org/herakl/iced_toaster.git"
 
 [profile.release]
 opt-level = 3

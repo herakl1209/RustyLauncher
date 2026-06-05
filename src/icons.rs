@@ -31,7 +31,6 @@ impl<'a, Message: 'a> From<Icon> for Element<'a, Message> {
     fn from(value: Icon) -> Self {
         container(
             text(value.character)
-                // .font(LUCIDE_FONT)
                 .font(PHOSPHOR_FONT)
                 .shaping(text::Shaping::Basic)
                 .line_height(1.0)
@@ -82,6 +81,7 @@ icon!(play = 0xE3D0);
 icon!(delete = 0xE4A8);
 icon!(plus = 0xE3D4);
 icon!(settings = 0xE22A);
+icon!(customization = 0xE6F0);
 icon!(user = 0xE4D6);
 icon!(question = 0xE608);
 icon!(mods = 0xE390);

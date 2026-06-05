@@ -1,10 +1,11 @@
 use std::path::Path;
+use std::sync::Arc;
 use std::{io::Write, path::PathBuf};
 
 use iced::futures::{StreamExt, stream};
 use iced::task::{Sipper, sipper};
 
-use crate::instances::Instance;
+use crate::{fl, instances::Instance};
 use sha2::Digest;
 use snafu::prelude::*;
 
@@ -25,6 +26,7 @@ pub enum BatchLabel {
 pub enum Checksum {
     Sha1(String),
     Sha256(String),
+    Sha512(String),
 }
 
 #[derive(Debug, Clone)]
@@ -57,7 +59,7 @@ pub struct DownloadPlan {
 #[derive(Debug, Clone)]
 pub struct DownloadFailure {
     pub url: String,
-    pub error: String,
+    pub error: Arc<DownloadError>,
 }
 
 #[derive(Debug, Clone)]
@@ -99,14 +101,16 @@ impl DownloadProgress {
 
 #[derive(Debug, Snafu)]
 pub(crate) enum DownloadError {
-    #[snafu(display("io error {source} at path {path}"))]
+    #[snafu(display("{}", fl!("download-error-io", path = path, error = source.to_string())))]
     IoError {
         path: String,
         source: std::io::Error,
+        #[snafu(implicit)]
+        backtrace: snafu::Backtrace,
     },
-    #[snafu(display("network error: {source}"))]
+    #[snafu(display("{}", fl!("download-error-network", error = source.to_string())))]
     NetworkError { source: reqwest::Error },
-    #[snafu(display("checksum mismatch: expected {expected}, got {got}"))]
+    #[snafu(display("{}", fl!("download-error-checksum", expected = expected, got = got)))]
     ChecksumMismatch { expected: String, got: String },
 }
 
@@ -115,6 +119,7 @@ type DownloadResult<T> = Result<T, DownloadError>;
 enum Hasher {
     Sha1(sha1_smol::Sha1),
     Sha256(sha2::Sha256),
+    Sha512(sha2::Sha512),
 }
 
 impl Hasher {
@@ -122,6 +127,7 @@ impl Hasher {
         match self {
             Self::Sha1(h) => h.update(data),
             Self::Sha256(h) => sha2::Sha256::update(h, data),
+            Self::Sha512(h) => sha2::Sha512::update(h, data),
         }
     }
 
@@ -129,6 +135,10 @@ impl Hasher {
         match self {
             Self::Sha1(h) => h.digest().to_string(),
             Self::Sha256(h) => {
+                let digest = sha2::Digest::finalize(h);
+                digest.iter().map(|b| format!("{b:02x}")).collect()
+            }
+            Self::Sha512(h) => {
                 let digest = sha2::Digest::finalize(h);
                 digest.iter().map(|b| format!("{b:02x}")).collect()
             }
@@ -142,9 +152,15 @@ pub(crate) enum DownloadProgressMessage {
     Rewind(u64),
     FileStarted(String),
     FileDone,
-    FileFailed { url: String, error: String },
+    FileFailed {
+        url: String,
+        error: Arc<DownloadError>,
+    },
     BatchStarted(BatchLabel, usize),
-    BytenFileCalc { bytes: u64, files: usize },
+    BytenFileCalc {
+        bytes: u64,
+        files: usize,
+    },
 }
 
 async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
@@ -158,6 +174,7 @@ async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
     let mut hasher: Hasher = match checksum {
         Checksum::Sha1(_) => Hasher::Sha1(sha1_smol::Sha1::new()),
         Checksum::Sha256(_) => Hasher::Sha256(sha2::Sha256::new()),
+        Checksum::Sha512(_) => Hasher::Sha512(sha2::Sha512::new()),
     };
 
     loop {
@@ -174,10 +191,22 @@ async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
     let file_hash = hasher.finalize_hex();
 
     let expected = match checksum {
-        Checksum::Sha1(h) | Checksum::Sha256(h) => h,
+        Checksum::Sha1(h) | Checksum::Sha256(h) | Checksum::Sha512(h) => h,
     };
 
     Ok(file_hash == *expected)
+}
+
+struct PartFile(PathBuf);
+
+impl Drop for PartFile {
+    fn drop(&mut self) {
+        if !self.0.exists() {
+            return;
+        }
+
+        std::fs::remove_file(&self.0).ok();
+    }
 }
 
 async fn try_download_once(
@@ -211,16 +240,21 @@ async fn try_download_once(
             path: parent.display().to_string(),
         })?;
     }
-    // todo: add Range support, continuing .part files if they are already there rather than truncating automatically with std::fs::File::create
-    let part_path = entry.path.with_added_extension("part"); // create a Part file. this is overall cleaner, and... more useful for resuming unfinished downloads! Mojang's CDN supports RANGE!!!
 
-    let mut file = std::fs::File::create(&part_path).context(IoSnafu {
+    let part_file = PartFile(
+        entry
+            .path
+            .with_added_extension(format!("part.{}", uuid::Uuid::new_v4())),
+    );
+
+    let mut file = std::fs::File::create(&part_file.0).context(IoSnafu {
         path: &entry.path.display().to_string(),
     })?;
 
     let mut hasher: Option<Hasher> = match &entry.checksum {
         Some(Checksum::Sha1(_)) => Some(Hasher::Sha1(sha1_smol::Sha1::new())),
         Some(Checksum::Sha256(_)) => Some(Hasher::Sha256(sha2::Sha256::new())),
+        Some(Checksum::Sha512(_)) => Some(Hasher::Sha512(sha2::Sha512::new())),
         None => None,
     };
 
@@ -249,18 +283,17 @@ async fn try_download_once(
     {
         let got = hasher.finalize_hex();
         let expected = match checksum {
-            Checksum::Sha1(h) | Checksum::Sha256(h) => h,
+            Checksum::Sha1(h) | Checksum::Sha256(h) | Checksum::Sha512(h) => h,
         };
         if got != *expected {
-            std::fs::remove_file(&part_path).context(IoSnafu {
-                path: &entry.path.display().to_string(),
-            })?;
+            // PartFile::drop will handle removing it!
             return ChecksumMismatchSnafu { expected, got }.fail();
         }
     }
     // rename part file back to normal lol
-    std::fs::rename(&part_path, &entry.path).context(IoSnafu {
-        path: part_path.display().to_string(),
+    drop(file); // just in case. On very old Windows 10 without drop everything can get fried
+    std::fs::rename(&part_file.0, &entry.path).context(IoSnafu {
+        path: part_file.0.display().to_string(),
     })?;
 
     #[cfg(unix)]
@@ -298,7 +331,7 @@ async fn download_one(
                 output
                     .send(DownloadProgressMessage::FileFailed {
                         url: entry.url.clone(),
-                        error: e.to_string(),
+                        error: Arc::new(e),
                     })
                     .await;
                 return;

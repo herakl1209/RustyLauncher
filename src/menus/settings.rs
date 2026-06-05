@@ -5,15 +5,15 @@ use crate::{
     themes::SillyIcon,
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SECTION_HEADER_SIZE,
+        SECTION_HEADER_SIZE, TIGHT_SPACING,
     },
 };
 use i18n_embed::LanguageLoader;
 use iced::{
-    Center, Element, Fill, FillPortion, Font, Theme, border,
+    Center, Element, Fill, FillPortion, Theme, border,
     widget::{
-        Grid, button, column, combo_box, container, grid::Sizing, iced, pick_list, rich_text,
-        right_center, row, scrollable, space, span, text,
+        Grid, button, column, combo_box, container, grid::Sizing, iced, pick_list, right_center,
+        row, scrollable, space, text,
     },
 };
 
@@ -56,9 +56,11 @@ fn locale_display_name(code: &str) -> &str {
 impl App {
     pub(crate) fn view_settings_menu(&self, page: &SettingsPage) -> Element<'_, Message> {
         let content = match page {
-            SettingsPage::Theming => self.view_theming().map(Message::SettingMsg),
-            SettingsPage::About => self.view_about(),
-        };
+            SettingsPage::General => self.settings_general(),
+            SettingsPage::Appearance => self.settings_appearance(),
+            SettingsPage::About => self.settings_about(),
+        }
+        .map(Message::SettingMsg);
 
         row![
             self.settings_sidebar(page),
@@ -72,7 +74,72 @@ impl App {
         .into()
     }
 
-    fn view_theming_buttons(&self) -> Element<'_, SettingsMsg> {
+    fn settings_general(&self) -> Element<'_, SettingsMsg> {
+        let current_locale = Locale::all()
+            .into_iter()
+            .find(|l| l.code == self.settings.locale);
+
+        column![
+            text(fl!("settings-general")).size(PAGE_TITLE_SIZE),
+            text(fl!("settings-language")).size(SECTION_HEADER_SIZE),
+            pick_list(current_locale, Locale::all(), Locale::to_string)
+                .on_select(|l| SettingsMsg::LocaleSwitch(l.code))
+                .placeholder(fl!("settings-language-picker")),
+            text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),
+            button(text(fl!("settings-reset")))
+                .on_press(SettingsMsg::DeleteThings(DeleteSomething::SettingsRequest))
+                .style(button::danger),
+            button(text(fl!("settings-reset-accounts")))
+                .on_press(SettingsMsg::DeleteThings(
+                    DeleteSomething::AccountDataRequest
+                ))
+                .style(button::danger)
+        ]
+        .spacing(PAGE_SPACING)
+        .into()
+    }
+
+    fn settings_appearance(&self) -> Element<'_, SettingsMsg> {
+        column![
+            text(fl!("settings-appearance")).size(PAGE_TITLE_SIZE),
+            row![
+                text(fl!("settings-themes")).size(SECTION_HEADER_SIZE),
+                button(text(fl!("settings-theme-import"))).on_press(SettingsMsg::ImportTheme)
+            ]
+            .align_y(Center)
+            .spacing(TIGHT_SPACING),
+            self.theming_buttons(),
+            text(fl!("settings-mascot")).size(SECTION_HEADER_SIZE),
+            pick_list(
+                Some(self.settings.theming.icon),
+                SillyIcon::ALL,
+                SillyIcon::to_string
+            )
+            .on_select(SettingsMsg::IconSwitch)
+            .placeholder(fl!("settings-mascot-picker")),
+            text(fl!("settings-logging")).size(SECTION_HEADER_SIZE),
+            match self.fonts.as_ref() {
+                Some(families) => Element::from(
+                    column![
+                        combo_box(
+                            families,
+                            &fl!("settings-logging-picker"),
+                            self.settings.logging_family(),
+                            SettingsMsg::ChangeLoggingFont,
+                        ),
+                        text("00:00:00.000 main INFO Loading Minecraft 26.1.2 with Fabric Loader 0.19.3")
+                            .font(self.monospace_font())
+                    ]
+                    .spacing(TIGHT_SPACING)
+                ),
+                None => text(fl!("loading")).into(),
+            }
+        ]
+        .spacing(PAGE_SPACING)
+        .into()
+    }
+
+    fn theming_buttons(&self) -> Element<'_, SettingsMsg> {
         let selected_theme = self.settings.resolve_theme(
             &self.themes,
             self.system_theme.as_ref().unwrap_or(&Theme::Light),
@@ -153,74 +220,12 @@ impl App {
         theme_row.into()
     }
 
-    fn view_theming(&self) -> Element<'_, SettingsMsg> {
-        let current_locale = Locale::all()
-            .into_iter()
-            .find(|l| l.code == self.settings.locale);
-
-        column![
-            // START
-            row![
-                text(fl!("settings-themes")).size(SECTION_HEADER_SIZE),
-                button(text(fl!("settings-theme-import"))).on_press(SettingsMsg::ImportTheme)
-            ]
-            .align_y(Center)
-            .spacing(FORM_SPACING),
-            // THEMER
-            self.view_theming_buttons(),
-            text(fl!("settings-mascot")).size(SECTION_HEADER_SIZE),
-            pick_list(Some(self.settings.theming.icon), SillyIcon::all(), |i| {
-                i.to_string()
-            })
-            .on_select(|i| SettingsMsg::IconSwitch(i))
-            .placeholder(fl!("settings-mascot-picker")),
-            // Locale
-            text(fl!("settings-language")).size(SECTION_HEADER_SIZE),
-            pick_list(current_locale, Locale::all(), |l| l.to_string())
-                .on_select(|l: Locale| SettingsMsg::LocaleSwitch(l.code)),
-            text(fl!("settings-logging")).size(SECTION_HEADER_SIZE),
-            match self.fonts.as_ref() {
-                Some(f) => Element::from(combo_box(
-                    f,
-                    &fl!("settings-logging-picker"),
-                    self.settings.logging_font.as_ref(),
-                    |fam| { SettingsMsg::ChangeLoggingFont(fam) }
-                )),
-                None => text(fl!("loading")).into(),
-            },
-            // Danger zone
-            text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),
-            // wrap this in a container so its more visible
-            button(text(fl!("settings-reset")))
-                .style(button::danger)
-                .on_press(SettingsMsg::DeleteThings(DeleteSomething::SettingsRequest))
-                .width(250),
-            button(text(fl!("settings-reset-accounts")))
-                .style(button::danger)
-                .on_press(SettingsMsg::DeleteThings(
-                    DeleteSomething::AccountDataRequest
-                ))
-                .width(250),
-        ]
-        .spacing(PAGE_SPACING)
-        .into()
-    }
-
-    fn view_about(&self) -> Element<'_, Message> {
+    fn settings_about(&self) -> Element<'_, SettingsMsg> {
         let ver = env!("CARGO_PKG_VERSION");
 
         column![
             text!("RustyLauncher {ver}").size(PAGE_TITLE_SIZE),
             iced(32.0),
-            rich_text![
-                span(fl!("settings-about-git"))
-                    .link("https://codeberg.org/RustyLauncher/RustyLauncher")
-            ]
-            .on_link_click(Message::OpenLink),
-            button(text(fl!("settings-about-logs")))
-                .on_press(Message::OpenPath(self.data_path.join("rusty_logs"))),
-            space().height(3000),
-            text(fl!("watermelon")).font(Font::MONOSPACE).size(8.0)
         ]
         .spacing(PAGE_SPACING)
         .into()
@@ -232,10 +237,18 @@ impl App {
                 sidebar_button(
                     crate::icons::settings(),
                     fl!("settings-general"),
-                    *page == SettingsPage::Theming
+                    *page == SettingsPage::General
                 )
                 .on_press(Message::SettingMsg(SettingsMsg::PageSwitch(
-                    SettingsPage::Theming
+                    SettingsPage::General
+                ))),
+                sidebar_button(
+                    crate::icons::customization(),
+                    fl!("settings-appearance"),
+                    *page == SettingsPage::Appearance
+                )
+                .on_press(Message::SettingMsg(SettingsMsg::PageSwitch(
+                    SettingsPage::Appearance
                 ))),
                 sidebar_button(
                     crate::icons::info(),

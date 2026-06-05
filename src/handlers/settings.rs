@@ -5,13 +5,18 @@ use crate::{
     settings::{AccountStore, Settings},
     themes::{self, SillyIcon},
 };
-use iced::{Task, Theme, widget::combo_box};
+use iced::{
+    Task, Theme,
+    font::{self, Family},
+    widget::combo_box,
+};
 use iced_toaster::success_toast;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SettingsPage {
-    Theming,
+    General,
+    Appearance,
     About,
 }
 
@@ -26,8 +31,8 @@ pub(crate) enum SettingsMsg {
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
     SystemMode(iced::theme::Mode),
-    FontsLoaded(Vec<fount::system::Font>),
-    ChangeLoggingFont(String),
+    FontsLoaded(Result<Vec<Family>, font::Error>),
+    ChangeLoggingFont(Family),
 }
 
 #[derive(Debug, Clone)]
@@ -128,17 +133,14 @@ impl App {
 
                 self.system_theme = Some(theme);
             }
-            SettingsMsg::FontsLoaded(fonts) => {
-                let mut mono_fonts: Vec<String> = fonts
-                    .iter()
-                    .filter(|f| f.is_monospace)
-                    .map(|f| f.family.clone())
-                    .collect();
-                mono_fonts.push("Iosevka Term".to_string()); // push bundled font
-                mono_fonts.dedup(); // for some reason, they can be duplicated. even the fount example shows this
-                self.fonts = Some(combo_box::State::new(mono_fonts));
-            }
-            SettingsMsg::ChangeLoggingFont(family) => self.settings.set_logging_font(Some(family)),
+            SettingsMsg::FontsLoaded(r) => match r {
+                Ok(fonts) => self.fonts = Some(combo_box::State::new(fonts)),
+                Err(e) => spdlog::error!("unable to load all system fonts: {:?}", e),
+            },
+            SettingsMsg::ChangeLoggingFont(family) => match family {
+                Family::Name(s) => self.settings.set_logging_font(Some(s.to_owned())),
+                _ => {}
+            },
         }
         Task::none()
     }

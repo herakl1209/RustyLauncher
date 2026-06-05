@@ -120,7 +120,7 @@ impl App {
                                         } => LoaderInstall::Vanilla,
                                         other => other.clone(), // already installed, leave it
                                     };
-                                    c.metadata.save(&c.path).ok();
+                                    c.metadata.save(&c.path)
                                 });
                                 self.toaster
                                     .push(success_toast!(fl!("download-toast-success")));

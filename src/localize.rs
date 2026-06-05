@@ -36,3 +36,19 @@ pub fn set_locale(locale: &str) {
         spdlog::error!("failed to switch language: {:?}", e);
     }
 }
+
+#[macro_export]
+macro_rules! fl {
+    ($message_id:literal) => {{
+        i18n_embed_fl::fl!($crate::localize::LANGUAGE_LOADER, $message_id)
+    }};
+    ($message_id:literal, $attribute_id:literal) => {{
+        i18n_embed_fl::fl!($crate::localize::LANGUAGE_LOADER, $message_id, $attribute_id)
+    }};
+    ($message_id:literal, $attribute_id:literal, $($key:ident = $value:expr),*) => {{
+        i18n_embed_fl::fl!($crate::localize::LANGUAGE_LOADER, $message_id, $attribute_id, $($key = $value),*)
+    }};
+    ($message_id:literal, $($key:ident = $value:expr),*) => {{
+        i18n_embed_fl::fl!($crate::localize::LANGUAGE_LOADER, $message_id, $($key = $value),*)
+    }};
+}

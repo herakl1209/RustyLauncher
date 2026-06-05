@@ -18,52 +18,57 @@ mod themes;
 mod utils;
 mod widgets;
 
-use crate::accounts::base::AuthResult;
-use crate::download_streamer::{DownloadProgress, DownloadProgressMessage};
-use crate::handlers::account_additionals::AccountMsg;
-use crate::handlers::download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage};
-use crate::handlers::download_prep::{DownloadPrep, PrepMessage};
-use crate::handlers::instance_creation::{InstanceCreationPopup, InstancePopupMessage};
-use crate::handlers::instance_settings::{InstanceConfMsg, InstanceSettingsMenu};
-use crate::handlers::instances::{InstanceMsg, RunningInstance};
-use crate::handlers::logging::{self, MCLogger};
-use crate::handlers::modrinth::{ModrinthMsg, ModrinthState};
-use crate::handlers::settings::{SettingsMsg, SettingsPage};
-use crate::icons::PHOSPHOR_BYTES;
-use crate::instances::{Instance, scan_instances};
-use crate::jarva::{JavaInstall, find_all_javas};
-use crate::loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent};
-use crate::moyang::VersionManifest;
-use crate::settings::{AccountStore, Settings};
-use crate::utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING};
-use iced::Alignment::Center;
-use iced::widget::space::horizontal;
-use iced::widget::{Image, button, column, combo_box, container, row, space, text};
-use iced::{Element, Fill, Subscription, Task, Theme, clipboard, task, window};
-use iced::{Font, time};
+use crate::{
+    accounts::base::AuthResult,
+    download_streamer::{DownloadProgress, DownloadProgressMessage},
+    handlers::{
+        account_additionals::AccountMsg,
+        download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage},
+        download_prep::{DownloadPrep, PrepMessage},
+        instance_creation::{InstanceCreationPopup, InstancePopupMessage},
+        instance_settings::{InstanceConfMsg, InstanceSettingsMenu},
+        instances::{InstanceMsg, RunningInstance},
+        logging::{self, MCLogger},
+        modrinth::{ModrinthMsg, ModrinthState},
+        settings::{SettingsMsg, SettingsPage},
+    },
+    icons::PHOSPHOR_BYTES,
+    instances::{Instance, scan_instances},
+    jarva::{JavaInstall, find_all_javas},
+    loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent},
+    moyang::VersionManifest,
+    settings::{AccountStore, Settings},
+    utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING},
+};
+
+use iced::{
+    Center, Element, Fill, Font, Subscription, Task, Theme, clipboard,
+    font::Family,
+    task, time,
+    widget::{Image, button, column, combo_box, container, row, space, text},
+    window,
+};
+
 use iced_dialog::dialog;
 use iced_toaster::{ToastId, Toaster, info_toast, success_toast, toaster};
+
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
-use spdlog::prelude::*;
-use spdlog::sink::{RotatingFileSink, RotationPolicy};
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock};
+
+use spdlog::{
+    prelude::*,
+    sink::{RotatingFileSink, RotationPolicy},
+};
+
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+    path::{Path, PathBuf},
+    sync::{Arc, LazyLock},
+};
 
 pub(crate) use accounts::types::*;
 pub(crate) mod handlers;
 pub(crate) mod loaders;
-
-#[macro_export]
-macro_rules! fl {
-    ($message_id:literal) => {{
-        i18n_embed_fl::fl!($crate::localize::LANGUAGE_LOADER, $message_id)
-    }};
-    ($message_id:literal, $($key:ident = $value:expr),*) => {{
-        i18n_embed_fl::fl!($crate::localize::LANGUAGE_LOADER, $message_id, $($key = $value),*)
-    }};
-}
 
 // best function ever
 pub(crate) fn crash(message: &str) -> ! {
@@ -197,7 +202,7 @@ pub(crate) struct App {
     ferry_anim: iced::Animation<f32>,
     forge_popup: ForgeInstallProgress,
     forge_error_popup: ForgeErrors,
-    fonts: Option<combo_box::State<String>>,
+    fonts: Option<combo_box::State<Family>>,
     gamemode_available: bool,
     mangohud_available: bool,
 }
@@ -324,14 +329,7 @@ impl App {
                 Message::JavasRefreshed,
             ), // find javas
             iced::system::theme().map(|mode| Message::SettingMsg(SettingsMsg::SystemMode(mode))), // match system theme,
-            Task::future(async {
-                tokio::task::spawn_blocking(|| {
-                    fount::system::discover(&fount::system::Config::default())
-                })
-                .await
-                .unwrap_or_default()
-            })
-            .map(|f| Message::SettingMsg(SettingsMsg::FontsLoaded(f))),
+            iced::font::list().map(|r| Message::SettingMsg(SettingsMsg::FontsLoaded(r))),
         ];
 
         let ferry_anim = iced::Animation::new(1.0)
@@ -398,7 +396,9 @@ impl App {
         let theme_change = iced::system::theme_changes()
             .map(|mode| Message::SettingMsg(SettingsMsg::SystemMode(mode)));
 
-        let mut subs = vec![skins, theme_change];
+        let window_close = window::close_events().map(Message::WindowCloseRequested);
+
+        let mut subs = vec![skins, theme_change, window_close];
 
         if !self.toaster.is_empty() {
             let tick = time::every(time::Duration::from_millis(200)).map(|_| Message::ToastTick);
@@ -421,8 +421,6 @@ impl App {
                 subs.push(time::every(time::Duration::from_secs_f32(0.5)).map(|_| Message::Dummy))
             }
         }
-
-        subs.push(window::close_events().map(Message::WindowCloseRequested));
 
         Subscription::batch(subs)
     }
@@ -563,7 +561,7 @@ impl App {
             }
             MenuInstances::Settings => {
                 self.menu = Menu::Settings {
-                    page: SettingsPage::Theming,
+                    page: SettingsPage::General,
                 };
             }
             MenuInstances::Accounts => self.menu = Menu::Account,
@@ -670,7 +668,7 @@ impl App {
                     fl!("navbar-settings"),
                     Message::MenuSwitch(MenuInstances::Settings)
                 ),
-                horizontal(),
+                space::horizontal(),
                 button(self.construct_account_btn_content())
                     .on_press(Message::MenuSwitch(MenuInstances::Accounts))
             ]

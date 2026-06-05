@@ -54,6 +54,7 @@ fn sidebar_button_style(theme: &Theme, status: button::Status, is_active: bool) 
 }
 
 pub const SEMIBOLD_FONT: Font = Font::DEFAULT.weight(font::Weight::Semibold);
+pub const BOLD_FONT: Font = Font::DEFAULT.weight(font::Weight::Bold);
 
 pub fn sidebar_button<'a, Message: 'a>(
     icon: crate::icons::Icon,

@@ -565,8 +565,6 @@ impl App {
                 spdlog::info!("FORGE PATCHES APPLIED SUCCESFULLY! YAY!!") // suffering over
             }
             InstallEvent::Error(e) => {
-                // ...
-
                 spdlog::error!("Suffering. Failed to apply forge patches: {:?}", e); // suffering back
                 self.forge_error_popup.error = e;
                 self.forge_error_popup.title = self.forge_popup.title.clone();

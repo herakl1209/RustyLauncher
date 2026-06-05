@@ -21,21 +21,65 @@ sort-by = сортировать по
 yes = Да
 no = Нет
 
+-mod = { $case ->
+   *[nominative] мод
+    [genetive] мода
+    [plural] { $form ->
+        [uppercase] Моды
+       *[lowercase] моды
+    }
+    [genetive-plural] модов
+    [instrumental-plural] модами
+    [screaming] МОДЫ
+}
+-resourcepack = { $case ->
+   *[nominative] ресурспак
+    [genetive] ресурспака
+    [plural] { $form ->
+        [uppercase] Ресурспаки
+       *[lowercase] ресурспаки
+    }
+    [genetive-plural] ресурспаков
+    [instrumental-plural] ресурспаками
+    [screaming] РЕСУРСПАКИ
+}
+-shaderpack = { $case ->
+   *[nominative] шейдер
+    [genetive] шейдера
+    [plural] { $form ->
+        [uppercase] Шейдеры
+       *[lowercase] шейдеры
+    }
+    [genetive-plural] шейдеров
+    [instrumental-plural] шейдерами
+    [screaming] ШЕЙДЕРЫ
+}
+
+-profile = { $case ->
+   *[nominative] профиль
+    [genetive] профиля
+    [plural] { $form ->
+       *[uppercase] Профили
+        [lowercase] профили
+    }
+    [genetive-plural] профилей
+}
+
 search = Поиск...
 search-and-enter = Введите ваш поиск и нажмите Enter...
 watermelon = Арбуз.
 
-navbar-instances = Профили
+navbar-instances = { -profile(case: "plural", form: "uppercase") }
 navbar-settings = Настройки
 navbar-accounts = Аккаунты
 
 inst-add = Создать профиль
-inst-folder = Открыть папку Профилей
-inst-zero = У Вас ещё нету ни одного Профиля! Нажмите кнопку Добавить Профиль чтобы начать.
-inst-loading = Загружаем Профили...
+inst-folder = Открыть папку { -profile(case: "genetive-plural") }
+inst-zero = У Вас ещё нету ни одного { -profile(case: "genetive") }!
+inst-loading = Загружаем { -profile(case: "plural", form: "lowercase") }...
 
-inst-settings-title = Настройки Профиля для { $value }
-inst-settings-back-title = Настройки Профиля
+inst-settings-title = Настройки { -profile(case: "genetive") } для { $value }
+inst-settings-back-title = Настройки { -profile(case: "genetive") }
 
 inst-settings-open-mc-folder = Открыть папку .minecraft
 
@@ -44,15 +88,16 @@ inst-settings-mem-min = Минимум
 inst-settings-mem-max = Максимум
 
 inst-settings-jvm-loading = Загружаем системные установки Джавы...
-inst-settings-jvm-zero = Java не установлена на вашей системе, она будет автоматически установлена при скачивании Профиля.
+inst-settings-jvm-zero = Java не установлена на вашей системе, она будет автоматически установлена при скачивании { -profile(case: "genetive") }.
 inst-settings-jvm-defaults = Оптимизированные настройки
-inst-settings-jvm-defaults-tooltip = Пробует использовать оптимизированные настройки Моджанг ИЛИ выбрать оптимальные GC настройки для версии Джавы.
+	.tooltip = Пробует использовать оптимизированные настройки Mojang ИЛИ выбрать оптимальные GC настройки для версии Java.
 inst-settings-jvm-term = Логи в реальном времени
 inst-settings-jvm-term-line = Лимит линий логов
 inst-settings-jvm-title = Установки Джавы
 inst-settings-jvm-arg-title = Аргументы Java
 
-inst-settings-savefail = Не удалось сохранить настройки Профиля, ошибка: { $error }
+inst-settings-savefail = Не удалось сохранить настройки { -profile(case: "genetive") }, ошибка: { $error }
+inst-cache-update-fail = Не удалось обновить { -profile } { $name }, ошибка: { $error }
 
 inst-settings-jvm-dialog-btn = Открыть выбор Java
 inst-settings-jvm-dialog-input-placeholder = Поиск по версии...
@@ -64,37 +109,37 @@ inst-settings-jvm-dialog-version = Версия
 inst-settings-launch-options-title = Параметры запуска
 inst-settings-launch-options-window-size = Размер окна
 inst-settings-launch-options-mangohud = Использовать MangoHud
-inst-settings-launch-options-mangohud-tooltip = Пробует включить MangoHud поверх Minecraft. Для этого нужно чтобы MangoHud был глобально установлен на вашей Linux системе.
+	.tooltip = Пробует включить MangoHud поверх Minecraft. Для этого нужно чтобы MangoHud был глобально установлен на Вашей Linux системе.
 inst-settings-launch-options-gamemode = Использовать Gamemode
-inst-settings-launch-options-gamemode-tooltip = Пробует включить Gamemode. Для этого нужно чтобы Gamemode был глобально установлен на вашей Linux системе.
+	.tooltip = Пробует включить Gamemode. Для этого нужно чтобы Gamemode был глобально установлен на Вашей Linux системе.
 inst-settings-launch-options-arg-title = Аргументы игры
 
-inst-delete-title = Удалить профиль
-inst-delete-msg = Это удалит все МИРЫ, МОДЫ, ШЕЙДЕРПАКИ, РЕСУРСПАКИ и ДРУГИЕ ДАННЫЕ. Вы уверены?
-inst-delete-success = Успешно удалён Профиль!
+inst-delete-title = Удалить { -profile }
+inst-delete-msg = Это удалит все МИРЫ, { -mod(case: "screaming") }, { -resourcepack(case: "screaming") }, { -shaderpack(case: "screaming") } и ДРУГИЕ ДАННЫЕ. Вы уверены?
+inst-delete-success = Успешно удалён { -profile }!
 inst-delete-btn = Удалить (доступно через { $seconds })
 
 inst-delete-fail = Не удалось удалить профиль, ошибка: { $error }
 
-inst-creation-title = Создание Профиля
-inst-creation-manager = Менеджер профилей
-inst-creation-name = Имя профиля
-inst-creation-modlnotsupported = { $version } (не поддерживается Вашим загрузчиком модов!)
-inst-creation-name-input = Введите имя Профиля здесь...
-inst-creation-pick-modloader-version = Выберите версию загрузчика модов здесь...
+inst-creation-title = Создание { -profile(case: "genetive") }
+inst-creation-manager = Менеджер { -profile(case: "genetive-plural") }
+inst-creation-name = Имя { -profile(case: "genetive") }
+inst-creation-modlnotsupported = { $version } (не поддерживается Вашим загрузчиком { -mod(case: "genetive-plural") }!)
+inst-creation-name-input = Введите имя { -profile(case: "genetive") } здесь...
+inst-creation-pick-modloader-version = Выберите версию загрузчика { -mod(case: "genetive-plural") } здесь...
 
 inst-creation-err = { $kind ->
-    [empty] Имя профиля не может быть пустым!
-    [long] Имя профиля не может быть длинее 255 букв!
-    [reserved] Имя профиля заблокировано Вашей операционной системой!
-    [nover] Не выбрана Версия!
-    [taken] Это имя Профиля уже занято!
-   *[unknown] Непонятная ошибка
+    [empty] Имя { -profile(case: "genetive") } не может быть пустым!
+    [long] Имя { -profile(case: "genetive") } не может быть длинее 255 букв!
+    [reserved] Имя { -profile(case: "genetive") } заблокировано Вашей операционной системой!
+    [nover] Не выбрана версия!
+    [taken] Это имя { -profile(case: "genetive") } уже занято!
+   *[unknown] Ошибка...
 }
 
-inst-creation-toast-success = Успешно создали Профиль!
+inst-creation-toast-success = Успешно создали { -profile }!
 inst-creation-toast-manifest = Не удалось загрузить версии, ошибка: { $error }
-inst-creation-toast-creation = Не удалось создать Профиль, ошибка: { $error }
+inst-creation-toast-creation = Не удалось создать { -profile }, ошибка: { $error }
 
 version-type = { $kind ->
    *[release] Релиз
@@ -112,29 +157,29 @@ version-type-desc = { $kind ->
 
 modloader-desc = { $loader ->
    *[vanilla] Обычный Minecraft.
-    [fabric] Самый популярный вариант для новых версий. Очень хорошо работает на слабых ПК, используется многими оптимизационными модами.
+    [fabric] Самый популярный вариант для новых версий. Очень хорошо работает на слабых ПК, используется многими оптимизационными { -mod(case: "instrumental-plural") }.
     [quilt] Форк Fabric с дополнительными фишками.
-    [neoforge] Современная алтернатива Forge. Обычно поддерживает моды Forge но это не гарантировано.
-    [forge] Самый старый загрузчик модов с самым большим количеством модов и покрытием версий.
+    [neoforge] Современная алтернатива Forge. Обычно поддерживает { -mod(case: "plural") } Forge но это не гарантировано.
+    [forge] Самый старый загрузчик { -mod(case: "genetive-plural") } с самым большим количеством { -mod(case: "genetive-plural") } и покрытием версий.
 }
 
 inst-launch-toast-noacc = Не выбран аккаунт!
 inst-launch-toast-noselectedacc = Выберите аккаунт!
 inst-launch-toast-nojvm = Не найдена подходящая Java для этой версии :(
 inst-launch-toast-nover = Не удалось загрузить информацию о версии, ошибка: { $error }.
-inst-launch-toast-in-download = Профиль уже скачивается!
 inst-launch-toast-autoselecting = Выбираем Джаву { $major }...
-inst-launch-toast-accrefresh = Обновляем Майкрософт аккаунт, пожалуйста подождите..
 inst-launch-toast-internalerr = Не удалось запустить Профиль. Внутренняя ошибка: { $error }.
 
 modrinth-search-type-title = Ищем...
 modrinth-category-title = Категории
-modrinth-show-unsupported = Показывать не поддержанные
-modrinth-show-unsupported-tooltip = { $kind ->
-   *[mod] Показывает моды которые не поддерживают вашу версию Minecraft. Это может быть очень багованым, или в некоторых случаях ломать игру.
-    [resourcepack] Показывает ресурспаки которые не поддерживают вашу версию Minecraft. Обычно, это не очень сильно влияет, но иногда это может сделать текстуры очень забаговаными/незаконченными.
-    [shaderpack] Показывает шейдеры которые не поддерживают вашу версию Minecraft. Обычно, это не влияет ни на что.
-}
+modrinth-show-unsupported = Показывать несовместимые
+
+# Здесь используем обычные key=value, ведь атрибуты - статичные, а в коде мы делаем match...
+
+modrinth-show-unsupported-mod-tooltip = Показывает { -mod(case: "plural") } несовместимые с Вашей версией Minecraft. Из-за этого, мод может быть сломанным или вызывать вылеты.
+modrinth-show-unsupported-resource-tooltip = Показывает { -resourcepack(case: "plural") } несовместимые с Вашей версией Minecraft. Из-за этого могут быть глюки с текстурами.
+modrinth-show-unsupported-shader-tooltip = Показывает { -shaderpack(case: "plural") } несовместимые с Вашей версией Minecraft. Обычно, это мало на что влияет.
+
 modrinth-index = { $kind ->
    *[downloads] Скачиваниям
     [relevance] Популярности
@@ -159,10 +204,10 @@ offline-acc-err = { $kind ->
 }
 
 settings-general = Основные
+settings-appearance = Внешний вид
 settings-about = О приложении
 
 settings-themes = Темы
-settings-theme-picker = Выберите Вашу любимую тему...
 settings-theme-import = + Импортировать тему
 
 settings-mascot = Маскот
@@ -174,13 +219,9 @@ settings-language-picker = Выберите Ваш язык здесь...
 settings-logging = Шрифт логов
 settings-logging-picker = Выберите свой любимый шрифт для логов...
 
-settings-danger = Опасные кнопки снизу!
+settings-danger = Опасная зона
 settings-reset = Сбросить настройки до заводских
 settings-reset-accounts = Удалить данные об аккаунтах
-
-settings-about-logs = Открыть папку логов
-settings-about-git = Git репозиторий на Codeberg
-settings-about-iced = Iced версия { $version }
 
 acc-add-offline = Добавить оффлайн аккаунт
 offline = Offline
@@ -204,11 +245,8 @@ auth-toast-polling = Не удалось войти. Не удалось пол�
 auth-toast-invalid-polling = Не удалось войти. Получены некорректные данные от запроса токена.
 auth-toast-polling-edge = Не удалось войти. Внутренняя ошибка во время запроса токена: { $error }
 auth-toast-info-edge = Не удалось зайти. Внутренняя ошибка от запроса информации о аккаунте: { $error }
+
 auth-toast-cancel = Вход отменён.
-
-io-conversion = Не удалось превратить { $file } в JSON/TOML. Приложение возможно будет работать некорректно.
-io-read = Не удалось прочитать { $file }. Приложение может работать некорректно.
-
 io-startup-error = { $kind ->
    *[settings] Не удалось загрузить настройки
    [account-store] Не удалось загрузить аккаунты
@@ -256,16 +294,16 @@ log-window-title-stopped = Логи для { $instance } (Завершено)
 
 mc-terms = { $term ->
    *[mods] { $number ->
-        [one] Мод
-       *[other] Моды
+        [one] { -mod }
+       *[other] { -mod(case: "plural", form: "uppercase") }
     }
     [resource] { $number ->
-        [one] Ресурспак
-       *[other] Ресурспаки
+        [one] { -resourcepack }
+       *[other] { -resourcepack(case: "plural", form: "uppercase") }
     }
     [shader] { $number ->
-        [one] Шейдерпак
-       *[other] Шейдерпаки
+        [one] { -shaderpack }
+       *[other] { -shaderpack(case: "plural", form: "uppercase") }
     }
 }
 
@@ -278,3 +316,7 @@ generic-error = { $kind ->
     [serialization] Произошла ошибка при получении данных от { $what }. Ошибка: { $error }.
    *[unknown] Неизвестная ошибка от { $what }: { $error }
 }
+
+download-error-io = I/O ошибка во время скачивания, путь к файлу: { $path }. Ошибка: { $error }.
+download-error-network = Ошибка сети: { $error }.
+download-error-checksum = Скачанный файл не соответствует хэшу: ожиданно { $expected }, получено { $got }.

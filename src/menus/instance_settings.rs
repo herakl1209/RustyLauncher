@@ -12,13 +12,10 @@ use crate::{
     },
 };
 use iced::{
-    Alignment::Center,
-    Background, Font,
-    Length::Fill,
-    mouse, time,
+    Background, Center, Color, Fill, Font, border, mouse, time,
     widget::{
-        Column, button, column, container, row, rule, scrollable, space, text, text_editor,
-        text_input, tooltip,
+        Column, button, column, container, mouse_area, row, rule, scrollable, space, text,
+        text_editor, text_input, tooltip,
     },
 };
 use iced_dialog::dialog;
@@ -90,7 +87,7 @@ impl InstanceSettingsMenu {
                             .enumerate()
                             .map(|(index, install)| {
                                 let is_selected = selected_bin == Some(&install.java_bin);
-                                button(
+                                mouse_area(
                                     container(row![
                                         text(&install.major).width(64.0),
                                         space::horizontal(),
@@ -119,15 +116,13 @@ impl InstanceSettingsMenu {
                                             } else {
                                                 container::primary(theme)
                                             };
-                                            style.border =
-                                                iced::border::color(iced::Color::TRANSPARENT);
+                                            style.border = border::color(Color::TRANSPARENT);
                                             style
                                         },
                                     ),
                                 )
-                                .on_press_with(|| JavaMsg::JavaChange(install.clone()))
-                                .style(button::text)
-                                .padding(0)
+                                .on_press(JavaMsg::JavaChange(install.clone()))
+                                .interaction(mouse::Interaction::Pointer)
                                 .into()
                             }),
                     ))
@@ -173,18 +168,16 @@ impl InstanceSettingsMenu {
                 .on_press(JavaMsg::JavaPicker(JavaPickerMsg::Visible(true))),
             tooltip(
                 toggler(inst.settings.java_settings.optimized_defaults)
-                    .on_toggle(|t| JavaMsg::OptimizedDefaults(t))
+                    .on_toggle(JavaMsg::OptimizedDefaults)
                     .interaction(mouse::Interaction::Pointer)
-                    .label(fl!("inst-settings-jvm-defaults"))
-                    .size(18.0),
-                quick_tooltip(fl!("inst-settings-jvm-defaults-tooltip")),
+                    .label(fl!("inst-settings-jvm-defaults")),
+                quick_tooltip(fl!("inst-settings-jvm-defaults", "tooltip")),
                 tooltip::Position::Right
             ),
             toggler(inst.settings.java_settings.spawn_term)
-                .on_toggle(|t| JavaMsg::Term(t))
+                .on_toggle(JavaMsg::Term)
                 .interaction(mouse::Interaction::Pointer)
-                .label(fl!("inst-settings-jvm-term"))
-                .size(18.0),
+                .label(fl!("inst-settings-jvm-term")),
             inst.settings.java_settings.spawn_term.then(|| row![
                 text(fl!("inst-settings-jvm-term-line")),
                 text_input("0", &inst.settings.java_settings.term_limit.to_string())
@@ -248,7 +241,7 @@ impl InstanceSettingsMenu {
                     .label(fl!("inst-settings-launch-options-mangohud"))
                     .on_toggle_maybe(mangohud.then(|| LaunchOptions::MangoHud))
                     .interaction(mouse::Interaction::Pointer),
-                quick_tooltip(fl!("inst-settings-launch-options-mangohud-tooltip")),
+                quick_tooltip(fl!("inst-settings-launch-options-mangohud", "tooltip")),
                 tooltip::Position::Right,
             ));
             view = view.push(tooltip(
@@ -256,7 +249,7 @@ impl InstanceSettingsMenu {
                     .label(fl!("inst-settings-launch-options-gamemode"))
                     .on_toggle_maybe(gamemode.then(|| LaunchOptions::Gamemode))
                     .interaction(mouse::Interaction::Pointer),
-                quick_tooltip(fl!("inst-settings-launch-options-gamemode-tooltip")),
+                quick_tooltip(fl!("inst-settings-launch-options-gamemode", "tooltip")),
                 tooltip::Position::Right,
             ));
         }

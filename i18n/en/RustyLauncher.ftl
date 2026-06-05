@@ -21,21 +21,58 @@ sort-by = sort by
 yes = Yes
 no = No
 
+-mod = { $case ->
+   *[nominative] mod
+    [plural] { $form ->
+        [uppercase] Mods
+       *[lowercase] mods
+    }
+    [screaming] MODS
+}
+-resourcepack = { $case ->
+   *[nominative] resourcepack
+    [plural] { $form ->
+        [uppercase] Resourcepacks
+       *[lowercase] resourcepacks
+    }
+    [screaming] RESOURCEPACKS
+}
+-shaderpack = { $case ->
+   *[nominative] shader
+    [plural] { $form ->
+        [uppercase] Shaders
+       *[lowercase] shaders
+    }
+    [screaming] SHADERS
+}
+
+# compared to the russian language, here we also need uppercase nominative, since it goes like Profile settings and not Settings for Profile
+-profile = {$case ->
+   *[nominative] { $form ->
+        [uppercase] Profile
+       *[lowercase] profile
+    }
+    [plural] { $form ->
+       *[uppercase] Profiles
+        [lowercase] profiles
+    }
+}
+
 search = Search...
 search-and-enter = Type in your search and press Enter...
 watermelon = Watermelon.
 
-navbar-instances = Profiles
+navbar-instances = { -profile(case: "plural") }
 navbar-settings = Settings
 navbar-accounts = Accounts
 
-inst-add = Add profile
-inst-folder = Open Profile folder
-inst-zero = It looks like you don't have any Profiles yet! Click the Add profile button to get started.
-inst-loading = Loading Profiles...
+inst-add = Add { -profile }
+inst-folder = Open { -profile } folder
+inst-zero = It looks like you don't have any { -profile(case: "plural", form: "lowercase") } yet!
+inst-loading = Loading { -profile(case: "plural", form: "lowercase") }...
 
-inst-settings-title = Profile settings for { $value }
-inst-settings-back-title = Profile settings
+inst-settings-title = { -profile(form: "uppercase") } settings for { $value }
+inst-settings-back-title = { -profile(form: "uppercase") } settings
 
 inst-settings-open-mc-folder = Open .minecraft folder
 
@@ -46,13 +83,14 @@ inst-settings-mem-max = Max
 inst-settings-jvm-loading = Loading Java installation(s)...
 inst-settings-jvm-zero = No Java installations found, one will be automatically installed during a Profile's download.
 inst-settings-jvm-defaults = Load optimized defaults
-inst-settings-jvm-defaults-tooltip = This attempts to use Mojang's default optimized settings OR pick the most optimal GC settings for the Java version.
+    .tooltip = This attempts to use Mojang's default optimized settings OR pick the most optimal GC settings for the Java version used.
 inst-settings-jvm-term = Real time logging
 inst-settings-jvm-term-line = Log line limit
 inst-settings-jvm-title = Java installations
 inst-settings-jvm-arg-title = Java arguments
 
-inst-settings-savefail = Failed to save Profile settings, error: { $error }
+inst-settings-savefail = Failed to save { -profile } settings, error: { $error }
+inst-cache-update-fail = Failed to update { -profile } { $name }, error: { $error }
 
 inst-settings-jvm-dialog-btn = Open Java picker
 inst-settings-jvm-dialog-input-placeholder = Search by version...
@@ -64,37 +102,37 @@ inst-settings-jvm-dialog-version = Version
 inst-settings-launch-options-title = Launch options
 inst-settings-launch-options-window-size = Window size
 inst-settings-launch-options-mangohud = Use MangoHud
-inst-settings-launch-options-mangohud-tooltip = Attempts to enable the MangoHud overlay. This requires MangoHud to be globally installed on your Linux system.
+    .tooltip = Attempts to enable the MangoHud overlay. This requires MangoHud to be globally installed on your Linux system.
 inst-settings-launch-options-gamemode = Use Gamemode
-inst-settings-launch-options-gamemode-tooltip = Attempts to enable Gamemode. This requires Gamemode to be globally installed on your Linux system.
+    .tooltip = Attempts to enable Gamemode. May reduce battery life. Requires Gamemode to be globally installed on your Linux system.
 inst-settings-launch-options-arg-title = Game arguments
 
 inst-delete-title = Delete profile
-inst-delete-msg = This will permanently delete all WORLDS, MODS, SHADERPACKS, RESOURCEPACKS and OTHER DATA. Are you sure?
-inst-delete-success = Successfully deleted Profile!
+inst-delete-msg = This will permanently delete all WORLDS,  { -mod(case: "screaming") }, { -resourcepack(case: "screaming") }, { -shaderpack(case: "screaming") } and OTHER DATA. Are you sure?
+inst-delete-success = Successfully deleted { -profile }!
 inst-delete-btn = Delete (available in { $seconds })
 
 inst-delete-fail = Failed to delete profile, error: { $error }
 
-inst-creation-title = Profile creation
-inst-creation-manager = Profile manager
-inst-creation-name = Profile name
+inst-creation-title = { -profile(form: "uppercase") } creation
+inst-creation-manager = { -profile(form: "uppercase") } manager
+inst-creation-name = { -profile(form: "uppercase") } name
 inst-creation-modlnotsupported = { $version } (unsupported by your modloader!)
-inst-creation-name-input = Enter your Profile name here...
+inst-creation-name-input = Enter your { -profile } name here...
 inst-creation-pick-modloader-version = Pick modloader version here...
 
 inst-creation-err = { $kind ->
-    [empty] Profile name cannot be empty!
-    [long] Profile name cannot be longer than 255 characters!
-    [reserved] Profile name is blocked by the OS!
-    [nover] No Profile version selected!
-    [taken] This profile name is already in use!
+    [empty] { -profile(case: "uppercase") } name cannot be empty!
+    [long] { -profile(case: "uppercase") } name cannot be longer than 255 characters!
+    [reserved] { -profile(case: "uppercase") } name is blocked by the OS!
+    [nover] No { -profile } version selected!
+    [taken] This { -profile } name is already in use!
    *[unknown] Unknown error
 }
 
-inst-creation-toast-success = Successfully created Profile!
+inst-creation-toast-success = Successfully created { -profile }!
 inst-creation-toast-manifest = Failed to fetch versions, error: { $error }
-inst-creation-toast-creation = Failed to create Profile, error: { $error }
+inst-creation-toast-creation = Failed to create { -profile }, error: { $error }
 
 version-type = { $kind ->
    *[release] Release
@@ -112,29 +150,28 @@ version-type-desc = { $kind ->
 
 modloader-desc = { $loader ->
    *[vanilla] The default Minecraft.
-    [fabric] The most popular option for modern versions. Lightweight, used by many optimization mods.
+    [fabric] The most popular option for modern versions. Lightweight, used by many optimization { -mod(case: "plural") }.
     [quilt] Fork of Fabric with additional features.
     [neoforge] The modern alternative to Forge. Aims to be backwards-compatible with Forge but not guaranteed.
-    [forge] The oldest modloader with the biggest version support & mod catalog.
+    [forge] The oldest modloader with the largest version coverage and { -mod(case: "plural") } catalog.
 }
 
 inst-launch-toast-noacc = No account selected!
 inst-launch-toast-noselectedacc = Select an account to use!
 inst-launch-toast-nojvm = No Java compatible with this version found :(
 inst-launch-toast-nover = Failed to load version detail, error: { $error }.
-inst-launch-toast-in-download = Profile already in download!
 inst-launch-toast-autoselecting = Autoselecting Java { $major }...
-inst-launch-toast-accrefresh = Refreshing Microsoft account, please wait...
-inst-launch-toast-internalerr = Failed to launch Profile. Internal error: { $error }.
+inst-launch-toast-internalerr = Failed to launch { -profile }. Internal error: { $error }.
 
 modrinth-search-type-title = Searching for...
 modrinth-category-title = Categories
 modrinth-show-unsupported = Show unsupported
-modrinth-show-unsupported-tooltip = { $kind ->
-   *[mod] Shows mods that don't support your Minecraft version. This may be very buggy and even game breaking sometimes.
-    [resourcepack] Shows resourcepacks that don't support your Minecraft version. Usually this doesn't affect much, or it becomes very buggy/doesn't texture everything.
-    [shader] Shows shaderpacks that don't support your Minecraft version. Usually, this barely has any effect.
-}
+
+# use raw keys here. attributes don't quite fit because of showing expressions right into the macro
+modrinth-show-unsupported-mod-tooltip = Show mods that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.
+modrinth-show-unsupported-resource-tooltip = Show resourcepacks that are incompatible with your Minecraft version. This may cause the game textures to glitch.
+modrinth-show-unsupported-shader-tooltip = Show shaderpacks that are incompatible with your Minecraft version. This usually has little to no effect.
+
 modrinth-index = { $kind ->
    *[downloads] Downloads
     [relevance] Relevance
@@ -159,10 +196,10 @@ offline-acc-err = { $kind ->
 }
 
 settings-general = General
+settings-appearance = Appearance
 settings-about = About
 
 settings-themes = Themes
-settings-theme-picker = Pick your favourite theme...
 settings-theme-import = + Import theme
 
 settings-mascot = Mascot
@@ -174,13 +211,9 @@ settings-language-picker = Pick your language here...
 settings-logging = Logging font
 settings-logging-picker = Pick your favourite font for logging...
 
-settings-danger = Dangerous buttons below!
+settings-danger = Danger zone
 settings-reset = Reset settings to defaults
 settings-reset-accounts = Delete account data
-
-settings-about-logs = Open logs folder
-settings-about-git = Git repository hosted on Codeberg
-settings-about-iced = Iced toolkit version { $version }
 
 acc-add-offline = Add offline account
 offline = Offline
@@ -205,9 +238,6 @@ auth-toast-invalid-polling = Failed to sign in. Invalid token response.
 auth-toast-polling-edge = Failed to sign in. Internal error while polling token: { $error }
 auth-toast-info-edge = Failed to sign in. Internal error while fetching account info: { $error }
 auth-toast-cancel = Sign in cancelled.
-
-io-conversion = Failed to turn { $file } into JSON/TOML. App may work incorrectly.
-io-read = Failed to read { $file }. App may work incorrectly.
 
 io-startup-error = { $kind ->
    *[settings] Failed to load settings
@@ -254,16 +284,16 @@ log-window-title-stopped = Logs for { $instance } (Exited)
 
 mc-terms = { $term ->
    *[mods] { $number ->
-        [one] Mod
-       *[other] Mods
+        [one] { -mod }
+       *[other] { -mod(case: "plural", form: "uppercase") }
     }
     [resource] { $number ->
-        [one] Resourcepack
-       *[other] Resourcepacks
+        [one] { -resourcepack }
+       *[other] { -resourcepack(case: "plural", form: "uppercase") }
     }
     [shader] { $number ->
-        [one] Shaderpack
-       *[other] Shaderpacks
+        [one] { -shaderpack }
+       *[other] { -shaderpack(case: "plural", form: "uppercase") }
     }
 }
 
@@ -276,3 +306,7 @@ generic-error = { $kind ->
     [serialization] Received invalid data from { $what }. Error: { $error }.
    *[unknown] { $what } unknown error: { $error }.
 }
+
+download-error-io = I/O error during download at path { $path }. Error: { $error }.
+download-error-network = Network error: { $error }.
+download-error-checksum = Checksum mismatch: expected { $expected }, got { $got }.

@@ -46,11 +46,25 @@ impl App {
         }
     }
 
-    pub(crate) fn update_cached_instance(&mut self, path: &Path, f: impl FnOnce(&mut Instance)) {
+    pub(crate) fn update_cached_instance(
+        &mut self,
+        path: &Path,
+        f: impl FnOnce(&mut Instance) -> anyhow::Result<()>,
+    ) {
         if let Some(ref mut instances) = self.cached_instances
             && let Some(cached) = instances.iter_mut().find(|i| i.path == path)
         {
-            f(cached);
+            match f(cached) {
+                Ok(_) => {}
+                Err(e) => {
+                    spdlog::warn!("failed to update cached instance: {}", e);
+                    self.toaster.push(error_toast!(fl!(
+                        "inst-cache-update-fail",
+                        name = cached.metadata.display_name.as_str(),
+                        error = e.to_string()
+                    )));
+                }
+            }
         }
     }
 

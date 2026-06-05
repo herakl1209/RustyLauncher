@@ -10,7 +10,7 @@ use iced::{
     window,
 };
 use memchr::memmem;
-use tokio_util::codec::{BytesCodec, FramedRead, LinesCodec};
+use tokio_util::codec::{BytesCodec, FramedRead};
 
 use crate::{
     Message,

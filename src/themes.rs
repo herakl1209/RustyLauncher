@@ -118,9 +118,7 @@ pub enum SillyIcon {
 }
 
 impl SillyIcon {
-    pub fn all() -> [SillyIcon; 3] {
-        [SillyIcon::Ferris, SillyIcon::Blobcat, SillyIcon::None]
-    }
+    pub const ALL: [SillyIcon; 3] = [SillyIcon::Ferris, SillyIcon::Blobcat, SillyIcon::None];
 }
 
 impl std::fmt::Display for SillyIcon {

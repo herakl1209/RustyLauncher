@@ -2,18 +2,18 @@ use crate::{
     AccountMsg, App, Message, OAuthMessage, OfflinePopupMessage,
     accounts::base::{Account, AccountType, OAuthType},
     fl,
-    stylefns::{sidebar, sidebar_button},
+    stylefns::{BOLD_FONT, sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SPINNER_LG_BAR, SPINNER_LG_SIZE, TIGHT_SPACING,
+        SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
     },
     widgets::Circular,
 };
 use iced::{
-    Center, Element, Fill, Shrink,
+    Center, Element, Fill,
     widget::{
-        Column, button, center, column, container, mouse_area, qr_code, responsive, row,
-        scrollable, space, text, text_input,
+        Column, button, center, column, container, mouse_area, qr_code, responsive, rich_text, row,
+        scrollable, space, span, text, text_input,
     },
 };
 use iced_dialog::dialog;
@@ -179,22 +179,16 @@ impl App {
 
         column![
             self.oauth_popup.qr_code.as_ref().map(|data| qr_code(data)),
-            button(text(fl!(
-                "acc-oauth-sub",
-                code = self.oauth_popup.user_code.as_str()
-            )))
-            .style(button::text)
-            .on_press_with(|| Message::OpenLink(link_url.to_owned())),
-            row![
-                button(crate::icons::clipboard())
-                    .on_press(Message::ClipboardCopy(self.oauth_popup.user_code.clone()))
-                    .height(32),
-                iced_dialog::button(fl!("cancel"), Message::OAuth(OAuthMessage::CancelPopup))
-                    .width(Shrink)
-            ]
-            .spacing(TIGHT_SPACING)
+            text(&self.oauth_popup.user_code)
+                .size(SUB_TITLE_SIZE)
+                .font(BOLD_FONT),
+            button(crate::icons::clipboard())
+                .on_press_with(|| Message::ClipboardCopy(self.oauth_popup.user_code.clone())),
+            rich_text![span(link_url).link(link_url)].on_link_click(Message::OpenLink),
+            iced_dialog::button(fl!("cancel"), Message::OAuth(OAuthMessage::CancelPopup))
         ]
         .spacing(PAGE_SPACING)
+        .align_x(Center)
         .into()
     }
 

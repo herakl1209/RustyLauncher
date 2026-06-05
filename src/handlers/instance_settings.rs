@@ -143,14 +143,14 @@ impl InstanceSettingsMenu {
             },
             InstanceConfMsg::LaunchOptions(lmsg) => match lmsg {
                 LaunchOptions::Width(w) => {
-                    if let Ok(parsed) = w.parse::<u32>() {
+                    if let Ok(parsed) = w.parse::<u16>() {
                         inst.settings.window_settings.width = parsed;
                     }
 
                     self.window_width = w;
                 }
                 LaunchOptions::Height(h) => {
-                    if let Ok(parsed) = h.parse::<u32>() {
+                    if let Ok(parsed) = h.parse::<u16>() {
                         inst.settings.window_settings.height = parsed;
                     }
 

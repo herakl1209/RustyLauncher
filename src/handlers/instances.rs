@@ -15,7 +15,7 @@ use crate::{
     moyang::{VersionDetail, maven_to_path},
 };
 use iced::Task;
-use iced_toaster::{error_toast, info_toast, warning_toast};
+use iced_toaster::{error_toast, info_toast};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use snafu::prelude::*;
 use sweeten::widget::drag::DragEvent;
@@ -252,13 +252,7 @@ impl App {
 
                 self.update_cached_instance(&instance.path, |c| {
                     c.settings.java_install = Some(java.clone());
-
-                    match c.settings.save(&c.path) {
-                        Ok(_) => {}
-                        Err(e) => {
-                            spdlog::warn!("failed to save cached instance settings: {:?}", e);
-                        }
-                    }
+                    c.settings.save(&c.path)
                 });
 
                 return task;

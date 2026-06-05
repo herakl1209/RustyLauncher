@@ -135,8 +135,8 @@ pub struct LinuxSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct WindowSettings {
-    pub height: u32,
-    pub width: u32,
+    pub height: u16,
+    pub width: u16,
     pub enabled: bool,
 }
 
