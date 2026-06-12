@@ -5,6 +5,7 @@ loading = Загрузка...
 close = Закрыть
 show-details = Подробнее
 delete = Удалить
+reset = Сбросить
 back = Назад
 check = Проверить
 or = ИЛИ
@@ -16,8 +17,8 @@ enabled = Включено
 performance = Производительность
 something-went-wrong = Что-то пошло не так...
 no-search-results = Пока что здесь ничего нет.
-per-page = на странице
-sort-by = сортировать по
+per-page = на странице: { $number }
+sort-by = сортировка по: { $thing }
 yes = Да
 no = Нет
 
@@ -89,8 +90,8 @@ inst-settings-mem-max = Максимум
 
 inst-settings-jvm-loading = Загружаем системные установки Джавы...
 inst-settings-jvm-zero = Java не установлена на вашей системе, она будет автоматически установлена при скачивании { -profile(case: "genetive") }.
-inst-settings-jvm-defaults = Оптимизированные настройки
-	.tooltip = Пробует использовать оптимизированные настройки Mojang ИЛИ выбрать оптимальные GC настройки для версии Java.
+inst-settings-jvm-defaults = Загружать оптимизированные настройки
+    .tooltip = Пробует использовать оптимизированные настройки Mojang ИЛИ выбрать оптимальные GC настройки для версии Java.
 inst-settings-jvm-term = Логи в реальном времени
 inst-settings-jvm-term-line = Лимит линий логов
 inst-settings-jvm-title = Установки Джавы
@@ -109,9 +110,9 @@ inst-settings-jvm-dialog-version = Версия
 inst-settings-launch-options-title = Параметры запуска
 inst-settings-launch-options-window-size = Размер окна
 inst-settings-launch-options-mangohud = Использовать MangoHud
-	.tooltip = Пробует включить MangoHud поверх Minecraft. Для этого нужно чтобы MangoHud был глобально установлен на Вашей Linux системе.
+    .tooltip = Пробует включить MangoHud поверх Minecraft. Для этого нужно чтобы MangoHud был глобально установлен на Вашей Linux системе.
 inst-settings-launch-options-gamemode = Использовать Gamemode
-	.tooltip = Пробует включить Gamemode. Для этого нужно чтобы Gamemode был глобально установлен на Вашей Linux системе.
+    .tooltip = Пробует включить Gamemode. Для этого нужно чтобы Gamemode был глобально установлен на Вашей Linux системе.
 inst-settings-launch-options-arg-title = Аргументы игры
 
 inst-delete-title = Удалить { -profile }
@@ -211,6 +212,7 @@ settings-themes = Темы
 settings-theme-import = + Импортировать тему
 
 settings-mascot = Маскот
+    .info = Это иконка, которая будет отображаться в нижнем левом углу.
 settings-mascot-picker = Выберите Вашего любимого маскота здесь...
 
 settings-language = Язык
@@ -221,7 +223,9 @@ settings-logging-picker = Выберите свой любимый шрифт д
 
 settings-danger = Опасная зона
 settings-reset = Сбросить настройки до заводских
+    .info = Это сбросит все настройки лаунчера до заводских (кроме языка).
 settings-reset-accounts = Удалить данные об аккаунтах
+    .info = Это удалит все данные об аккаунтах из лаунчера.
 
 acc-add-offline = Добавить оффлайн аккаунт
 offline = Offline
@@ -320,3 +324,5 @@ generic-error = { $kind ->
 download-error-io = I/O ошибка во время скачивания, путь к файлу: { $path }. Ошибка: { $error }.
 download-error-network = Ошибка сети: { $error }.
 download-error-checksum = Скачанный файл не соответствует хэшу: ожиданно { $expected }, получено { $got }.
+
+dynamic-title-instance-settings = Настройки { -profile(case: "genetive") }

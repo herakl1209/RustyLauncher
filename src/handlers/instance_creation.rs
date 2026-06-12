@@ -32,6 +32,7 @@ pub(crate) enum InstancePopupMessage {
     Open,
     ManifestsLoaded(Result<ManifestKind, String>),
     NameChange(String),
+    RevertName,
     LoaderChange {
         loader: Loader,
         version: Option<String>,
@@ -267,6 +268,12 @@ impl App {
                 } else {
                     self.instance_popup.slugified_name = "...".to_string();
                 }
+            }
+            InstancePopupMessage::RevertName => {
+                self.instance_popup.name_changed = false;
+                self.instance_popup.name = self.instance_popup.meta.version.clone();
+
+                self.instance_popup.slugified_name = slugify(&self.instance_popup.name);
             }
             InstancePopupMessage::LoaderChange { loader, version } => {
                 let loader_version = version.unwrap_or_else(|| {

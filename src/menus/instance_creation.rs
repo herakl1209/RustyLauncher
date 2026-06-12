@@ -1,10 +1,11 @@
 use crate::fl;
-use crate::stylefns::{inverted_radio, quick_tooltip};
+use crate::stylefns::{button_with_radius, inverted_radio, quick_tooltip, text_input_with_radius};
 use crate::utils::{FORM_SPACING, PAGE_SPACING, SCROLLABLE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
 use crate::widgets::Linear;
 use crate::{
     App, handlers::instance_creation::InstancePopupMessage, instances::Loader, moyang::VersionType,
 };
+use iced::border;
 use iced::{
     Alignment::Center,
     Element,
@@ -66,7 +67,7 @@ impl App {
                                         version = version.id.as_str()
                                     ))
                                 })
-                                .on_press_maybe(supported.then(|| {
+                                .on_press_maybe(supported.then_some({
                                     InstancePopupMessage::VersionChange(version.id.clone())
                                 }))
                                 .width(Fill)
@@ -91,7 +92,7 @@ impl App {
         let refresh_button = button(text(fl!("refresh"))).on_press_maybe(
             self.cached_vm
                 .is_some()
-                .then(|| InstancePopupMessage::Refresh),
+                .then_some(InstancePopupMessage::Refresh),
         );
 
         let type_str = |t: &VersionType| match t {
@@ -164,8 +165,21 @@ impl App {
 
         column![
             text(fl!("inst-creation-name")).size(SUB_TITLE_SIZE),
-            text_input(&fl!("inst-creation-name-input"), &self.instance_popup.name)
-                .on_input(|s| InstancePopupMessage::NameChange(s)),
+            row![
+                text_input(&fl!("inst-creation-name-input"), &self.instance_popup.name)
+                    .on_input(InstancePopupMessage::NameChange)
+                    .style(text_input_with_radius(
+                        text_input::default,
+                        border::left(2.0)
+                    )),
+                button(crate::icons::revert())
+                    .on_press_maybe(
+                        (self.instance_popup.name_changed && self.cached_vm.is_some())
+                            .then_some(InstancePopupMessage::RevertName)
+                    )
+                    .style(button_with_radius(button::primary, border::right(2.0)))
+            ]
+            .align_y(Center),
             (!self.instance_popup.slugified_name.is_empty()).then(|| text!(
                 "@{}",
                 &self.instance_popup.slugified_name
@@ -197,7 +211,8 @@ impl App {
                             Loader::Quilt => crate::icons::QUILT_SVG.clone(),
                             Loader::NeoForge => crate::icons::NEOFORGE_SVG.clone(),
                             Loader::Forge => crate::icons::FORGE_SVG.clone(),
-                            Loader::Vanilla => unreachable!(),
+                            Loader::Vanilla =>
+                                unreachable!("in vanilla, modloader_state should be None"),
                         })
                         .style(|theme: &iced::Theme, _status: svg::Status| {
                             svg::Style {

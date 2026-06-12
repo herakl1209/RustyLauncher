@@ -1,7 +1,7 @@
 use crate::{
     App, Message, SettingsMsg, SettingsPage, fl,
     handlers::settings::DeleteSomething,
-    stylefns::{sidebar, sidebar_button},
+    stylefns::{settings_row, settings_with_info, sidebar, sidebar_button},
     themes::SillyIcon,
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
@@ -13,7 +13,7 @@ use iced::{
     Center, Element, Fill, FillPortion, Theme, border,
     widget::{
         Grid, button, column, combo_box, container, grid::Sizing, iced, pick_list, right_center,
-        row, scrollable, space, text,
+        row, rule, scrollable, space, text,
     },
 };
 
@@ -81,19 +81,34 @@ impl App {
 
         column![
             text(fl!("settings-general")).size(PAGE_TITLE_SIZE),
-            text(fl!("settings-language")).size(SECTION_HEADER_SIZE),
-            pick_list(current_locale, Locale::all(), Locale::to_string)
-                .on_select(|l| SettingsMsg::LocaleSwitch(l.code))
-                .placeholder(fl!("settings-language-picker")),
+            settings_row(
+                fl!("settings-language"),
+                pick_list(current_locale, Locale::all(), Locale::to_string)
+                    .on_select(|l| SettingsMsg::LocaleSwitch(l.code))
+                    .placeholder(fl!("settings-language-picker"))
+            ),
+            rule::horizontal(1),
             text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),
-            button(text(fl!("settings-reset")))
-                .on_press(SettingsMsg::DeleteThings(DeleteSomething::SettingsRequest))
-                .style(button::danger),
-            button(text(fl!("settings-reset-accounts")))
-                .on_press(SettingsMsg::DeleteThings(
-                    DeleteSomething::AccountDataRequest
-                ))
-                .style(button::danger)
+            settings_with_info(
+                settings_row(
+                    fl!("settings-reset"),
+                    button(text(fl!("reset")).width(64).center())
+                        .on_press(SettingsMsg::DeleteThings(DeleteSomething::SettingsRequest))
+                        .style(button::danger)
+                ),
+                fl!("settings-reset", "info")
+            ),
+            settings_with_info(
+                settings_row(
+                    fl!("settings-reset-accounts"),
+                    button(text(fl!("delete")).width(64).center())
+                        .on_press(SettingsMsg::DeleteThings(
+                            DeleteSomething::AccountDataRequest
+                        ))
+                        .style(button::danger)
+                ),
+                fl!("settings-reset-accounts", "info")
+            ),
         ]
         .spacing(PAGE_SPACING)
         .into()
@@ -103,20 +118,24 @@ impl App {
         column![
             text(fl!("settings-appearance")).size(PAGE_TITLE_SIZE),
             row![
-                text(fl!("settings-themes")).size(SECTION_HEADER_SIZE),
+                text(fl!("settings-themes")).size(SECTION_HEADER_SIZE).width(Fill),
                 button(text(fl!("settings-theme-import"))).on_press(SettingsMsg::ImportTheme)
             ]
-            .align_y(Center)
-            .spacing(TIGHT_SPACING),
+            .align_y(Center),
             self.theming_buttons(),
-            text(fl!("settings-mascot")).size(SECTION_HEADER_SIZE),
-            pick_list(
-                Some(self.settings.theming.icon),
-                SillyIcon::ALL,
-                SillyIcon::to_string
-            )
-            .on_select(SettingsMsg::IconSwitch)
-            .placeholder(fl!("settings-mascot-picker")),
+            settings_with_info(
+                settings_row(
+                    fl!("settings-mascot"),
+                    pick_list(
+                        Some(self.settings.theming.icon),
+                        SillyIcon::ALL,
+                        SillyIcon::to_string
+                    )
+                    .on_select(SettingsMsg::IconSwitch)
+                    .placeholder(fl!("settings-mascot-picker"))
+                ),
+                fl!("settings-mascot", "info")
+            ),
             text(fl!("settings-logging")).size(SECTION_HEADER_SIZE),
             match self.fonts.as_ref() {
                 Some(families) => Element::from(
@@ -140,10 +159,9 @@ impl App {
     }
 
     fn theming_buttons(&self) -> Element<'_, SettingsMsg> {
-        let selected_theme = self.settings.resolve_theme(
-            &self.themes,
-            self.system_theme.as_ref().unwrap_or(&Theme::Light),
-        );
+        let selected_theme = self
+            .settings
+            .resolve_theme(&self.themes, &Theme::CatppuccinFrappe);
 
         let theme_row = self.themes.iter().fold(
             Grid::new()

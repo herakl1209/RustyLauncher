@@ -30,7 +30,7 @@ pub(crate) enum SettingsMsg {
     ImportError(String),
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
-    SystemMode(iced::theme::Mode),
+    // SystemMode(iced::theme::Mode),
     FontsLoaded(Result<Vec<Family>, font::Error>),
     ChangeLoggingFont(Family),
 }
@@ -117,22 +117,6 @@ impl App {
                 }
             },
             SettingsMsg::PageSwitch(page) => self.menu = Menu::Settings { page },
-            SettingsMsg::SystemMode(mode) => {
-                let theme = match mode {
-                    iced::theme::Mode::Dark => Theme::Dark,
-                    iced::theme::Mode::Light => Theme::Light,
-                    iced::theme::Mode::None => return Task::none(),
-                };
-
-                let dark = theme.palette().is_dark;
-                let current_dark = self.current_theme().palette().is_dark;
-
-                if dark && !current_dark || !dark && current_dark {
-                    self.settings.theming.theme = theme.to_string();
-                }
-
-                self.system_theme = Some(theme);
-            }
             SettingsMsg::FontsLoaded(r) => match r {
                 Ok(fonts) => self.fonts = Some(combo_box::State::new(fonts)),
                 Err(e) => spdlog::error!("unable to load all system fonts: {:?}", e),

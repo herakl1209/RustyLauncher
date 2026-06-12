@@ -2,10 +2,10 @@ use crate::{
     AccountMsg, App, Message, OAuthMessage, OfflinePopupMessage,
     accounts::base::{Account, AccountType, OAuthType},
     fl,
-    stylefns::{BOLD_FONT, sidebar, sidebar_button},
+    stylefns::{sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
+        SPINNER_LG_BAR, SPINNER_LG_SIZE, TIGHT_SPACING,
     },
     widgets::Circular,
 };
@@ -65,7 +65,6 @@ impl App {
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.6)
                     .max_height(size.height * 0.4)
-                    .into()
             })
             .into();
         }
@@ -115,11 +114,14 @@ impl App {
                     ]
                     .spacing(TIGHT_SPACING),
                     space::horizontal(),
-                    (hovered && !is_active)
-                        .then(|| button(crate::icons::star()).on_press(AccountMsg::Select)),
-                    hovered.then(|| button(crate::icons::delete())
-                        .style(button::danger)
-                        .on_press(AccountMsg::Delete))
+                    hovered.then(|| row![
+                        (!is_active)
+                            .then(|| button(crate::icons::star()).on_press(AccountMsg::Select)),
+                        button(crate::icons::delete())
+                            .on_press(AccountMsg::Delete)
+                            .style(button::danger)
+                    ]
+                    .spacing(TIGHT_SPACING))
                 ]
                 .padding(PAGE_PADDING)
                 .spacing(PAGE_SPACING)
@@ -179,9 +181,7 @@ impl App {
 
         column![
             self.oauth_popup.qr_code.as_ref().map(|data| qr_code(data)),
-            text(&self.oauth_popup.user_code)
-                .size(SUB_TITLE_SIZE)
-                .font(BOLD_FONT),
+            text(&self.oauth_popup.user_code).size(PAGE_TITLE_SIZE),
             button(crate::icons::clipboard())
                 .on_press_with(|| Message::ClipboardCopy(self.oauth_popup.user_code.clone())),
             rich_text![span(link_url).link(link_url)].on_link_click(Message::OpenLink),

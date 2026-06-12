@@ -5,6 +5,7 @@ loading = Loading...
 close = Close
 show-details = Show details
 delete = Delete
+reset = Reset
 back = Back
 check = Check
 or = OR
@@ -16,8 +17,8 @@ enabled = Enabled
 performance = Performance
 something-went-wrong = Something went wrong...
 no-search-results = Nothing here yet.
-per-page = per page
-sort-by = sort by
+per-page = per page: { $number }
+sort-by = sort by: { $thing }
 yes = Yes
 no = No
 
@@ -81,7 +82,7 @@ inst-settings-mem-min = Min
 inst-settings-mem-max = Max
 
 inst-settings-jvm-loading = Loading Java installation(s)...
-inst-settings-jvm-zero = No Java installations found, one will be automatically installed during a Profile's download.
+inst-settings-jvm-zero = No Java installations found, one will be automatically installed during a { -profile } download.
 inst-settings-jvm-defaults = Load optimized defaults
     .tooltip = This attempts to use Mojang's default optimized settings OR pick the most optimal GC settings for the Java version used.
 inst-settings-jvm-term = Real time logging
@@ -203,6 +204,7 @@ settings-themes = Themes
 settings-theme-import = + Import theme
 
 settings-mascot = Mascot
+    .info = This is the icon that will be displayed in the bottom of the sidebar.
 settings-mascot-picker = Choose your favourite mascot here...
 
 settings-language = Language
@@ -213,7 +215,9 @@ settings-logging-picker = Pick your favourite font for logging...
 
 settings-danger = Danger zone
 settings-reset = Reset settings to defaults
+    .info = This will reset all launcher settings to their defaults (except language).
 settings-reset-accounts = Delete account data
+    .info = This will delete all account data from the launcher.
 
 acc-add-offline = Add offline account
 offline = Offline
@@ -310,3 +314,5 @@ generic-error = { $kind ->
 download-error-io = I/O error during download at path { $path }. Error: { $error }.
 download-error-network = Network error: { $error }.
 download-error-checksum = Checksum mismatch: expected { $expected }, got { $got }.
+
+dynamic-title-instance-settings = { -profile(form: "uppercase") } settings

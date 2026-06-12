@@ -9,16 +9,15 @@ use crate::{
     },
 };
 use iced::{
-    Task, task,
-    widget::{self, combo_box, image, markdown},
+    Task, task, time,
+    widget::{combo_box, image, markdown},
 };
 use iced_toaster::error_toast;
 use std::{
-    collections::{HashMap, HashSet, hash_map::Entry},
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Arc,
 };
-use sweeten::scrollable::RelativeOffset;
 
 type ModrinthTaskResult<T> = Result<T, Arc<ModrinthError>>;
 
@@ -38,20 +37,21 @@ pub(crate) struct ModrinthState {
     pub page: u16,
     pub total_pages: Option<u16>,
     pub list: Loadable<Vec<ModrinthSearchHit>>,
+    pub visible_projects: HashSet<usize>,
     pub categories: HashMap<ModrinthProjectType, Loadable<Vec<ModrinthCategoryUnit>>>,
     pub category_type: Vec<ModrinthCategoryUnit>,
     pub category_search: String,
     pub project_type: ModrinthProjectType,
     pub search: String,
+    pub search_temperature: usize,
     pub reqwest_client: reqwest::Client,
     pub icon_cache: HashMap<String, image::Handle>,
-    pub visible_icons: HashSet<String>,
     pub loading_icons: HashMap<String, task::Handle>, // handle to cancel the task in FLIGHT
     pub show_amount: u8,
     pub index: ModrinthSearchIndex,
     pub selected_instance: PathBuf,
     pub show_unsupported: bool,
-    pub list_scrollable_id: widget::Id,
+    pub list_scrollable_tree: iced_persistent::Tree, // to make sure that the scrollable doesn't reset with the project sidebar
     pub research_handle: Option<task::Handle>,
     pub selected_project: Option<SelectedProject>,
     pub cached_projects: HashMap<String, Loadable<ModrinthProject>>,
@@ -82,8 +82,8 @@ pub(crate) enum ModrinthMsg {
         url: String,
         data: ModrinthTaskResult<image::Handle>,
     },
-    ImageVisible(String),
-    ImageInvisible(String),
+    ProjectPoppedIn(usize), // by item in Vec
+    ProjectPoppedOut(usize),
     ShowAmount(u8),
     Index(ModrinthSearchIndex),
     ShowUnsupported(bool),
@@ -116,27 +116,28 @@ impl ModrinthState {
             page: 1,
             total_pages: None,
             list: Loadable::Loading,
+            visible_projects: HashSet::new(),
             categories: HashMap::new(),
             project_type: match addon {
                 InstConfAddon::Mods => ModrinthProjectType::Mod,
                 InstConfAddon::Resourcepacks => ModrinthProjectType::Resourcepack,
                 InstConfAddon::Shaderpacks => ModrinthProjectType::Shader,
             },
-            search: "".to_string(),
-            category_search: "".to_string(),
+            search: String::new(),
+            search_temperature: 0,
+            category_search: String::new(),
             category_type: Vec::new(),
             reqwest_client: reqwest::Client::builder()
                 .user_agent("RustyLauncher/0.0.0")
                 .build()
                 .unwrap(),
             icon_cache: HashMap::new(),
-            visible_icons: HashSet::new(),
             loading_icons: HashMap::new(),
             show_amount: 10,
             index: ModrinthSearchIndex::Downloads,
             selected_instance: path,
             show_unsupported: false,
-            list_scrollable_id: widget::Id::unique(),
+            list_scrollable_tree: iced_persistent::Tree::default(),
             research_handle: None,
             selected_project: None,
             cached_projects: HashMap::new(),
@@ -177,7 +178,7 @@ impl ModrinthState {
         let (task, handle) = Task::perform(
             async move {
                 let r = modrinth::search(
-                    (!query_clone.is_empty()).then(|| query_clone.as_str()),
+                    (!query_clone.is_empty()).then_some(query_clone.as_str()),
                     offset,
                     show_amount,
                     categories,
@@ -185,8 +186,8 @@ impl ModrinthState {
                     (loader != Loader::Vanilla
                         && (project_clone == ModrinthProjectType::Mod
                             || project_clone == ModrinthProjectType::Modpack))
-                        .then(|| loader),
-                    (!show_unsupported).then(|| version),
+                        .then_some(loader),
+                    (!show_unsupported).then_some(version),
                     index,
                     &client_clone,
                 )
@@ -274,12 +275,28 @@ impl ModrinthState {
                 } else {
                     self.category_type.push(kind);
                 }
-                return Action::task(self.search_task(held_instance));
+
+                self.search_temperature += 1;
+                return Action::task(Task::perform(
+                    tokio::time::sleep(time::milliseconds(500)),
+                    |()| ModrinthMsg::Search,
+                ));
             }
             ModrinthMsg::SearchInput(s) => {
                 self.search = s;
+                self.search_temperature += 1;
+
+                return Action::task(Task::perform(tokio::time::sleep(time::seconds(1)), |()| {
+                    ModrinthMsg::Search
+                }));
             }
-            ModrinthMsg::Search => return Action::task(self.search_task(held_instance)),
+            ModrinthMsg::Search => {
+                self.search_temperature = self.search_temperature.saturating_sub(1);
+
+                if self.search_temperature == 0 {
+                    return Action::task(self.search_task(held_instance));
+                }
+            }
             ModrinthMsg::CategorySearch(s) => self.category_search = s.to_lowercase(),
             ModrinthMsg::FetchedList { page, data } => {
                 if self.page != page {
@@ -287,7 +304,7 @@ impl ModrinthState {
                     return Action::none();
                 };
 
-                self.visible_icons.clear();
+                self.visible_projects.clear();
                 self.loading_icons.clear();
 
                 match data {
@@ -310,10 +327,7 @@ impl ModrinthState {
 
                         self.list = Loadable::Loaded(results.hits);
 
-                        return Action::task(widget::operation::snap_to(
-                            self.list_scrollable_id.clone(),
-                            RelativeOffset::START,
-                        ));
+                        self.list_scrollable_tree = iced_persistent::Tree::default();
                     }
                     Err(e) => {
                         spdlog::error!("failed to search Modrinth: {:?}", e);
@@ -321,53 +335,58 @@ impl ModrinthState {
                     }
                 }
             }
-            ModrinthMsg::ImageLoaded { url, data } => {
-                self.visible_icons.insert(url.clone());
-                match data {
-                    Ok(handle) => {
-                        self.icon_cache.insert(url, handle);
+            ModrinthMsg::ImageLoaded { url, data } => match data {
+                Ok(handle) => {
+                    self.icon_cache.insert(url, handle);
+                }
+                Err(e) => {
+                    spdlog::error!("failed to fetch icon from Modrinth's CDN: {:?}", e);
+                    toaster.push(error_toast!(e.to_string()));
+                }
+            },
+            ModrinthMsg::ProjectPoppedIn(id) => {
+                match self.list {
+                    Loadable::Loaded(ref list) => {
+                        let Some(data) = list.get(id) else {
+                            return Action::none();
+                        };
+
+                        self.visible_projects.insert(id);
+
+                        // loading icons
+                        if data.icon_url.is_empty() {
+                            return Action::none();
+                        };
+
+                        if self.loading_icons.contains_key(&data.icon_url) {
+                            return Action::none();
+                        };
+
+                        let icon_url = data.icon_url.clone();
+                        let client = self.reqwest_client.clone();
+
+                        let (task, mut handle) = Task::perform(
+                            async move {
+                                let r = modrinth::fetch_icon(&icon_url, &client)
+                                    .await
+                                    .map_err(Arc::new);
+                                (r, icon_url)
+                            },
+                            |(data, url)| ModrinthMsg::ImageLoaded { url, data },
+                        )
+                        .abortable();
+
+                        handle = handle.abort_on_drop();
+
+                        self.loading_icons.insert(data.icon_url.clone(), handle);
+
+                        return Action::task(task);
                     }
-                    Err(e) => {
-                        spdlog::error!("failed to fetch icon from Modrinth's CDN: {:?}", e);
-                        toaster.push(error_toast!(e.to_string()));
-                    }
+                    _ => {}
                 }
             }
-            ModrinthMsg::ImageVisible(url) => {
-                if self.icon_cache.contains_key(&url) {
-                    // just add it to the visible ones
-                    self.visible_icons.insert(url);
-                    return Action::none();
-                };
-
-                // check if the loading is in progress, fire a task if not
-                if self.loading_icons.contains_key(&url) {
-                    return Action::none();
-                };
-
-                let url_clone = url.clone();
-                let reqwest_clone = self.reqwest_client.clone();
-
-                let (task, mut handle) = Task::perform(
-                    async move {
-                        let r = modrinth::fetch_icon(&url_clone, &reqwest_clone)
-                            .await
-                            .map_err(Arc::new);
-                        (r, url_clone)
-                    },
-                    |(data, url)| ModrinthMsg::ImageLoaded { url, data },
-                )
-                .abortable();
-
-                handle = handle.abort_on_drop();
-
-                self.loading_icons.insert(url, handle);
-
-                return Action::task(task);
-            }
-            ModrinthMsg::ImageInvisible(url) => {
-                self.loading_icons.remove(&url); // aborts it automatically. see abort_on_drop()
-                self.visible_icons.remove(&url);
+            ModrinthMsg::ProjectPoppedOut(id) => {
+                self.visible_projects.remove(&id);
             }
             ModrinthMsg::ShowAmount(amount) => {
                 self.show_amount = amount;
@@ -412,9 +431,9 @@ impl ModrinthState {
 
                                 // fyi, due to loader check logic the user can NEVER be in the Mod category when they're in vanilla (hopefully) so this works
                                 let loader = (self.project_type == ModrinthProjectType::Mod)
-                                    .then(|| held_instance.metadata.install.loader());
+                                    .then_some(held_instance.metadata.install.loader());
                                 let game_version = (!self.show_unsupported)
-                                    .then(|| held_instance.metadata.version.clone());
+                                    .then_some(held_instance.metadata.version.clone());
 
                                 self.cached_project_versions
                                     .insert(id.clone(), Loadable::Loading);
@@ -476,16 +495,11 @@ impl ModrinthState {
                     return Action::none();
                 };
 
-                match self.queue.entry(project.id.clone()) {
-                    Entry::Occupied(e) => {
-                        e.remove();
-                    }
-                    Entry::Vacant(e) => {
-                        if let Some(version) = project.chosen_version.take() {
-                            e.insert(version);
-                        }
-                    }
-                }
+                let Some(version) = project.chosen_version.take() else {
+                    return Action::none();
+                };
+
+                self.queue.insert(project.id.clone(), version);
             }
             ModrinthMsg::Close => {
                 if let Some(handle) = self.research_handle.take()

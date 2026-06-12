@@ -97,6 +97,7 @@ icon!(clipboard = 0xE198);
 icon!(pause = 0xE39E);
 icon!(search_x = 0xE30E);
 icon!(x = 0xE4F6);
+icon!(revert = 0xE038);
 icon!(star = 0xE46A);
 input_icon!(search_input = 0xE30C);
 

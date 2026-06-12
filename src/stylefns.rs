@@ -1,13 +1,13 @@
 use iced::{
     Alignment::Center,
-    Background, Color, Element, Font,
+    Background, Color, Element,
     Length::{Fill, Shrink},
-    Theme, border, color, font,
-    widget::{button, container, radio, row, text},
+    Theme, border, color,
+    widget::{button, column, container, radio, row, text, text_input},
 };
 use sweeten::widget::progress_bar;
 
-use crate::utils::{FORM_SPACING, PAGE_PADDING};
+use crate::utils::{FORM_SPACING, PAGE_PADDING, SMOL_TEXT_SIZE, TIGHT_SPACING};
 
 pub fn quick_tooltip<'a, Message: 'a>(
     tooltip_text: impl text::IntoFragment<'a>,
@@ -22,6 +22,18 @@ pub fn button_with_radius(
     f: impl Fn(&Theme, button::Status) -> button::Style,
     r: impl Into<border::Radius>,
 ) -> impl Fn(&Theme, button::Status) -> button::Style {
+    let r = r.into();
+    move |t, s| {
+        let mut style = f(t, s);
+        style.border.radius = r;
+        style
+    }
+}
+
+pub fn text_input_with_radius(
+    f: impl Fn(&Theme, text_input::Status) -> text_input::Style,
+    r: impl Into<border::Radius>,
+) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
     let r = r.into();
     move |t, s| {
         let mut style = f(t, s);
@@ -53,9 +65,6 @@ fn sidebar_button_style(theme: &Theme, status: button::Status, is_active: bool) 
     style
 }
 
-pub const SEMIBOLD_FONT: Font = Font::DEFAULT.weight(font::Weight::Semibold);
-pub const BOLD_FONT: Font = Font::DEFAULT.weight(font::Weight::Bold);
-
 pub fn sidebar_button<'a, Message: 'a>(
     icon: crate::icons::Icon,
     label: impl text::IntoFragment<'a>,
@@ -65,11 +74,6 @@ pub fn sidebar_button<'a, Message: 'a>(
         row![
             icon,
             text(label)
-                .font(if is_active {
-                    SEMIBOLD_FONT
-                } else {
-                    Font::DEFAULT
-                })
                 .ellipsis(text::Ellipsis::End)
                 .width(Fill)
                 .center()
@@ -126,4 +130,31 @@ pub fn inverted_radio(theme: &Theme, status: radio::Status) -> radio::Style {
         dot_color: color!(0x111111),
         ..default_style
     }
+}
+
+pub fn settings_row<'a, Message>(
+    title: String,
+    action: impl Into<Element<'a, Message>>,
+) -> Element<'a, Message>
+where
+    Message: 'a + Clone,
+{
+    row![text(title).width(Fill), action.into()]
+        .align_y(Center)
+        .into()
+}
+
+pub fn settings_with_info<'a, Message>(
+    setting: impl Into<Element<'a, Message>>,
+    info_text: String,
+) -> Element<'a, Message>
+where
+    Message: 'a + Clone,
+{
+    column![
+        setting.into(),
+        text(info_text).size(SMOL_TEXT_SIZE).style(text::secondary)
+    ]
+    .spacing(TIGHT_SPACING)
+    .into()
 }

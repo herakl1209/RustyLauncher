@@ -43,7 +43,11 @@ impl App {
     fn instance_grid(&self) -> Element<'_, Message> {
         let mut instances = sweeten::widget::row![]
             .spacing(FORM_SPACING)
-            .on_drag(|drag| Message::InstanceMsg(InstanceMsg::ReorderInstances(drag)));
+            .on_drag(|drag| Message::InstanceMsg(InstanceMsg::ReorderInstances(drag)))
+            .style(|theme: &iced::Theme| sweeten::widget::row::Style {
+                scale: 1.1,
+                ..sweeten::widget::row::default(theme)
+            });
         let no_instances = center(text(fl!("inst-zero")).size(PAGE_TITLE_SIZE))
             .width(Fill)
             .height(Fill);
@@ -227,7 +231,6 @@ impl App {
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.7)
                     .max_height(size.height * 0.8)
-                    .into()
             })
             .into();
         }
@@ -244,7 +247,6 @@ impl App {
                 .on_press(Message::Dummy)
                 .max_width(size.width * 0.7)
                 .max_height(size.height * 0.7)
-                .into()
             })
             .into();
         }
@@ -268,7 +270,6 @@ impl App {
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
                     .max_height(size.height * 0.4)
-                    .into()
             })
             .into();
         }
@@ -282,7 +283,6 @@ impl App {
                     .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
                     .max_height(size.height * 0.5)
-                    .into()
             })
             .into();
         }
@@ -297,7 +297,6 @@ impl App {
             .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
             .max_width(size.width * 0.6)
             .max_height(size.height * 1.0)
-            .into()
         })
         .into()
     }

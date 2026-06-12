@@ -5,7 +5,7 @@ use crate::{
         InstConfAddon, InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
     },
     jarva::JavaPickerMsg,
-    stylefns::{quick_tooltip, sidebar, sidebar_button},
+    stylefns::{settings_with_info, sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
         SECTION_HEADER_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
@@ -15,7 +15,7 @@ use iced::{
     Background, Center, Color, Fill, Font, border, mouse, time,
     widget::{
         Column, button, column, container, mouse_area, row, rule, scrollable, space, text,
-        text_editor, text_input, tooltip,
+        text_editor, text_input,
     },
 };
 use iced_dialog::dialog;
@@ -166,13 +166,13 @@ impl InstanceSettingsMenu {
             text(fl!("inst-settings-jvm-title")).size(SECTION_HEADER_SIZE),
             button(text(fl!("inst-settings-jvm-dialog-btn")))
                 .on_press(JavaMsg::JavaPicker(JavaPickerMsg::Visible(true))),
-            tooltip(
+            rule::horizontal(1),
+            settings_with_info(
                 toggler(inst.settings.java_settings.optimized_defaults)
                     .on_toggle(JavaMsg::OptimizedDefaults)
                     .interaction(mouse::Interaction::Pointer)
                     .label(fl!("inst-settings-jvm-defaults")),
-                quick_tooltip(fl!("inst-settings-jvm-defaults", "tooltip")),
-                tooltip::Position::Right
+                fl!("inst-settings-jvm-defaults", "tooltip")
             ),
             toggler(inst.settings.java_settings.spawn_term)
                 .on_toggle(JavaMsg::Term)
@@ -225,6 +225,7 @@ impl InstanceSettingsMenu {
             .padding([5, 10])
             .align_y(Center)
             .spacing(FORM_SPACING)),
+            rule::horizontal(1),
             text(fl!("inst-settings-launch-options-arg-title")).size(SECTION_HEADER_SIZE),
             text_editor(&self.custom_game_args)
                 .font(mono_font)
@@ -236,21 +237,19 @@ impl InstanceSettingsMenu {
         #[cfg(target_os = "linux")]
         {
             view = view.push(text(fl!("performance")).size(SECTION_HEADER_SIZE));
-            view = view.push(tooltip(
+            view = view.push(settings_with_info(
                 toggler(inst.settings.linux_settings.mangohud)
                     .label(fl!("inst-settings-launch-options-mangohud"))
-                    .on_toggle_maybe(mangohud.then(|| LaunchOptions::MangoHud))
+                    .on_toggle_maybe(mangohud.then_some(LaunchOptions::MangoHud))
                     .interaction(mouse::Interaction::Pointer),
-                quick_tooltip(fl!("inst-settings-launch-options-mangohud", "tooltip")),
-                tooltip::Position::Right,
+                fl!("inst-settings-launch-options-mangohud", "tooltip"),
             ));
-            view = view.push(tooltip(
+            view = view.push(settings_with_info(
                 toggler(inst.settings.linux_settings.gamemode)
                     .label(fl!("inst-settings-launch-options-gamemode"))
-                    .on_toggle_maybe(gamemode.then(|| LaunchOptions::Gamemode))
+                    .on_toggle_maybe(gamemode.then_some(LaunchOptions::Gamemode))
                     .interaction(mouse::Interaction::Pointer),
-                quick_tooltip(fl!("inst-settings-launch-options-gamemode", "tooltip")),
-                tooltip::Position::Right,
+                fl!("inst-settings-launch-options-gamemode", "tooltip"),
             ));
         }
 
@@ -276,7 +275,7 @@ impl InstanceSettingsMenu {
                     text(fl!("delete"))
                 })
                 .on_press_maybe(
-                    (!animating).then(|| InstanceConfMsg::Delete(InstanceDeleteMsg::Confirm))
+                    (!animating).then_some(InstanceConfMsg::Delete(InstanceDeleteMsg::Confirm))
                 )
                 .style(button::danger),
             ]

@@ -9,13 +9,17 @@ rust-version = "1.92.0"
 
 [dependencies]
 iced.version = "0.15.0-dev"
-iced.features = ["svg", "image", "tokio", "linux-theme-detection", "advanced", "canvas", "sipper", "qr_code", "markdown", "fira-sans"]
+iced.features = ["svg", "image", "tokio", "advanced", "canvas", "sipper", "qr_code", "markdown", "fira-sans"]
 sipper = "0.1" # used for reexports
 
 sweeten = "0.15.0-dev"
 iced_dialog = "0.15.0-dev"
 iced_palace = "0.15.0-dev"
 iced_toaster = "0.2.0"
+
+iced_persistent.version = "0.1.0"
+iced_persistent.git = "https://github.com/edwloef/iced_persistent"
+iced_persistent.branch = "main"
 
 serde.version = "1"
 serde.features = ["derive"]
@@ -72,22 +76,22 @@ which = "8" # for finding MangoHud and gamemode
 
 [patch.crates-io]
 iced.git = "https://github.com/iced-rs/iced.git"
-iced.rev = "7d83bf20756ca0d17d0062cb3ed666bcaa0dbc79"
+iced.rev = "38d19f8f5a2be93fd1fd74a2e81df680ce3c1cc2"
 
 iced_core.git = "https://github.com/iced-rs/iced.git"
-iced_core.rev = "7d83bf20756ca0d17d0062cb3ed666bcaa0dbc79"
+iced_core.rev = "38d19f8f5a2be93fd1fd74a2e81df680ce3c1cc2"
 
 iced_widget.git = "https://github.com/iced-rs/iced.git"
-iced_widget.rev = "7d83bf20756ca0d17d0062cb3ed666bcaa0dbc79"
+iced_widget.rev = "38d19f8f5a2be93fd1fd74a2e81df680ce3c1cc2"
 
 iced_runtime.git = "https://github.com/iced-rs/iced.git"
-iced_runtime.rev = "7d83bf20756ca0d17d0062cb3ed666bcaa0dbc79"
+iced_runtime.rev = "38d19f8f5a2be93fd1fd74a2e81df680ce3c1cc2"
 
-sweeten.git = "https://github.com/airstrike/sweeten.git"
-sweeten.rev = "d653c19255919459644c7ec8aeb49b0985479d1b"
+sweeten.git = "https://github.com/herakl1209/sweeten.git"
+sweeten.rev = "9b3499950d695ff06150d91ef63c644d3aa0ea51"
 
 iced_dialog.git = "git://git.pml68.dev/iced_dialog"
-iced_dialog.rev = "f500fd4da72983f0c9550fbccfa55d679e79903d"
+iced_dialog.rev = "3c908c882c3c57e202ee9b94569a12da58da0264"
 
 # iced_palace is a fork and iced_toaster is mine, so we can rely on them :)
 iced_palace.git = "https://github.com/herakl1209/iced_palace.git"

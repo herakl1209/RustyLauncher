@@ -191,7 +191,6 @@ pub(crate) struct App {
     is_dragging_instances: bool,
     hovered_account: Option<String>,
     pending_refreshes: usize,
-    system_theme: Option<Theme>,
     download_progress: Option<DownloadProgress>,
     download_cancel: Option<task::Handle>,
     base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
@@ -328,7 +327,6 @@ impl App {
                 async { tokio::task::spawn_blocking(find_all_javas).await.unwrap() },
                 Message::JavasRefreshed,
             ), // find javas
-            iced::system::theme().map(|mode| Message::SettingMsg(SettingsMsg::SystemMode(mode))), // match system theme,
             iced::font::list().map(|r| Message::SettingMsg(SettingsMsg::FontsLoaded(r))),
         ];
 
@@ -369,7 +367,6 @@ impl App {
             is_dragging_instances: false,
             hovered_account: None,
             pending_refreshes,
-            system_theme: None,
             download_progress: None,
             download_cancel: None,
             base64_cache: RefCell::new(HashMap::new()),
@@ -393,12 +390,9 @@ impl App {
         let skins = time::every(time::Duration::from_secs(1800)).map(|_| Message::RefreshTick);
         let now = time::Instant::now();
 
-        let theme_change = iced::system::theme_changes()
-            .map(|mode| Message::SettingMsg(SettingsMsg::SystemMode(mode)));
-
         let window_close = window::close_events().map(Message::WindowCloseRequested);
 
-        let mut subs = vec![skins, theme_change, window_close];
+        let mut subs = vec![window_close, skins];
 
         if !self.toaster.is_empty() {
             let tick = time::every(time::Duration::from_millis(200)).map(|_| Message::ToastTick);
@@ -696,7 +690,7 @@ impl App {
     }
 
     fn current_theme(&self) -> Theme {
-        let fallback = self.system_theme.as_ref().unwrap_or(&Theme::Light);
+        let fallback = &Theme::CatppuccinFrappe; // very neutral-ish and nice theme (i prefer Ferra)
 
         self.settings.resolve_theme(&self.themes, fallback)
     }
@@ -723,7 +717,16 @@ impl App {
                 fl!("log-window-title-stopped", instance = display)
             }
         } else {
-            String::from("RustyLauncher")
+            // make the title dynamic :)
+            let suffix = match &self.menu {
+                Menu::Instance => fl!("navbar-instances"),
+                Menu::Settings { .. } => fl!("navbar-settings"),
+                Menu::Account => fl!("navbar-accounts"),
+                Menu::InstanceSettings(_) => fl!("dynamic-title-instance-settings"),
+                Menu::Rinth(_) => "Modrinth".to_string(),
+            };
+
+            format!("RustyLauncher • {suffix}")
         }
     }
 }

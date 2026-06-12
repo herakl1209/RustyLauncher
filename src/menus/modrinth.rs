@@ -4,11 +4,12 @@ use iced::{
     Length::{Fill, FillPortion, Shrink},
     Theme, border, mouse,
     widget::{
-        Column, Row, button, center, center_x, column, container, image, markdown, mouse_area,
-        pick_list, right, row, rule, sensor, space, svg, text, text_input, tooltip,
+        Column, Row, button, center, center_x, column, container, image, keyed_column, markdown,
+        mouse_area, pick_list, right, row, rule, sensor, space, svg, text, text_input, tooltip,
     },
 };
 use iced_dialog::Dialog;
+use iced_persistent::persistent;
 use sweeten::{scrollable, toggler};
 
 use crate::{
@@ -18,7 +19,7 @@ use crate::{
     stylefns::{button_with_radius, quick_tooltip},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SECTION_HEADER_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
+        SECTION_HEADER_SIZE, SMOL_TEXT_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
     },
     widgets::{Circular, Linear},
 };
@@ -37,7 +38,7 @@ fn construct_category_content<'a>(
 
     row![
         match category.icon.clone() {
-            Some(handle) => Element::from(svg::Svg::new(handle).width(20).height(20).style(
+            Some(handle) => Element::from(svg(handle).width(20).height(20).style(
                 move |theme: &iced::Theme, _status: svg::Status| {
                     let color = if is_text {
                         let seed = theme.seed();
@@ -133,7 +134,7 @@ impl ModrinthState {
                     },
                     border,
                 ))
-                .on_press_maybe(available.then(|| ModrinthMsg::ProjectType(kind)))
+                .on_press_maybe(available.then_some(ModrinthMsg::ProjectType(kind)))
                 .width(Fill)
                 .into()
             },
@@ -198,81 +199,81 @@ impl ModrinthState {
         }
     }
 
-    fn quick_icon<'a>(&self, url: &'a str, cached: bool) -> Element<'a, ModrinthMsg> {
-        let is_blank = url.is_empty();
+    fn quick_icon<'a>(&self, url: &'a str) -> Element<'a, ModrinthMsg> {
+        let blank = url.is_empty();
 
-        let content = if is_blank {
+        let content = if blank {
             Element::from(crate::icons::mods().size(64.0))
-        } else if let Some(handle) = self.icon_cache.get(url)
-            && (if cached {
-                self.visible_icons.contains(url)
-            } else {
-                true
-            })
-        {
-            image(handle)
-                .height(64.0)
-                .width(64.0)
-                .content_fit(ContentFit::Cover)
-                .into()
         } else {
-            Circular::new().size(64.0).into()
+            match self.icon_cache.get(url) {
+                Some(handle) => image(handle)
+                    .height(64.0)
+                    .width(64.0)
+                    .content_fit(ContentFit::Cover)
+                    .into(),
+                None => Circular::new().size(64.0).into(),
+            }
         };
 
-        if !cached || is_blank {
-            return content;
-        }
-
-        sensor(content)
-            .on_show(|_| ModrinthMsg::ImageVisible(url.to_owned()))
-            .on_hide(ModrinthMsg::ImageInvisible(url.to_owned()))
-            .into()
+        content
     }
 
-    fn card_view<'a>(&'a self, hit: &'a ModrinthSearchHit) -> Element<'a, ModrinthMsg> {
-        let icon = self.quick_icon(&hit.icon_url, true);
+    fn card_view<'a>(&'a self, idx: usize, hit: &'a ModrinthSearchHit) -> Element<'a, ModrinthMsg> {
+        let card = if self.visible_projects.contains(&idx) {
+            let icon = self.quick_icon(&hit.icon_url);
 
-        let all_categories = self.categories.get(&self.project_type);
+            let all_categories = self.categories.get(&self.project_type);
 
-        let category_footer = if let Some(Loadable::Loaded(total_categories)) = all_categories {
-            Row::with_children(hit.categories.iter().take(3).filter_map(|item| {
-                let Some(category) = total_categories.iter().find(|a| &a.name == item) else {
-                    return None;
-                };
+            let category_footer = if let Some(Loadable::Loaded(total_categories)) = all_categories {
+                Row::with_children(hit.categories.iter().take(3).filter_map(|item| {
+                    let Some(category) = total_categories.iter().find(|a| &a.name == item) else {
+                        return None;
+                    };
 
-                Some(construct_category_content(category, true))
-            }))
-            .spacing(TIGHT_SPACING)
-        } else {
-            Row::new()
-        };
+                    Some(construct_category_content(category, true))
+                }))
+                .spacing(TIGHT_SPACING)
+            } else {
+                Row::new()
+            };
 
-        let download_footer = row![crate::icons::download(), text(fmt_downloads(hit.downloads))]
+            let download_footer =
+                row![crate::icons::download(), text(fmt_downloads(hit.downloads))]
+                    .spacing(TIGHT_SPACING);
+
+            let main_content = column![
+                text(&hit.title).size(SUB_TITLE_SIZE),
+                text(&hit.description)
+                    .size(SMOL_TEXT_SIZE)
+                    .height(Shrink)
+                    .ellipsis(text::Ellipsis::End),
+                space::vertical(),
+                row![download_footer, category_footer].spacing(TIGHT_SPACING)
+            ]
             .spacing(TIGHT_SPACING);
 
-        let main_content = column![
-            text(&hit.title).size(SUB_TITLE_SIZE),
-            text(&hit.description)
-                .size(12.0)
-                .height(Shrink)
-                .ellipsis(text::Ellipsis::End),
-            space().height(50),
-            row![download_footer, category_footer].spacing(TIGHT_SPACING)
-        ]
-        .spacing(TIGHT_SPACING);
+            let content = row![icon, main_content.width(FillPortion(5))]
+                .padding(PAGE_PADDING)
+                .spacing(FORM_SPACING);
 
-        let content = row![icon, main_content.width(FillPortion(5))]
-            .padding(PAGE_PADDING)
-            .spacing(FORM_SPACING);
+            Element::from(
+                mouse_area(
+                    container(content)
+                        .width(Fill)
+                        .height(150)
+                        .style(container::bordered_box),
+                )
+                .on_press(ModrinthMsg::ProjectSelected(Some(hit.project_id.clone())))
+                .interaction(mouse::Interaction::Pointer),
+            )
+        } else {
+            space().width(Fill).height(150).into()
+        };
 
-        let card = container(content)
-            .width(Fill)
-            .max_height(350)
-            .style(container::bordered_box);
-
-        mouse_area(card)
-            .on_press(ModrinthMsg::ProjectSelected(Some(hit.project_id.clone())))
-            .interaction(mouse::Interaction::Pointer)
+        sensor(card)
+            .anticipate(100)
+            .on_show(move |_| ModrinthMsg::ProjectPoppedIn(idx))
+            .on_hide(ModrinthMsg::ProjectPoppedOut(idx))
             .into()
     }
 
@@ -280,11 +281,11 @@ impl ModrinthState {
         center_x(
             row![
                 button(crate::icons::arrow_left())
-                    .on_press_maybe((self.page != 1).then(|| ModrinthMsg::Page(self.page - 1))),
-                text(format!("{} / {}", self.page, self.total_pages.unwrap_or(0))),
+                    .on_press_maybe((self.page != 1).then_some(ModrinthMsg::Page(self.page - 1))),
+                text!("{} / {}", self.page, self.total_pages.unwrap_or(0)),
                 button(crate::icons::arrow_right()).on_press_maybe(
                     (self.page != self.total_pages.unwrap_or(0))
-                        .then(|| ModrinthMsg::Page(self.page + 1))
+                        .then_some(ModrinthMsg::Page(self.page + 1))
                 )
             ]
             .align_y(Center)
@@ -302,7 +303,7 @@ impl ModrinthState {
             ModrinthProjectType::Mod => fl!("modrinth-show-unsupported-mod-tooltip"),
             ModrinthProjectType::Resourcepack => fl!("modrinth-show-unsupported-resource-tooltip"),
             ModrinthProjectType::Shader => fl!("modrinth-show-unsupported-shader-tooltip"),
-            _ => "".to_string(),
+            _ => String::new(),
         };
 
         column![
@@ -316,7 +317,6 @@ impl ModrinthState {
             ),
             text(fl!("modrinth-search-type-title")).size(SECTION_HEADER_SIZE),
             self.project_types(instance),
-            rule::horizontal(2),
             self.category_view(mono_font)
         ]
         .align_x(Center)
@@ -356,29 +356,35 @@ impl ModrinthState {
             .height(Fill)
             .into(),
             Loadable::Loaded(list) => column![
-                scrollable(
-                    Column::with_children(list.iter().map(|hit| self.card_view(hit)))
+                persistent(
+                    scrollable(
+                        keyed_column(
+                            list.iter()
+                                .enumerate()
+                                .map(|(idx, hit)| (idx, self.card_view(idx, hit)))
+                        )
                         .spacing(FORM_SPACING)
                         .width(Fill)
                         .height(Fill)
-                )
-                .id(self.list_scrollable_id.clone())
-                .spacing(SCROLLABLE_SPACING)
-                .height(FillPortion(2)),
+                    )
+                    .spacing(SCROLLABLE_SPACING)
+                    .height(FillPortion(2)),
+                    &self.list_scrollable_tree
+                ),
                 self.view_page_switch(),
                 center_x(
                     row![
-                        text(fl!("per-page")),
-                        pick_list(Some(self.show_amount), PAGE_OPTIONS, |a| a.to_string())
-                            .on_select(ModrinthMsg::ShowAmount),
-                        text(fl!("sort-by")),
+                        pick_list(Some(self.show_amount), PAGE_OPTIONS, |a| fl!(
+                            "per-page",
+                            number = a.to_string()
+                        ))
+                        .on_select(ModrinthMsg::ShowAmount),
                         pick_list(Some(self.index), INDEXES, |a| fl!(
-                            "modrinth-index",
-                            kind = a.to_string()
+                            "sort-by",
+                            thing = fl!("modrinth-index", kind = a.to_string())
                         ))
                         .on_select(ModrinthMsg::Index)
                     ]
-                    .align_y(Center)
                     .spacing(TIGHT_SPACING)
                 )
             ]
@@ -387,29 +393,6 @@ impl ModrinthState {
             .width(Fill)
             .into(),
         }
-    }
-
-    fn main_content<'a>(&self, mono_font: Font, instance: &Instance) -> Element<'_, ModrinthMsg> {
-        column![
-            text("Modrinth").size(PAGE_TITLE_SIZE),
-            row![
-                self.project_picker_column(mono_font, instance),
-                column![
-                    text_input(&fl!("search-and-enter"), &self.search)
-                        .on_input(ModrinthMsg::SearchInput)
-                        .on_submit(ModrinthMsg::Search)
-                        .icon(crate::icons::search_input()),
-                    self.mod_list(mono_font)
-                ]
-                .spacing(PAGE_SPACING)
-            ]
-            .spacing(PAGE_SPACING)
-            .padding(PAGE_PADDING)
-        ]
-        .width(FillPortion(2))
-        .spacing(PAGE_SPACING)
-        .padding(PAGE_PADDING)
-        .into()
     }
 
     fn view_project<'a>(
@@ -450,12 +433,12 @@ impl ModrinthState {
                     project
                         .icon_url
                         .as_ref()
-                        .map(|u| self.quick_icon(u, false))
+                        .map(|u| self.quick_icon(u))
                         .unwrap_or(crate::icons::mods().size(64.0).into()),
                     column![
                         text(&project.title),
                         text(&project.description)
-                            .size(12.0)
+                            .size(SMOL_TEXT_SIZE)
                             .height(Shrink)
                             .width(Fill)
                     ]
@@ -482,6 +465,29 @@ impl ModrinthState {
             .padding(PAGE_PADDING)
             .into(),
         }
+    }
+
+    fn main_content<'a>(&self, mono_font: Font, instance: &Instance) -> Element<'_, ModrinthMsg> {
+        column![
+            text("Modrinth").size(PAGE_TITLE_SIZE),
+            row![
+                self.project_picker_column(mono_font, instance),
+                column![
+                    text_input("", &self.search)
+                        .on_input(ModrinthMsg::SearchInput)
+                        .width(Fill)
+                        .icon(crate::icons::search_input()),
+                    self.mod_list(mono_font)
+                ]
+                .spacing(PAGE_SPACING)
+            ]
+            .spacing(PAGE_SPACING)
+            .padding(PAGE_PADDING)
+        ]
+        .width(FillPortion(2))
+        .spacing(PAGE_SPACING)
+        .padding(PAGE_PADDING)
+        .into()
     }
 
     pub fn view<'a>(
@@ -512,7 +518,7 @@ impl ModrinthState {
             self.main_content(mono_font, instance).into()
         };
 
-        let Some(ref link) = self.link_dialog else {
+        let Some(link) = self.link_dialog.as_ref() else {
             return content;
         };
 
