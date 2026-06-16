@@ -213,7 +213,7 @@ pub struct MsaProfile {
 pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
     let profile: MsaProfile = reqwest::Client::new()
         .get("https://api.minecraftservices.com/minecraft/profile")
-        .header("Authorization", &format!("Bearer {}", token.access_token))
+        .bearer_auth(&token.access_token)
         .send()
         .await
         .context("Failed to fetch MC profile")?

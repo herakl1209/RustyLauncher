@@ -1,8 +1,8 @@
 // I'll leave a bit more comments here than usual.
 
 use iced::widget;
-use serde::Deserialize;
-use snafu::prelude::*;
+use serde::{Deserialize, Serialize};
+use snafu::{ResultExt, prelude::*};
 use std::collections::HashMap;
 
 use crate::fl;
@@ -122,6 +122,13 @@ impl std::fmt::Display for ModrinthVersion {
     }
 }
 
+#[derive(Serialize)]
+struct ProjectVersionQuery {
+    loaders: String,
+    game_versions: String,
+    include_changelog: bool,
+}
+
 /// Fetches a project's versions.
 pub async fn fetch_versions(
     id: &str,
@@ -129,24 +136,23 @@ pub async fn fetch_versions(
     game_version: Option<String>, // when the user clicks "show unsupported" this shall be None
     client: &reqwest::Client,
 ) -> ModrinthResult<Vec<ModrinthVersion>> {
-    let mut url = format!(
-        "https://api.modrinth.com/v2/project/{}/version?include_changelog=false",
-        id
-    );
+    let url = format!("https://api.modrinth.com/v2/project/{}/version", id);
 
-    if let Some(version) = game_version {
-        url.push_str(&format!("&game_versions=[%22{version}%22]"));
-    }
-
-    if let Some(loader) = loader {
-        url.push_str(&format!(
-            "&loaders=[%22{}%22]",
-            loader.to_string().to_lowercase()
-        ));
-    }
+    let query = ProjectVersionQuery {
+        loaders: serde_json::to_string(
+            &loader
+                .map(|l| vec![l.to_string().to_lowercase()])
+                .unwrap_or(Vec::new()),
+        )
+        .unwrap(),
+        game_versions: serde_json::to_string(&game_version.map(|v| vec![v]).unwrap_or(Vec::new()))
+            .unwrap(),
+        include_changelog: false,
+    };
 
     Ok(client
         .get(url)
+        .query(&query)
         .send()
         .await
         .context(NetworkSnafu)?
@@ -196,13 +202,22 @@ impl std::fmt::Display for ModrinthSearchIndex {
     }
 }
 
+#[derive(Serialize)]
+struct SearchQuery {
+    offset: u32,
+    limit: u8,
+    query: Option<String>,
+    index: String,
+    facets: String,
+}
+
 /// Do a search through Modrinth, sorted by `index`.
 /// Query (obviously!) dictates the query used, if it is None - the most downloaded mods are returned.
 /// Offset is used to tell how many mods we've skipped past, so pagination
 pub async fn search(
-    query: Option<&str>,
+    query: Option<String>,
     offset: u32,
-    search_amount: u8,
+    limit: u8,
     categories: Vec<ModrinthCategoryUnit>,
     project_type: Option<ModrinthProjectType>,
     loader: Option<Loader>, // lumped in with categories, per modrinth docs
@@ -210,45 +225,39 @@ pub async fn search(
     index: ModrinthSearchIndex,
     client: &reqwest::Client,
 ) -> ModrinthResult<ModrinthSearchResult> {
-    let mut base_url = format!("{SEARCH_URL}?offset={}&limit={}", offset, search_amount);
-
-    if let Some(query) = query {
-        base_url.push_str(&format!("&query={}", query));
-    }
-
-    base_url.push_str(&format!("&index={}", index.to_string()));
-
-    let mut facets: Vec<(&str, String)> = Vec::new();
-
-    if let Some(version) = version {
-        facets.push(("versions", version));
-    }
-
-    for selected_category in categories {
-        facets.push(("categories", selected_category.name));
-    }
-
-    if let Some(project_type) = project_type {
-        facets.push(("project_type", project_type.to_string()))
+    let facets: Vec<Vec<String>> = {
+        let mut f = Vec::new();
+        if let Some(version) = version {
+            f.push(vec![format!("versions:{version}")]);
+        };
+        if let Some(project_type) = project_type {
+            f.push(vec![format!("project_type:{project_type}")]);
+        };
+        if let Some(loader) = loader {
+            f.push(vec![format!(
+                "categories:{}",
+                loader.to_string().to_lowercase()
+            )]);
+        };
+        categories
+            .iter()
+            .for_each(|c| f.push(vec![format!("categories:{}", c.name)]));
+        f
     };
 
-    if let Some(loader) = loader {
-        facets.push(("categories", loader.to_string().to_lowercase()))
+    let serialized_facets = serde_json::to_string(&facets).unwrap(); // pray; ok but this really should never happen
+
+    let query = SearchQuery {
+        offset,
+        limit,
+        query,
+        index: index.to_string(),
+        facets: serialized_facets,
     };
-
-    base_url.push_str("&facets=[");
-
-    for (index, (facet, value)) in facets.iter().enumerate() {
-        base_url.push_str(&format!("[%22{facet}:{value}%22]"));
-        if index != facets.len() - 1 {
-            base_url.push_str(",");
-        }
-    }
-
-    base_url.push_str("]");
 
     Ok(client
-        .get(base_url)
+        .get(SEARCH_URL)
+        .query(&query)
         .send()
         .await
         .context(NetworkSnafu)?

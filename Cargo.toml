@@ -29,7 +29,7 @@ roxmltree = "0.21"
 
 reqwest.version = "0.13"
 reqwest.default-features = false
-reqwest.features = ["json", "rustls", "form", "http2"]
+reqwest.features = ["json", "rustls", "form", "http2", "query"]
 
 sha1_smol = "1"
 sha2 = "0.11"

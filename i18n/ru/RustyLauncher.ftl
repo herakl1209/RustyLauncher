@@ -251,12 +251,12 @@ dialogs-inst-kill-confirm = Это ОСТАНОВИТ Профиль, и воз�
 dialogs-setting-reset = Успешно сбросили настройки до заводских.
 dialogs-account-reset = Успешно удалили все данные об аккаунтах.
 
-auth-toast-success = Успешно вошли в { $user }!
+auth-toast-success = Успешно зашли в аккаунт { $user }!
 auth-toast-code-edge = Не удалось войти. Внутренняя ошибка во время запроса кода устройства: { $error }
 auth-toast-polling = Не удалось войти. Не удалось получить токен.
 auth-toast-invalid-polling = Не удалось войти. Получены некорректные данные от запроса токена.
 auth-toast-polling-edge = Не удалось войти. Внутренняя ошибка во время запроса токена: { $error }
-auth-toast-info-edge = Не удалось зайти. Внутренняя ошибка от запроса информации о аккаунте: { $error }
+auth-toast-info-edge = Не удалось войти. Внутренняя ошибка от запроса информации о аккаунте: { $error }
 
 auth-toast-cancel = Вход отменён.
 io-startup-error = { $kind ->

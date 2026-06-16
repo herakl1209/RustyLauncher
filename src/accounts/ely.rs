@@ -110,7 +110,7 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
 
     let account: ElyAccount = reqwest::Client::new()
         .post("https://account.ely.by/api/account/v1/info")
-        .header("Authorization", &format!("Bearer {access_token}"))
+        .bearer_auth(&access_token)
         .send()
         .await
         .context("failed to fetch account info from Ely.by")?

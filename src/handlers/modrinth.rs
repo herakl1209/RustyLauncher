@@ -178,7 +178,7 @@ impl ModrinthState {
         let (task, handle) = Task::perform(
             async move {
                 let r = modrinth::search(
-                    (!query_clone.is_empty()).then_some(query_clone.as_str()),
+                    (!query_clone.is_empty()).then_some(query_clone),
                     offset,
                     show_amount,
                     categories,
