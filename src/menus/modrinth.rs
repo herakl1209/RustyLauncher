@@ -4,8 +4,9 @@ use iced::{
     Length::{Fill, FillPortion, Shrink},
     Theme, border, mouse,
     widget::{
-        Column, Row, button, center, center_x, column, container, image, keyed_column, markdown,
-        mouse_area, pick_list, right, row, rule, sensor, space, svg, text, text_input, tooltip,
+        Column, Row, button, center, center_x, column, combo_box, container, image, keyed_column,
+        markdown, mouse_area, pick_list, right, row, rule, sensor, space, svg, text, text_input,
+        tooltip,
     },
 };
 use iced_dialog::Dialog;
@@ -243,10 +244,13 @@ impl ModrinthState {
 
             let main_content = column![
                 text(&hit.title).size(SUB_TITLE_SIZE),
-                text(&hit.description)
-                    .size(SMOL_TEXT_SIZE)
-                    .height(Shrink)
-                    .ellipsis(text::Ellipsis::End),
+                container(
+                    text(&hit.description)
+                        .size(SMOL_TEXT_SIZE)
+                        .ellipsis(text::Ellipsis::End)
+                        .height(Fill)
+                )
+                .max_height(96),
                 space::vertical(),
                 row![download_footer, category_footer].spacing(TIGHT_SPACING)
             ]
@@ -395,6 +399,64 @@ impl ModrinthState {
         }
     }
 
+    fn view_project_version_picker<'a>(
+        &self,
+        state: &SelectedProject,
+        mono_font: Font,
+    ) -> Element<'_, ModrinthMsg> {
+        let delete = if let Some(in_queue) = self.queue.get(&state.id) {
+            if let Some(ref chosen) = state.chosen_version {
+                chosen.id == in_queue.id
+            } else {
+                true
+            }
+        } else {
+            false
+        };
+
+        match self.cached_project_versions.get(&state.id) {
+            None | Some(Loadable::Loading) => text(fl!("loading")).size(SUB_TITLE_SIZE).into(),
+            Some(Loadable::Failed(e)) => text(e.to_string())
+                .font(mono_font)
+                .size(SUB_TITLE_SIZE)
+                .wrapping(text::Wrapping::WordOrGlyph)
+                .into(),
+            Some(Loadable::Loaded(versions)) => column![
+                combo_box(
+                    versions,
+                    &match self.project_type {
+                        ModrinthProjectType::Mod => fl!("modrinth-version-pick-mod"),
+                        ModrinthProjectType::Resourcepack =>
+                            fl!("modrinth-version-pick-resourcepack"),
+                        ModrinthProjectType::Shader => fl!("modrinth-version-pick-shader"),
+                        _ => String::new(),
+                    },
+                    state.chosen_version.as_ref(),
+                    ModrinthMsg::ProjectVersionSelected
+                )
+                .width(Fill),
+                button(text(if delete {
+                    fl!("modrinth-version-remove")
+                } else {
+                    fl!("modrinth-version-add")
+                }))
+                .on_press_maybe(
+                    (delete || state.chosen_version.is_some())
+                        .then_some(ModrinthMsg::ToggleProject)
+                )
+                .width(Fill)
+                .style(if delete {
+                    button::danger
+                } else {
+                    button::success
+                })
+            ]
+            .spacing(FORM_SPACING)
+            .align_x(Center)
+            .into(),
+        }
+    }
+
     fn view_project<'a>(
         &self,
         state: &SelectedProject,
@@ -460,6 +522,8 @@ impl ModrinthState {
                 )
                 .spacing(SCROLLABLE_SPACING)
                 .height(FillPortion(2)),
+                rule::horizontal(2),
+                self.view_project_version_picker(&state, mono_font)
             ]
             .spacing(PAGE_SPACING)
             .padding(PAGE_PADDING)

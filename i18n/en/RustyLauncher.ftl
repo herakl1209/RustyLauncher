@@ -168,6 +168,14 @@ modrinth-search-type-title = Searching for...
 modrinth-category-title = Categories
 modrinth-show-unsupported = Show unsupported
 
+# raw key value instead of variable, because for different languages variables may just not be enough
+modrinth-version-pick-mod = Pick { -mod } version here...
+modrinth-version-pick-resourcepack = Pick { -resourcepack } version here...
+modrinth-version-pick-shader = Pick { -shaderpack } version here...
+
+modrinth-version-add = Add to download queue
+modrinth-version-remove = Remove from download queue
+
 # use raw keys here. attributes don't quite fit because of showing expressions right into the macro
 modrinth-show-unsupported-mod-tooltip = Show mods that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.
 modrinth-show-unsupported-resource-tooltip = Show resourcepacks that are incompatible with your Minecraft version. This may cause the game textures to glitch.

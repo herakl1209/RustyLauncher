@@ -496,6 +496,8 @@ impl ModrinthState {
                 };
 
                 let Some(version) = project.chosen_version.take() else {
+                    // this means it has been fired for delete
+                    self.queue.remove(&project.id);
                     return Action::none();
                 };
 

@@ -109,9 +109,9 @@ pub struct ModrinthDependency {
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ModrinthVersion {
+    pub id: String,
     pub version_number: String,
     pub name: String,
-    pub featured: bool,
     pub files: Vec<ModrinthFile>,
     pub dependencies: Vec<ModrinthDependency>,
 }
