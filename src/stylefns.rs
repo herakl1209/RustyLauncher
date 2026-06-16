@@ -1,8 +1,8 @@
 use iced::{
     Alignment::Center,
-    Background, Color, Element,
+    Background, Border, Color, Element,
     Length::{Fill, Shrink},
-    Theme, border, color,
+    Shadow, Theme, border, color,
     widget::{button, column, container, radio, row, text, text_input},
 };
 use sweeten::widget::progress_bar;
@@ -157,4 +157,30 @@ where
     ]
     .spacing(TIGHT_SPACING)
     .into()
+}
+
+// this isnt exactly a "stylefn", but rather a helper function to style dialog without any headaches from the caller's site
+pub fn dialog<'a, Message>(
+    is_open: bool,
+    base: impl Into<Element<'a, Message>>,
+    content: impl Into<Element<'a, Message>>,
+) -> iced_dialog::Dialog<'a, Message>
+where
+    Message: 'a + Clone,
+{
+    iced_dialog::dialog(is_open, base, content).container_style(|theme: &Theme| {
+        let palette = theme.palette();
+
+        container::Style {
+            text_color: None,
+            background: Some(Background::Color(palette.background.weakest.color)),
+            border: Border {
+                color: palette.background.weaker.color,
+                width: 2.0,
+                radius: border::radius(4.0),
+            },
+            shadow: Shadow::default(),
+            snap: false,
+        }
+    })
 }

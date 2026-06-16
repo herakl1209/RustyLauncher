@@ -304,19 +304,17 @@ forge-complete = Установка { $name } завершена :)
 log-window-title = Логи для { $instance }
 log-window-title-stopped = Логи для { $instance } (Завершено)
 
-mc-terms = { $term ->
-   *[mods] { $number ->
-        [one] { -mod }
-       *[other] { -mod(case: "plural", form: "uppercase") }
-    }
-    [resource] { $number ->
-        [one] { -resourcepack }
-       *[other] { -resourcepack(case: "plural", form: "uppercase") }
-    }
-    [shader] { $number ->
-        [one] { -shaderpack }
-       *[other] { -shaderpack(case: "plural", form: "uppercase") }
-    }
+mc-mod = { $number ->
+    [one] { -mod }
+   *[other] { -mod(case: "plural", form: "uppercase") } 
+}
+mc-resourcepack = { $number ->
+    [one] { -resourcepack }
+   *[other] { -resourcepack(case: "plural", form: "uppercase") } 
+}
+mc-shader = { $number ->
+    [one] { -shaderpack }
+   *[other] { -shaderpack(case: "plural", form: "uppercase") } 
 }
 
 open-link = Открыли ссылку, проверьте Ваш браузер!

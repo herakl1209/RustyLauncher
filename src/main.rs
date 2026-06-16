@@ -38,6 +38,7 @@ use crate::{
     loaders::forge::{ForgeErrors, ForgeInstallProgress, InstallEvent},
     moyang::VersionManifest,
     settings::{AccountStore, Settings},
+    stylefns::dialog,
     utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING},
 };
 
@@ -49,7 +50,6 @@ use iced::{
     window,
 };
 
-use iced_dialog::dialog;
 use iced_toaster::{ToastId, Toaster, info_toast, success_toast, toaster};
 
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
@@ -101,17 +101,19 @@ pub fn create_core_dirs(data_path: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
 fn check_mangohud_gamemode() -> (bool, bool) {
-    (
-        which::which("mangohud").is_ok(),
-        which::which("gamemoderun").is_ok(),
-    )
-}
+    #[cfg(target_os = "linux")]
+    {
+        (
+            which::which("mangohud").is_ok(),
+            which::which("gamemoderun").is_ok(),
+        )
+    }
 
-#[cfg(not(target_os = "linux"))]
-fn check_mangohud_gamemode() -> (bool, bool) {
-    (false, false)
+    #[cfg(not(target_os = "linux"))]
+    {
+        (false, false)
+    }
 }
 
 static IOSEVKA_TERM_BYTES: &[u8] = include_bytes!("../assets/fonts/IosevkaTerm.ttf");
@@ -308,7 +310,7 @@ impl App {
 
         let (id, open) = window::open(window::Settings {
             min_size: Some(iced::Size::new(700.0, 600.0)),
-            size: iced::Size::new(900.0, 700.0),
+            size: iced::Size::new(950.0, 700.0),
             ..Default::default()
         });
 

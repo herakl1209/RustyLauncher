@@ -1,6 +1,6 @@
 use crate::handlers::instance_settings::InstanceDeleteMsg;
 use crate::instances::LoaderInstall;
-use crate::stylefns::{progress_bar_style, sidebar, sidebar_button};
+use crate::stylefns::{dialog, progress_bar_style, sidebar, sidebar_button};
 use crate::utils::{
     FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING, SPINNER_LG_BAR,
     SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
@@ -17,7 +17,6 @@ use iced::widget::{
     text, text::Ellipsis, text::Wrapping,
 };
 use iced::{Element, Fill};
-use iced_dialog::dialog;
 use sweeten::widget::progress_bar;
 
 impl App {

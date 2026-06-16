@@ -9,7 +9,6 @@ use iced::{
         tooltip,
     },
 };
-use iced_dialog::Dialog;
 use iced_persistent::persistent;
 use sweeten::{scrollable, toggler};
 
@@ -17,7 +16,7 @@ use crate::{
     fl,
     handlers::modrinth::{Loadable, ModrinthMsg, ModrinthState, PAGE_OPTIONS, SelectedProject},
     modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex},
-    stylefns::{button_with_radius, quick_tooltip},
+    stylefns::{button_with_radius, dialog, quick_tooltip},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
         SECTION_HEADER_SIZE, SMOL_TEXT_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
@@ -74,18 +73,10 @@ fn fmt_downloads(n: u64) -> String {
     }
 }
 
-const PROJECT_TYPES: [(&str, ModrinthProjectType, crate::icons::Icon); 3] = [
-    ("mods", ModrinthProjectType::Mod, crate::icons::mods()),
-    (
-        "resource",
-        ModrinthProjectType::Resourcepack,
-        crate::icons::resourcepacks(),
-    ),
-    (
-        "shader",
-        ModrinthProjectType::Shader,
-        crate::icons::shaderpacks(),
-    ),
+const PROJECT_TYPES: [ModrinthProjectType; 3] = [
+    ModrinthProjectType::Mod,
+    ModrinthProjectType::Resourcepack,
+    ModrinthProjectType::Shader,
 ];
 
 const INDEXES: [ModrinthSearchIndex; 5] = [
@@ -100,46 +91,54 @@ impl ModrinthState {
     fn project_types<'a>(&self, instance: &Instance) -> Element<'_, ModrinthMsg> {
         let count = PROJECT_TYPES.len() - 1;
 
-        Column::with_children(PROJECT_TYPES.into_iter().enumerate().map(
-            |(index, (term, kind, icon))| {
-                let border = if index == count {
-                    border::bottom(5)
-                } else if index == 0 {
-                    border::top(5)
-                } else {
-                    border::radius(0)
-                };
+        Column::with_children(PROJECT_TYPES.into_iter().enumerate().map(|(index, kind)| {
+            let border = if index == count {
+                border::bottom(5)
+            } else if index == 0 {
+                border::top(5)
+            } else {
+                border::radius(0)
+            };
 
-                let selected = self.project_type == kind;
+            let selected = self.project_type == kind;
 
-                let available = if kind == ModrinthProjectType::Mod {
-                    instance.metadata.install.loader() != Loader::Vanilla
-                } else {
-                    true
-                };
+            let available = if kind == ModrinthProjectType::Mod {
+                instance.metadata.install.loader() != Loader::Vanilla
+            } else {
+                true
+            };
 
-                button(
-                    row![
-                        icon,
-                        center_x(text(fl!("mc-terms", term = term, number = 3)))
-                    ]
-                    .spacing(2.0),
-                )
-                .style(button_with_radius(
-                    if !available {
-                        button::subtle
-                    } else if selected {
-                        button::primary
-                    } else {
-                        button::secondary
+            button(
+                row![
+                    match kind {
+                        ModrinthProjectType::Mod => crate::icons::mods(),
+                        ModrinthProjectType::Resourcepack => crate::icons::resourcepacks(),
+                        ModrinthProjectType::Shader => crate::icons::shaderpacks(),
+                        _ => crate::icons::mods(),
                     },
-                    border,
-                ))
-                .on_press_maybe(available.then_some(ModrinthMsg::ProjectType(kind)))
-                .width(Fill)
-                .into()
-            },
-        ))
+                    center_x(text(match kind {
+                        ModrinthProjectType::Mod => fl!("mc-mod", number = 2),
+                        ModrinthProjectType::Resourcepack => fl!("mc-resourcepack", number = 2),
+                        ModrinthProjectType::Shader => fl!("mc-shader", number = 2),
+                        _ => fl!("mc-mod"),
+                    }))
+                ]
+                .spacing(2.0),
+            )
+            .style(button_with_radius(
+                if !available {
+                    button::subtle
+                } else if selected {
+                    button::primary
+                } else {
+                    button::secondary
+                },
+                border,
+            ))
+            .on_press_maybe(available.then_some(ModrinthMsg::ProjectType(kind)))
+            .width(Fill)
+            .into()
+        }))
         .spacing(1)
         .into()
     }
@@ -586,15 +585,15 @@ impl ModrinthState {
             return content;
         };
 
-        Dialog::with_buttons(
+        dialog(
             true,
             content,
             text(fl!("link-open-warn", link = link)).ellipsis(text::Ellipsis::End),
-            vec![
-                iced_dialog::button(fl!("yes"), ModrinthMsg::LinkOpen).into(),
-                iced_dialog::button(fl!("no"), ModrinthMsg::LinkDialog(None)).into(),
-            ],
         )
+        .extend_buttons(vec![
+            iced_dialog::button(fl!("yes"), ModrinthMsg::LinkOpen).into(),
+            iced_dialog::button(fl!("no"), ModrinthMsg::LinkDialog(None)).into(),
+        ])
         .title(fl!("link-open-title"))
         .into()
     }

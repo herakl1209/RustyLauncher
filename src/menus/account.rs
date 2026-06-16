@@ -2,7 +2,7 @@ use crate::{
     AccountMsg, App, Message, OAuthMessage, OfflinePopupMessage,
     accounts::base::{Account, AccountType, OAuthType},
     fl,
-    stylefns::{sidebar, sidebar_button},
+    stylefns::{dialog, sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
         SPINNER_LG_BAR, SPINNER_LG_SIZE, TIGHT_SPACING,
@@ -16,7 +16,6 @@ use iced::{
         scrollable, space, span, text, text_input,
     },
 };
-use iced_dialog::dialog;
 
 impl App {
     fn view_account_base(&self) -> Element<'_, Message> {

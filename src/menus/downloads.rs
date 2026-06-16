@@ -37,9 +37,9 @@ impl App {
             BatchLabel::Injector => fl!("download-progress-type", kind = "auth"),
             BatchLabel::Client => fl!("download-progress-type", kind = "client"),
             BatchLabel::Java => "Java".to_string(),
-            BatchLabel::Mods => fl!("mc-terms", term = "mod", number = 2),
-            BatchLabel::Resourcepacks => fl!("mc-terms", term = "resource", number = 2),
-            BatchLabel::Shaderpacks => fl!("mc-terms", term = "shader", number = 2),
+            BatchLabel::Mods => fl!("mc-mod", number = 2),
+            BatchLabel::Resourcepacks => fl!("mc-resourcepack", number = 2),
+            BatchLabel::Shaderpacks => fl!("mc-shader", number = 2),
             _ => "(?)".to_string(),
         };
 

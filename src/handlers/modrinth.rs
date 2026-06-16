@@ -236,12 +236,11 @@ impl ModrinthState {
             }
             ModrinthMsg::ProjectType(kind) => {
                 if kind == self.project_type {
-                    return Action::none(); // NO SPAM
+                    return Action::none();
                 };
 
                 self.project_type = kind;
 
-                // clear all projects
                 self.selected_project = None;
                 self.cached_projects.clear();
                 self.cached_project_versions.clear();

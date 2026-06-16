@@ -294,19 +294,17 @@ forge-complete = { $name } install complete :)
 log-window-title = Logs for { $instance }
 log-window-title-stopped = Logs for { $instance } (Exited)
 
-mc-terms = { $term ->
-   *[mods] { $number ->
-        [one] { -mod }
-       *[other] { -mod(case: "plural", form: "uppercase") }
-    }
-    [resource] { $number ->
-        [one] { -resourcepack }
-       *[other] { -resourcepack(case: "plural", form: "uppercase") }
-    }
-    [shader] { $number ->
-        [one] { -shaderpack }
-       *[other] { -shaderpack(case: "plural", form: "uppercase") }
-    }
+mc-mod = { $number ->
+    [one] { -mod }
+   *[other] { -mod(case: "plural", form: "uppercase") } 
+}
+mc-resourcepack = { $number ->
+    [one] { -resourcepack }
+   *[other] { -resourcepack(case: "plural", form: "uppercase") } 
+}
+mc-shader = { $number ->
+    [one] { -shaderpack }
+   *[other] { -shaderpack(case: "plural", form: "uppercase") } 
 }
 
 open-link = Opened link, check your browser!
