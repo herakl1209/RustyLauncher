@@ -32,6 +32,34 @@ pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
     Ok((rgba.width(), rgba.height(), rgba.into_raw()))
 }
 
+pub enum GenericLoadable<T, E> {
+    Loading,
+    Failed(E),
+    Loaded(T),
+}
+
+impl<T, E> GenericLoadable<T, E> {
+    pub fn is_loading(&self) -> bool {
+        matches!(&self, GenericLoadable::Loading)
+    }
+
+    pub fn error(&self) -> Option<&E> {
+        if let GenericLoadable::Failed(e) = self {
+            Some(e)
+        } else {
+            None
+        }
+    }
+
+    pub fn maybe_get(&self) -> Option<&T> {
+        if let GenericLoadable::Loaded(v) = self {
+            Some(v)
+        } else {
+            None
+        }
+    }
+}
+
 // App utils
 impl App {
     pub(crate) fn try_save_accounts(&mut self) {

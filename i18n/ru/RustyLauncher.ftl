@@ -156,13 +156,11 @@ version-type-desc = { $kind ->
     [alpha] Самые ранние версии Minecraft.
 }
 
-modloader-desc = { $loader ->
-   *[vanilla] Обычный Minecraft.
-    [fabric] Самый популярный вариант для новых версий. Очень хорошо работает на слабых ПК, используется многими оптимизационными { -mod(case: "instrumental-plural") }.
-    [quilt] Форк Fabric с дополнительными фишками.
-    [neoforge] Современная алтернатива Forge. Обычно поддерживает { -mod(case: "plural") } Forge но это не гарантировано.
-    [forge] Самый старый загрузчик { -mod(case: "genetive-plural") } с самым большим количеством { -mod(case: "genetive-plural") } и покрытием версий.
-}
+modloader-desc-vanilla = Обычный Minecraft.
+modloader-desc-fabric = Самый популярный вариант для новых версий. Очень хорошо работает на слабых ПК, используется многими оптимизационными { -mod(case: "instrumental-plural") }.
+modloader-desc-quilt = Форк Fabric-а с дополнительными возможностями.
+modloader-desc-neoforge = Современная алтернатива Forge. Стремится поддерживать { -mod(case: "plural") } Forge но это не гарантируется.
+modloader-desc-forge = Самый старый загрузчик { -mod(case: "genetive-plural") } с самым большим каталогом { -mod(case: "genetive-plural") }.
 
 inst-launch-toast-noacc = Не выбран аккаунт!
 inst-launch-toast-noselectedacc = Выберите аккаунт!
@@ -274,6 +272,7 @@ download-progress-type = { $kind ->
     [assets] текстуры
     [auth] система скинов
     [client] клиент
+    [modrinth] c Modrinth
    *[fallback] я не знаю
 }
 

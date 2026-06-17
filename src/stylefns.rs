@@ -1,9 +1,6 @@
 use iced::{
-    Alignment::Center,
-    Background, Border, Color, Element,
-    Length::{Fill, Shrink},
-    Shadow, Theme, border, color,
-    widget::{button, column, container, radio, row, text, text_input},
+    Background, Border, Center, Element, Fill, Shadow, Shrink, Theme, border,
+    widget::{button, column, container, row, text, text_input},
 };
 use sweeten::widget::progress_bar;
 
@@ -15,6 +12,7 @@ pub fn quick_tooltip<'a, Message: 'a>(
     container(text(tooltip_text))
         .style(container::rounded_box)
         .max_width(250)
+        .padding(2)
         .into()
 }
 
@@ -107,31 +105,6 @@ pub fn progress_bar_style(theme: &Theme) -> progress_bar::Style {
     style
 }
 
-pub fn inverted_radio(theme: &Theme, status: radio::Status) -> radio::Style {
-    let palette = theme.palette();
-    let default_style = radio::default(theme, status);
-    radio::Style {
-        background: Background::Color(match status {
-            radio::Status::Active { is_selected } => {
-                if is_selected {
-                    palette.primary.base.color
-                } else {
-                    Color::TRANSPARENT
-                }
-            }
-            radio::Status::Hovered { is_selected } => {
-                if is_selected {
-                    palette.primary.weak.color
-                } else {
-                    palette.primary.strong.color
-                }
-            }
-        }),
-        dot_color: color!(0x111111),
-        ..default_style
-    }
-}
-
 pub fn settings_row<'a, Message>(
     title: String,
     action: impl Into<Element<'a, Message>>,
@@ -173,10 +146,10 @@ where
 
         container::Style {
             text_color: None,
-            background: Some(Background::Color(palette.background.weakest.color)),
+            background: Some(Background::Color(palette.background.base.color)),
             border: Border {
-                color: palette.background.weaker.color,
-                width: 2.0,
+                color: palette.background.neutral.color,
+                width: 1.0,
                 radius: border::radius(4.0),
             },
             shadow: Shadow::default(),

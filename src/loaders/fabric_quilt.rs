@@ -195,10 +195,13 @@ pub struct FabricVersion {
     pub version: String,
 }
 
-pub async fn get_everything(
-    loader_url: &str,
-    game_url: &str,
-) -> anyhow::Result<(HashSet<String>, Vec<String>)> {
+#[derive(Debug, Clone)]
+pub struct FabricCache {
+    pub game_versions: HashSet<String>,
+    pub loader_versions: Vec<String>,
+}
+
+pub async fn get_everything(loader_url: &str, game_url: &str) -> anyhow::Result<FabricCache> {
     let version_list: Vec<FabricVersion> = reqwest::get(game_url)
         .await
         .context("failed to get version list for fabric/quilt")?
@@ -221,5 +224,8 @@ pub async fn get_everything(
 
     let loader_vec: Vec<String> = loader_list.iter().map(|v| v.version.to_owned()).collect();
 
-    Ok((version_set, loader_vec))
+    Ok(FabricCache {
+        game_versions: version_set,
+        loader_versions: loader_vec,
+    })
 }

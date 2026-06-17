@@ -15,11 +15,9 @@ pub enum BatchLabel {
     Assets,
     Injector,
     Client,
-    Mods,
-    Shaderpacks,
-    Resourcepacks,
+    Modrinth,
     Java,
-    Empty,
+    Waiting,
 }
 
 #[derive(Debug, Clone)]
@@ -82,7 +80,7 @@ pub struct DownloadProgress {
 impl DownloadProgress {
     pub fn new(request: DownloadRequest) -> Self {
         Self {
-            current_batch: BatchLabel::Empty,
+            current_batch: BatchLabel::Waiting,
             batch_index: 0,
             total_batches: 0,
             files_done: 0,

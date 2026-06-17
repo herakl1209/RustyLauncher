@@ -149,13 +149,11 @@ version-type-desc = { $kind ->
     [alpha] The earliest versions of Minecraft.
 }
 
-modloader-desc = { $loader ->
-   *[vanilla] The default Minecraft.
-    [fabric] The most popular option for modern versions. Lightweight, used by many optimization { -mod(case: "plural") }.
-    [quilt] Fork of Fabric with additional features.
-    [neoforge] The modern alternative to Forge. Aims to be backwards-compatible with Forge but not guaranteed.
-    [forge] The oldest modloader with the largest version coverage and { -mod(case: "plural") } catalog.
-}
+modloader-desc-vanilla = The default Minecraft.
+modloader-desc-fabric = The most popular option for modern versions. Lightweight, used by many optimization { -mod(case: "plural") }.
+modloader-desc-quilt = Fork of Fabric with additional features.
+modloader-desc-neoforge = The modern alternative to Forge. Aims to be backwards-compatible with Forge but not guaranteed.
+modloader-desc-forge = The oldest modloader with the largest version coverage and { -mod } catalog.
 
 inst-launch-toast-noacc = No account selected!
 inst-launch-toast-noselectedacc = Select an account to use!
@@ -265,6 +263,7 @@ download-progress-type = { $kind ->
     [assets] assets
     [auth] skin system
     [client] client
+    [modrinth] from Modrinth
    *[fallback] unknown
 }
 

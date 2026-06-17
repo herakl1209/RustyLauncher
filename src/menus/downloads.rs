@@ -36,11 +36,9 @@ impl App {
             BatchLabel::Assets => fl!("download-progress-type", kind = "assets"),
             BatchLabel::Injector => fl!("download-progress-type", kind = "auth"),
             BatchLabel::Client => fl!("download-progress-type", kind = "client"),
-            BatchLabel::Java => "Java".to_string(),
-            BatchLabel::Mods => fl!("mc-mod", number = 2),
-            BatchLabel::Resourcepacks => fl!("mc-resourcepack", number = 2),
-            BatchLabel::Shaderpacks => fl!("mc-shader", number = 2),
-            _ => "(?)".to_string(),
+            BatchLabel::Java => String::from("Java"),
+            BatchLabel::Modrinth => fl!("download-progress-type", kind = "modrinth"),
+            BatchLabel::Waiting => String::from("(?)"),
         };
 
         (
@@ -136,31 +134,23 @@ impl App {
     }
 
     pub(crate) fn view_download_prep(&self) -> Element<'_, Message> {
-        container(
-            column![
-                Linear::new().width(Fill),
-                self.download_prep.as_ref().and_then(|prep| {
-                    text(fl!(
-                        "download-prep-sub",
-                        kind = prep.label,
-                        name = prep.name
-                    ))
-                    .size(SUB_TITLE_SIZE)
-                    .into()
-                }),
-                self.download_prep
-                    .as_ref()
-                    .and_then(|p| p.cancel.as_ref())
-                    .and_then(|_| iced_dialog::button(
-                        fl!("cancel"),
-                        Message::PrepMessage(PrepMessage::Cancel)
-                    )
-                    .into())
-            ]
-            .spacing(FORM_SPACING),
-        )
-        .center_x(Fill)
-        .center_y(Fill)
+        column![
+            Linear::new().width(Fill),
+            self.download_prep.as_ref().and_then(|prep| {
+                text(fl!(
+                    "download-prep-sub",
+                    kind = prep.label,
+                    name = prep.name
+                ))
+                .size(SUB_TITLE_SIZE)
+                .into()
+            }),
+            self.download_prep.is_some().then(|| iced_dialog::button(
+                fl!("cancel"),
+                Message::PrepMessage(PrepMessage::Cancel)
+            ))
+        ]
+        .spacing(FORM_SPACING)
         .into()
     }
 }

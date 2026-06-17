@@ -7,6 +7,7 @@ use crate::{
         self, ModrinthCategoryUnit, ModrinthError, ModrinthProject, ModrinthProjectType,
         ModrinthSearchHit, ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion,
     },
+    utils::GenericLoadable,
 };
 use iced::{
     Task, task, time,
@@ -22,11 +23,7 @@ use std::{
 type ModrinthTaskResult<T> = Result<T, Arc<ModrinthError>>;
 
 // smol Loadable enum to make everything easier to read
-pub enum Loadable<T, E = Arc<ModrinthError>> {
-    Loading,
-    Loaded(T),
-    Failed(E),
-}
+pub type Loadable<T, E = Arc<ModrinthError>> = GenericLoadable<T, E>;
 
 pub struct SelectedProject {
     pub id: String,

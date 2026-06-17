@@ -38,7 +38,7 @@ impl App {
         match msg {
             PrepMessage::Start(request) => {
                 let data_path = self.data_path.clone();
-                let cached_vm = self.cached_vm.clone();
+                let cached_vm = self.cached_vm.maybe_get().cloned();
                 let request_clone = request.clone();
 
                 let available_majors: Vec<u32> = self

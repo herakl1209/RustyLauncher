@@ -1,18 +1,20 @@
 use crate::fl;
-use crate::stylefns::{button_with_radius, inverted_radio, quick_tooltip, text_input_with_radius};
+use crate::stylefns::{button_with_radius, quick_tooltip, text_input_with_radius};
 use crate::utils::{FORM_SPACING, PAGE_SPACING, SCROLLABLE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
-use crate::widgets::Linear;
 use crate::{
-    App, handlers::instance_creation::InstancePopupMessage, instances::Loader, moyang::VersionType,
+    App,
+    handlers::instance_creation::{InstancePopupMessage, ManifestLoadable},
+    instances::Loader,
+    moyang::VersionType,
 };
 use iced::border;
+use iced::widget::container;
 use iced::{
     Alignment::Center,
     Element,
     Length::Fill,
     widget::{
-        Row, button, column, combo_box, container, radio, row, scrollable, svg, text, text_input,
-        tooltip,
+        Row, button, center, column, combo_box, row, scrollable, svg, text, text_input, tooltip,
     },
 };
 use sweeten::widget::{Column, checkbox};
@@ -34,65 +36,85 @@ pub const LOADER_LIST: [Loader; 5] = [
 
 impl App {
     pub(crate) fn view_instance_creation(&self) -> Element<'_, InstancePopupMessage> {
+        let selected_loader = self.instance_popup.meta.install.loader();
+
         let game_versions: Element<'_, InstancePopupMessage> = match &self.cached_vm {
-            Some(vm) => scrollable(
-                vm.versions
-                    .iter()
-                    .filter(|v| self.instance_popup.ver_type.contains(&v.version_type))
-                    .filter(|v| v.id.contains(&self.instance_popup.ver_search))
-                    .fold(
-                        Column::new()
-                            .spacing(FORM_SPACING)
-                            .id(self.instance_popup.column_id.clone()),
-                        |col, version| {
+            ManifestLoadable::Loading => center(text(fl!("loading")).size(SUB_TITLE_SIZE))
+                .height(150)
+                .width(Fill)
+                .into(),
+            ManifestLoadable::Failed(e) => {
+                center(text(e).size(SUB_TITLE_SIZE).font(self.monospace_font()))
+                    .height(150)
+                    .width(Fill)
+                    .into()
+            }
+            ManifestLoadable::Loaded(manifest) => scrollable(
+                Column::with_children(
+                    manifest
+                        .versions
+                        .iter()
+                        .filter(|v| self.instance_popup.ver_type.contains(&v.version_type))
+                        .filter(|v| v.id.contains(&self.instance_popup.ver_search))
+                        .map(|version| {
                             let selected = version.id == self.instance_popup.meta.version;
-                            let supported = match self.instance_popup.meta.install.loader() {
-                                Loader::Vanilla => true,
-                                Loader::Fabric => self.cached_fabric_versions.contains(&version.id),
-                                Loader::Quilt => self.cached_quilt_versions.contains(&version.id),
-                                Loader::Forge => {
-                                    self.cached_forge_versions.contains_key(&version.id)
-                                }
+                            let supported = match selected_loader {
+                                Loader::Fabric => self
+                                    .cached_fabric_versions
+                                    .maybe_get()
+                                    .is_some_and(|v| v.game_versions.contains(&version.id)),
+                                Loader::Quilt => self
+                                    .cached_quilt_versions
+                                    .maybe_get()
+                                    .is_some_and(|v| v.game_versions.contains(&version.id)),
                                 Loader::NeoForge => {
-                                    self.cached_neoforge_versions.contains_key(&version.id)
+                                    self.cached_neoforge_versions.maybe_get().is_some_and(|v| {
+                                        v.keys().any(|neo_version| neo_version == &version.id)
+                                    })
                                 }
+                                Loader::Forge => {
+                                    self.cached_forge_versions.maybe_get().is_some_and(|v| {
+                                        v.keys().any(|forge_version| forge_version == &version.id)
+                                    })
+                                }
+                                Loader::Vanilla => true,
                             };
 
-                            col.push(
-                                button(if supported {
-                                    text(&version.id)
-                                } else {
-                                    text(fl!(
-                                        "inst-creation-modlnotsupported",
-                                        version = version.id.as_str()
-                                    ))
-                                })
-                                .on_press_maybe(supported.then_some({
+                            button(if supported {
+                                text(&version.id)
+                            } else {
+                                text(fl!(
+                                    "inst-creation-modlnotsupported",
+                                    version = version.id.as_str()
+                                ))
+                            })
+                            .on_press_maybe(
+                                supported.then(|| {
                                     InstancePopupMessage::VersionChange(version.id.clone())
-                                }))
-                                .width(Fill)
-                                .style(if !supported {
-                                    button::subtle
-                                } else if selected {
-                                    button::primary
-                                } else {
-                                    button::secondary
                                 }),
                             )
-                        },
-                    ),
+                            .width(Fill)
+                            .style(if !supported {
+                                button::subtle
+                            } else if selected {
+                                button::primary
+                            } else {
+                                button::secondary
+                            })
+                            .into()
+                        }),
+                )
+                .spacing(FORM_SPACING)
+                .id(self.instance_popup.column_id.clone()),
             )
-            .id(self.instance_popup.scrollable_id.clone())
             .height(150)
+            .id(self.instance_popup.scrollable_id.clone())
             .spacing(SCROLLABLE_SPACING)
             .into(),
-            None => container(Linear::new()).center_x(Fill).into(),
         };
 
         let refresh_button = button(text(fl!("refresh"))).on_press_maybe(
-            self.cached_vm
-                .is_some()
-                .then_some(InstancePopupMessage::Refresh),
+            (!self.cached_vm.is_loading()).then_some(InstancePopupMessage::Refresh),
         );
 
         let type_str = |t: &VersionType| match t {
@@ -101,8 +123,6 @@ impl App {
             VersionType::OldBeta => "beta",
             VersionType::OldAlpha => "alpha",
         };
-
-        let loader = self.instance_popup.meta.install.loader();
 
         let version_row = Row::with_children(VERSION_TYPES.iter().map(|kind| {
             let t = type_str(kind);
@@ -117,51 +137,89 @@ impl App {
         }))
         .spacing(FORM_SPACING);
 
-        let selected_loader = Some(loader);
-        let on_loader = |l| InstancePopupMessage::LoaderChange {
-            loader: l,
-            version: None,
-        };
+        let loader_row =
+            Row::with_children(LOADER_LIST.iter().enumerate().map(|(index, loader)| {
+                let (loading, error) = match loader {
+                    Loader::Vanilla => (false, None),
+                    Loader::Fabric => (
+                        self.cached_fabric_versions.is_loading(),
+                        self.cached_fabric_versions.error(),
+                    ),
+                    Loader::Quilt => (
+                        self.cached_quilt_versions.is_loading(),
+                        self.cached_quilt_versions.error(),
+                    ),
+                    Loader::NeoForge => (
+                        self.cached_neoforge_versions.is_loading(),
+                        self.cached_neoforge_versions.error(),
+                    ),
+                    Loader::Forge => (
+                        self.cached_forge_versions.is_loading(),
+                        self.cached_forge_versions.error(),
+                    ),
+                };
 
-        let loader_info = |t: &Loader| match t {
-            Loader::Vanilla => ("vanilla", self.cached_vm.is_some()),
-            Loader::Fabric => (
-                "fabric",
-                !self.cached_fabric_loaders.is_empty() && !self.cached_fabric_versions.is_empty(),
-            ),
-            Loader::Quilt => (
-                "quilt",
-                !self.cached_quilt_loaders.is_empty() && !self.cached_quilt_versions.is_empty(),
-            ),
-            Loader::NeoForge => ("neoforge", !self.cached_neoforge_versions.is_empty()),
-            Loader::Forge => ("forge", !self.cached_forge_versions.is_empty()),
-        };
+                let radius = if index == (LOADER_LIST.len() - 1) {
+                    border::right(4.0)
+                } else if index == 0 {
+                    border::left(4.0)
+                } else {
+                    border::radius(0.0)
+                };
 
-        let loader_row = LOADER_LIST.iter().fold(
-            Row::new().spacing(FORM_SPACING).align_y(Center),
-            |r, kind| {
-                let t = loader_info(kind);
-                let mut c = t.0.chars();
-                r.push(tooltip(
-                    if t.1 {
-                        radio(
-                            c.next()
-                                .map(|f| f.to_uppercase().to_string() + c.as_str())
-                                .unwrap_or_default(),
-                            *kind,
-                            selected_loader,
-                            on_loader,
-                        )
-                        .style(inverted_radio)
-                        .into()
+                let loader_button: iced::widget::Button<'_, InstancePopupMessage> =
+                    button(if error.is_none() {
+                        Element::from(text(if !loading {
+                            loader.to_string()
+                        } else {
+                            fl!("loading")
+                        }))
                     } else {
-                        Element::from(Linear::new())
-                    },
-                    quick_tooltip(fl!("modloader-desc", loader = t.0)),
-                    tooltip::Position::Bottom,
-                ))
-            },
-        );
+                        row![crate::icons::x(), text(loader.to_string())]
+                            .spacing(TIGHT_SPACING)
+                            .align_y(Center)
+                            .into()
+                    })
+                    .on_press_maybe(
+                        (!loading & error.is_none())
+                            .then_some(InstancePopupMessage::LoaderChange(*loader)),
+                    )
+                    .style(button_with_radius(
+                        if loading || error.is_some() {
+                            button::subtle
+                        } else if *loader == selected_loader {
+                            button::primary
+                        } else {
+                            button::secondary
+                        },
+                        radius,
+                    ));
+
+                if loading {
+                    return loader_button.into();
+                };
+
+                let tooltip_content: Element<'_, InstancePopupMessage> = if let Some(err) = error {
+                    container(text(err).font(self.monospace_font()))
+                        .max_width(300)
+                        .padding(2)
+                        .style(container::rounded_box)
+                        .into()
+                } else {
+                    quick_tooltip(match loader {
+                        Loader::Vanilla => fl!("modloader-desc-vanilla"),
+                        Loader::Fabric => fl!("modloader-desc-fabric"),
+                        Loader::Quilt => fl!("modloader-desc-quilt"),
+                        Loader::NeoForge => fl!("modloader-desc-neoforge"),
+                        Loader::Forge => fl!("modloader-desc-forge"),
+                    })
+                    .into()
+                };
+
+                tooltip(loader_button, tooltip_content, tooltip::Position::Top).into()
+            }))
+            .spacing(1)
+            .align_y(Center);
 
         column![
             text(fl!("inst-creation-name")).size(SUB_TITLE_SIZE),
@@ -174,7 +232,7 @@ impl App {
                     )),
                 button(crate::icons::revert())
                     .on_press_maybe(
-                        (self.instance_popup.name_changed && self.cached_vm.is_some())
+                        (self.instance_popup.name_changed && !self.cached_vm.is_loading())
                             .then_some(InstancePopupMessage::RevertName)
                     )
                     .style(button_with_radius(button::primary, border::right(2.0)))
@@ -206,7 +264,7 @@ impl App {
                         .loader_version()
                         .map(String::from);
                     row![
-                        svg(match loader {
+                        svg(match selected_loader {
                             Loader::Fabric => crate::icons::FABRIC_SVG.clone(),
                             Loader::Quilt => crate::icons::QUILT_SVG.clone(),
                             Loader::NeoForge => crate::icons::NEOFORGE_SVG.clone(),
@@ -225,16 +283,12 @@ impl App {
                             state,
                             &fl!("inst-creation-pick-modloader-version"),
                             loader_version.as_ref(),
-                            move |version| InstancePopupMessage::LoaderChange {
-                                loader,
-                                version: Some(version),
-                            },
+                            InstancePopupMessage::LoaderVersionChange
                         )
                     ]
                     .align_y(Center)
                     .spacing(TIGHT_SPACING)
                 }),
-            // Sadly, in this row we have to use raw buttons, no way around it...
             row![
                 button(text(fl!("create"))).on_press(InstancePopupMessage::Create),
                 refresh_button,
