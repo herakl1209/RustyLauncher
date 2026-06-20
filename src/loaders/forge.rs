@@ -95,6 +95,21 @@ pub async fn get_versions() -> anyhow::Result<HashMap<String, Vec<String>>> {
     Ok(map)
 }
 
+// const FORGE_VERSION_URL: &str =
+//     "https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json";
+
+// pub async fn get_versions() -> anyhow::Result<HashMap<String, Vec<String>>> {
+//     Ok(reqwest::get(FORGE_VERSION_URL)
+//         .await?
+//         .error_for_status()?
+//         .json()
+//         .await?)
+// }
+
+// pub async fn fetch_version(version: &str) -> anyhow::Result<Vec<u8>> {
+//     Ok(reqwest::get(format!("https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar")).await?.error_for_status()?.bytes().await?.to_vec())
+// }
+
 // REAL FORGE PATCHING
 #[derive(Deserialize)]
 pub struct ModernInstallProfile {

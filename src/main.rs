@@ -3,6 +3,7 @@
 mod accounts;
 mod action;
 mod download_streamer;
+mod error;
 mod icons;
 mod instances;
 mod io;
@@ -27,13 +28,14 @@ use crate::{
         download_prep::{DownloadPrep, PrepMessage},
         instance_creation::{InstanceCreationPopup, InstancePopupMessage, ManifestLoadable},
         instance_settings::{InstanceConfMsg, InstanceSettingsMenu},
-        instances::{InstanceMsg, RunningInstance},
+        instances::{InstanceLoadable, InstanceMsg, RunningInstance},
         logging::{self, MCLogger},
         modrinth::{ModrinthMsg, ModrinthState},
         settings::{SettingsMsg, SettingsPage},
     },
     icons::PHOSPHOR_BYTES,
-    instances::{Instance, scan_instances},
+    instances::{Instance, find_instances},
+    io::IoError,
     jarva::{JavaInstall, find_all_javas},
     loaders::{
         fabric_quilt::FabricCache,
@@ -176,7 +178,7 @@ pub(crate) struct App {
     data_path: PathBuf,
     settings: Settings,
     cached_javas: Option<Vec<JavaInstall>>,
-    cached_instances: Option<Vec<Instance>>,
+    cached_instances: InstanceLoadable,
     cached_vm: ManifestLoadable<VersionManifest>,
     cached_fabric_versions: ManifestLoadable<FabricCache>,
     cached_quilt_versions: ManifestLoadable<FabricCache>,
@@ -241,7 +243,7 @@ pub(crate) enum Message {
     ToastTick,
     RefreshTick,
     RefreshResult(String, AuthResult),
-    InstancesScanned(Vec<Instance>),
+    InstancesScanned(Result<Vec<Instance>, Arc<IoError>>),
     JavasRefreshed(Vec<JavaInstall>),
     Download(DownloadMessage),
     DownloadProgress(DownloadProgressMessage),
@@ -320,9 +322,11 @@ impl App {
             Task::done(Message::RefreshTick), // refresh accounts
             Task::perform(
                 async move {
-                    tokio::task::spawn_blocking(move || scan_instances(&instances_dir))
-                        .await
-                        .unwrap()
+                    tokio::task::spawn_blocking(move || {
+                        find_instances(&instances_dir).map_err(Arc::new)
+                    })
+                    .await
+                    .unwrap()
                 },
                 Message::InstancesScanned,
             ), // scan instances
@@ -350,12 +354,12 @@ impl App {
             data_path: data_dir.clone(),
             settings,
             cached_javas: None,
-            cached_instances: None,
-            cached_vm: ManifestLoadable::Loading,
-            cached_fabric_versions: ManifestLoadable::Loading,
-            cached_quilt_versions: ManifestLoadable::Loading,
-            cached_forge_versions: ManifestLoadable::Loading,
-            cached_neoforge_versions: ManifestLoadable::Loading,
+            cached_instances: InstanceLoadable::NotAsked,
+            cached_vm: ManifestLoadable::NotAsked,
+            cached_fabric_versions: ManifestLoadable::NotAsked,
+            cached_quilt_versions: ManifestLoadable::NotAsked,
+            cached_forge_versions: ManifestLoadable::NotAsked,
+            cached_neoforge_versions: ManifestLoadable::NotAsked,
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),
@@ -469,10 +473,16 @@ impl App {
                     }
                 }
             }
-            Message::InstancesScanned(mut instances) => {
-                instances.sort_by_key(|i| i.metadata.index);
-                self.cached_instances = Some(instances);
-            }
+            Message::InstancesScanned(result) => match result {
+                Ok(mut list) => {
+                    list.sort_by_key(|i| i.metadata.index);
+                    self.cached_instances = InstanceLoadable::Loaded(list);
+                }
+                Err(e) => {
+                    error!("failed to scan instances: {:?}", e);
+                    self.cached_instances = InstanceLoadable::Failed(e);
+                }
+            },
             Message::JavasRefreshed(javas) => {
                 self.cached_javas = Some(javas);
             }
@@ -542,13 +552,15 @@ impl App {
         match target {
             MenuInstances::Instance => {
                 self.menu = Menu::Instance;
-                if self.cached_instances.is_none() {
+                if self.cached_instances.not_asked() {
                     let instances_dir = self.data_path.clone().join("instances");
                     return Task::perform(
                         async move {
-                            tokio::task::spawn_blocking(move || scan_instances(&instances_dir))
-                                .await
-                                .unwrap()
+                            tokio::task::spawn_blocking(move || {
+                                find_instances(&instances_dir).map_err(Arc::new)
+                            })
+                            .await
+                            .unwrap()
                         },
                         Message::InstancesScanned,
                     );
@@ -586,7 +598,7 @@ impl App {
         if let Some(state) = self.loggers.get(&id) {
             let Some(inst) = self
                 .cached_instances
-                .as_ref()
+                .maybe_get()
                 .and_then(|a| a.iter().find(|i| i.path == state.path))
             else {
                 error!("failed to get instance for logging: path={:?}", state.path);
@@ -603,18 +615,7 @@ impl App {
             Menu::Settings { page } => self.view_settings_menu(page),
             Menu::Account => self.view_account_menu(),
             Menu::InstanceSettings(menu) => self.view_instance_settings(menu),
-            Menu::Rinth(state) => {
-                // find held instance
-                if let Some(cache) = self.cached_instances.as_ref()
-                    && let Some(inst) = cache.iter().find(|a| a.path == state.selected_instance)
-                {
-                    state
-                        .view(self.monospace_font(), self.current_theme(), inst)
-                        .map(Message::ModrinthMsg)
-                } else {
-                    space().into()
-                }
-            }
+            Menu::Rinth(state) => self.view_modrinth(state),
         };
 
         let nav_btn = |icon, txt, message| {
@@ -704,7 +705,7 @@ impl App {
         if let Some(state) = self.loggers.get(&id) {
             let Some(inst) = self
                 .cached_instances
-                .as_ref()
+                .maybe_get()
                 .and_then(|cache| cache.iter().find(|a| a.path == state.path))
             else {
                 return String::new();

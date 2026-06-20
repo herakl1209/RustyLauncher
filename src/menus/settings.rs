@@ -10,12 +10,13 @@ use crate::{
 };
 use i18n_embed::LanguageLoader;
 use iced::{
-    Center, Element, Fill, FillPortion, Theme, border,
+    Center, Element, Fill, FillPortion, Theme, border, mouse,
     widget::{
         Grid, button, column, combo_box, container, grid::Sizing, iced, pick_list, right_center,
         row, rule, scrollable, space, text,
     },
 };
+use sweeten::toggler;
 
 // this is purely for UI so it stays here
 
@@ -86,6 +87,13 @@ impl App {
                 pick_list(current_locale, Locale::all(), Locale::to_string)
                     .on_select(|l| SettingsMsg::LocaleSwitch(l.code))
                     .placeholder(fl!("settings-language-picker"))
+            ),
+            settings_with_info(
+                toggler(!self.settings.no_link_dialog)
+                    .on_toggle(|t| SettingsMsg::LinkDialogToggle(!t))
+                    .interaction(mouse::Interaction::Pointer)
+                    .label(fl!("settings-link-dialog")),
+                fl!("settings-link-dialog", "info")
             ),
             rule::horizontal(1),
             text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),

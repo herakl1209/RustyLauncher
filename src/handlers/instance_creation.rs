@@ -1,12 +1,11 @@
 // Instance creation popup handler
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use crate::{
     App, Message, fl,
-    instances::{
-        CreateResponse, InstanceMetadata, Loader, LoaderInstall, create_instance, scan_instances,
-    },
+    handlers::instances::InstanceLoadable,
+    instances::{InstanceMetadata, Loader, LoaderInstall, create_instance, find_instances},
     loaders::{
         fabric_quilt::{self, FabricCache},
         forge, neoforge,
@@ -25,7 +24,7 @@ use sweeten::{scrollable::AbsoluteOffset, widget::operation::position};
 pub type ManifestLoadable<T, E = String> = GenericLoadable<T, E>;
 
 #[derive(Debug, Clone)]
-enum ManifestMessage {
+pub enum ManifestMessage {
     Mojang(Result<VersionManifest, String>),
     Fabric(Result<FabricCache, String>),
     Quilt(Result<FabricCache, String>),
@@ -58,9 +57,9 @@ pub(crate) struct InstanceCreationPopup {
     pub name: String,
     pub slugified_name: String, // preview
     pub name_changed: bool, // default version name = version, if the user doesn't change the name then it shall keep changing for each version
+    pub search: String,
     pub meta: InstanceMetadata,
-    pub ver_type: Vec<VersionType>,
-    pub ver_search: String,
+    pub version_type: Vec<VersionType>,
     pub modloader_state: Option<combo_box::State<String>>,
     pub column_id: position::Id,
     pub scrollable_id: Id,
@@ -74,9 +73,9 @@ impl InstanceCreationPopup {
             name: "My profile".to_string(),
             slugified_name: "my-profile".to_string(),
             name_changed: false,
+            search: String::new(),
             meta: InstanceMetadata::default(),
-            ver_type: vec![VersionType::Release],
-            ver_search: String::new(),
+            version_type: vec![VersionType::Release],
             modloader_state: None,
             column_id: position::Id::unique(),
             scrollable_id: Id::unique(),
@@ -117,17 +116,24 @@ impl App {
                 self.instance_popup.open = true;
 
                 let mut tasks = Vec::new();
-                if let Some(cache) = self.cached_vm.maybe_get() {
-                    self.instance_popup.meta.version = cache.latest.release.clone();
-                    self.instance_popup.slugified_name = slugify(&self.instance_popup.name);
-                } else {
-                    tasks.push(fetch_manifest(
-                        moyang::fetch_version_manifest(),
-                        ManifestMessage::Mojang,
-                    ))
+
+                match &self.cached_vm {
+                    ManifestLoadable::NotAsked => {
+                        tasks.push(fetch_manifest(
+                            moyang::fetch_version_manifest(),
+                            ManifestMessage::Mojang,
+                        ));
+                    }
+                    ManifestLoadable::Loaded(cache) => {
+                        self.instance_popup.meta.version = cache.latest.release.clone();
+                        self.instance_popup.slugified_name = slugify(&cache.latest.release);
+                    }
+                    _ => {}
                 }
 
-                if self.cached_fabric_versions.is_loading() {
+                if self.cached_fabric_versions.not_asked() {
+                    self.cached_fabric_versions = ManifestLoadable::Loading;
+
                     tasks.push(fetch_manifest(
                         fabric_quilt::get_everything(
                             fabric_quilt::FABRIC_META,
@@ -137,7 +143,9 @@ impl App {
                     ))
                 }
 
-                if self.cached_quilt_versions.is_loading() {
+                if self.cached_quilt_versions.not_asked() {
+                    self.cached_quilt_versions = ManifestLoadable::Loading;
+
                     tasks.push(fetch_manifest(
                         fabric_quilt::get_everything(
                             fabric_quilt::QUILT_META,
@@ -147,14 +155,18 @@ impl App {
                     ))
                 }
 
-                if self.cached_neoforge_versions.is_loading() {
+                if self.cached_neoforge_versions.not_asked() {
+                    self.cached_neoforge_versions = ManifestLoadable::Loading;
+
                     tasks.push(fetch_manifest(
                         neoforge::get_versions(),
                         ManifestMessage::NeoForge,
                     ));
                 }
 
-                if self.cached_forge_versions.is_loading() {
+                if self.cached_forge_versions.not_asked() {
+                    self.cached_forge_versions = ManifestLoadable::Loading;
+
                     tasks.push(fetch_manifest(
                         forge::get_versions(),
                         ManifestMessage::Forge,
@@ -362,7 +374,7 @@ impl App {
                         break 'scroll Task::none();
                     };
 
-                    self.instance_popup.ver_type = vec![fallback_info.version_type];
+                    self.instance_popup.version_type = vec![fallback_info.version_type];
 
                     let Some(index) = version_list
                         .versions
@@ -430,13 +442,13 @@ impl App {
             }
             InstancePopupMessage::VersionTypeChange { kind, toggle } => {
                 if toggle {
-                    self.instance_popup.ver_type.push(*kind);
+                    self.instance_popup.version_type.push(*kind);
                 } else {
-                    self.instance_popup.ver_type.retain(|i| i != kind);
+                    self.instance_popup.version_type.retain(|i| i != kind);
                 }
             }
             InstancePopupMessage::SearchChange(new) => {
-                self.instance_popup.ver_search = new.to_lowercase()
+                self.instance_popup.search = new.to_lowercase()
             }
             InstancePopupMessage::Create => {
                 // Check errors
@@ -474,63 +486,69 @@ impl App {
                 }
 
                 if !self.instance_popup.errors.is_empty() {
-                    // Do Nothing
                     return Task::none();
                 }
                 self.instance_popup.meta.display_name = self.instance_popup.name.clone();
 
-                // Calculate index
-
                 let next_index = self
                     .cached_instances
-                    .as_ref()
+                    .maybe_get()
                     .map(|insts| insts.iter().map(|i| i.metadata.index).max().unwrap_or(-1) + 1)
                     .unwrap_or(0);
                 self.instance_popup.meta.index = next_index;
 
-                // Create the instance
-                match create_instance(
-                    &self.data_path.join("instances"),
+                let instances_dir = self.data_path.join("instances");
+
+                let task = match create_instance(
+                    &instances_dir,
                     self.instance_popup.meta.clone(),
                     &normalized_name,
                 ) {
-                    Ok(CreateResponse::Success) => {
+                    Ok(inst) => {
+                        let cache_task = if let InstanceLoadable::Loaded(ref mut cache) =
+                            self.cached_instances
+                        {
+                            cache.push(inst);
+                            Task::none()
+                        } else {
+                            spdlog::warn!(
+                                "still trying to find instances while creating one! are we overload?"
+                            );
+
+                            Task::perform(
+                                async move {
+                                    tokio::task::spawn_blocking(move || {
+                                        find_instances(&instances_dir).map_err(Arc::new)
+                                    })
+                                    .await
+                                    .unwrap()
+                                },
+                                Message::InstancesScanned,
+                            )
+                        };
+
                         self.toaster.push(
                             success_toast!(fl!("inst-creation-toast-success"))
                                 .title(fl!("inst-creation-manager")),
                         );
 
-                        self.instance_popup = InstanceCreationPopup::new();
-                        let instances_dir = self.data_path.clone().join("instances");
-
-                        return Task::perform(
-                            async move {
-                                tokio::task::spawn_blocking(move || scan_instances(&instances_dir))
-                                    .await
-                                    .unwrap()
-                            },
-                            Message::InstancesScanned,
-                        );
-                    }
-                    Ok(CreateResponse::AlreadyExists) => {
-                        self.toaster.push(
-                            error_toast!(fl!("inst-creation-err", kind = "taken"))
-                                .title(fl!("inst-creation-manager")),
-                        );
+                        cache_task
                     }
                     Err(e) => {
                         spdlog::error!("failed to create instance: {:?}", e);
                         self.toaster.push(
                             error_toast!(fl!(
                                 "inst-creation-toast-creation",
-                                error = format!("{e:#}")
+                                error = e.to_string()
                             ))
                             .title(fl!("inst-creation-manager")),
                         );
+                        Task::none()
                     }
-                }
+                };
 
                 self.instance_popup = InstanceCreationPopup::new();
+                return task;
             }
             InstancePopupMessage::Cancel => {
                 self.instance_popup = InstanceCreationPopup::new();

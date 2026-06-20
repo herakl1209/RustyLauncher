@@ -30,7 +30,7 @@ pub(crate) enum SettingsMsg {
     ImportError(String),
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
-    // SystemMode(iced::theme::Mode),
+    LinkDialogToggle(bool),
     FontsLoaded(Result<Vec<Family>, font::Error>),
     ChangeLoggingFont(Family),
 }
@@ -116,6 +116,7 @@ impl App {
                         .push(success_toast!(fl!("dialogs-account-reset")));
                 }
             },
+            SettingsMsg::LinkDialogToggle(t) => self.settings.no_link_dialog = t,
             SettingsMsg::PageSwitch(page) => self.menu = Menu::Settings { page },
             SettingsMsg::FontsLoaded(r) => match r {
                 Ok(fonts) => self.fonts = Some(combo_box::State::new(fonts)),

@@ -1,11 +1,12 @@
 use crate::{
     App, Menu, Message,
     action::Action,
+    error::Localizable,
     handlers::instance_settings::{InstConfAddon, InstanceConfMsg},
     instances::{Instance, Loader},
     modrinth::{
-        self, ModrinthCategoryUnit, ModrinthError, ModrinthProject, ModrinthProjectType,
-        ModrinthSearchHit, ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion,
+        self, ModrinthCategoryUnit, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
+        ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion,
     },
     utils::GenericLoadable,
 };
@@ -20,10 +21,10 @@ use std::{
     sync::Arc,
 };
 
-type ModrinthTaskResult<T> = Result<T, Arc<ModrinthError>>;
+type ModrinthTaskResult<T> = Result<T, Arc<reqwest::Error>>;
 
 // smol Loadable enum to make everything easier to read
-pub type Loadable<T, E = Arc<ModrinthError>> = GenericLoadable<T, E>;
+pub type Loadable<T, E = Arc<reqwest::Error>> = GenericLoadable<T, E>;
 
 pub struct SelectedProject {
     pub id: String,
@@ -58,6 +59,13 @@ pub(crate) struct ModrinthState {
 }
 
 pub const PAGE_OPTIONS: [u8; 6] = [5, 10, 15, 20, 50, 100];
+
+#[derive(Debug, Clone)]
+pub enum LinkMsg {
+    Dialog(Option<markdown::Uri>),
+    Open,
+    AskToggle(bool),
+}
 
 #[derive(Debug, Clone)]
 pub(crate) enum ModrinthMsg {
@@ -95,8 +103,7 @@ pub(crate) enum ModrinthMsg {
     ProjectSelected(Option<String>), // By making it an Option, we can effectively deselect.
     ProjectVersionSelected(ModrinthVersion),
     ToggleProject,
-    LinkDialog(Option<markdown::Uri>),
-    LinkOpen,
+    Link(LinkMsg),
     Close,
 }
 
@@ -112,7 +119,7 @@ impl ModrinthState {
         let mut state = Self {
             page: 1,
             total_pages: None,
-            list: Loadable::Loading,
+            list: Loadable::NotAsked,
             visible_projects: HashSet::new(),
             categories: HashMap::new(),
             project_type: match addon {
@@ -225,6 +232,7 @@ impl ModrinthState {
         msg: ModrinthMsg,
         held_instance: &Instance,
         toaster: &mut iced_toaster::Toaster<Message>,
+        no_link_dialog: &mut bool,
     ) -> Action<Event, ModrinthMsg> {
         match msg {
             ModrinthMsg::Page(page) => {
@@ -337,7 +345,7 @@ impl ModrinthState {
                 }
                 Err(e) => {
                     spdlog::error!("failed to fetch icon from Modrinth's CDN: {:?}", e);
-                    toaster.push(error_toast!(e.to_string()));
+                    toaster.push(error_toast!(e.localize()));
                 }
             },
             ModrinthMsg::ProjectPoppedIn(id) => {
@@ -515,14 +523,26 @@ impl ModrinthState {
 
                 return Action::instruction(Event::Close);
             }
-            ModrinthMsg::LinkDialog(link) => {
-                self.link_dialog = link;
-            }
-            ModrinthMsg::LinkOpen => {
-                if let Some(link) = self.link_dialog.take() {
-                    let _ = open::that_detached(&link);
+            ModrinthMsg::Link(lmsg) => match lmsg {
+                LinkMsg::Dialog(link) => {
+                    let Some(link) = link else {
+                        self.link_dialog = None;
+                        return Action::none();
+                    };
+
+                    if *no_link_dialog {
+                        let _ = open::that_detached(&link);
+                    } else {
+                        self.link_dialog = Some(link);
+                    }
                 }
-            }
+                LinkMsg::Open => {
+                    if let Some(link) = self.link_dialog.take() {
+                        let _ = open::that_detached(&link);
+                    }
+                }
+                LinkMsg::AskToggle(t) => *no_link_dialog = t,
+            },
         };
 
         Action::none()
@@ -538,14 +558,19 @@ impl App {
 
         let Some(inst) = self
             .cached_instances
-            .as_ref()
+            .maybe_get()
             .and_then(|cache| cache.iter().find(|a| a.path == state.selected_instance))
         else {
             spdlog::warn!("instance selected in Modrinth state is missing :(");
             return Task::none();
         };
 
-        let action = state.update(msg, inst, &mut self.toaster);
+        let action = state.update(
+            msg,
+            inst,
+            &mut self.toaster,
+            &mut self.settings.no_link_dialog,
+        );
 
         if let Some(event) = action.instruction {
             let event_task = match event {

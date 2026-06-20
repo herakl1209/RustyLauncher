@@ -181,6 +181,12 @@ modrinth-version-pick-shader = Выберите версию { -shaderpack(case:
 modrinth-version-add = Добавить в очередь скачивания
 modrinth-version-remove = Убрать из очереди скачивания
 
+modrinth-in-queue = (в очереди)
+modrinth-items-in-queue = { $number } вещей в очереди
+# восклицательный знак!111!!!
+modrinth-download = Скачать!
+modrinth-dont-ask-again = Не спрашивать снова
+
 # Здесь используем обычные key=value, ведь атрибуты - статичные, а в коде мы делаем match...
 
 modrinth-show-unsupported-mod-tooltip = Показывает { -mod(case: "plural") } несовместимые с Вашей версией Minecraft. Из-за этого, мод может быть сломанным или вызывать вылеты.
@@ -223,6 +229,9 @@ settings-mascot-picker = Выберите Вашего любимого маск
 
 settings-language = Язык
 settings-language-picker = Выберите Ваш язык здесь...
+
+settings-link-dialog = Подтверждать открытие внешних ссылок
+    .info = Действует только на странице Modrinth.
 
 settings-logging = Шрифт логов
 settings-logging-picker = Выберите свой любимый шрифт для логов...
@@ -329,5 +338,25 @@ generic-error = { $kind ->
 download-error-io = I/O ошибка во время скачивания, путь к файлу: { $path }. Ошибка: { $error }.
 download-error-network = Ошибка сети: { $error }.
 download-error-checksum = Скачанный файл не соответствует хэшу: ожиданно { $expected }, получено { $got }.
+
+reqwest-error-generic = Произошла неизвестная ошибка сети: { $error }.
+reqwest-error-status = Ошибка сети: от сервера получен ошибочный статус ({ $status }). Попробуйте снова позже.
+reqwest-error-timeout = Ошибка сети: превышено время ожидания для запроса. Проверьте Ваше подключение к интернету.
+reqwest-error-connection = Ошибка сети: ошибка подключения. Проверьте Ваше подключение к интернету. Ошибка: { $error }.
+reqwest-error-body = Ошибка сети: ошибка при чтении тела запроса. Проверьте Ваше подключение к интернету. Ошибка: { $error }.
+reqwest-error-decode = Ошибка сети: ошибка при декодировании запроса. Ошибка: { $error }.
+
+io-error-generic = Произошла неизвестная ошибка I/O: { $error }.
+io-error-not-found = Ошибка: файл не найден.
+io-error-already-exists = Ошибка: файл уже существует.
+io-error-not-dir = Ошибка: файл не папка.
+io-error-storage-full = Ошибка: на Вашем устройстве не достаточно места. Освободите место на диске.
+io-error-invalid-filename = Ошибка: некорректное имя файла.
+io-error-unexpected-eof = Ошибка: при I/O был получен неожиданный EOF.
+io-error-oom = Ошибка: не достаточно оперативной памяти.
+
+json-error = Ошибка при парсинге JSON: { $error }.
+ron-error = Ошибка при парсинге RON: { $error }.
+ron-ser-error = Ошибка при сериализации RON: { $error }.
 
 dynamic-title-instance-settings = Настройки { -profile(case: "genetive") }

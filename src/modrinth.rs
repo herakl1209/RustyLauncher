@@ -2,21 +2,9 @@
 
 use iced::widget;
 use serde::{Deserialize, Serialize};
-use snafu::{ResultExt, prelude::*};
 use std::collections::HashMap;
 
-use crate::fl;
 use crate::instances::Loader;
-
-#[derive(Debug, Snafu)]
-pub(crate) enum ModrinthError {
-    #[snafu(display("{}", fl!("generic-error", kind = "network", what = "Modrinth", error = source.to_string())))]
-    NetworkError { source: reqwest::Error },
-    #[snafu(display("{}", fl!("generic-error", kind = "serialization", what = "Modrinth", error = source.to_string())))]
-    SerializationError { source: reqwest::Error },
-}
-
-type ModrinthResult<T> = Result<T, ModrinthError>;
 
 const CATEGORY_URL: &str = "https://api.modrinth.com/v2/tag/category";
 
@@ -66,17 +54,14 @@ pub struct ModrinthCategoryUnit {
 pub async fn categories(
     project_type: ModrinthProjectType,
     client: &reqwest::Client,
-) -> ModrinthResult<Vec<ModrinthCategoryUnit>> {
+) -> reqwest::Result<Vec<ModrinthCategoryUnit>> {
     let mut category_units: Vec<ModrinthCategoryUnit> = client
         .get(CATEGORY_URL)
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(SerializationSnafu)?;
+        .await?;
 
     category_units.retain(|a| a.project_type == project_type);
 
@@ -124,8 +109,8 @@ impl std::fmt::Display for ModrinthVersion {
 
 #[derive(Serialize)]
 struct ProjectVersionQuery {
-    loaders: String,
-    game_versions: String,
+    loaders: Option<String>,
+    game_versions: Option<String>,
     include_changelog: bool,
 }
 
@@ -135,18 +120,13 @@ pub async fn fetch_versions(
     loader: Option<Loader>,       // not needed for resourcepacks, shaderpacks
     game_version: Option<String>, // when the user clicks "show unsupported" this shall be None
     client: &reqwest::Client,
-) -> ModrinthResult<Vec<ModrinthVersion>> {
+) -> reqwest::Result<Vec<ModrinthVersion>> {
     let url = format!("https://api.modrinth.com/v2/project/{}/version", id);
 
     let query = ProjectVersionQuery {
-        loaders: serde_json::to_string(
-            &loader
-                .map(|l| vec![l.to_string().to_lowercase()])
-                .unwrap_or(Vec::new()),
-        )
-        .unwrap(),
-        game_versions: serde_json::to_string(&game_version.map(|v| vec![v]).unwrap_or(Vec::new()))
-            .unwrap(),
+        loaders: loader
+            .map(|l| serde_json::to_string(&vec![l.to_string().to_lowercase()]).unwrap()),
+        game_versions: game_version.map(|v| serde_json::to_string(&vec![v]).unwrap()),
         include_changelog: false,
     };
 
@@ -154,13 +134,10 @@ pub async fn fetch_versions(
         .get(url)
         .query(&query)
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(SerializationSnafu)?)
+        .await?)
 }
 
 const SEARCH_URL: &str = "https://api.modrinth.com/v2/search";
@@ -224,7 +201,7 @@ pub async fn search(
     version: Option<String>,
     index: ModrinthSearchIndex,
     client: &reqwest::Client,
-) -> ModrinthResult<ModrinthSearchResult> {
+) -> reqwest::Result<ModrinthSearchResult> {
     let facets: Vec<Vec<String>> = {
         let mut f = Vec::new();
         if let Some(version) = version {
@@ -259,13 +236,10 @@ pub async fn search(
         .get(SEARCH_URL)
         .query(&query)
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(SerializationSnafu)?)
+        .await?)
 }
 
 const PROJECT_URL: &str = "https://api.modrinth.com/v2/project";
@@ -291,32 +265,22 @@ pub struct ModrinthProject {
 pub async fn fetch_project(
     project_id: &str,
     client: &reqwest::Client,
-) -> ModrinthResult<ModrinthProject> {
+) -> reqwest::Result<ModrinthProject> {
     Ok(client
         .get(format!("{PROJECT_URL}/{project_id}"))
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(SerializationSnafu)?)
+        .await?)
 }
 
 /// Fetch Icon by URL.
 pub async fn fetch_icon(
     url: &str,
     client: &reqwest::Client,
-) -> ModrinthResult<widget::image::Handle> {
-    let data = client
-        .get(url)
-        .send()
-        .await
-        .context(NetworkSnafu)?
-        .bytes()
-        .await
-        .context(NetworkSnafu)?;
+) -> reqwest::Result<widget::image::Handle> {
+    let data = client.get(url).send().await?.bytes().await?;
 
     Ok(widget::image::Handle::from_bytes(data))
 }

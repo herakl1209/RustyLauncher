@@ -7,17 +7,21 @@ use crate::{
     fl,
     handlers::{
         download_prep::{DownloadPrep, PrepMessage},
+        instance_settings::{InstanceConfMsg, InstanceDeleteMsg},
         logging::{self, MCLogger},
     },
     instances::{Instance, LoaderInstall},
+    io::IoError,
     launch::{launch, llaunch},
     loaders::forge,
     moyang::{VersionDetail, maven_to_path},
+    utils::GenericLoadable,
 };
 use iced::Task;
 use iced_toaster::{error_toast, info_toast};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use snafu::prelude::*;
+use std::sync::Arc;
 use sweeten::widget::drag::DragEvent;
 
 fn get_installer_path(install: &LoaderInstall, mc_version: &str) -> Option<std::path::PathBuf> {
@@ -43,6 +47,8 @@ pub(crate) enum InstanceMsg {
     LaunchError(String),
     HoveredInstance(Option<Instance>),
     ReorderInstances(DragEvent),
+    OpenSettings,
+    OpenDelete,
     KillRequest,
     Kill(PathBuf),
 }
@@ -64,6 +70,7 @@ enum LaunchError {
 }
 
 type LaunchResult<T> = Result<T, LaunchError>;
+pub type InstanceLoadable = GenericLoadable<Vec<Instance>, Arc<IoError>>;
 
 impl App {
     pub(crate) fn instance_msg_handler(&mut self, msg: InstanceMsg) -> Task<Message> {
@@ -257,6 +264,22 @@ impl App {
 
                 return task;
             }
+            InstanceMsg::OpenSettings => {
+                let Some(inst) = self.hovered_instance.take() else {
+                    return Task::none();
+                };
+
+                return Task::done(Message::InstanceConf(InstanceConfMsg::Open(inst.path)));
+            }
+            InstanceMsg::OpenDelete => {
+                let Some(inst) = self.hovered_instance.take() else {
+                    return Task::none();
+                };
+
+                return Task::done(Message::InstanceConf(InstanceConfMsg::Delete(
+                    InstanceDeleteMsg::Open(inst.path),
+                )));
+            }
             InstanceMsg::LaunchError(e) => {
                 self.toaster.push(error_toast!(fl!(
                     "inst-launch-toast-internalerr",
@@ -278,7 +301,7 @@ impl App {
                     target_index,
                 } => {
                     self.is_dragging_instances = false;
-                    if let Some(instances) = self.cached_instances.as_mut()
+                    if let InstanceLoadable::Loaded(ref mut instances) = self.cached_instances
                         && index < instances.len()
                         && target_index < instances.len()
                     {

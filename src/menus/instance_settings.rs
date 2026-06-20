@@ -5,7 +5,7 @@ use crate::{
         InstConfAddon, InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
     },
     jarva::JavaPickerMsg,
-    stylefns::{dialog, settings_with_info, sidebar, sidebar_button},
+    stylefns::{dialog, settings_row, settings_with_info, sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
         SECTION_HEADER_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
@@ -162,10 +162,11 @@ impl InstanceSettingsMenu {
                 |v| JavaMsg::MemChange(JavaRam::Max(v)),
                 |v| format!("{v} MB")
             ),
-            text(fl!("inst-settings-jvm-title")).size(SECTION_HEADER_SIZE),
-            button(text(fl!("inst-settings-jvm-dialog-btn")))
-                .on_press(JavaMsg::JavaPicker(JavaPickerMsg::Visible(true))),
-            rule::horizontal(1),
+            settings_row(
+                fl!("inst-settings-jvm-title"),
+                button(text(fl!("inst-settings-jvm-dialog-btn")))
+                    .on_press(JavaMsg::JavaPicker(JavaPickerMsg::Visible(true)))
+            ),
             settings_with_info(
                 toggler(inst.settings.java_settings.optimized_defaults)
                     .on_toggle(JavaMsg::OptimizedDefaults)
@@ -259,7 +260,6 @@ impl InstanceSettingsMenu {
             .padding([5, 10])
             .align_y(Center)
             .spacing(FORM_SPACING)),
-            rule::horizontal(1),
             text(fl!("inst-settings-launch-options-arg-title")).size(SECTION_HEADER_SIZE),
             text_editor(&self.custom_game_args)
                 .font(mono_font)
@@ -328,7 +328,7 @@ impl App {
     ) -> Element<'a, Message> {
         match self
             .cached_instances
-            .as_ref()
+            .maybe_get()
             .and_then(|cache| cache.iter().find(|i| i.path == menu.target))
         {
             Some(inst) => {

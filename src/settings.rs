@@ -15,6 +15,7 @@ pub struct Settings {
     pub theming: ThemingSettings,
     pub locale: String,
     pub logging_font: Option<String>,
+    pub no_link_dialog: bool,
     #[serde(skip)]
     family_cache: OnceLock<Family>,
 }
@@ -73,6 +74,7 @@ impl Default for Settings {
                 .map(|(main, _)| main.to_string())
                 .unwrap_or_else(|| "en".to_string()),
             logging_font: Some("Iosevka Term".to_string()),
+            no_link_dialog: false,
             family_cache: OnceLock::new(),
         }
     }

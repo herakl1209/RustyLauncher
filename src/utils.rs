@@ -1,5 +1,7 @@
 // UI utilities...
 
+use crate::handlers::instances::InstanceLoadable;
+use crate::io::IoResult;
 use crate::{IOSEVKA_TERM_FONT, fl};
 use std::path::Path;
 
@@ -33,12 +35,17 @@ pub(crate) fn decode_png(bytes: &[u8]) -> anyhow::Result<(u32, u32, Vec<u8>)> {
 }
 
 pub enum GenericLoadable<T, E> {
+    NotAsked,
     Loading,
     Failed(E),
     Loaded(T),
 }
 
 impl<T, E> GenericLoadable<T, E> {
+    pub fn not_asked(&self) -> bool {
+        matches!(&self, GenericLoadable::NotAsked)
+    }
+
     pub fn is_loading(&self) -> bool {
         matches!(&self, GenericLoadable::Loading)
     }
@@ -78,9 +85,9 @@ impl App {
     pub(crate) fn update_cached_instance(
         &mut self,
         path: &Path,
-        f: impl FnOnce(&mut Instance) -> anyhow::Result<()>,
+        f: impl FnOnce(&mut Instance) -> IoResult<()>,
     ) {
-        if let Some(ref mut instances) = self.cached_instances
+        if let InstanceLoadable::Loaded(ref mut instances) = self.cached_instances
             && let Some(cached) = instances.iter_mut().find(|i| i.path == path)
         {
             match f(cached) {

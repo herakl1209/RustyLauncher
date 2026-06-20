@@ -174,6 +174,13 @@ modrinth-version-pick-shader = Pick { -shaderpack } version here...
 modrinth-version-add = Add to download queue
 modrinth-version-remove = Remove from download queue
 
+modrinth-in-queue = (in queue)
+modrinth-items-in-queue = { $number } items in queue
+# an exclamation mark. exicitng!111!
+modrinth-download = Download!
+
+modrinth-dont-ask-again = Don't ask again
+
 # use raw keys here. attributes don't quite fit because of showing expressions right into the macro
 modrinth-show-unsupported-mod-tooltip = Show mods that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.
 modrinth-show-unsupported-resource-tooltip = Show resourcepacks that are incompatible with your Minecraft version. This may cause the game textures to glitch.
@@ -215,6 +222,9 @@ settings-mascot-picker = Choose your favourite mascot here...
 
 settings-language = Language
 settings-language-picker = Pick your language here...
+
+settings-link-dialog = Ask before opening external links
+    .info = This applies only to the Modrinth browser.
 
 settings-logging = Logging font
 settings-logging-picker = Pick your favourite font for logging...
@@ -319,5 +329,26 @@ generic-error = { $kind ->
 download-error-io = I/O error during download at path { $path }. Error: { $error }.
 download-error-network = Network error: { $error }.
 download-error-checksum = Checksum mismatch: expected { $expected }, got { $got }.
+
+reqwest-error-generic = An unknown network error has occured: { $error }.
+reqwest-error-status = Network error: server has returned error status ({ $status }). Try again later.
+reqwest-error-timeout = Network error: request timed out. Check your internet connection.
+reqwest-error-connection = Network error: connection error. Check your internet connection. Error: { $error }.
+reqwest-error-body = Network error: failure while reading request body. Check your internet connection. Error: { $error }.
+reqwest-error-decode = Network error: failure while decoding request. Error: { $error }.
+
+io-error-generic = An unknown I/O error has occured: { $error }.
+io-error-not-found = Error: file not found.
+io-error-already-exists = Error: file already exists.
+io-error-not-dir = Error: file is not a directory.
+io-error-storage-full = Error: your device is out of storage space. Free some disk space.
+io-error-invalid-filename = Error: invalid filename.
+io-error-unexpected-eof = Error: I/O operation got unexpected EOF.
+io-error-oom = Error: out of memory.
+
+# these errors are mostly for technical users, so why bother much with giving them their 50 variants?
+json-error = Error while parsing JSON: { $error }.
+ron-error = Error while parsing RON: { $error }.
+ron-ser-error = Error while serializing RON: { $error }.
 
 dynamic-title-instance-settings = { -profile(form: "uppercase") } settings

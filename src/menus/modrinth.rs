@@ -10,13 +10,17 @@ use iced::{
     },
 };
 use iced_persistent::persistent;
-use sweeten::{scrollable, toggler};
+use sweeten::{scrollable, toggler, widget::checkbox};
 
 use crate::{
+    App, Message,
+    error::Localizable,
     fl,
-    handlers::modrinth::{Loadable, ModrinthMsg, ModrinthState, PAGE_OPTIONS, SelectedProject},
+    handlers::modrinth::{
+        LinkMsg, Loadable, ModrinthMsg, ModrinthState, PAGE_OPTIONS, SelectedProject,
+    },
     modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex},
-    stylefns::{button_with_radius, dialog, quick_tooltip},
+    stylefns::{button_with_radius, dialog, quick_tooltip, weakest_container},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
         SECTION_HEADER_SIZE, SMOL_TEXT_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
@@ -145,8 +149,8 @@ impl ModrinthState {
 
     fn category_view<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
         match self.categories.get(&self.project_type) {
-            // the none case is pretty weird, but show a loading screen anyway
-            None | Some(Loadable::Loading) => center(
+            // the none & NotAsked case is pretty weird, but show a loading screen anyway
+            None | Some(Loadable::NotAsked) | Some(Loadable::Loading) => center(
                 column![
                     Circular::new()
                         .size(SPINNER_LG_SIZE)
@@ -159,7 +163,7 @@ impl ModrinthState {
             .height(Fill)
             .into(),
             Some(Loadable::Failed(e)) => center(
-                text(e.to_string())
+                text(e.localize())
                     .font(mono_font)
                     .size(SUB_TITLE_SIZE)
                     .wrapping(text::Wrapping::WordOrGlyph),
@@ -242,7 +246,16 @@ impl ModrinthState {
                     .spacing(TIGHT_SPACING);
 
             let main_content = column![
-                text(&hit.title).size(SUB_TITLE_SIZE),
+                row![
+                    text(&hit.title).size(SUB_TITLE_SIZE),
+                    self.queue.contains_key(&hit.project_id).then(|| text(fl!(
+                        "modrinth-in-queue"
+                    ))
+                    .size(SMOL_TEXT_SIZE)
+                    .style(text::secondary))
+                ]
+                .spacing(TIGHT_SPACING)
+                .align_y(Center),
                 container(
                     text(&hit.description)
                         .size(SMOL_TEXT_SIZE)
@@ -330,7 +343,7 @@ impl ModrinthState {
 
     fn mod_list<'a>(&self, mono_font: Font) -> Element<'_, ModrinthMsg> {
         match &self.list {
-            Loadable::Loading => center(
+            Loadable::NotAsked | Loadable::Loading => center(
                 column![
                     Linear::new().width(128),
                     text(fl!("loading")).size(SUB_TITLE_SIZE)
@@ -341,7 +354,7 @@ impl ModrinthState {
             .height(Fill)
             .into(),
             Loadable::Failed(e) => center(
-                text(e.to_string())
+                text(e.localize())
                     .font(mono_font)
                     .size(SUB_TITLE_SIZE)
                     .wrapping(text::Wrapping::WordOrGlyph),
@@ -414,8 +427,10 @@ impl ModrinthState {
         };
 
         match self.cached_project_versions.get(&state.id) {
-            None | Some(Loadable::Loading) => text(fl!("loading")).size(SUB_TITLE_SIZE).into(),
-            Some(Loadable::Failed(e)) => text(e.to_string())
+            None | Some(Loadable::NotAsked) | Some(Loadable::Loading) => {
+                text(fl!("loading")).size(SUB_TITLE_SIZE).into()
+            }
+            Some(Loadable::Failed(e)) => text(e.localize())
                 .font(mono_font)
                 .size(SUB_TITLE_SIZE)
                 .wrapping(text::Wrapping::WordOrGlyph)
@@ -463,7 +478,7 @@ impl ModrinthState {
         mono_font: Font,
     ) -> Element<'_, ModrinthMsg> {
         match self.cached_projects.get(&state.id) {
-            None | Some(Loadable::Loading) => {
+            None | Some(Loadable::NotAsked) | Some(Loadable::Loading) => {
                 // again the none case here is very weird, shouldn't happen but rust can get angy
                 center(
                     column![
@@ -478,7 +493,7 @@ impl ModrinthState {
                 .into()
             }
             Some(Loadable::Failed(e)) => center(
-                text(e.to_string())
+                text(e.localize())
                     .font(mono_font)
                     .size(SUB_TITLE_SIZE)
                     .wrapping(text::Wrapping::WordOrGlyph),
@@ -517,7 +532,7 @@ impl ModrinthState {
                             ..markdown::Style::from_palette(theme.seed())
                         })
                     )
-                    .map(|link| ModrinthMsg::LinkDialog(Some(link)))
+                    .map(|link| ModrinthMsg::Link(LinkMsg::Dialog(Some(link))))
                 )
                 .spacing(SCROLLABLE_SPACING)
                 .height(FillPortion(2)),
@@ -545,11 +560,37 @@ impl ModrinthState {
                 .spacing(PAGE_SPACING)
             ]
             .spacing(PAGE_SPACING)
-            .padding(PAGE_PADDING)
+            .padding(PAGE_PADDING),
+            right(
+                row![
+                    text(fl!("modrinth-items-in-queue", number = self.queue.len())),
+                    button(text(fl!("modrinth-download"))).style(button::success)
+                ]
+                .spacing(FORM_SPACING)
+                .align_y(Center)
+            )
         ]
         .width(FillPortion(2))
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
+        .into()
+    }
+
+    pub fn link_dialog<'a>(&self, link: &str, no_link_dialog: bool) -> Element<'_, LinkMsg> {
+        column![
+            text(fl!("link-open-warn", link = link))
+                .size(SUB_TITLE_SIZE)
+                .ellipsis(text::Ellipsis::Start),
+            checkbox(no_link_dialog)
+                .on_toggle(LinkMsg::AskToggle)
+                .label(fl!("modrinth-dont-ask-again")),
+            row![
+                iced_dialog::button(fl!("yes"), LinkMsg::Open),
+                iced_dialog::button(fl!("no"), LinkMsg::Dialog(None))
+            ]
+            .spacing(TIGHT_SPACING)
+        ]
+        .spacing(FORM_SPACING)
         .into()
     }
 
@@ -558,6 +599,7 @@ impl ModrinthState {
         mono_font: Font,
         theme: Theme,
         instance: &Instance,
+        no_link_dialog: bool,
     ) -> Element<'_, ModrinthMsg> {
         let content: Element<'_, ModrinthMsg> = if let Some(ref project) = self.selected_project {
             // try a fixed row; there appears to be a hard iced crash with iced_split sometimes and it's not my fault pretty much but I need to somehow solve it and not ship it into production.
@@ -565,12 +607,7 @@ impl ModrinthState {
             row![
                 self.main_content(mono_font, instance),
                 container(self.view_project(&project, theme, mono_font))
-                    .style(|theme: &iced::Theme| {
-                        let palette = theme.palette();
-                        container::background(iced::Background::Color(
-                            palette.background.weakest.color,
-                        ))
-                    })
+                    .style(weakest_container)
                     .width(Fill)
                     .height(Fill)
             ]
@@ -588,13 +625,32 @@ impl ModrinthState {
         dialog(
             true,
             content,
-            text(fl!("link-open-warn", link = link)).ellipsis(text::Ellipsis::End),
+            self.link_dialog(link, no_link_dialog)
+                .map(ModrinthMsg::Link),
         )
-        .extend_buttons(vec![
-            iced_dialog::button(fl!("yes"), ModrinthMsg::LinkOpen).into(),
-            iced_dialog::button(fl!("no"), ModrinthMsg::LinkDialog(None)).into(),
-        ])
         .title(fl!("link-open-title"))
+        .max_width(350)
+        .max_height(500)
         .into()
+    }
+}
+
+impl App {
+    pub(crate) fn view_modrinth<'a>(&'a self, state: &'a ModrinthState) -> Element<'a, Message> {
+        if let Some(cache) = self.cached_instances.maybe_get()
+            && let Some(inst) = cache.iter().find(|a| a.path == state.selected_instance)
+        {
+            state
+                .view(
+                    self.monospace_font(),
+                    self.current_theme(),
+                    inst,
+                    self.settings.no_link_dialog,
+                )
+                .map(Message::ModrinthMsg)
+                .into()
+        } else {
+            space().into()
+        }
     }
 }

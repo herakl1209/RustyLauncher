@@ -1,22 +1,23 @@
-use crate::handlers::instance_settings::InstanceDeleteMsg;
-use crate::instances::LoaderInstall;
-use crate::stylefns::{dialog, progress_bar_style, sidebar, sidebar_button};
-use crate::utils::{
-    FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING, SPINNER_LG_BAR,
-    SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
-};
-use crate::widgets::Circular;
 use crate::{
-    App, InstanceConfMsg, InstancePopupMessage, Message, fl, handlers::instances::InstanceMsg,
+    App, InstancePopupMessage, Message, fl,
+    handlers::instances::{InstanceLoadable, InstanceMsg},
+    instances::LoaderInstall,
     loaders::forge::InstallEvent,
+    stylefns::{dialog, progress_bar_style, sidebar, sidebar_button},
+    utils::{
+        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
+        SMOL_TEXT_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
+    },
+    widgets::Circular,
 };
-use iced::Alignment::Center;
-use iced::widget::rule;
-use iced::widget::{
-    button, center, column, container, mouse_area, responsive, row, scrollable, space::vertical,
-    text, text::Ellipsis, text::Wrapping,
+
+use iced::{
+    Center, Element, Fill,
+    widget::{
+        button, center, column, container, mouse_area, responsive, row, rule, scrollable, space,
+        text,
+    },
 };
-use iced::{Element, Fill};
 use sweeten::widget::progress_bar;
 
 impl App {
@@ -32,134 +33,126 @@ impl App {
                 rule::horizontal(2),
                 sidebar_button(crate::icons::folder(), fl!("inst-folder"), false)
                     .on_press_with(|| Message::OpenPath(self.data_path.join("instances"))),
-                vertical(),
+                space::vertical(),
                 self.get_silly_icon()
             ]
             .spacing(FORM_SPACING),
         )
     }
 
-    fn instance_grid(&self) -> Element<'_, Message> {
-        let mut instances = sweeten::widget::row![]
-            .spacing(FORM_SPACING)
-            .on_drag(|drag| Message::InstanceMsg(InstanceMsg::ReorderInstances(drag)))
-            .style(|theme: &iced::Theme| sweeten::widget::row::Style {
-                scale: 1.1,
-                ..sweeten::widget::row::default(theme)
-            });
-        let no_instances = center(text(fl!("inst-zero")).size(PAGE_TITLE_SIZE))
-            .width(Fill)
-            .height(Fill);
-
-        let Some(scanned_instances) = &self.cached_instances else {
-            // Return early with a loading menu...
-            return center(
+    fn instance_grid(&self) -> Element<'_, InstanceMsg> {
+        match &self.cached_instances {
+            InstanceLoadable::NotAsked | InstanceLoadable::Loading => center(
                 column![
                     Circular::new()
                         .size(SPINNER_LG_SIZE)
                         .bar_height(SPINNER_LG_BAR),
-                    text(fl!("inst-loading")).size(PAGE_TITLE_SIZE)
+                    text(fl!("loading")).size(SUB_TITLE_SIZE)
                 ]
                 .align_x(Center)
-                .spacing(TIGHT_SPACING),
+                .spacing(FORM_SPACING),
             )
-            .into();
-        };
-
-        if !scanned_instances.is_empty() {
-            for instance in scanned_instances.iter() {
-                let path = instance.path.clone();
-                let is_hovered = self
-                    .hovered_instance
-                    .as_ref()
-                    .is_some_and(|h| h.path == path);
-                let display_name = instance.metadata.display_name.clone();
-
-                let is_running = self.running_instances.contains_key(&instance.path);
-
-                let card = if is_hovered {
-                    container(
-                        column![
-                            text(display_name)
-                                .size(12)
-                                .height(16)
-                                .ellipsis(Ellipsis::End),
-                            row![
-                                button(
-                                    if !matches!(
-                                        instance.metadata.install,
-                                        LoaderInstall::Pending { .. }
-                                    ) {
-                                        crate::icons::play()
-                                    } else {
-                                        crate::icons::download()
-                                    }
-                                )
-                                .on_press(Message::InstanceMsg(InstanceMsg::Play))
-                                .style(button::success)
-                                .width(Fill),
-                                button(crate::icons::settings())
-                                    .on_press(Message::InstanceConf(InstanceConfMsg::Open(
-                                        instance.path.clone()
-                                    )))
-                                    .width(Fill),
-                                button(if is_running {
-                                    crate::icons::pause()
-                                } else {
-                                    crate::icons::delete()
-                                })
-                                .on_press(if is_running {
-                                    Message::InstanceMsg(InstanceMsg::KillRequest)
-                                } else {
-                                    Message::InstanceConf(InstanceConfMsg::Delete(
-                                        InstanceDeleteMsg::Open(instance.path.clone()),
-                                    ))
-                                })
-                                .style(button::danger)
-                                .width(Fill)
-                            ]
-                            .spacing(TIGHT_SPACING)
-                        ]
-                        .spacing(TIGHT_SPACING)
-                        .align_x(Center),
-                    )
-                    .padding(FORM_SPACING)
-                } else {
-                    container(
-                        text(display_name)
-                            .wrapping(Wrapping::WordOrGlyph)
-                            .size(SUB_TITLE_SIZE),
-                    )
-                    .center(Fill)
-                }
-                .style(if is_hovered {
-                    container::rounded_box
-                } else {
-                    container::bordered_box
-                })
-                .width(150)
-                .height(100);
-
-                let wrapped = mouse_area(card)
-                    .on_enter(Message::InstanceMsg(InstanceMsg::HoveredInstance(Some(
-                        instance.clone(),
-                    ))))
-                    .on_exit(Message::InstanceMsg(InstanceMsg::HoveredInstance(None)));
-
-                instances = instances.push(wrapped);
+            .into(),
+            InstanceLoadable::Failed(e) => center(
+                text(e.to_string())
+                    .font(self.monospace_font())
+                    .size(SUB_TITLE_SIZE)
+                    .wrapping(text::Wrapping::WordOrGlyph),
+            )
+            .into(),
+            InstanceLoadable::Loaded(list) if list.is_empty() => {
+                center(text(fl!("inst-zero")).size(PAGE_TITLE_SIZE)).into()
             }
-        };
+            InstanceLoadable::Loaded(list) => scrollable(
+                sweeten::widget::Row::with_children(list.iter().map(|inst| {
+                    let hovered = self
+                        .hovered_instance
+                        .as_ref()
+                        .is_some_and(|h| h.path == inst.path);
+                    let running = self.running_instances.contains_key(&inst.path);
 
-        match scanned_instances.is_empty() {
-            true => no_instances.into(),
-            false => instances.wrap().into(),
+                    let card = container(if hovered {
+                        Element::new(
+                            column![
+                                text(&inst.metadata.display_name)
+                                    .size(SMOL_TEXT_SIZE)
+                                    .wrapping(text::Wrapping::None)
+                                    .ellipsis(text::Ellipsis::End),
+                                row![
+                                    button(
+                                        if matches!(
+                                            inst.metadata.install,
+                                            LoaderInstall::Pending { .. }
+                                        ) {
+                                            crate::icons::download()
+                                        } else {
+                                            crate::icons::play()
+                                        }
+                                    )
+                                    .on_press(InstanceMsg::Play)
+                                    .style(button::success),
+                                    button(crate::icons::settings())
+                                        .on_press(InstanceMsg::OpenSettings),
+                                    button(if running {
+                                        crate::icons::pause()
+                                    } else {
+                                        crate::icons::delete()
+                                    })
+                                    .on_press(if running {
+                                        InstanceMsg::KillRequest
+                                    } else {
+                                        InstanceMsg::OpenDelete
+                                    })
+                                    .style(button::danger)
+                                ]
+                                .align_y(Center)
+                                .spacing(TIGHT_SPACING)
+                            ]
+                            .height(Fill)
+                            .align_x(Center)
+                            .spacing(TIGHT_SPACING),
+                        )
+                    } else {
+                        text(&inst.metadata.display_name)
+                            .wrapping(text::Wrapping::WordOrGlyph)
+                            .size(SUB_TITLE_SIZE)
+                            .into()
+                    })
+                    .width(150)
+                    .height(100)
+                    .padding([5, 10])
+                    .align_x(Center)
+                    .align_y(Center)
+                    .style(if hovered {
+                        container::rounded_box
+                    } else {
+                        container::bordered_box
+                    });
+
+                    mouse_area(card)
+                        .on_enter(InstanceMsg::HoveredInstance(Some(inst.clone())))
+                        .on_exit(InstanceMsg::HoveredInstance(None))
+                        .into()
+                }))
+                .on_drag(InstanceMsg::ReorderInstances)
+                .spacing(FORM_SPACING)
+                .style(|theme: &iced::Theme| sweeten::widget::row::Style {
+                    scale: 1.1,
+                    ..sweeten::widget::row::default(theme)
+                })
+                .wrap(),
+            )
+            .spacing(SCROLLABLE_SPACING)
+            .width(Fill)
+            .height(Fill)
+            .into(),
         }
     }
 
     fn instance_base(&self) -> Element<'_, Message> {
         row![
             self.instance_sidebar(),
-            scrollable(self.instance_grid()).width(Fill).height(Fill)
+            self.instance_grid().map(Message::InstanceMsg)
         ]
         .padding(PAGE_PADDING)
         .spacing(PAGE_SPACING)

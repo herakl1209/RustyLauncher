@@ -16,6 +16,11 @@ pub fn quick_tooltip<'a, Message: 'a>(
         .into()
 }
 
+pub fn weakest_container(t: &Theme) -> container::Style {
+    let palette = t.palette();
+    container::background(Background::Color(palette.background.weakest.color))
+}
+
 pub fn button_with_radius(
     f: impl Fn(&Theme, button::Status) -> button::Style,
     r: impl Into<border::Radius>,
@@ -90,12 +95,9 @@ pub fn sidebar_button<'a, Message: 'a>(
 
 pub fn sidebar<'a, Message: 'a>(elements: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     container(elements.into())
-        .style(|theme: &Theme| {
-            let palette = theme.palette();
-            container::background(Background::Color(palette.background.weakest.color))
-        })
         .padding(PAGE_PADDING)
         .width(200)
+        .style(weakest_container)
         .into()
 }
 

@@ -5,7 +5,7 @@ use std::{io::Write, path::PathBuf};
 use iced::futures::{StreamExt, stream};
 use iced::task::{Sipper, sipper};
 
-use crate::{fl, instances::Instance};
+use crate::{error::Localizable, fl, instances::Instance};
 use sha2::Digest;
 use snafu::prelude::*;
 
@@ -99,14 +99,12 @@ impl DownloadProgress {
 
 #[derive(Debug, Snafu)]
 pub(crate) enum DownloadError {
-    #[snafu(display("{}", fl!("download-error-io", path = path, error = source.to_string())))]
+    #[snafu(display("{} ({path})", source.localize()))]
     IoError {
         path: String,
         source: std::io::Error,
-        #[snafu(implicit)]
-        backtrace: snafu::Backtrace,
     },
-    #[snafu(display("{}", fl!("download-error-network", error = source.to_string())))]
+    #[snafu(display("{}", source.localize()))]
     NetworkError { source: reqwest::Error },
     #[snafu(display("{}", fl!("download-error-checksum", expected = expected, got = got)))]
     ChecksumMismatch { expected: String, got: String },

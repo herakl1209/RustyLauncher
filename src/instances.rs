@@ -1,7 +1,8 @@
+use crate::io::{IoResult, IoSnafu, load_json, load_ron, save_json, save_ron};
 use crate::jarva::JavaInstall;
 use crate::settings::JavaSettings;
-use ron::ser::PrettyConfig;
 use serde::{Deserialize, Serialize};
+use snafu::prelude::*;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,24 +106,12 @@ impl InstanceMetadata {
         }
     }
 
-    pub fn load(path: &Path) -> Option<Self> {
-        let instance_meta_path = path.join("instance.json");
-
-        if instance_meta_path.exists()
-            && let Ok(instance_meta) = std::fs::read_to_string(&instance_meta_path)
-            && let Ok(metadata) = serde_json::from_str::<InstanceMetadata>(&instance_meta)
-        {
-            return metadata.into();
-        }
-
-        None
+    pub fn load(base_path: &Path) -> IoResult<Self> {
+        load_json(base_path, "instance.json")
     }
 
-    pub fn save(&self, path: &Path) -> anyhow::Result<()> {
-        let instance_meta_path = path.join("instance.json");
-        let json = serde_json::to_string(&self)?;
-        std::fs::write(instance_meta_path, json)?;
-        Ok(())
+    pub fn save(&self, base_path: &Path) -> IoResult<()> {
+        save_json(&self, base_path, "instance.json")
     }
 }
 
@@ -158,45 +147,39 @@ impl InstanceSettings {
             java_settings: JavaSettings::default(),
             java_install: None,
             window_settings: WindowSettings::default(),
-            game_args: "".to_owned(),
+            game_args: String::new(),
 
             #[cfg(target_os = "linux")]
             linux_settings: LinuxSettings::default(),
         }
     }
 
-    pub fn load(path: &Path) -> Self {
-        let instance_settings_path = path.join("settings.ron");
-
-        if instance_settings_path.exists() {
-            let ron_str = std::fs::read_to_string(instance_settings_path.clone()).ok();
-
-            if let Some(ron_str) = ron_str
-                && let Ok(instance_settings) = ron::from_str::<InstanceSettings>(&ron_str)
-            {
-                return instance_settings;
-            }
-
-            let backup = path.join("settings.ron.bak");
-            let _ = std::fs::rename(&instance_settings_path, backup);
-        }
-
-        let instance_settings = InstanceSettings::default();
-
-        match instance_settings.save(path) {
-            Ok(_) => spdlog::info!("successfully saved default instance settings"),
-            Err(e) => spdlog::error!("failed to save default instance settings: {:?}", e),
-        }
-
-        instance_settings
+    pub fn load(base_path: &Path) -> IoResult<Self> {
+        load_ron(base_path, "settings.ron")
     }
 
-    pub fn save(&self, path: &Path) -> anyhow::Result<()> {
-        let instance_settings_path = path.join("settings.ron");
-        let ron_str = ron::ser::to_string_pretty(&self, PrettyConfig::default())?;
-        std::fs::write(instance_settings_path, ron_str)?;
+    pub fn save(&self, base_path: &Path) -> IoResult<()> {
+        save_ron(&self, base_path, "settings.ron")
+    }
+}
 
-        Ok(())
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InstanceModrinthItem {
+    pub project_id: String,
+    pub version_id: String,
+    pub filename: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct InstanceModrinthData(Vec<InstanceModrinthItem>);
+
+impl InstanceModrinthData {
+    pub fn load(base_path: &Path) -> IoResult<Self> {
+        load_json(base_path, "modrinth-meta.json")
+    }
+
+    pub fn save(&self, base_path: &Path) -> IoResult<()> {
+        save_json(&self, base_path, "modrinth-meta.json")
     }
 }
 
@@ -204,81 +187,79 @@ impl InstanceSettings {
 pub struct Instance {
     pub metadata: InstanceMetadata,
     pub settings: InstanceSettings,
+    pub rinth_meta: InstanceModrinthData,
     pub path: PathBuf,
 }
 
-pub fn scan_instances(instances_dir: &Path) -> Vec<Instance> {
-    // instances
-    let mut instances = Vec::new();
+impl Instance {
+    // convenience method
 
-    let entries = match std::fs::read_dir(instances_dir) {
-        Ok(e) => e,
-        Err(_) => return instances,
-    };
+    pub fn load(path: &Path) -> IoResult<Self> {
+        let metadata = InstanceMetadata::load(&path)?;
+        let settings = InstanceSettings::load(&path)?;
+        let rinth_meta = InstanceModrinthData::load(&path)?;
 
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
-        }
-        let Some(metadata) = InstanceMetadata::load(&path) else {
-            continue;
-        };
-        instances.push(Instance {
+        Ok(Instance {
             metadata,
-            settings: InstanceSettings::load(&path),
-            path,
+            settings,
+            rinth_meta,
+            path: path.to_owned(),
         })
     }
-
-    let max_index = instances
-        .iter()
-        .map(|i| i.metadata.index)
-        .filter(|&i| i >= 0)
-        .max()
-        .unwrap_or(-1);
-
-    let mut next = max_index + 1;
-    for inst in &mut instances {
-        if inst.metadata.index == -1 {
-            inst.metadata.index = next;
-            inst.metadata.save(&inst.path).ok();
-            next += 1;
-        }
-    }
-
-    instances
 }
 
-#[derive(Debug, Clone)]
-pub enum CreateResponse {
-    Success,
-    AlreadyExists,
+pub fn find_instances(path: &Path) -> IoResult<Vec<Instance>> {
+    let entries = std::fs::read_dir(path).context(IoSnafu)?;
+
+    let instances = entries
+        .flat_map(|data| match data {
+            Ok(entry) => {
+                let path = entry.path();
+                if !path.is_dir() {
+                    spdlog::warn!("found illegal file in instances folder: {}", path.display());
+                    return None;
+                };
+
+                match Instance::load(&path) {
+                    Ok(inst) => Some(inst),
+                    Err(e) => {
+                        spdlog::error!("failure while loading instance: {:?}", e);
+                        None
+                    }
+                }
+            }
+            Err(e) => {
+                spdlog::error!("failed to load entry in instance folder: {:?}", e);
+                None
+            }
+        })
+        .collect::<Vec<Instance>>();
+
+    Ok(instances)
 }
 
-// create the folder for the instance
 pub fn create_instance(
     instances_dir: &Path,
     metadata: InstanceMetadata,
     name: &str,
-) -> anyhow::Result<CreateResponse> {
-    let real_dir = instances_dir.join(name);
+) -> IoResult<Instance> {
+    let dir = instances_dir.join(name);
 
-    if real_dir.exists() {
-        return Ok(CreateResponse::AlreadyExists);
-    }
-
-    std::fs::create_dir(&real_dir)?;
-
-    // metadata and settings
-    metadata.save(&real_dir)?;
+    std::fs::create_dir(&dir).context(IoSnafu)?;
 
     let settings = InstanceSettings::default();
-    settings.save(&real_dir)?;
+    let rinth_meta = InstanceModrinthData::default();
 
-    // Fine, no fun naming
-    let minecraft_dir = real_dir.join(".minecraft");
-    std::fs::create_dir(minecraft_dir)?;
+    metadata.save(&dir)?;
+    settings.save(&dir)?;
+    rinth_meta.save(&dir)?;
 
-    Ok(CreateResponse::Success)
+    std::fs::create_dir(dir.join(".minecraft")).context(IoSnafu)?;
+
+    Ok(Instance {
+        metadata,
+        settings,
+        rinth_meta,
+        path: dir,
+    })
 }

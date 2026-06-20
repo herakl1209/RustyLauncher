@@ -4,7 +4,7 @@ authors = ["herakl"]
 version = "0.0.0"
 edition = "2024"
 license = "GPL-3.0-only"
-description = "A Minecraft launcher built with the Iced toolkit."
+description = "A Minecraft launcher built with the iced toolkit."
 rust-version = "1.92.0"
 
 [dependencies]

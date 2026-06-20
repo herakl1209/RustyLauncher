@@ -39,10 +39,12 @@ impl App {
         let selected_loader = self.instance_popup.meta.install.loader();
 
         let game_versions: Element<'_, InstancePopupMessage> = match &self.cached_vm {
-            ManifestLoadable::Loading => center(text(fl!("loading")).size(SUB_TITLE_SIZE))
-                .height(150)
-                .width(Fill)
-                .into(),
+            ManifestLoadable::Loading | ManifestLoadable::NotAsked => {
+                center(text(fl!("loading")).size(SUB_TITLE_SIZE))
+                    .height(150)
+                    .width(Fill)
+                    .into()
+            }
             ManifestLoadable::Failed(e) => {
                 center(text(e).size(SUB_TITLE_SIZE).font(self.monospace_font()))
                     .height(150)
@@ -54,8 +56,8 @@ impl App {
                     manifest
                         .versions
                         .iter()
-                        .filter(|v| self.instance_popup.ver_type.contains(&v.version_type))
-                        .filter(|v| v.id.contains(&self.instance_popup.ver_search))
+                        .filter(|v| self.instance_popup.version_type.contains(&v.version_type))
+                        .filter(|v| v.id.contains(&self.instance_popup.search))
                         .map(|version| {
                             let selected = version.id == self.instance_popup.meta.version;
                             let supported = match selected_loader {
@@ -127,7 +129,7 @@ impl App {
         let version_row = Row::with_children(VERSION_TYPES.iter().map(|kind| {
             let t = type_str(kind);
             tooltip(
-                checkbox(self.instance_popup.ver_type.contains(kind))
+                checkbox(self.instance_popup.version_type.contains(kind))
                     .label(fl!("version-type", kind = t))
                     .on_toggle(|toggle| InstancePopupMessage::VersionTypeChange { kind, toggle }),
                 quick_tooltip(fl!("version-type-desc", kind = t)),
@@ -247,7 +249,7 @@ impl App {
             .ellipsis(text::Ellipsis::End)
             .size(12.0)),
             version_row,
-            text_input("", &self.instance_popup.ver_search)
+            text_input("", &self.instance_popup.search)
                 .icon(crate::icons::search_input())
                 .on_input(InstancePopupMessage::SearchChange),
             game_versions,

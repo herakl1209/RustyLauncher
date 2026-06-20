@@ -7,7 +7,7 @@ use crate::{
     App, Menu, Message,
     action::Action,
     fl,
-    handlers::modrinth::ModrinthState,
+    handlers::{instances::InstanceLoadable, modrinth::ModrinthState},
     instances::Instance,
     jarva::{JavaMsg, JavaPickerMsg, JavaRam},
 };
@@ -199,7 +199,7 @@ impl App {
                 // attempt to find the custom args text. the issue is that we need a text editor state, so we cant just... forward the instance stuff directly
                 let (java_arg_text, game_arg_text, width, height) = self
                     .cached_instances
-                    .as_ref()
+                    .maybe_get()
                     .and_then(|cache| cache.iter().find(|a| a.path == target))
                     .map(|a| {
                         (
@@ -229,7 +229,7 @@ impl App {
             },
             InstanceConfMsg::Deleted(r) => match r {
                 Ok(path) => {
-                    if let Some(cache) = self.cached_instances.as_mut() {
+                    if let InstanceLoadable::Loaded(ref mut cache) = self.cached_instances {
                         cache.retain(|i| i.path != path);
 
                         for (i, inst) in cache.iter_mut().enumerate() {
@@ -260,11 +260,11 @@ impl App {
 
                 let path = menu.target.clone();
 
-                let Some(inst) = self
-                    .cached_instances
-                    .as_mut()
-                    .and_then(|cache| cache.iter_mut().find(|i| i.path == path))
-                else {
+                let InstanceLoadable::Loaded(ref mut cache) = self.cached_instances else {
+                    return Task::none();
+                };
+
+                let Some(inst) = cache.iter_mut().find(|i| i.path == path) else {
                     return Task::none();
                 };
 
