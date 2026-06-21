@@ -171,11 +171,11 @@ modrinth-version-pick-mod = Pick { -mod } version here...
 modrinth-version-pick-resourcepack = Pick { -resourcepack } version here...
 modrinth-version-pick-shader = Pick { -shaderpack } version here...
 
-modrinth-version-add = Add to download queue
-modrinth-version-remove = Remove from download queue
+modrinth-version-add = Select for download
+modrinth-version-remove = Deselect from downloads
 
-modrinth-in-queue = (in queue)
-modrinth-items-in-queue = { $number } items in queue
+modrinth-in-queue = (selected for download)
+modrinth-items-in-queue = { $number } items for download
 # an exclamation mark. exicitng!111!
 modrinth-download = Download!
 

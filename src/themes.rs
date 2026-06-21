@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::error::Localizable;
 use iced::Color;
 use iced::Theme;
 use iced::theme::palette::Seed;
@@ -27,7 +28,7 @@ pub fn color_map((r, g, b, a): (f32, f32, f32, f32)) -> Color {
 pub enum ThemeError {
     #[snafu(display("No file picked!"))]
     NoHandleError,
-    #[snafu(display("io error: {source}"))]
+    #[snafu(display("io error: {}", source.localize()))]
     IoError { source: std::io::Error },
     #[snafu(display("ron parsing error: {source}"))]
     RonError { source: ron::de::SpannedError },

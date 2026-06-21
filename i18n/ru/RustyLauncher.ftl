@@ -178,11 +178,11 @@ modrinth-version-pick-mod = Выберите версию { -mod(case: "genetive
 modrinth-version-pick-resourcepack = Выберите версию { -resourcepack(case: "genetive") } здесь...
 modrinth-version-pick-shader = Выберите версию { -shaderpack(case: "genetive") } здесь...
 
-modrinth-version-add = Добавить в очередь скачивания
-modrinth-version-remove = Убрать из очереди скачивания
+modrinth-version-add = Добавить в загрузки
+modrinth-version-remove = Убрать из загрузок
 
 modrinth-in-queue = (в очереди)
-modrinth-items-in-queue = { $number } вещей в очереди
+modrinth-items-in-queue = { $number } вещей в загрузках
 # восклицательный знак!111!!!
 modrinth-download = Скачать!
 modrinth-dont-ask-again = Не спрашивать снова
