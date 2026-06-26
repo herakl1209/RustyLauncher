@@ -62,7 +62,6 @@ macro_rules! input_icon {
     ($name:ident = $icon:literal) => {
         pub const fn $name() -> text_input::Icon<Font> {
             text_input::Icon {
-                // font: LUCIDE_FONT,
                 font: PHOSPHOR_FONT,
                 code_point: char::from_u32($icon).unwrap(),
                 size: Some(iced::Pixels(20.8)),
@@ -99,6 +98,7 @@ icon!(search_x = 0xE30E);
 icon!(x = 0xE4F6);
 icon!(revert = 0xE038);
 icon!(star = 0xE46A);
+icon!(heart = 0xE2A8);
 input_icon!(search_input = 0xE30C);
 
 pub static FABRIC_SVG: LazyLock<svg::Handle> = LazyLock::new(|| {

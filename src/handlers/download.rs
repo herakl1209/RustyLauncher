@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::{
     App, Message,
     download_streamer::{
@@ -5,7 +7,7 @@ use crate::{
         execute_plan,
     },
     fl,
-    instances::{Loader, LoaderInstall},
+    instances::InstanceModrinthItem,
     jarva::find_all_javas,
 };
 
@@ -18,7 +20,6 @@ pub(crate) enum DownloadMessage {
         plan: DownloadPlan,
         request: DownloadRequest,
     },
-    Tick,
     Finished,
     Cancel,
 }
@@ -50,8 +51,7 @@ impl App {
     pub(crate) fn download_message_handler(&mut self, msg: DownloadMessage) -> Task<Message> {
         match msg {
             DownloadMessage::Start { plan, request } => {
-                let mut progress = DownloadProgress::new(request);
-                progress.total_batches = plan.batches.len();
+                let progress = DownloadProgress::new(request);
                 self.download_progress = Some(progress);
 
                 let (task, handle) = Task::sip(
@@ -65,83 +65,71 @@ impl App {
 
                 return task;
             }
-            DownloadMessage::Tick => {
-                // tick tock, do download speed
-                if let Some(p) = self.download_progress.as_mut() {
-                    let now = std::time::Instant::now();
-                    let elapsed = now.duration_since(p.last_speed_time).as_secs_f64();
-                    if elapsed > 0.5 {
-                        let delta = p.bytes_downloaded.saturating_sub(p.last_speed_bytes);
-                        let instant = delta as f64 / elapsed;
-                        let alpha = 0.3;
-                        p.speed_bytes_per_sec =
-                            alpha * instant + (1.0 - alpha) * p.speed_bytes_per_sec;
-                        p.last_speed_bytes = p.bytes_downloaded;
-                        p.last_speed_time = now;
-                    }
-                }
-            }
             DownloadMessage::Finished => {
-                if let Some(p) = self.download_progress.take() {
-                    self.download_cancel = None;
-                    if p.failed.is_empty() {
-                        match &p.request {
-                            DownloadRequest::Game(inst) => {
-                                self.update_cached_instance(&inst.path, |c| {
-                                    // transition Pending → installed variant
-                                    c.metadata.install = match &c.metadata.install {
-                                        LoaderInstall::Pending {
-                                            loader: Loader::Fabric,
-                                            loader_version,
-                                        } => LoaderInstall::Fabric {
-                                            version: loader_version.clone(),
-                                        },
-                                        LoaderInstall::Pending {
-                                            loader: Loader::Quilt,
-                                            loader_version,
-                                        } => LoaderInstall::Quilt {
-                                            version: loader_version.clone(),
-                                        },
-                                        LoaderInstall::Pending {
-                                            loader: Loader::Forge,
-                                            loader_version,
-                                        } => LoaderInstall::Forge {
-                                            version: loader_version.clone(),
-                                        },
-                                        LoaderInstall::Pending {
-                                            loader: Loader::NeoForge,
-                                            loader_version,
-                                        } => LoaderInstall::NeoForge {
-                                            version: loader_version.clone(),
-                                        },
-                                        LoaderInstall::Pending {
-                                            loader: Loader::Vanilla,
-                                            ..
-                                        } => LoaderInstall::Vanilla,
-                                        other => other.clone(), // already installed, leave it
-                                    };
-                                    c.metadata.save(&c.path)
-                                });
-                                self.toaster
-                                    .push(success_toast!(fl!("download-toast-success")));
-                                // scan jarva
+                let Some(progress) = self.download_progress.take() else {
+                    return Task::none();
+                };
 
-                                return Task::perform(
-                                    async {
-                                        tokio::task::spawn_blocking(|| find_all_javas())
-                                            .await
-                                            .unwrap()
-                                    },
-                                    Message::JavasRefreshed,
-                                );
-                            }
-                            DownloadRequest::Injector => {}
-                        }
-                    } else {
-                        self.download_error_popup.open = true;
-                        self.download_error_popup.failures = p.failed.clone();
+                self.download_cancel = None;
+
+                if progress.failed.len() > 0 {
+                    self.download_error_popup.open = true;
+                    self.download_error_popup.failures = progress.failed;
+                    return Task::none();
+                };
+
+                let task = match progress.request {
+                    DownloadRequest::Game(inst) => {
+                        self.update_cached_instance(&inst.path, |c| {
+                            c.metadata.install = c.metadata.install.finish_download();
+                            c.metadata.save(&c.path)
+                        });
+
+                        Task::perform(
+                            async {
+                                tokio::task::spawn_blocking(|| find_all_javas())
+                                    .await
+                                    .unwrap()
+                            },
+                            Message::JavasRefreshed,
+                        )
                     }
-                }
+                    DownloadRequest::Modrinth {
+                        base_path,
+                        versions,
+                        ..
+                    } => {
+                        self.update_cached_instance(&base_path, move |c| {
+                            let generated_metadata: HashMap<String, InstanceModrinthItem> =
+                                versions
+                                    .into_iter()
+                                    .map(|v| {
+                                        (
+                                            v.project_id,
+                                            InstanceModrinthItem {
+                                                version_id: v.id,
+                                                filename: v
+                                                    .files
+                                                    .first()
+                                                    .map(|v| v.filename.clone())
+                                                    .unwrap_or(String::new()),
+                                            },
+                                        )
+                                    })
+                                    .collect();
+
+                            c.rinth_meta.0.extend(generated_metadata);
+                            c.rinth_meta.save(&c.path)
+                        });
+                        Task::none()
+                    }
+                    DownloadRequest::Injector => Task::none(),
+                };
+
+                self.toaster
+                    .push(success_toast!(fl!("download-toast-success")));
+
+                return task;
             }
             DownloadMessage::Cancel => {
                 let Some(handle) = self.download_cancel.take() else {
@@ -172,22 +160,12 @@ impl App {
         };
 
         match msg {
-            DownloadProgressMessage::Chonk(n) => progress.bytes_downloaded += n,
-            DownloadProgressMessage::Rewind(n) => {
-                progress.bytes_downloaded = progress.bytes_downloaded.saturating_sub(n)
-            }
-            DownloadProgressMessage::BytenFileCalc { bytes, files } => {
-                progress.bytes_total = bytes;
+            DownloadProgressMessage::SizeCalculated(files) => {
                 progress.files_total = files;
             }
-            DownloadProgressMessage::FileStarted(url) => progress.current_file = url,
-            DownloadProgressMessage::FileDone => progress.files_done += 1,
+            DownloadProgressMessage::FileDownloaded => progress.files_done += 1,
             DownloadProgressMessage::FileFailed { url, error } => {
                 progress.failed.push(DownloadFailure { url, error })
-            }
-            DownloadProgressMessage::BatchStarted(label, index) => {
-                progress.batch_index = index + 1; // this plus 1 is here to go like... 1/5, 2/5, not 0/5, 1/5
-                progress.current_batch = label;
             }
         }
         Task::none()

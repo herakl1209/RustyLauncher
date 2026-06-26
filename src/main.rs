@@ -22,6 +22,7 @@ mod widgets;
 use crate::{
     accounts::base::AuthResult,
     download_streamer::{DownloadProgress, DownloadProgressMessage},
+    error::DialogError,
     handlers::{
         account_additionals::AccountMsg,
         download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage},
@@ -43,7 +44,6 @@ use crate::{
     },
     moyang::VersionManifest,
     settings::{AccountStore, Settings},
-    stylefns::dialog,
     utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING},
 };
 
@@ -51,7 +51,7 @@ use iced::{
     Center, Element, Fill, Font, Subscription, Task, Theme, clipboard,
     font::Family,
     task, time,
-    widget::{Image, button, column, combo_box, container, row, space, text},
+    widget::{Image, button, column, combo_box, container, row, space, text, void},
     window,
 };
 
@@ -99,9 +99,6 @@ pub fn create_core_dirs(data_path: &Path) -> anyhow::Result<()> {
     ] {
         std::fs::create_dir_all(path)?;
     }
-
-    // create launcher_profiles.json so Forge's installer is satisfied
-    std::fs::write(data_path.join("launcher_profiles.json"), "{}")?;
 
     Ok(())
 }
@@ -190,7 +187,7 @@ pub(crate) struct App {
     loggers: HashMap<window::Id, MCLogger>,
     account_store: AccountStore,
     toaster: Toaster<Message>,
-    startup_errors: Vec<(String, String)>,
+    dialog_errors: Vec<DialogError>,
     themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
     is_dragging_instances: bool,
@@ -260,7 +257,7 @@ pub(crate) enum Message {
     OpenPath(PathBuf),
     OpenLink(String),
     ModrinthMsg(ModrinthMsg),
-    DismissStartupError(String),
+    DismissDialogError,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -280,23 +277,23 @@ pub(crate) enum Menu {
 
 impl App {
     fn new(data_dir: PathBuf, root_existed: bool) -> (Self, Task<Message>) {
-        let mut errors = Vec::new();
+        let mut errors: Vec<DialogError> = Vec::new();
 
-        let settings = match Settings::load(data_dir.as_path()) {
+        let settings = match Settings::load(data_dir.as_path()).map_err(Arc::new) {
             Ok(settings) => settings,
             Err(e) => {
                 if root_existed {
-                    errors.push(("settings".to_string(), e.to_string()));
+                    errors.push(DialogError::Settings(e));
                 }
                 Settings::default()
             }
         };
 
-        let account_store = match AccountStore::load(data_dir.as_path()) {
+        let account_store = match AccountStore::load(data_dir.as_path()).map_err(Arc::new) {
             Ok(account_store) => account_store,
             Err(e) => {
                 if root_existed {
-                    errors.push(("account-store".to_string(), e.to_string()));
+                    errors.push(DialogError::AccountData(e));
                 }
                 AccountStore::default()
             }
@@ -344,9 +341,11 @@ impl App {
         let (mangohud_available, gamemode_available) = check_mangohud_gamemode();
 
         let mut theme_vec = Theme::ALL.to_vec();
-        match themes::load_custom_themes(&data_dir) {
+        match themes::load_custom_themes(&data_dir).map_err(Arc::new) {
             Ok(custom_themes) => theme_vec.extend(custom_themes),
-            Err(e) => errors.push(("themes".to_string(), e.to_string())),
+            Err(e) => {
+                errors.push(DialogError::Theme(e));
+            }
         };
 
         let app = Self {
@@ -366,7 +365,7 @@ impl App {
             loggers: HashMap::new(),
             account_store,
             toaster,
-            startup_errors: errors,
+            dialog_errors: errors,
             themes: theme_vec,
             hovered_instance: None,
             is_dragging_instances: false,
@@ -403,13 +402,6 @@ impl App {
             let tick = time::every(time::Duration::from_millis(200)).map(|_| Message::ToastTick);
             subs.push(tick);
         };
-
-        if self.download_progress.is_some() {
-            let dl_tick = time::every(time::Duration::from_millis(200))
-                .map(|_| Message::Download(DownloadMessage::Tick));
-
-            subs.push(dl_tick);
-        }
 
         if self.ferry_anim.is_animating(now) {
             subs.push(time::every(time::Duration::from_secs_f32(0.05)).map(|_| Message::Dummy))
@@ -536,13 +528,18 @@ impl App {
                 }
             }
             Message::OpenLink(url) => {
-                let _ = open::that_detached(&url);
+                let _ = open::that_in_background(&url);
                 self.toaster.push(info_toast!(fl!("open-link")));
             }
             Message::OpenPath(path) => {
-                let _ = open::that_detached(&path);
+                let _ = open::that_in_background(&path);
             }
-            Message::DismissStartupError(key) => self.startup_errors.retain(|i| i.0 != key),
+            Message::DismissDialogError => {
+                // Just in Case
+                if !self.dialog_errors.is_empty() {
+                    self.dialog_errors.remove(0);
+                }
+            }
         }
         Task::none()
     }
@@ -602,7 +599,7 @@ impl App {
                 .and_then(|a| a.iter().find(|i| i.path == state.path))
             else {
                 error!("failed to get instance for logging: path={:?}", state.path);
-                return space().into();
+                return void().into();
             };
 
             return state
@@ -675,17 +672,8 @@ impl App {
         .width(Fill);
         let main = column![navbar, content].height(Fill);
 
-        let view: Element<'_, Message> = if let Some(error) = self.startup_errors.first() {
-            dialog(true, main, text(&error.1).font(self.monospace_font()))
-                .title(fl!("io-startup-error", kind = error.0.as_str()))
-                .push_button(iced_dialog::button(
-                    "OK",
-                    Message::DismissStartupError(error.0.clone()),
-                ))
-                .into()
-        } else {
-            main.into()
-        };
+        let dialog_err_view = self.view_dialog_errors(main);
+        let view = self.overlay_download_dialogs(dialog_err_view);
 
         self.toaster
             .view(view, Message::DismissToast, Message::HoverToast)

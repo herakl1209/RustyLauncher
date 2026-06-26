@@ -135,7 +135,7 @@ impl App {
                 settings_row(
                     fl!("settings-mascot"),
                     pick_list(
-                        Some(self.settings.theming.icon),
+                        Some(self.settings.icon),
                         SillyIcon::ALL,
                         SillyIcon::to_string
                     )

@@ -105,7 +105,7 @@ impl App {
     }
 
     pub(crate) fn get_silly_icon(&self) -> Element<'_, Message> {
-        let chooser = match self.settings.theming.icon {
+        let chooser = match self.settings.icon {
             SillyIcon::Ferris => FERRIS.clone(),
             SillyIcon::Blobcat => BLOBCAT.clone(),
             SillyIcon::None => return Space::new().height(100).width(Fill).into(),
@@ -131,7 +131,7 @@ impl App {
         width: f32,
         height: f32,
     ) -> Element<'_, crate::AccountMsg> {
-        let chooser = match self.settings.theming.icon {
+        let chooser = match self.settings.icon {
             SillyIcon::Ferris => FERRIS_EYES.clone(),
             SillyIcon::Blobcat => BLOBCAT_HISS.clone(),
             SillyIcon::None => return crate::icons::question().size(64.0).into(),

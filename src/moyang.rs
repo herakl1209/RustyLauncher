@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, path::Path};
 
 use crate::{
-    download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry, DownloadPlan},
+    download_streamer::{Batch, Checksum, DownloadEntry, DownloadPlan},
     jarva::make_java_plan,
 };
 
@@ -51,7 +51,7 @@ pub(crate) struct VersionManifest {
 }
 
 // https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
-pub(crate) async fn fetch_version_manifest() -> anyhow::Result<VersionManifest> {
+pub(crate) async fn fetch_version_manifest() -> reqwest::Result<VersionManifest> {
     Ok(
         reqwest::get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
             .await?
@@ -384,7 +384,6 @@ pub(crate) async fn build_download_plan(
                     url: art.url.clone(),
                     path: data_path.join("libraries").join(&art.path),
                     checksum: Some(Checksum::Sha1(art.sha1.clone())),
-                    size: Some(art.size),
                     executable: false,
                 });
             } else if lib.natives.is_none() {
@@ -398,7 +397,6 @@ pub(crate) async fn build_download_plan(
                     url: format!("{base}{path}"),
                     path: data_path.join("libraries").join(&path),
                     checksum: None,
-                    size: None,
                     executable: false,
                 });
             }
@@ -419,7 +417,6 @@ pub(crate) async fn build_download_plan(
                         url: art.url.clone(),
                         path: data_path.join("libraries").join(&art.path),
                         checksum: Some(Checksum::Sha1(art.sha1.clone())),
-                        size: Some(art.size),
                         executable: false,
                     });
                 }
@@ -440,7 +437,6 @@ pub(crate) async fn build_download_plan(
         url: client.url.clone(),
         path: version_folder.join(format!("{game_version}.jar")),
         checksum: Some(Checksum::Sha1(client.sha1.clone())),
-        size: Some(client.size),
         executable: false,
     };
 
@@ -452,7 +448,6 @@ pub(crate) async fn build_download_plan(
         url: ai.url.clone(),
         path: data_path.join(format!("assets/indexes/{}.json", ai.id)),
         checksum: Some(Checksum::Sha1(ai.sha1.clone())),
-        size: Some(ai.size),
         executable: false,
     };
 
@@ -477,7 +472,6 @@ pub(crate) async fn build_download_plan(
                 ),
                 path: data_path.join(format!("assets/objects/{prefix}/{}", obj.hash)),
                 checksum: Some(Checksum::Sha1(obj.hash.clone())),
-                size: Some(obj.size),
                 executable: false,
             }
         })
@@ -491,24 +485,19 @@ pub(crate) async fn build_download_plan(
         .unwrap_or((8, "jre-legacy".into()));
 
     let mut batches = vec![Batch {
-        label: BatchLabel::Libraries,
         entries: lib_entries,
-        max_parallel: 16,
     }];
 
     if let Some(ref logging) = detail.logging
         && let Some(ref client) = logging.client
     {
         batches.push(Batch {
-            label: BatchLabel::Libraries,
             entries: vec![DownloadEntry {
                 url: client.file.url.clone(),
                 checksum: Some(Checksum::Sha1(client.file.sha1.clone())),
-                size: Some(client.file.size),
                 path: data_path.join("log4j_config").join(&client.file.id),
                 executable: false,
             }],
-            max_parallel: 1,
         })
     }
 
@@ -517,15 +506,11 @@ pub(crate) async fn build_download_plan(
     }
 
     batches.push(Batch {
-        label: BatchLabel::Client,
         entries: vec![client_entry],
-        max_parallel: 1,
     });
 
     batches.push(Batch {
-        label: BatchLabel::Assets,
         entries: asset_entries,
-        max_parallel: 64,
     });
 
     let plan = DownloadPlan { batches };

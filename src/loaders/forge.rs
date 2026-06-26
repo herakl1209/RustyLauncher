@@ -9,106 +9,106 @@ use std::{collections::HashMap, path::Path};
 use anyhow::Context;
 use serde::Deserialize;
 
-use crate::download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry};
+use crate::download_streamer::{Batch, Checksum, DownloadEntry};
 use crate::jarva::JavaInstall;
 use crate::moyang::{self, MojangArtifact, VersionDetail};
 use crate::{App, Message, fl};
 
-pub async fn fetch_version(game_version: &str, loader_version: &str) -> anyhow::Result<Vec<u8>> {
-    let modern = format!(
-        "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-installer.jar"
-    );
-    let modern_with_suffix = format!(
-        "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}-{game_version}/forge-{game_version}-{loader_version}-{game_version}-installer.jar"
-    );
-    let legacy = format!(
-        "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-universal.zip"
-    );
+// pub async fn fetch_version(game_version: &str, loader_version: &str) -> anyhow::Result<Vec<u8>> {
+//     let modern = format!(
+//         "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-installer.jar"
+//     );
+//     let modern_with_suffix = format!(
+//         "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}-{game_version}/forge-{game_version}-{loader_version}-{game_version}-installer.jar"
+//     );
+//     let legacy = format!(
+//         "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-universal.zip"
+//     );
 
-    // send a little request to check if it exists, as version format changed sometimes
-    let client = reqwest::Client::new();
-    let response = client.head(&modern).send().await?;
+//     // send a little request to check if it exists, as version format changed sometimes
+//     let client = reqwest::Client::new();
+//     let response = client.head(&modern).send().await?;
 
-    let url = if response.status().is_success() {
-        modern
-    } else if client
-        .head(&modern_with_suffix)
-        .send()
-        .await?
-        .status()
-        .is_success()
-    {
-        modern_with_suffix
-    } else {
-        legacy
-    };
+//     let url = if response.status().is_success() {
+//         modern
+//     } else if client
+//         .head(&modern_with_suffix)
+//         .send()
+//         .await?
+//         .status()
+//         .is_success()
+//     {
+//         modern_with_suffix
+//     } else {
+//         legacy
+//     };
 
-    let real_req = client
-        .get(url)
-        .send()
-        .await
-        .context("failed to GET installer")?
-        .error_for_status()
-        .context("failed to GET installer")?
-        .bytes()
-        .await
-        .context("failed to turn installer into bytes")?
-        .to_vec();
+//     let real_req = client
+//         .get(url)
+//         .send()
+//         .await
+//         .context("failed to GET installer")?
+//         .error_for_status()
+//         .context("failed to GET installer")?
+//         .bytes()
+//         .await
+//         .context("failed to turn installer into bytes")?
+//         .to_vec();
 
-    Ok(real_req)
-}
+//     Ok(real_req)
+// }
 
-const MAVEN_URL: &str =
-    "https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml";
-
-pub async fn get_versions() -> anyhow::Result<HashMap<String, Vec<String>>> {
-    let maven_tree_str = reqwest::get(MAVEN_URL)
-        .await
-        .context("failed to get metadata tree")?
-        .error_for_status()
-        .context("failed to get metadata tree")?
-        .text()
-        .await
-        .context("failed to turn metadata tree into string")?;
-
-    let mut map: HashMap<String, Vec<String>> = HashMap::new();
-
-    let tree = roxmltree::Document::parse(&maven_tree_str)
-        .context("failed to turn metadata string into tree")?;
-
-    for node in tree
-        .descendants()
-        .filter(|n| n.tag_name().name() == "version")
-    {
-        if let Some(text) = node.text() {
-            if let Some((mc_ver, loader_ver)) = text.split_once('-') {
-                let loader_ver = loader_ver
-                    .strip_suffix(&format!("-{mc_ver}"))
-                    .unwrap_or(loader_ver);
-                map.entry(mc_ver.to_owned())
-                    .or_default()
-                    .push(loader_ver.to_owned())
-            }
-        }
-    }
-
-    Ok(map)
-}
-
-// const FORGE_VERSION_URL: &str =
-//     "https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json";
+// const MAVEN_URL: &str =
+//     "https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml";
 
 // pub async fn get_versions() -> anyhow::Result<HashMap<String, Vec<String>>> {
-//     Ok(reqwest::get(FORGE_VERSION_URL)
-//         .await?
-//         .error_for_status()?
-//         .json()
-//         .await?)
+//     let maven_tree_str = reqwest::get(MAVEN_URL)
+//         .await
+//         .context("failed to get metadata tree")?
+//         .error_for_status()
+//         .context("failed to get metadata tree")?
+//         .text()
+//         .await
+//         .context("failed to turn metadata tree into string")?;
+
+//     let mut map: HashMap<String, Vec<String>> = HashMap::new();
+
+//     let tree = roxmltree::Document::parse(&maven_tree_str)
+//         .context("failed to turn metadata string into tree")?;
+
+//     for node in tree
+//         .descendants()
+//         .filter(|n| n.tag_name().name() == "version")
+//     {
+//         if let Some(text) = node.text() {
+//             if let Some((mc_ver, loader_ver)) = text.split_once('-') {
+//                 let loader_ver = loader_ver
+//                     .strip_suffix(&format!("-{mc_ver}"))
+//                     .unwrap_or(loader_ver);
+//                 map.entry(mc_ver.to_owned())
+//                     .or_default()
+//                     .push(loader_ver.to_owned())
+//             }
+//         }
+//     }
+
+//     Ok(map)
 // }
 
-// pub async fn fetch_version(version: &str) -> anyhow::Result<Vec<u8>> {
-//     Ok(reqwest::get(format!("https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar")).await?.error_for_status()?.bytes().await?.to_vec())
-// }
+const FORGE_VERSION_URL: &str =
+    "https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json";
+
+pub async fn get_versions() -> reqwest::Result<HashMap<String, Vec<String>>> {
+    Ok(reqwest::get(FORGE_VERSION_URL)
+        .await?
+        .error_for_status()?
+        .json()
+        .await?)
+}
+
+pub async fn fetch_version(version: &str) -> reqwest::Result<Vec<u8>> {
+    Ok(reqwest::get(format!("https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar")).await?.error_for_status()?.bytes().await?.to_vec())
+}
 
 // REAL FORGE PATCHING
 #[derive(Deserialize)]
@@ -310,38 +310,32 @@ pub fn version_libraries_to_batch(version_id: &str, data_path: &Path) -> anyhow:
                     url: art.url.clone(),
                     path: data_path.join("libraries").join(&art.path),
                     checksum: Some(Checksum::Sha1(art.sha1.clone())),
-                    size: Some(art.size),
                     executable: false,
                 })
             } else if lib.natives.is_none() {
-                let path = moyang::maven_to_path(&lib.name);
-                let base = lib
-                    .url
-                    .as_deref()
-                    .unwrap_or("https://libraries.minecraft.net/");
-                Some(DownloadEntry {
-                    url: format!("{base}{path}"),
-                    path: data_path.join("libraries").join(&path),
-                    checksum: None,
-                    size: None,
-                    executable: false,
-                })
+                if let Some(url) = lib.url.as_deref() {
+                    let path = moyang::maven_to_path(&lib.name);
+
+                    Some(DownloadEntry {
+                        url: format!("{url}{path}"),
+                        path: data_path.join("libraries").join(&path),
+                        checksum: None,
+                        executable: false,
+                    })
+                } else {
+                    None
+                }
             } else {
                 None
             }
         })
         .collect();
 
-    Ok(Batch {
-        label: BatchLabel::Libraries,
-        entries,
-        max_parallel: 16,
-    })
+    Ok(Batch { entries })
 }
 
 pub fn profile_libraries_to_batch(libs: &[Library], data_path: &Path) -> Batch {
     Batch {
-        label: BatchLabel::Libraries,
         entries: libs
             .iter()
             .filter(|lib| !lib.downloads.artifact.url.is_empty())
@@ -361,12 +355,10 @@ pub fn profile_libraries_to_batch(libs: &[Library], data_path: &Path) -> Batch {
                         .join("libraries")
                         .join(moyang::maven_to_path(&lib.name)),
                     checksum: Some(Checksum::Sha1(lib.downloads.artifact.sha1.clone())),
-                    size: Some(lib.downloads.artifact.size),
                     executable: false,
                 }
             })
             .collect(),
-        max_parallel: 8,
     }
 }
 

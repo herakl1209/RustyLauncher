@@ -1,8 +1,8 @@
 use crate::io::{IoResult, IoSnafu, load_json, load_ron, save_json, save_ron};
-use crate::jarva::JavaInstall;
-use crate::settings::JavaSettings;
+use crate::jarva::{JavaInstall, JavaSettings};
 use serde::{Deserialize, Serialize};
 use snafu::prelude::*;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,6 +78,36 @@ impl LoaderInstall {
             Self::Quilt { .. } => Loader::Quilt,
             Self::Forge { .. } => Loader::Forge,
             Self::NeoForge { .. } => Loader::NeoForge,
+        }
+    }
+
+    pub fn finish_download(&self) -> Self {
+        match self.clone() {
+            Self::Pending {
+                loader: Loader::Fabric,
+                loader_version,
+            } => LoaderInstall::Fabric {
+                version: loader_version,
+            },
+            Self::Pending {
+                loader: Loader::Quilt,
+                loader_version,
+            } => LoaderInstall::Quilt {
+                version: loader_version,
+            },
+            Self::Pending {
+                loader: Loader::NeoForge,
+                loader_version,
+            } => LoaderInstall::NeoForge {
+                version: loader_version,
+            },
+            Self::Pending {
+                loader: Loader::Forge,
+                loader_version,
+            } => LoaderInstall::Forge {
+                version: loader_version,
+            },
+            other => other,
         }
     }
 }
@@ -165,13 +195,12 @@ impl InstanceSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstanceModrinthItem {
-    pub project_id: String,
     pub version_id: String,
     pub filename: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct InstanceModrinthData(Vec<InstanceModrinthItem>);
+pub struct InstanceModrinthData(pub HashMap<String, InstanceModrinthItem>);
 
 impl InstanceModrinthData {
     pub fn load(base_path: &Path) -> IoResult<Self> {

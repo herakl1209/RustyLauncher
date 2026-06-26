@@ -85,7 +85,7 @@ impl InstanceCreationPopup {
 }
 
 fn fetch_manifest<T: Send + 'static>(
-    future: impl Future<Output = anyhow::Result<T>> + Send + 'static,
+    future: impl Future<Output = reqwest::Result<T>> + Send + 'static,
     wrap: impl FnOnce(Result<T, String>) -> ManifestMessage + Send + 'static,
 ) -> Task<Message> {
     Task::perform(
@@ -214,32 +214,37 @@ impl App {
 
                 let loader = self.instance_popup.meta.install.loader();
 
-                // check loader versions
-                let loader_version = match loader {
-                    Loader::Fabric => self
-                        .cached_fabric_versions
-                        .maybe_get()
-                        .and_then(|v| v.loader_versions.first().cloned()),
-                    Loader::Quilt => self
-                        .cached_quilt_versions
-                        .maybe_get()
-                        .and_then(|v| v.loader_versions.first().cloned()),
-                    Loader::NeoForge => self
-                        .cached_neoforge_versions
-                        .maybe_get()
-                        .and_then(|v| v.get(&self.instance_popup.meta.version)?.first().cloned()),
-                    Loader::Forge => self
-                        .cached_forge_versions
-                        .maybe_get()
-                        .and_then(|v| v.get(&self.instance_popup.meta.version)?.first().cloned()),
-                    Loader::Vanilla => None,
-                }
-                .unwrap_or_default();
+                match loader {
+                    Loader::Fabric | Loader::Quilt => {} // share the same versions across all MC versions
+                    Loader::NeoForge
+                        if let Some(versions) = self
+                            .cached_neoforge_versions
+                            .maybe_get()
+                            .and_then(|v| v.get(&self.instance_popup.meta.version).cloned()) =>
+                    {
+                        self.instance_popup.meta.install = LoaderInstall::Pending {
+                            loader,
+                            loader_version: versions.first().unwrap_or(&String::new()).clone(),
+                        };
 
-                self.instance_popup.meta.install = LoaderInstall::Pending {
-                    loader,
-                    loader_version,
-                };
+                        self.instance_popup.modloader_state = Some(combo_box::State::new(versions));
+                    }
+                    Loader::Forge
+                        if let Some(versions) = self
+                            .cached_forge_versions
+                            .maybe_get()
+                            .and_then(|v| v.get(&self.instance_popup.meta.version).cloned()) =>
+                    {
+                        self.instance_popup.meta.install = LoaderInstall::Pending {
+                            loader,
+                            loader_version: versions.first().unwrap_or(&String::new()).clone(),
+                        };
+
+                        self.instance_popup.modloader_state = Some(combo_box::State::new(versions));
+                    }
+                    _ => {}
+                }
+
                 if !self.instance_popup.name_changed {
                     self.instance_popup.name = ver.clone();
                     self.instance_popup.slugified_name = slugify(&self.instance_popup.name);

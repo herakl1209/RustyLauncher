@@ -12,6 +12,7 @@ use crate::{
         authlib_injector, fabric_quilt, forge,
         neoforge::{self},
     },
+    modrinth::{self, ModrinthProjectType},
     moyang,
 };
 use anyhow::Context;
@@ -155,18 +156,24 @@ impl App {
                                         loader: Loader::Forge,
                                         loader_version,
                                     } => {
-                                        let installer_bytes = forge::fetch_version(
-                                            &inst.metadata.version,
-                                            &loader_version,
-                                        )
-                                        .await?;
+                                        let installer_path = data_path.join("libraries").join(
+                                            moyang::maven_to_path(&format!(
+                                                "net.minecraftforge:forge:{}:installer",
+                                                &loader_version
+                                            )),
+                                        );
 
-                                        let installer_path = std::env::temp_dir().join(format!(
-                                            "forge-{}-{}.jar",
-                                            &inst.metadata.version, &loader_version
-                                        ));
-                                        std::fs::write(&installer_path, &installer_bytes)
-                                            .context("failed to write forge installer bytes")?;
+                                        if !installer_path.exists() {
+                                            let installer_bytes =
+                                                forge::fetch_version(&loader_version).await?;
+
+                                            if let Some(parent) = installer_path.parent() {
+                                                std::fs::create_dir_all(parent)?;
+                                            };
+
+                                            std::fs::write(&installer_path, &installer_bytes)
+                                                .context("failed to write forge installer bytes")?;
+                                        }
 
                                         let profile = forge::read_install_profile(&installer_path)?;
                                         let prefix = format!(
@@ -191,7 +198,7 @@ impl App {
                                                 plan.batches.insert(
                                                     0,
                                                     forge::version_libraries_to_batch(
-                                                        &p.version, &data_path,
+                                                        &prefix, &data_path,
                                                     )?,
                                                 );
                                             }
@@ -222,13 +229,26 @@ impl App {
                                         loader: Loader::NeoForge,
                                         loader_version,
                                     } => {
-                                        let installer_bytes =
-                                            neoforge::fetch_version(&loader_version).await?;
+                                        let installer_path = data_path.join("libraries").join(
+                                            moyang::maven_to_path(&format!(
+                                                "net.neoforged:neoforge:{}:installer",
+                                                &loader_version
+                                            )),
+                                        );
 
-                                        let installer_path = std::env::temp_dir()
-                                            .join(format!("neoforge-{}.jar", &loader_version,));
-                                        std::fs::write(&installer_path, &installer_bytes)
-                                            .context("failed to write neoforge installer bytes")?;
+                                        if !installer_path.exists() {
+                                            let installer_bytes =
+                                                neoforge::fetch_version(&loader_version).await?;
+
+                                            if let Some(parent) = installer_path.parent() {
+                                                std::fs::create_dir_all(parent)?;
+                                            };
+
+                                            std::fs::write(&installer_path, &installer_bytes)
+                                                .context(
+                                                    "failed to write neoforge installer bytes",
+                                                )?;
+                                        }
 
                                         let profile = forge::read_install_profile(&installer_path)?;
                                         let prefix = format!("neoforge-{}", &loader_version);
@@ -279,6 +299,24 @@ impl App {
                                 }
 
                                 Ok(plan)
+                            }
+                            DownloadRequest::Modrinth {
+                                base_path,
+                                project_type,
+                                versions,
+                            } => {
+                                let path = base_path.join(".minecraft").join(match project_type {
+                                    ModrinthProjectType::Mod => "mods",
+                                    ModrinthProjectType::Resourcepack => "texturepacks",
+                                    ModrinthProjectType::Shader => "shaderpacks",
+                                    _ => todo!(),
+                                });
+
+                                let modrinth_batch = modrinth::versions_to_batch(&versions, &path);
+
+                                Ok(DownloadPlan {
+                                    batches: vec![modrinth_batch],
+                                })
                             }
                             DownloadRequest::Injector => {
                                 let authlib_batch = authlib_injector::get_batch(&data_path).await?;

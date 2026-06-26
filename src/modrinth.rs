@@ -1,10 +1,8 @@
-// I'll leave a bit more comments here than usual.
-
 use iced::widget;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
-use crate::instances::Loader;
+use crate::{download_streamer, instances::Loader};
+use std::path::Path;
 
 const CATEGORY_URL: &str = "https://api.modrinth.com/v2/tag/category";
 
@@ -69,14 +67,18 @@ pub async fn categories(
 }
 
 #[derive(Deserialize, Debug, Clone)]
-pub struct ModrinthFile {
-    pub hashes: HashMap<String, String>,
-    pub url: String,
-    pub filename: String,
-    pub size: u64,
+pub struct ModrinthFileHashes {
+    pub sha512: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]
+pub struct ModrinthFile {
+    pub hashes: ModrinthFileHashes,
+    pub url: String,
+    pub filename: String,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum ModrinthDependencyType {
     Required,
@@ -87,16 +89,27 @@ pub enum ModrinthDependencyType {
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ModrinthDependency {
-    pub project_id: String,
-    pub version_id: Option<String>, // sometimes populated.
+    pub project_id: Option<String>,
+    pub version_id: Option<String>,
+    pub file_name: Option<String>,
     pub dependency_type: ModrinthDependencyType,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum ModrinthVersionType {
+    Release,
+    Beta,
+    Alpha,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ModrinthVersion {
     pub id: String,
+    pub project_id: String,
     pub version_number: String,
     pub name: String,
+    pub version_type: ModrinthVersionType,
     pub files: Vec<ModrinthFile>,
     pub dependencies: Vec<ModrinthDependency>,
 }
@@ -146,9 +159,11 @@ const SEARCH_URL: &str = "https://api.modrinth.com/v2/search";
 pub struct ModrinthSearchHit {
     pub project_id: String,
     pub title: String,
+    pub author: String,
     pub description: String,
     pub categories: Vec<String>,
     pub downloads: u64,
+    pub follows: u64,
     pub icon_url: String,
 }
 
@@ -273,6 +288,33 @@ pub async fn fetch_project(
         .error_for_status()?
         .json()
         .await?)
+}
+
+/// Turn a Vec<ModrinthVersion> into a batch.
+pub fn versions_to_batch(
+    versions: &[ModrinthVersion],
+    base_path: &Path,
+) -> download_streamer::Batch {
+    download_streamer::Batch {
+        entries: versions
+            .iter()
+            .map(|version| {
+                version
+                    .files
+                    .iter()
+                    .map(|file| download_streamer::DownloadEntry {
+                        url: file.url.clone(),
+                        path: base_path.join(&file.filename),
+                        checksum: Some(download_streamer::Checksum::Sha512(
+                            file.hashes.sha512.clone(),
+                        )),
+                        executable: false,
+                    })
+                    .collect::<Vec<download_streamer::DownloadEntry>>()
+            })
+            .flatten()
+            .collect(),
+    }
 }
 
 /// Fetch Icon by URL.

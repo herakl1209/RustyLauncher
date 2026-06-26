@@ -12,7 +12,8 @@ use crate::themes::SillyIcon;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub theming: ThemingSettings,
+    pub theme: String,
+    pub icon: SillyIcon,
     pub locale: String,
     pub logging_font: Option<String>,
     pub no_link_dialog: bool,
@@ -21,51 +22,11 @@ pub struct Settings {
 }
 
 // Theming
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ThemingSettings {
-    pub theme: String,
-    pub icon: SillyIcon,
-}
-
-impl Default for ThemingSettings {
-    fn default() -> Self {
-        Self {
-            theme: "".to_string(),
-            icon: SillyIcon::Ferris,
-        }
-    }
-}
-
-// Java
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct JavaSettings {
-    pub min_mb: u32,
-    pub max_mb: u32,
-    pub spawn_term: bool,
-    pub term_limit: usize,
-    pub optimized_defaults: bool,
-    pub custom_args: String,
-}
-
-impl Default for JavaSettings {
-    fn default() -> Self {
-        Self {
-            min_mb: 2048,
-            max_mb: 4096,
-            spawn_term: false,
-            term_limit: 1000,
-            optimized_defaults: true,
-            custom_args: String::new(),
-        }
-    }
-}
-
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            theming: ThemingSettings::default(),
+            theme: String::new(),
+            icon: SillyIcon::None,
             locale: i18n_embed::DesktopLanguageRequester::requested_languages()
                 .first()
                 .map(|l| l.to_string())
@@ -93,7 +54,7 @@ impl Settings {
     pub fn resolve_theme(&self, themes: &[Theme], fallback: &Theme) -> Theme {
         themes
             .iter()
-            .find(|t| t.to_string() == self.theming.theme)
+            .find(|t| t.to_string() == self.theme)
             .cloned()
             .unwrap_or_else(|| fallback.clone())
     }

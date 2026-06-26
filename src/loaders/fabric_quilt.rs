@@ -1,10 +1,9 @@
 use std::{collections::HashSet, path::Path};
 
-use anyhow::Context;
 use serde::Deserialize;
 
 use crate::{
-    download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry},
+    download_streamer::{Batch, Checksum, DownloadEntry},
     moyang::{self, Library, VersionDetail},
 };
 
@@ -48,7 +47,6 @@ pub struct FabricLibrary {
     pub url: String,
     pub sha1: Option<String>,
     pub sha256: Option<String>,
-    pub size: Option<u64>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -74,17 +72,9 @@ pub async fn fetch_version(
     game_version: &str,
     loader_version: &str,
     url: &str,
-) -> anyhow::Result<FabricLoaderEntry> {
+) -> reqwest::Result<FabricLoaderEntry> {
     let url = format!("{url}/{game_version}/{loader_version}");
-    let request: FabricLoaderEntry = reqwest::get(&url)
-        .await
-        .context("failed to get loader list for fabric/quilt")?
-        .error_for_status()
-        .context("failed to get loader list for fabric/quilt")?
-        .json()
-        .await
-        .context("failed to turn loader list into JSON")?;
-
+    let request: FabricLoaderEntry = reqwest::get(&url).await?.error_for_status()?.json().await?;
     Ok(request)
 }
 
@@ -120,7 +110,6 @@ pub fn apply_loader(
             url: download_url,
             path: data_path.join("libraries").join(&path),
             checksum,
-            size: lib.size,
             executable: false,
         });
 
@@ -139,7 +128,6 @@ pub fn apply_loader(
         url: format!("{url}/{loader_path}"),
         path: data_path.join("libraries").join(&loader_path),
         checksum: None,
-        size: None,
         executable: false,
     });
 
@@ -159,7 +147,6 @@ pub fn apply_loader(
             url: format!("{FABRIC_MAVEN}/{inter_path}"),
             path: data_path.join("libraries").join(&inter_path),
             checksum: None,
-            size: None,
             executable: false,
         });
 
@@ -174,11 +161,7 @@ pub fn apply_loader(
     }
 
     (
-        Batch {
-            label: BatchLabel::Libraries,
-            entries: downloads,
-            max_parallel: 16,
-        },
+        Batch { entries: downloads },
         VersionDetail {
             libraries,
             main_class: Some(entry.launcher_meta.main_class.client().to_owned()),
@@ -201,26 +184,20 @@ pub struct FabricCache {
     pub loader_versions: Vec<String>,
 }
 
-pub async fn get_everything(loader_url: &str, game_url: &str) -> anyhow::Result<FabricCache> {
+pub async fn get_everything(loader_url: &str, game_url: &str) -> reqwest::Result<FabricCache> {
     let version_list: Vec<FabricVersion> = reqwest::get(game_url)
-        .await
-        .context("failed to get version list for fabric/quilt")?
-        .error_for_status()
-        .context("failed to get version list for fabric/quilt")?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context("failed to parse version list for fabric/quilt")?;
+        .await?;
 
     let version_set: HashSet<String> = version_list.iter().map(|v| v.version.to_owned()).collect();
 
     let loader_list: Vec<FabricVersion> = reqwest::get(loader_url)
-        .await
-        .context("failed to get loader list for fabric/quilt")?
-        .error_for_status()
-        .context("failed to get loader list for fabric/quilt")?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context("failed to parse loader list for fabric/quilt")?;
+        .await?;
 
     let loader_vec: Vec<String> = loader_list.iter().map(|v| v.version.to_owned()).collect();
 

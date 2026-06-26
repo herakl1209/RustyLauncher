@@ -215,44 +215,7 @@ impl App {
     }
 
     pub(crate) fn view_instance_menu(&self) -> Element<'_, Message> {
-        if self.download_progress.is_some() {
-            return responsive(|size| {
-                let (element, label) = self.view_downloads_popup();
-                dialog(true, self.instance_base(), element)
-                    .title(label)
-                    .on_press(Message::Dummy)
-                    .max_width(size.width * 0.7)
-                    .max_height(size.height * 0.8)
-            })
-            .into();
-        }
-
         // Return... if there are errors on downloads
-        if self.download_error_popup.open {
-            return responsive(|size| {
-                dialog(
-                    true,
-                    self.instance_base(),
-                    self.view_download_errors_popup(),
-                )
-                .title(fl!("download-errors-title"))
-                .on_press(Message::Dummy)
-                .max_width(size.width * 0.7)
-                .max_height(size.height * 0.7)
-            })
-            .into();
-        }
-
-        // Return SLIGHTLY early if there's download prep
-        if self.download_prep.is_some() {
-            return dialog(true, self.instance_base(), self.view_download_prep())
-                .title(fl!("download-prep-title"))
-                .on_press(Message::Dummy)
-                .max_width(300)
-                .max_height(250)
-                .into();
-        }
-
         if self.forge_popup.open {
             let forge_title = self.forge_popup.title.as_str();
 

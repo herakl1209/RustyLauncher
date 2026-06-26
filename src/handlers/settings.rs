@@ -1,9 +1,11 @@
 // settings menu handler, to not scatter it around main.rs
 
 use crate::{
-    App, Menu, Message, fl, localize,
+    App, Menu, Message,
+    error::DialogError,
+    fl, localize,
     settings::{AccountStore, Settings},
-    themes::{self, SillyIcon},
+    themes::{self, SillyIcon, ThemeError},
 };
 use iced::{
     Task, Theme,
@@ -12,6 +14,7 @@ use iced::{
 };
 use iced_toaster::success_toast;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SettingsPage {
@@ -26,8 +29,7 @@ pub(crate) enum SettingsMsg {
     IconSwitch(SillyIcon),
     LocaleSwitch(String),
     ImportTheme,
-    Import(Theme),
-    ImportError(String),
+    ImportThemeResult(Result<Theme, Arc<ThemeError>>),
     DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
     LinkDialogToggle(bool),
@@ -46,26 +48,27 @@ pub(crate) enum DeleteSomething {
 impl App {
     pub(crate) fn settings_msg_handler(&mut self, msg: SettingsMsg) -> Task<Message> {
         match msg {
-            SettingsMsg::ThemeSwitch(theme) => self.settings.theming.theme = theme.to_string(),
-            SettingsMsg::IconSwitch(icon) => self.settings.theming.icon = icon,
+            SettingsMsg::ThemeSwitch(theme) => self.settings.theme = theme.to_string(),
+            SettingsMsg::IconSwitch(icon) => self.settings.icon = icon,
             SettingsMsg::LocaleSwitch(locale) => {
                 localize::set_locale(&locale);
                 self.settings.locale = locale;
             }
             SettingsMsg::ImportTheme => {
                 let data_path = self.data_path.clone();
-                return Task::perform(async move { themes::import_theme(&data_path).await }, |r| {
-                    match r {
-                        Ok(theme) => Message::SettingMsg(SettingsMsg::Import(theme)),
-                        Err(e) => Message::SettingMsg(SettingsMsg::ImportError(e.to_string())),
-                    }
-                });
+
+                return Task::perform(
+                    async move { themes::import_theme(&data_path).await.map_err(Arc::new) },
+                    |r| Message::SettingMsg(SettingsMsg::ImportThemeResult(r)),
+                );
             }
-            SettingsMsg::Import(theme) => {
-                self.settings.theming.theme = theme.to_string();
+            SettingsMsg::ImportThemeResult(Ok(theme)) => {
+                self.settings.theme = theme.to_string();
                 self.themes.push(theme);
             }
-            SettingsMsg::ImportError(e) => self.startup_errors.push(("themes".to_string(), e)),
+            SettingsMsg::ImportThemeResult(Err(e)) => {
+                self.dialog_errors.push(DialogError::Theme(e));
+            }
             SettingsMsg::DeleteThings(stuff) => match stuff {
                 DeleteSomething::SettingsRequest => {
                     return Task::perform(

@@ -21,6 +21,7 @@ per-page = на странице: { $number }
 sort-by = сортировка по: { $thing }
 yes = Да
 no = Нет
+please-wait = Подождите...
 
 -mod = { $case ->
    *[nominative] мод
@@ -173,6 +174,8 @@ modrinth-search-type-title = Ищем...
 modrinth-category-title = Категории
 modrinth-show-unsupported = Показывать несовместимые
 
+modrinth-search-hit-title = { $title } от { $author }
+
 # raw key value instead of variable, because for different languages variables may just not be enough
 modrinth-version-pick-mod = Выберите версию { -mod(case: "genetive") } здесь...
 modrinth-version-pick-resourcepack = Выберите версию { -resourcepack(case: "genetive") } здесь...
@@ -181,7 +184,8 @@ modrinth-version-pick-shader = Выберите версию { -shaderpack(case:
 modrinth-version-add = Добавить в загрузки
 modrinth-version-remove = Убрать из загрузок
 
-modrinth-in-queue = (в очереди)
+modrinth-in-queue = [в очереди]
+modrinth-installed = [установлено]
 modrinth-items-in-queue = { $number } вещей в загрузках
 # восклицательный знак!111!!!
 modrinth-download = Скачать!
@@ -275,15 +279,11 @@ io-startup-error = { $kind ->
 try-save-settings = Не удалось сохранить настройки, ошибка: { $error }.
 try-save-account-data = Не удалось сохранить данные об аккаунтах, ошибка: { $error }.
 
-download-progress-title = Скачиваем { $name }...
-download-progress-type = { $kind ->
-    [lib] библиотеки
-    [assets] текстуры
-    [auth] система скинов
-    [client] клиент
-    [modrinth] c Modrinth
-   *[fallback] я не знаю
-}
+downloading-minecraft = Скачиваем Minecraft...
+downloading-skin-system = Скачиваем систему скинов...
+downloading-mod-modrinth = Скачиваем { -mod(case: "plural") } с Modrinth...
+downloading-resourcepack-modrinth = Скачиваем { -resourcepack(case: "plural") } с Modrinth...
+downloading-shaderpack-modrinth = Скачиваем { -shaderpack(case: "plural") } с Modrinth...
 
 download-toast-success = Скачивание завершено!
 
@@ -358,5 +358,7 @@ io-error-oom = Ошибка: не достаточно оперативной п
 json-error = Ошибка при парсинге JSON: { $error }.
 ron-error = Ошибка при парсинге RON: { $error }.
 ron-ser-error = Ошибка при сериализации RON: { $error }.
+
+no-file-picked-error = Не выбран файл!
 
 dynamic-title-instance-settings = Настройки { -profile(case: "genetive") }

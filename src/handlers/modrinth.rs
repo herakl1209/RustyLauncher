@@ -1,12 +1,16 @@
 use crate::{
     App, Menu, Message,
     action::Action,
+    download_streamer,
     error::Localizable,
-    handlers::instance_settings::{InstConfAddon, InstanceConfMsg},
+    handlers::{
+        download_prep::PrepMessage,
+        instance_settings::{InstConfAddon, InstanceConfMsg},
+    },
     instances::{Instance, Loader},
     modrinth::{
         self, ModrinthCategoryUnit, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
-        ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion,
+        ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion, ModrinthVersionType,
     },
     utils::GenericLoadable,
 };
@@ -16,14 +20,14 @@ use iced::{
 };
 use iced_toaster::error_toast;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, hash_map::Entry},
     path::PathBuf,
     sync::Arc,
 };
 
 type ModrinthTaskResult<T> = Result<T, Arc<reqwest::Error>>;
 
-// smol Loadable enum to make everything easier to read
+// smol Loadable enum to make everything more explicit and sdtore errors
 pub type Loadable<T, E = Arc<reqwest::Error>> = GenericLoadable<T, E>;
 
 pub struct SelectedProject {
@@ -70,7 +74,6 @@ pub enum LinkMsg {
 #[derive(Debug, Clone)]
 pub(crate) enum ModrinthMsg {
     Page(u16),
-    ProjectType(ModrinthProjectType),
     UpdateCategories {
         project_type: ModrinthProjectType,
         data: ModrinthTaskResult<Vec<ModrinthCategoryUnit>>,
@@ -92,6 +95,7 @@ pub(crate) enum ModrinthMsg {
     ShowAmount(u8),
     Index(ModrinthSearchIndex),
     ShowUnsupported(bool),
+    UnsupportedDebounce(bool),
     ProjectLoaded {
         id: String,
         data: ModrinthTaskResult<ModrinthProject>,
@@ -103,6 +107,7 @@ pub(crate) enum ModrinthMsg {
     ProjectSelected(Option<String>), // By making it an Option, we can effectively deselect.
     ProjectVersionSelected(ModrinthVersion),
     ToggleProject,
+    Download,
     Link(LinkMsg),
     Close,
 }
@@ -110,6 +115,7 @@ pub(crate) enum ModrinthMsg {
 #[derive(Debug, Clone)]
 pub(crate) enum Event {
     Close,
+    Download,
 }
 
 impl ModrinthState {
@@ -238,30 +244,6 @@ impl ModrinthState {
             ModrinthMsg::Page(page) => {
                 self.page = page;
                 return Action::task(self.search_task(held_instance));
-            }
-            ModrinthMsg::ProjectType(kind) => {
-                if kind == self.project_type {
-                    return Action::none();
-                };
-
-                self.project_type = kind;
-
-                self.selected_project = None;
-                self.cached_projects.clear();
-                self.cached_project_versions.clear();
-
-                self.category_type = Vec::new();
-                self.icon_cache.clear();
-                self.page = 1;
-
-                let search_task = self.search_task(held_instance);
-
-                // Check if the categories for the said project type are missing.
-                if !self.categories.contains_key(&self.project_type) {
-                    return Action::task(Task::batch([search_task, self.category_task()]));
-                }
-
-                return Action::task(search_task);
             }
             ModrinthMsg::UpdateCategories { project_type, data } => match data {
                 Ok(categories) => {
@@ -402,6 +384,20 @@ impl ModrinthState {
             }
             ModrinthMsg::ShowUnsupported(show) => {
                 self.show_unsupported = show;
+
+                return Action::task(Task::perform(
+                    tokio::time::sleep(time::milliseconds(300)),
+                    move |()| ModrinthMsg::UnsupportedDebounce(show),
+                ));
+            }
+            ModrinthMsg::UnsupportedDebounce(show) => {
+                if self.show_unsupported != show {
+                    return Action::none();
+                }
+
+                self.selected_project = None;
+                self.cached_project_versions.clear();
+
                 return Action::task(self.search_task(held_instance));
             }
             ModrinthMsg::ProjectSelected(opt) => {
@@ -427,21 +423,24 @@ impl ModrinthState {
                         _ => Task::none(),
                     };
 
-                    let project_version_task: Task<ModrinthMsg> =
-                        match self.cached_project_versions.get(&id) {
-                            None | Some(Loadable::Failed(_)) => {
-                                let client = self.reqwest_client.clone();
-                                let id_clone = id.clone();
+                    let (project_version_task, chosen_version): (
+                        Task<ModrinthMsg>,
+                        Option<ModrinthVersion>,
+                    ) = match self.cached_project_versions.get(&id) {
+                        None | Some(Loadable::Failed(_)) => {
+                            let client = self.reqwest_client.clone();
+                            let id_clone = id.clone();
 
-                                // fyi, due to loader check logic the user can NEVER be in the Mod category when they're in vanilla (hopefully) so this works
-                                let loader = (self.project_type == ModrinthProjectType::Mod)
-                                    .then_some(held_instance.metadata.install.loader());
-                                let game_version = (!self.show_unsupported)
-                                    .then_some(held_instance.metadata.version.clone());
+                            // fyi, due to loader check logic the user can NEVER be in the Mod category when they're in vanilla (hopefully) so this works
+                            let loader = (self.project_type == ModrinthProjectType::Mod)
+                                .then_some(held_instance.metadata.install.loader());
+                            let game_version = (!self.show_unsupported)
+                                .then_some(held_instance.metadata.version.clone());
 
-                                self.cached_project_versions
-                                    .insert(id.clone(), Loadable::Loading);
+                            self.cached_project_versions
+                                .insert(id.clone(), Loadable::Loading);
 
+                            (
                                 Task::perform(
                                     async move {
                                         let r = modrinth::fetch_versions(
@@ -455,15 +454,25 @@ impl ModrinthState {
                                         (r, id_clone)
                                     },
                                     |(data, id)| ModrinthMsg::ProjectVersionsLoaded { id, data },
-                                )
-                            }
-                            _ => Task::none(),
-                        };
+                                ),
+                                None,
+                            )
+                        }
+                        Some(Loadable::Loaded(combo_state)) => {
+                            let versions = combo_state.options();
+                            (
+                                Task::none(),
+                                versions
+                                    .iter()
+                                    .find(|v| v.version_type == ModrinthVersionType::Release)
+                                    .or(versions.first())
+                                    .cloned(),
+                            )
+                        }
+                        _ => (Task::none(), None),
+                    };
 
-                    self.selected_project = Some(SelectedProject {
-                        id,
-                        chosen_version: None,
-                    });
+                    self.selected_project = Some(SelectedProject { id, chosen_version });
 
                     return Action::task(Task::batch([project_task, project_version_task]));
                 } else {
@@ -481,6 +490,16 @@ impl ModrinthState {
             },
             ModrinthMsg::ProjectVersionsLoaded { id, data } => match data {
                 Ok(versions) => {
+                    if let Some(project) = self.selected_project.as_mut()
+                        && project.id == id
+                    {
+                        project.chosen_version = versions
+                            .iter()
+                            .find(|v| v.version_type == ModrinthVersionType::Release)
+                            .or(versions.first())
+                            .cloned();
+                    }
+
                     self.cached_project_versions
                         .insert(id, Loadable::Loaded(combo_box::State::new(versions)));
                 }
@@ -505,7 +524,21 @@ impl ModrinthState {
                     return Action::none();
                 };
 
-                self.queue.insert(project.id.clone(), version);
+                match self.queue.entry(project.id.clone()) {
+                    Entry::Occupied(mut e) => {
+                        if e.get().id == version.id {
+                            e.remove();
+                        } else {
+                            e.insert(version);
+                        }
+                    }
+                    Entry::Vacant(e) => {
+                        e.insert(version);
+                    }
+                }
+            }
+            ModrinthMsg::Download => {
+                return Action::instruction(Event::Download);
             }
             ModrinthMsg::Close => {
                 if let Some(handle) = self.research_handle.take()
@@ -574,9 +607,20 @@ impl App {
 
         if let Some(event) = action.instruction {
             let event_task = match event {
-                Event::Close => Task::done(Message::InstanceConf(InstanceConfMsg::Open(
+                Event::Close => self.update(Message::InstanceConf(InstanceConfMsg::Open(
                     inst.path.clone(),
                 ))),
+                Event::Download => {
+                    let request = download_streamer::DownloadRequest::Modrinth {
+                        base_path: inst.path.clone(),
+                        project_type: state.project_type,
+                        versions: state.queue.values().map(|v| v.clone()).collect(),
+                    };
+
+                    state.queue.clear();
+
+                    self.update(Message::PrepMessage(PrepMessage::Start(request)))
+                }
             };
 
             return action.task.map(Message::ModrinthMsg).chain(event_task);

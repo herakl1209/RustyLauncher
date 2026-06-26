@@ -21,6 +21,7 @@ per-page = per page: { $number }
 sort-by = sort by: { $thing }
 yes = Yes
 no = No
+please-wait = Please wait...
 
 -mod = { $case ->
    *[nominative] mod
@@ -60,7 +61,6 @@ no = No
 }
 
 search = Search...
-search-and-enter = Type in your search and press Enter...
 watermelon = Watermelon.
 
 navbar-instances = { -profile(case: "plural") }
@@ -166,6 +166,8 @@ modrinth-search-type-title = Searching for...
 modrinth-category-title = Categories
 modrinth-show-unsupported = Show unsupported
 
+modrinth-search-hit-title = { $title } by { $author }
+
 # raw key value instead of variable, because for different languages variables may just not be enough
 modrinth-version-pick-mod = Pick { -mod } version here...
 modrinth-version-pick-resourcepack = Pick { -resourcepack } version here...
@@ -174,7 +176,8 @@ modrinth-version-pick-shader = Pick { -shaderpack } version here...
 modrinth-version-add = Select for download
 modrinth-version-remove = Deselect from downloads
 
-modrinth-in-queue = (selected for download)
+modrinth-in-queue = [selected for download]
+modrinth-installed = [installed]
 modrinth-items-in-queue = { $number } items for download
 # an exclamation mark. exicitng!111!
 modrinth-download = Download!
@@ -261,21 +264,18 @@ auth-toast-cancel = Sign in cancelled.
 
 io-startup-error = { $kind ->
    *[settings] Failed to load settings
-   [account-store] Failed to load account data
+    [themes] Failed to load theme
+    [account-store] Failed to load account data
 }
 
 try-save-settings = Failed to save settings, error: { $error }.
 try-save-account-data = Failed to save account data, error: { $error }.
 
-download-progress-title = Downloading { $name }...
-download-progress-type = { $kind ->
-    [lib] libraries
-    [assets] assets
-    [auth] skin system
-    [client] client
-    [modrinth] from Modrinth
-   *[fallback] unknown
-}
+downloading-minecraft = Downloading Minecraft...
+downloading-skin-system = Downloading skin system...
+downloading-mod-modrinth = Downloading { -mod(case: "plural") } from Modrinth...
+downloading-resourcepack-modrinth = Downloading { -resourcepack(case: "plural") } from Modrinth...
+downloading-shaderpack-modrinth = Downloading { -shaderpack(case: "plural") } from Modrinth...
 
 download-toast-success = Downloads finished!
 
@@ -350,5 +350,7 @@ io-error-oom = Error: out of memory.
 json-error = Error while parsing JSON: { $error }.
 ron-error = Error while parsing RON: { $error }.
 ron-ser-error = Error while serializing RON: { $error }.
+
+no-file-picked-error = No file picked!
 
 dynamic-title-instance-settings = { -profile(form: "uppercase") } settings

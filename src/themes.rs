@@ -1,13 +1,10 @@
-use std::path::Path;
+use std::{path::Path, sync::LazyLock};
 
-use crate::error::Localizable;
-use iced::Color;
-use iced::Theme;
-use iced::theme::palette::Seed;
-use iced::widget::svg;
+use crate::{error::Localizable, fl};
 use serde::{Deserialize, Serialize};
 use snafu::prelude::*;
-use std::sync::LazyLock;
+
+use iced::{Color, Theme, theme::palette::Seed, widget::svg};
 
 #[derive(Debug, Deserialize)]
 pub struct ThemeFile {
@@ -26,9 +23,9 @@ pub fn color_map((r, g, b, a): (f32, f32, f32, f32)) -> Color {
 
 #[derive(Debug, Snafu)]
 pub enum ThemeError {
-    #[snafu(display("No file picked!"))]
+    #[snafu(display("{}", fl!("no-file-picked-error")))]
     NoHandleError,
-    #[snafu(display("io error: {}", source.localize()))]
+    #[snafu(display("{}", source.localize()))]
     IoError { source: std::io::Error },
     #[snafu(display("ron parsing error: {source}"))]
     RonError { source: ron::de::SpannedError },

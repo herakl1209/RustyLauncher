@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry};
+use crate::download_streamer::{Batch, Checksum, DownloadEntry};
 
 #[derive(Debug, Clone)]
 pub(crate) enum JavaMsg {
@@ -42,6 +42,30 @@ pub struct JavaInstall {
 impl std::fmt::Display for JavaInstall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Java {} ({})", self.major, self.home.display())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct JavaSettings {
+    pub min_mb: u32,
+    pub max_mb: u32,
+    pub spawn_term: bool,
+    pub term_limit: usize,
+    pub optimized_defaults: bool,
+    pub custom_args: String,
+}
+
+impl Default for JavaSettings {
+    fn default() -> Self {
+        Self {
+            min_mb: 4096,
+            max_mb: 4096,
+            spawn_term: false,
+            term_limit: 1000,
+            optimized_defaults: true,
+            custom_args: String::new(),
+        }
     }
 }
 
@@ -259,7 +283,6 @@ pub struct JavaFileDownloads {
 #[derive(Deserialize)]
 pub struct JavaFileDownload {
     pub sha1: String,
-    pub size: u64,
     pub url: String,
 }
 
@@ -324,7 +347,6 @@ pub async fn make_java_plan(data_path: &Path, component_name: String) -> anyhow:
                 url: downloads.raw.url.clone(),
                 path: java_dir.join(path),
                 checksum: Some(Checksum::Sha1(downloads.raw.sha1.clone())),
-                size: Some(downloads.raw.size),
                 executable: *executable,
             }),
             JavaFileEntry::Link { target } => {
@@ -341,9 +363,5 @@ pub async fn make_java_plan(data_path: &Path, component_name: String) -> anyhow:
         })
         .collect();
 
-    Ok(Batch {
-        label: BatchLabel::Java,
-        entries,
-        max_parallel: 32,
-    })
+    Ok(Batch { entries })
 }

@@ -3,7 +3,7 @@ use std::path::Path;
 use anyhow::Context;
 use serde::Deserialize;
 
-use crate::download_streamer::{Batch, BatchLabel, Checksum, DownloadEntry};
+use crate::download_streamer::{Batch, Checksum, DownloadEntry};
 use crate::moyang::maven_to_path;
 
 #[derive(Deserialize, Debug)]
@@ -36,16 +36,13 @@ pub async fn get_batch(data_path: &Path) -> anyhow::Result<Batch> {
     let latest = fetch_latest().await?;
 
     Ok(Batch {
-        label: BatchLabel::Injector,
         entries: vec![DownloadEntry {
             url: latest.download_url,
             path: data_path
                 .join("libraries")
                 .join(maven_to_path("moe.yushi:authlibinjector:0.0.0")),
             checksum: Some(Checksum::Sha256(latest.checksums.sha256)),
-            size: None,
             executable: false,
         }],
-        max_parallel: 1,
     })
 }

@@ -21,17 +21,19 @@ use iced::Task;
 use iced_toaster::{error_toast, info_toast};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use snafu::prelude::*;
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 use sweeten::widget::drag::DragEvent;
 
-fn get_installer_path(install: &LoaderInstall, mc_version: &str) -> Option<std::path::PathBuf> {
+fn get_installer_path(libraries_dir: &Path, install: &LoaderInstall) -> Option<std::path::PathBuf> {
     match install {
-        LoaderInstall::Forge { version } => {
-            Some(std::env::temp_dir().join(format!("forge-{}-{}.jar", mc_version, version)))
-        }
-        LoaderInstall::NeoForge { version } => {
-            Some(std::env::temp_dir().join(format!("neoforge-{}.jar", version)))
-        }
+        LoaderInstall::Forge { version } => Some(libraries_dir.join(maven_to_path(&format!(
+            "net.minecraftforge:forge:{}:installer",
+            version
+        )))),
+        LoaderInstall::NeoForge { version } => Some(libraries_dir.join(maven_to_path(&format!(
+            "net.neoforged:neoforge:{}:installer",
+            version
+        )))),
         _ => None,
     }
 }
@@ -169,9 +171,10 @@ impl App {
                     return Task::none();
                 };
 
-                if let Some(installer_path) =
-                    get_installer_path(&instance.metadata.install, &instance.metadata.version)
-                {
+                if let Some(installer_path) = get_installer_path(
+                    &self.data_path.join("libraries"),
+                    &instance.metadata.install,
+                ) {
                     if installer_path.exists() {
                         let profile = match forge::read_install_profile(&installer_path) {
                             Ok(p) => p,
@@ -269,14 +272,15 @@ impl App {
                     return Task::none();
                 };
 
-                return Task::done(Message::InstanceConf(InstanceConfMsg::Open(inst.path)));
+                // call raw update here directly instead of Task::done; no need to hand back another message to the runtime
+                return self.update(Message::InstanceConf(InstanceConfMsg::Open(inst.path)));
             }
             InstanceMsg::OpenDelete => {
                 let Some(inst) = self.hovered_instance.take() else {
                     return Task::none();
                 };
 
-                return Task::done(Message::InstanceConf(InstanceConfMsg::Delete(
+                return self.update(Message::InstanceConf(InstanceConfMsg::Delete(
                     InstanceDeleteMsg::Open(inst.path),
                 )));
             }
