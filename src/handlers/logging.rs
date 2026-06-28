@@ -1,7 +1,8 @@
 // revamped logging system. Log4R was made in a bad pattern, one-window only and was overall a terrible foundation
 
-use std::{collections::VecDeque, path::PathBuf, sync::LazyLock};
+use std::{path::PathBuf, sync::LazyLock};
 
+use crate::widgets::list;
 use iced::{Size, Task, widget, window};
 use memchr::memmem;
 
@@ -9,12 +10,10 @@ use crate::{App, Message, SYSTEM_TIME_ZONE};
 
 #[derive(Debug)]
 pub(crate) struct MCLogger {
-    pub content: VecDeque<(u64, LogLine)>, // id, line
-    pub capacity: usize,
+    pub content: list::Content<LogLine>,
     pub path: PathBuf,
     pub scrollable_id: widget::Id,
     pub legacy: bool,
-    pub next_id: u64,
     pub is_alive: bool,
 }
 
@@ -144,14 +143,12 @@ pub fn parse_logs(log: &str) -> Option<LogLine> {
 }
 
 impl MCLogger {
-    pub fn new(path: PathBuf, capacity: usize, legacy: bool) -> Self {
+    pub fn new(path: PathBuf, legacy: bool) -> Self {
         Self {
-            content: VecDeque::new(),
-            capacity,
+            content: list::Content::new(),
             path,
             scrollable_id: widget::Id::unique(),
             legacy,
-            next_id: 0,
             is_alive: true,
         }
     }
@@ -166,14 +163,7 @@ impl MCLogger {
     pub fn update<'a>(&mut self, event: Event, window: &window::Id) -> Task<Event> {
         match event {
             Event::Line(line) => {
-                let amount = self.content.len();
-
-                if amount == self.capacity {
-                    self.content.pop_front();
-                }
-
-                self.next_id += 1;
-                self.content.push_back((self.next_id, line));
+                self.content.push(line);
             }
             Event::ScrollBottom => {
                 return widget::operation::snap_to(

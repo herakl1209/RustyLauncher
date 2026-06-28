@@ -2,6 +2,7 @@ use std::{io::ErrorKind, sync::Arc};
 
 use crate::{App, Message, fl, io, stylefns::dialog, themes, utils::SUB_TITLE_SIZE};
 use iced::{Element, Font, widget::text};
+use zip::result::ZipError;
 
 // i18n for errors
 pub trait Localizable {
@@ -41,17 +42,33 @@ impl Localizable for std::io::Error {
     }
 }
 
+impl Localizable for ZipError {
+    fn localize(&self) -> String {
+        match self {
+            ZipError::Io(io_err) => io_err.localize(),
+            ZipError::InvalidArchive(info) => {
+                fl!("zip-error-invalid-archive", info = info.to_owned())
+            }
+            ZipError::UnsupportedArchive(info) => {
+                fl!("zip-error-unsupported-archive", info = info.to_owned())
+            }
+            _ => fl!("zip-error-generic", error = self.to_string()),
+        }
+    }
+}
+
 // dialog error handling
 pub enum DialogError {
     Settings(Arc<io::IoError>),
     AccountData(Arc<io::IoError>),
+    ProfileSettings(Arc<io::IoError>),
     Theme(Arc<themes::ThemeError>),
 }
 
 impl DialogError {
     pub fn view(&self, mono_font: Font) -> Element<'_, Message> {
         text(match self {
-            Self::Settings(e) | Self::AccountData(e) => e.to_string(),
+            Self::Settings(e) | Self::AccountData(e) | Self::ProfileSettings(e) => e.to_string(),
             Self::Theme(e) => e.to_string(),
         })
         .font(mono_font)
@@ -62,9 +79,10 @@ impl DialogError {
 
     pub fn title(&self) -> String {
         match self {
-            Self::Settings(_) => fl!("io-startup-error", kind = "settings"),
-            Self::AccountData(_) => fl!("io-startup-error", kind = "account-store"),
-            Self::Theme(_) => fl!("io-startup-error", kind = "themes"),
+            Self::Settings(_) => fl!("dialog-error-settings-title"),
+            Self::AccountData(_) => fl!("dialog-error-account-store-title"),
+            Self::Theme(_) => fl!("dialog-error-themes-title"),
+            Self::ProfileSettings(_) => fl!("dialog-error-profile-settings-title"),
         }
     }
 }

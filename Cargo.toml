@@ -9,7 +9,23 @@ rust-version = "1.92.0"
 
 [dependencies]
 iced.version = "0.15.0-dev"
-iced.features = ["svg", "image", "tokio", "advanced", "canvas", "sipper", "qr_code", "markdown", "fira-sans"]
+iced.default-features = false
+
+# God forbid I expose anyone to the horrors of tiny-skia
+iced.features = [
+  "advanced",
+  "svg",
+  "image-without-codecs",
+  "tokio",
+  "sipper",
+  "qr_code",
+  "markdown",
+  "fira-sans",
+  "wayland",
+  "x11",
+  "wgpu",
+  "crisp"
+]
 sipper = "0.1" # used for reexports
 
 sweeten = "0.15.0-dev"
@@ -24,8 +40,8 @@ iced_persistent.branch = "main"
 serde.version = "1"
 serde.features = ["derive"]
 serde_json = "1"
-ron = "0.12"
-roxmltree = "0.21"
+toml.version = "1"
+toml.features = ["serde"]
 
 reqwest.version = "0.13"
 reqwest.default-features = false
@@ -76,22 +92,22 @@ which = "8" # for finding MangoHud and gamemode
 
 [patch.crates-io]
 iced.git = "https://github.com/iced-rs/iced.git"
-iced.rev = "221edfb50231d1f79a9336aab25f1dbf06eb5feb"
+iced.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
 
 iced_core.git = "https://github.com/iced-rs/iced.git"
-iced_core.rev = "221edfb50231d1f79a9336aab25f1dbf06eb5feb"
+iced_core.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
 
 iced_widget.git = "https://github.com/iced-rs/iced.git"
-iced_widget.rev = "221edfb50231d1f79a9336aab25f1dbf06eb5feb"
+iced_widget.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
 
 iced_runtime.git = "https://github.com/iced-rs/iced.git"
-iced_runtime.rev = "221edfb50231d1f79a9336aab25f1dbf06eb5feb"
+iced_runtime.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
 
-sweeten.git = "https://github.com/herakl1209/sweeten.git"
-sweeten.rev = "9b3499950d695ff06150d91ef63c644d3aa0ea51"
+sweeten.git = "https://github.com/airstrike/sweeten.git"
+sweeten.rev = "f2cac0dea9d4b3145cae283ae39490917a5c1ee5"
 
 iced_dialog.git = "git://git.pml68.dev/iced_dialog"
-iced_dialog.rev = "3c908c882c3c57e202ee9b94569a12da58da0264"
+iced_dialog.rev = "7a66942275fb6db4cb477cfc3e7d0acf312422b1"
 
 # iced_palace is a fork and iced_toaster is mine, so we can rely on them :)
 iced_palace.git = "https://github.com/herakl1209/iced_palace.git"

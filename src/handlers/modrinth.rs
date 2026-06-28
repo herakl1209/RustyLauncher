@@ -3,10 +3,7 @@ use crate::{
     action::Action,
     download_streamer,
     error::Localizable,
-    handlers::{
-        download_prep::PrepMessage,
-        instance_settings::{InstConfAddon, InstanceConfMsg},
-    },
+    handlers::{download_prep::PrepMessage, instance_settings::InstanceConfMsg},
     instances::{Instance, Loader},
     modrinth::{
         self, ModrinthCategoryUnit, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
@@ -119,7 +116,10 @@ pub(crate) enum Event {
 }
 
 impl ModrinthState {
-    pub fn new(instance: &Instance, addon: InstConfAddon) -> (Self, Task<ModrinthMsg>) {
+    pub fn new(
+        instance: &Instance,
+        project_type: ModrinthProjectType,
+    ) -> (Self, Task<ModrinthMsg>) {
         let path = instance.path.clone();
 
         let mut state = Self {
@@ -128,11 +128,7 @@ impl ModrinthState {
             list: Loadable::NotAsked,
             visible_projects: HashSet::new(),
             categories: HashMap::new(),
-            project_type: match addon {
-                InstConfAddon::Mods => ModrinthProjectType::Mod,
-                InstConfAddon::Resourcepacks => ModrinthProjectType::Resourcepack,
-                InstConfAddon::Shaderpacks => ModrinthProjectType::Shader,
-            },
+            project_type,
             search: String::new(),
             search_temperature: 0,
             category_search: String::new(),
@@ -230,6 +226,28 @@ impl ModrinthState {
                 project_type,
                 data: result,
             },
+        )
+    }
+
+    fn project_version_task(&mut self, held_instance: &Instance, id: String) -> Task<ModrinthMsg> {
+        let client_clone = self.reqwest_client.clone();
+
+        let loader = (self.project_type == ModrinthProjectType::Mod)
+            .then_some(held_instance.metadata.install.loader());
+        let game_version =
+            (!self.show_unsupported).then_some(held_instance.metadata.version.clone());
+
+        self.cached_project_versions
+            .insert(id.clone(), Loadable::Loading);
+
+        Task::perform(
+            async move {
+                let r = modrinth::fetch_versions(&id, loader, game_version, &client_clone)
+                    .await
+                    .map_err(Arc::new);
+                (r, id)
+            },
+            |(data, id)| ModrinthMsg::ProjectVersionsLoaded { id, data },
         )
     }
 
@@ -395,10 +413,25 @@ impl ModrinthState {
                     return Action::none();
                 }
 
-                self.selected_project = None;
+                let id = if let Some(project) = self.selected_project.as_mut() {
+                    project.chosen_version = None;
+                    Some(project.id.clone())
+                } else {
+                    None
+                };
+
+                let project_version_task = if let Some(id) = id {
+                    self.project_version_task(held_instance, id)
+                } else {
+                    Task::none()
+                };
+
                 self.cached_project_versions.clear();
 
-                return Action::task(self.search_task(held_instance));
+                return Action::task(Task::batch([
+                    self.search_task(held_instance),
+                    project_version_task,
+                ]));
             }
             ModrinthMsg::ProjectSelected(opt) => {
                 if let Some(id) = opt {
@@ -428,35 +461,7 @@ impl ModrinthState {
                         Option<ModrinthVersion>,
                     ) = match self.cached_project_versions.get(&id) {
                         None | Some(Loadable::Failed(_)) => {
-                            let client = self.reqwest_client.clone();
-                            let id_clone = id.clone();
-
-                            // fyi, due to loader check logic the user can NEVER be in the Mod category when they're in vanilla (hopefully) so this works
-                            let loader = (self.project_type == ModrinthProjectType::Mod)
-                                .then_some(held_instance.metadata.install.loader());
-                            let game_version = (!self.show_unsupported)
-                                .then_some(held_instance.metadata.version.clone());
-
-                            self.cached_project_versions
-                                .insert(id.clone(), Loadable::Loading);
-
-                            (
-                                Task::perform(
-                                    async move {
-                                        let r = modrinth::fetch_versions(
-                                            &id_clone,
-                                            loader,
-                                            game_version,
-                                            &client,
-                                        )
-                                        .await
-                                        .map_err(Arc::new);
-                                        (r, id_clone)
-                                    },
-                                    |(data, id)| ModrinthMsg::ProjectVersionsLoaded { id, data },
-                                ),
-                                None,
-                            )
+                            (self.project_version_task(held_instance, id.clone()), None)
                         }
                         Some(Loadable::Loaded(combo_state)) => {
                             let versions = combo_state.options();

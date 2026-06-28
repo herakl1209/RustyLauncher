@@ -7,7 +7,7 @@ use crate::{
     download_streamer::{DownloadPlan, DownloadRequest},
     fl,
     handlers::download::DownloadMessage,
-    instances::{Loader, LoaderInstall},
+    instances::{Loader, LoaderInstall, MINECRAFT_DIR},
     loaders::{
         authlib_injector, fabric_quilt, forge,
         neoforge::{self},
@@ -305,9 +305,9 @@ impl App {
                                 project_type,
                                 versions,
                             } => {
-                                let path = base_path.join(".minecraft").join(match project_type {
+                                let path = base_path.join(MINECRAFT_DIR).join(match project_type {
                                     ModrinthProjectType::Mod => "mods",
-                                    ModrinthProjectType::Resourcepack => "texturepacks",
+                                    ModrinthProjectType::Resourcepack => "resourcepacks",
                                     ModrinthProjectType::Shader => "shaderpacks",
                                     _ => todo!(),
                                 });

@@ -1,5 +1,7 @@
 use iced::{
-    Background, Border, Center, Element, Fill, Shadow, Shrink, Theme, border,
+    Background, Border, Center, Element, Fill,
+    Length::Fit,
+    Shadow, Shrink, Theme, border,
     widget::{button, column, container, row, text, text_input},
 };
 use sweeten::widget::progress_bar;
@@ -11,7 +13,7 @@ pub fn quick_tooltip<'a, Message: 'a>(
 ) -> Element<'a, Message> {
     container(text(tooltip_text))
         .style(container::rounded_box)
-        .max_width(250)
+        .width(Fit.max(250))
         .padding(2)
         .into()
 }

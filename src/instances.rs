@@ -1,8 +1,12 @@
-use crate::io::{IoResult, IoSnafu, load_json, load_ron, save_json, save_ron};
+use crate::io::{IoResult, IoSnafu, load_json, load_toml, save_json, save_toml};
 use crate::jarva::{JavaInstall, JavaSettings};
+use crate::loaders::fabric_quilt::{FabricIcon, FabricModData};
+use crate::loaders::forge::{ForgeModData, LegacyForgeModData};
+use crate::modrinth::{ModrinthProjectType, ModrinthVersion};
 use serde::{Deserialize, Serialize};
 use snafu::prelude::*;
 use std::collections::HashMap;
+use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +111,10 @@ impl LoaderInstall {
             } => LoaderInstall::Forge {
                 version: loader_version,
             },
+            Self::Pending {
+                loader: Loader::Vanilla,
+                ..
+            } => LoaderInstall::Vanilla,
             other => other,
         }
     }
@@ -185,11 +193,11 @@ impl InstanceSettings {
     }
 
     pub fn load(base_path: &Path) -> IoResult<Self> {
-        load_ron(base_path, "settings.ron")
+        load_toml(base_path, "settings.toml")
     }
 
     pub fn save(&self, base_path: &Path) -> IoResult<()> {
-        save_ron(&self, base_path, "settings.ron")
+        save_toml(&self, base_path, "settings.toml")
     }
 }
 
@@ -210,6 +218,56 @@ impl InstanceModrinthData {
     pub fn save(&self, base_path: &Path) -> IoResult<()> {
         save_json(&self, base_path, "modrinth-meta.json")
     }
+
+    pub fn resolve_downloads(
+        &mut self,
+        base_path: &Path,
+        versions: Vec<ModrinthVersion>,
+        project_type: ModrinthProjectType,
+    ) -> IoResult<()> {
+        let generated_metadata: HashMap<String, InstanceModrinthItem> = versions
+            .into_iter()
+            .map(|v| {
+                let filename = v
+                    .primary_file()
+                    .map(|v| v.filename.clone())
+                    .unwrap_or_default();
+
+                (
+                    v.project_id,
+                    InstanceModrinthItem {
+                        version_id: v.id,
+                        filename,
+                    },
+                )
+            })
+            .collect();
+
+        let item_folder = base_path.join(MINECRAFT_DIR).join(match project_type {
+            ModrinthProjectType::Mod => "mods",
+            ModrinthProjectType::Resourcepack => "resourcepacks",
+            ModrinthProjectType::Shader => "shaderpacks",
+            _ => todo!(),
+        });
+
+        for (id, _) in generated_metadata.iter() {
+            if let Some(old_data) = self.0.get(id) {
+                let old_path = item_folder.join(&old_data.filename);
+
+                if old_path.exists() {
+                    std::fs::remove_file(old_path).context(IoSnafu)?;
+                } else {
+                    spdlog::warn!(
+                        "found nonexistent path while trying to cleanup old modrinth downloads: {:?}",
+                        old_path
+                    );
+                }
+            }
+        }
+
+        self.0.extend(generated_metadata);
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -218,6 +276,238 @@ pub struct Instance {
     pub settings: InstanceSettings,
     pub rinth_meta: InstanceModrinthData,
     pub path: PathBuf,
+    #[serde(skip)]
+    pub addon_cache: InstanceAddonCache,
+}
+
+#[derive(Debug, Clone)]
+pub struct InstanceAddon {
+    pub name: String,
+    pub path: PathBuf,
+    pub description: Option<String>,
+    pub icon_path: Option<String>, // path directly inside of the ZIP/folder
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct InstanceAddonCache {
+    pub mods: Vec<InstanceAddon>,
+    pub resourcepacks: Vec<InstanceAddon>,
+    pub shaderpacks: Vec<InstanceAddon>,
+}
+
+impl InstanceAddonCache {
+    pub fn load(path: &Path, loader: Loader) -> IoResult<Self> {
+        let minecraft_dir = path.join(MINECRAFT_DIR);
+
+        // load mods
+        let mod_dir = minecraft_dir.join("mods");
+        let mods: Vec<InstanceAddon> = if mod_dir.exists()
+            && mod_dir.is_dir()
+            && loader != Loader::Vanilla
+        {
+            let entries = std::fs::read_dir(mod_dir).context(IoSnafu)?;
+
+            entries
+                .flat_map(|data| match data {
+                    Ok(entry) => {
+                        let path = entry.path();
+                        if !path.extension().is_some_and(|ext| ext == "jar") {
+                            spdlog::warn!(
+                                "wrong file extension detected in mods folder: {:?}",
+                                path
+                            );
+                            return None;
+                        };
+
+                        let file = std::fs::File::open(&path).ok()?;
+                        let mut archive = zip::ZipArchive::new(file).ok()?;
+
+                        match loader {
+                            Loader::Fabric | Loader::Quilt => {
+                                let mut data_file = archive.by_name("fabric.mod.json").ok()?;
+                                let raw_data = std::io::read_to_string(&mut data_file).ok()?;
+                                let data: FabricModData = serde_json::from_str(&raw_data).ok()?;
+
+                                let icon_path = match data.icon {
+                                    FabricIcon::Single(p) => Some(p),
+                                    FabricIcon::Multiple(paths) => paths
+                                        .get("32")
+                                        .or_else(|| paths.get("64"))
+                                        .or_else(|| paths.get("16"))
+                                        .or_else(|| paths.values().next())
+                                        .cloned(),
+                                };
+
+                                Some(vec![InstanceAddon {
+                                    name: data.name.unwrap_or(data.id),
+                                    description: data.description,
+                                    icon_path,
+                                    path,
+                                }])
+                            }
+                            Loader::NeoForge => {
+                                let mut data_file =
+                                    if let Ok(f) = archive.by_path("META-INF/neoforge.mods.toml") {
+                                        Some(f)
+                                    } else {
+                                        archive.by_name("META-INF/mods.toml").ok()
+                                    }?;
+
+                                let raw_data = std::io::read_to_string(&mut data_file).ok()?;
+                                let data: ForgeModData = toml::from_str(&raw_data).ok()?;
+
+                                Some(
+                                    data.mods
+                                        .into_iter()
+                                        .map(|info| InstanceAddon {
+                                            name: info.display_name.unwrap_or(info.mod_id),
+                                            description: info.description,
+                                            icon_path: info.logo_file,
+                                            path: path.clone(),
+                                        })
+                                        .collect(),
+                                )
+                            }
+                            Loader::Forge => {
+                                if let Ok(mut data_file) = archive.by_path("META-INF/mods.toml") {
+                                    let raw_data = std::io::read_to_string(&mut data_file).ok()?;
+                                    let data: ForgeModData = toml::from_str(&raw_data).ok()?;
+
+                                    Some(
+                                        data.mods
+                                            .into_iter()
+                                            .map(|info| InstanceAddon {
+                                                name: info.display_name.unwrap_or(info.mod_id),
+                                                description: info.description,
+                                                icon_path: info.logo_file,
+                                                path: path.clone(),
+                                            })
+                                            .collect(),
+                                    )
+                                } else {
+                                    let mut data_file = archive.by_path("mcmod.info").ok()?;
+                                    let raw_data = std::io::read_to_string(&mut data_file).ok()?;
+                                    let data: LegacyForgeModData =
+                                        serde_json::from_str(&raw_data).ok()?;
+
+                                    Some(
+                                        data.0
+                                            .into_iter()
+                                            .map(|info| InstanceAddon {
+                                                name: info.name.unwrap_or(info.mod_id),
+                                                description: info.description,
+                                                icon_path: info.logo_file,
+                                                path: path.clone(),
+                                            })
+                                            .collect(),
+                                    )
+                                }
+                            }
+                            Loader::Vanilla => unreachable!(),
+                        }
+                    }
+                    Err(e) => {
+                        spdlog::error!("failure while loading entry in mods folder: {:?}", e);
+                        None
+                    }
+                })
+                .flatten()
+                .collect()
+        } else {
+            Vec::new()
+        };
+
+        let resourcepack_dir = minecraft_dir.join("resourcepacks");
+        let resourcepacks: Vec<InstanceAddon> =
+            if resourcepack_dir.exists() && resourcepack_dir.is_dir() {
+                let entries = std::fs::read_dir(resourcepack_dir).context(IoSnafu)?;
+
+                entries
+                .flat_map(|data| match data {
+                    Ok(entry) => {
+                        // this is so much simpler than loading mods. very thankful for that
+                        let path = entry.path();
+                        let name = entry.file_name().to_string_lossy().to_string();
+                        let icon_path = if path.is_dir() {
+                            let pack_path = path.join("pack,png");
+
+                            if !pack_path.exists() {
+                                None
+                            } else {
+                                Some(String::from("pack.png"))
+                            }
+                        } else {
+                            if !path.extension().is_some_and(|ext| ext == "zip") {
+                                spdlog::error!(
+                                    "wrong file extension detected in resourcepacks folder: {:?}",
+                                    path
+                                );
+                            };
+
+                            let file = std::fs::File::open(&path).ok()?;
+                            let mut archive = zip::ZipArchive::new(file).ok()?;
+
+                            let pack_exists = archive.by_name("pack.png").is_ok();
+
+                            if !pack_exists { None } else { Some(String::from("pack.png")) }
+                        };
+
+                        Some(InstanceAddon {
+                            name,
+                            description: None,
+                            icon_path,
+                            path,
+                        })
+                    }
+                    Err(e) => {
+                        spdlog::error!(
+                            "failure while loading entry in resourcepacks folder: {:?}",
+                            e
+                        );
+                        None
+                    }
+                })
+                .collect()
+            } else {
+                Vec::new()
+            };
+
+        let shaderpack_dir = minecraft_dir.join("shaderpacks");
+        let shaderpacks = if shaderpack_dir.exists() && shaderpack_dir.is_dir() {
+            let entries = std::fs::read_dir(shaderpack_dir).context(IoSnafu)?;
+
+            entries
+                .flat_map(|data| match data {
+                    Ok(entry) => {
+                        let path = entry.path();
+                        let name = entry.file_name().to_string_lossy().to_string();
+
+                        Some(InstanceAddon {
+                            name,
+                            description: None,
+                            icon_path: None,
+                            path,
+                        })
+                    }
+                    Err(e) => {
+                        spdlog::error!(
+                            "failure while loading entry in shaderpacks folder: {:?}",
+                            e
+                        );
+                        None
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+
+        Ok(InstanceAddonCache {
+            mods,
+            resourcepacks,
+            shaderpacks,
+        })
+    }
 }
 
 impl Instance {
@@ -228,11 +518,14 @@ impl Instance {
         let settings = InstanceSettings::load(&path)?;
         let rinth_meta = InstanceModrinthData::load(&path)?;
 
+        let addon_cache = InstanceAddonCache::load(&path, metadata.install.loader())?;
+
         Ok(Instance {
             metadata,
             settings,
             rinth_meta,
             path: path.to_owned(),
+            addon_cache,
         })
     }
 }
@@ -267,6 +560,8 @@ pub fn find_instances(path: &Path) -> IoResult<Vec<Instance>> {
     Ok(instances)
 }
 
+pub const MINECRAFT_DIR: &str = "minecraft";
+
 pub fn create_instance(
     instances_dir: &Path,
     metadata: InstanceMetadata,
@@ -283,12 +578,13 @@ pub fn create_instance(
     settings.save(&dir)?;
     rinth_meta.save(&dir)?;
 
-    std::fs::create_dir(dir.join(".minecraft")).context(IoSnafu)?;
+    std::fs::create_dir(dir.join(MINECRAFT_DIR)).context(IoSnafu)?;
 
     Ok(Instance {
         metadata,
         settings,
         rinth_meta,
+        addon_cache: InstanceAddonCache::default(),
         path: dir,
     })
 }

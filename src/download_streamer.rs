@@ -284,11 +284,11 @@ async fn download_one(
             Err(e) => spdlog::info!("retrying download: url={}, error={:?}", entry.url, e),
         }
     }
-    unreachable!("as you can see above, the match statement should return in every case")
 }
 
 const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+const FILE_LIMIT: usize = 24;
 
 pub fn execute_plan(plan: DownloadPlan) -> impl Sipper<(), DownloadProgressMessage> {
     sipper(|mut output| async move {
@@ -309,7 +309,7 @@ pub fn execute_plan(plan: DownloadPlan) -> impl Sipper<(), DownloadProgressMessa
             plan.batches.into_iter().flat_map(|b| b.entries).collect();
 
         stream::iter(all_entries)
-            .for_each_concurrent(24, |entry| {
+            .for_each_concurrent(FILE_LIMIT, |entry| {
                 let client = client.clone();
                 let mut output2 = output.clone();
 

@@ -30,7 +30,7 @@ impl App {
                     self.instance_popup.open
                 )
                 .on_press(Message::InstancePopup(InstancePopupMessage::Open)),
-                rule::horizontal(2),
+                rule::horizontal(1),
                 sidebar_button(crate::icons::folder(), fl!("inst-folder"), false)
                     .on_press_with(|| Message::OpenPath(self.data_path.join("instances"))),
                 space::vertical(),
@@ -85,25 +85,25 @@ impl App {
                                             LoaderInstall::Pending { .. }
                                         ) {
                                             crate::icons::download()
+                                        } else if running {
+                                            crate::icons::pause()
                                         } else {
                                             crate::icons::play()
                                         }
                                     )
-                                    .on_press(InstanceMsg::Play)
+                                    .on_press(if !running {
+                                        InstanceMsg::Play
+                                    } else {
+                                        InstanceMsg::KillRequest
+                                    })
                                     .style(button::success),
                                     button(crate::icons::settings())
                                         .on_press(InstanceMsg::OpenSettings),
-                                    button(if running {
-                                        crate::icons::pause()
-                                    } else {
-                                        crate::icons::delete()
-                                    })
-                                    .on_press(if running {
-                                        InstanceMsg::KillRequest
-                                    } else {
-                                        InstanceMsg::OpenDelete
-                                    })
-                                    .style(button::danger)
+                                    button(crate::icons::delete())
+                                        .on_press_maybe(
+                                            (!running).then_some(InstanceMsg::OpenDelete)
+                                        )
+                                        .style(button::danger)
                                 ]
                                 .align_y(Center)
                                 .spacing(TIGHT_SPACING)

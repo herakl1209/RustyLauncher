@@ -14,87 +14,6 @@ use crate::jarva::JavaInstall;
 use crate::moyang::{self, MojangArtifact, VersionDetail};
 use crate::{App, Message, fl};
 
-// pub async fn fetch_version(game_version: &str, loader_version: &str) -> anyhow::Result<Vec<u8>> {
-//     let modern = format!(
-//         "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-installer.jar"
-//     );
-//     let modern_with_suffix = format!(
-//         "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}-{game_version}/forge-{game_version}-{loader_version}-{game_version}-installer.jar"
-//     );
-//     let legacy = format!(
-//         "https://maven.minecraftforge.net/net/minecraftforge/forge/{game_version}-{loader_version}/forge-{game_version}-{loader_version}-universal.zip"
-//     );
-
-//     // send a little request to check if it exists, as version format changed sometimes
-//     let client = reqwest::Client::new();
-//     let response = client.head(&modern).send().await?;
-
-//     let url = if response.status().is_success() {
-//         modern
-//     } else if client
-//         .head(&modern_with_suffix)
-//         .send()
-//         .await?
-//         .status()
-//         .is_success()
-//     {
-//         modern_with_suffix
-//     } else {
-//         legacy
-//     };
-
-//     let real_req = client
-//         .get(url)
-//         .send()
-//         .await
-//         .context("failed to GET installer")?
-//         .error_for_status()
-//         .context("failed to GET installer")?
-//         .bytes()
-//         .await
-//         .context("failed to turn installer into bytes")?
-//         .to_vec();
-
-//     Ok(real_req)
-// }
-
-// const MAVEN_URL: &str =
-//     "https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml";
-
-// pub async fn get_versions() -> anyhow::Result<HashMap<String, Vec<String>>> {
-//     let maven_tree_str = reqwest::get(MAVEN_URL)
-//         .await
-//         .context("failed to get metadata tree")?
-//         .error_for_status()
-//         .context("failed to get metadata tree")?
-//         .text()
-//         .await
-//         .context("failed to turn metadata tree into string")?;
-
-//     let mut map: HashMap<String, Vec<String>> = HashMap::new();
-
-//     let tree = roxmltree::Document::parse(&maven_tree_str)
-//         .context("failed to turn metadata string into tree")?;
-
-//     for node in tree
-//         .descendants()
-//         .filter(|n| n.tag_name().name() == "version")
-//     {
-//         if let Some(text) = node.text() {
-//             if let Some((mc_ver, loader_ver)) = text.split_once('-') {
-//                 let loader_ver = loader_ver
-//                     .strip_suffix(&format!("-{mc_ver}"))
-//                     .unwrap_or(loader_ver);
-//                 map.entry(mc_ver.to_owned())
-//                     .or_default()
-//                     .push(loader_ver.to_owned())
-//             }
-//         }
-//     }
-
-//     Ok(map)
-// }
-
 const FORGE_VERSION_URL: &str =
     "https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json";
 
@@ -113,7 +32,6 @@ pub async fn fetch_version(version: &str) -> reqwest::Result<Vec<u8>> {
 // REAL FORGE PATCHING
 #[derive(Deserialize)]
 pub struct ModernInstallProfile {
-    pub version: String,
     pub data: HashMap<String, InstallDataItem>,
     pub processors: Vec<Processor>,
     pub libraries: Vec<Library>,
@@ -313,18 +231,24 @@ pub fn version_libraries_to_batch(version_id: &str, data_path: &Path) -> anyhow:
                     executable: false,
                 })
             } else if lib.natives.is_none() {
-                if let Some(url) = lib.url.as_deref() {
-                    let path = moyang::maven_to_path(&lib.name);
+                // for whatever reason, a null url is included in modern merged version details. if we try to do the libraries.minecraft.net method on it, of course it won't work.
+                // so check for legacy minecraft arguments and do it that way
+                if detail.minecraft_arguments.is_none() && lib.url.is_none() {
+                    return None;
+                };
 
-                    Some(DownloadEntry {
-                        url: format!("{url}{path}"),
-                        path: data_path.join("libraries").join(&path),
-                        checksum: None,
-                        executable: false,
-                    })
-                } else {
-                    None
-                }
+                let url = lib
+                    .url
+                    .as_deref()
+                    .unwrap_or("https://libraries.minecraft.net/");
+                let path = moyang::maven_to_path(&lib.name);
+
+                Some(DownloadEntry {
+                    url: format!("{url}{path}"),
+                    path: data_path.join("libraries").join(&path),
+                    checksum: None,
+                    executable: false,
+                })
             } else {
                 None
             }
@@ -606,3 +530,30 @@ impl App {
         Task::none()
     }
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForgeMod {
+    pub mod_id: String,
+    pub display_name: Option<String>,
+    pub description: Option<String>,
+    pub logo_file: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct ForgeModData {
+    pub mods: Vec<ForgeMod>,
+}
+
+#[derive(Deserialize)]
+pub struct LegacyForgeMod {
+    #[serde(rename = "modid")]
+    pub mod_id: String,
+    pub name: Option<String>,
+    pub description: Option<String>,
+    #[serde(rename = "logoFile")]
+    pub logo_file: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct LegacyForgeModData(pub Vec<LegacyForgeMod>);

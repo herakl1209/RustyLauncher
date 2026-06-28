@@ -7,18 +7,26 @@ use snafu::prelude::*;
 use iced::{Color, Theme, theme::palette::Seed, widget::svg};
 
 #[derive(Debug, Deserialize)]
-pub struct ThemeFile {
-    pub name: String,
-    pub background: (f32, f32, f32, f32),
-    pub text: (f32, f32, f32, f32),
-    pub primary: (f32, f32, f32, f32),
-    pub success: (f32, f32, f32, f32),
-    pub warning: (f32, f32, f32, f32),
-    pub danger: (f32, f32, f32, f32),
+pub struct FileColor {
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+    pub a: f32,
 }
 
-pub fn color_map((r, g, b, a): (f32, f32, f32, f32)) -> Color {
-    Color::from_rgba(r, g, b, a)
+#[derive(Debug, Deserialize)]
+pub struct ThemeFile {
+    pub name: String,
+    pub background: FileColor,
+    pub text: FileColor,
+    pub primary: FileColor,
+    pub success: FileColor,
+    pub warning: FileColor,
+    pub danger: FileColor,
+}
+
+pub fn color_map(color: &FileColor) -> Color {
+    Color::from_rgba(color.r, color.g, color.b, color.a)
 }
 
 #[derive(Debug, Snafu)]
@@ -27,8 +35,8 @@ pub enum ThemeError {
     NoHandleError,
     #[snafu(display("{}", source.localize()))]
     IoError { source: std::io::Error },
-    #[snafu(display("ron parsing error: {source}"))]
-    RonError { source: ron::de::SpannedError },
+    #[snafu(display("{}", fl!("toml-de-error", error = source.message())))]
+    TomlError { source: toml::de::Error },
     #[snafu(display("utf8 error: {source}"))]
     Utf8Error { source: std::string::FromUtf8Error },
 }
@@ -38,12 +46,12 @@ type ThemeResult<T> = Result<T, ThemeError>;
 impl ThemeFile {
     pub fn convert(&self) -> Theme {
         let palette = Seed {
-            background: color_map(self.background),
-            text: color_map(self.text),
-            primary: color_map(self.primary),
-            success: color_map(self.success),
-            warning: color_map(self.warning),
-            danger: color_map(self.danger),
+            background: color_map(&self.background),
+            text: color_map(&self.text),
+            primary: color_map(&self.primary),
+            success: color_map(&self.success),
+            warning: color_map(&self.warning),
+            danger: color_map(&self.danger),
         };
 
         Theme::custom(self.name.clone(), palette)
@@ -66,8 +74,8 @@ pub fn load_custom_themes(data_path: &Path) -> ThemeResult<Vec<Theme>> {
 
         let read = std::fs::read_to_string(&path).context(IoSnafu)?;
         themes.push(
-            ron::from_str::<ThemeFile>(&read)
-                .context(RonSnafu)?
+            toml::from_str::<ThemeFile>(&read)
+                .context(TomlSnafu)?
                 .convert(),
         );
     }
@@ -86,7 +94,7 @@ pub async fn import_theme(data_path: &Path) -> ThemeResult<Theme> {
 
     let read = String::from_utf8(path.read().await).context(Utf8Snafu)?;
 
-    let theme_file: ThemeFile = ron::from_str(&read).context(RonSnafu)?;
+    let theme_file: ThemeFile = toml::from_str(&read).context(TomlSnafu)?;
 
     let theme = theme_file.convert();
 

@@ -8,11 +8,14 @@ use crate::{
     },
     fl,
     instances::InstanceModrinthItem,
+    io::IoSnafu,
     jarva::find_all_javas,
+    modrinth::ModrinthProjectType,
 };
 
 use iced::Task;
 use iced_toaster::{info_toast, success_toast};
+use snafu::prelude::*;
 
 #[derive(Debug, Clone)]
 pub(crate) enum DownloadMessage {
@@ -97,28 +100,11 @@ impl App {
                     DownloadRequest::Modrinth {
                         base_path,
                         versions,
-                        ..
+                        project_type,
                     } => {
-                        self.update_cached_instance(&base_path, move |c| {
-                            let generated_metadata: HashMap<String, InstanceModrinthItem> =
-                                versions
-                                    .into_iter()
-                                    .map(|v| {
-                                        (
-                                            v.project_id,
-                                            InstanceModrinthItem {
-                                                version_id: v.id,
-                                                filename: v
-                                                    .files
-                                                    .first()
-                                                    .map(|v| v.filename.clone())
-                                                    .unwrap_or(String::new()),
-                                            },
-                                        )
-                                    })
-                                    .collect();
-
-                            c.rinth_meta.0.extend(generated_metadata);
+                        self.update_cached_instance(&base_path, |c| {
+                            c.rinth_meta
+                                .resolve_downloads(&base_path, versions, project_type)?;
                             c.rinth_meta.save(&c.path)
                         });
                         Task::none()

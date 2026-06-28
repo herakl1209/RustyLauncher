@@ -1,4 +1,4 @@
-use crate::io::{IoResult, load_json, load_ron, save_json, save_ron};
+use crate::io::{IoResult, load_json, load_toml, save_json, save_toml};
 use iced::font::Family;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -44,11 +44,11 @@ impl Default for Settings {
 // Loading and saving Settings. Before, this had code but now this has been replaced by the functions from misc/io.rs
 impl Settings {
     pub fn load(data_path: &Path) -> IoResult<Settings> {
-        load_ron::<Settings>(data_path, "settings.ron")
+        load_toml(data_path, "settings.toml")
     }
 
     pub fn save(&self, data_path: &Path) -> IoResult<()> {
-        save_ron(&self, data_path, "settings.ron")
+        save_toml(&self, data_path, "settings.toml")
     }
 
     pub fn resolve_theme(&self, themes: &[Theme], fallback: &Theme) -> Theme {

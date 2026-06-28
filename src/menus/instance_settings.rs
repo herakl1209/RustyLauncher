@@ -2,9 +2,11 @@ use std::ops::RangeInclusive;
 
 use crate::{
     handlers::instance_settings::{
-        InstConfAddon, InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
+        InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
     },
+    instances::InstanceAddon,
     jarva::JavaPickerMsg,
+    modrinth::ModrinthProjectType,
     stylefns::{dialog, settings_row, settings_with_info, sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
@@ -14,7 +16,7 @@ use crate::{
 use iced::{
     Background, Center, Color, Fill, Font, border, mouse, time,
     widget::{
-        Column, button, column, container, mouse_area, row, rule, scrollable, space, text,
+        Column, button, column, container, image, mouse_area, row, rule, scrollable, space, text,
         text_editor, text_input,
     },
 };
@@ -40,10 +42,12 @@ impl InstanceSettingsMenu {
     ) -> Element<'a, InstanceConfMsg> {
         scrollable(match &self.page {
             InstConfPage::Java => self.java(inst, mono_font).map(InstanceConfMsg::Java),
-            InstConfPage::Addons(kind) => self.addons(kind),
             InstConfPage::LaunchOptions => self
                 .launch_options(inst, mono_font, gamemode, mangohud)
                 .map(InstanceConfMsg::LaunchOptions),
+            InstConfPage::Mods => self.mod_view(inst),
+            InstConfPage::Resourcepacks => self.resourcepack_view(inst),
+            InstConfPage::Shaderpacks => self.shader_view(inst),
             InstConfPage::Delete { .. } => self.delete_view(),
         })
         .spacing(SCROLLABLE_SPACING)
@@ -107,9 +111,9 @@ impl InstanceSettingsMenu {
                                             let mut style = if !is_selected {
                                                 container::background(Background::Color(
                                                     if index % 2 == 0 {
-                                                        palette.background.weak.color
-                                                    } else {
                                                         palette.background.weaker.color
+                                                    } else {
+                                                        palette.background.weakest.color
                                                     },
                                                 ))
                                             } else {
@@ -178,14 +182,6 @@ impl InstanceSettingsMenu {
                 .on_toggle(JavaMsg::Term)
                 .interaction(mouse::Interaction::Pointer)
                 .label(fl!("inst-settings-jvm-term")),
-            inst.settings.java_settings.spawn_term.then(|| row![
-                text(fl!("inst-settings-jvm-term-line")),
-                text_input("0", &inst.settings.java_settings.term_limit.to_string())
-                    .on_input(JavaMsg::TermSize),
-            ]
-            .padding([5, 10])
-            .align_y(Center)
-            .spacing(TIGHT_SPACING)),
             text(fl!("inst-settings-jvm-arg-title")).size(SECTION_HEADER_SIZE),
             text_editor(&self.custom_java_args)
                 .font(mono_font)
@@ -196,41 +192,79 @@ impl InstanceSettingsMenu {
         .into()
     }
 
-    fn addons<'a>(&'a self, addon: &InstConfAddon) -> Element<'a, InstanceConfMsg> {
-        // this is just a helper method to not bloat the main match statement
-        match addon {
-            InstConfAddon::Mods => self.mod_view(),
-            InstConfAddon::Resourcepacks => self.resourcepack_view(),
-            InstConfAddon::Shaderpacks => self.shader_view(),
-        }
+    fn instance_addon_view<'a>(
+        &'a self,
+        idx: usize,
+        addon: &'a InstanceAddon,
+    ) -> Element<'a, InstanceConfMsg> {
+        container(
+            row![text(&addon.name).ellipsis(text::Ellipsis::End)]
+                .spacing(FORM_SPACING)
+                .align_y(Center),
+        )
+        .style(move |theme: &iced::Theme| {
+            let palette = theme.palette();
+            container::background(Background::Color(if idx % 2 == 0 {
+                palette.background.weaker.color
+            } else {
+                palette.background.weakest.color
+            }))
+        })
+        .height(32)
+        .width(Fill)
+        .center_y(Fill)
+        .into()
     }
 
-    fn mod_view<'a>(&self) -> Element<'a, InstanceConfMsg> {
+    fn mod_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
             text(fl!("mc-mod", number = 2)).size(PAGE_TITLE_SIZE),
-            button("browse modrinth").on_press(InstanceConfMsg::OpenModrinth(InstConfAddon::Mods))
+            button("browse modrinth")
+                .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Mod)),
+            Column::with_children(
+                inst.addon_cache
+                    .mods
+                    .iter()
+                    .enumerate()
+                    .map(|(idx, addon)| self.instance_addon_view(idx, addon))
+            )
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
         .into()
     }
 
-    fn resourcepack_view<'a>(&self) -> Element<'a, InstanceConfMsg> {
+    fn resourcepack_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
             text(fl!("mc-resourcepack", number = 2)).size(PAGE_TITLE_SIZE),
-            button("browse modrinth")
-                .on_press(InstanceConfMsg::OpenModrinth(InstConfAddon::Resourcepacks))
+            button("browse modrinth").on_press(InstanceConfMsg::OpenModrinth(
+                ModrinthProjectType::Resourcepack
+            )),
+            Column::with_children(
+                inst.addon_cache
+                    .resourcepacks
+                    .iter()
+                    .enumerate()
+                    .map(|(idx, addon)| self.instance_addon_view(idx, addon))
+            )
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
         .into()
     }
 
-    fn shader_view<'a>(&self) -> Element<'a, InstanceConfMsg> {
+    fn shader_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
             text(fl!("mc-shader", number = 2)).size(PAGE_TITLE_SIZE),
             button("browse modrinth")
-                .on_press(InstanceConfMsg::OpenModrinth(InstConfAddon::Shaderpacks))
+                .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Shader)),
+            Column::with_children(
+                inst.addon_cache
+                    .shaderpacks
+                    .iter()
+                    .enumerate()
+                    .map(|(idx, addon)| self.instance_addon_view(idx, addon))
+            )
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -338,34 +372,6 @@ impl App {
                     sidebar(
                         column![
                             sidebar_button(
-                                crate::icons::mods(),
-                                fl!("mc-mod", number = 2),
-                                InstConfPage::Addons(InstConfAddon::Mods) == *active
-                            )
-                            .on_press(Message::InstanceConf(
-                                InstanceConfMsg::Page(InstConfPage::Addons(InstConfAddon::Mods))
-                            )),
-                            sidebar_button(
-                                crate::icons::resourcepacks(),
-                                fl!("mc-resourcepack", number = 2),
-                                InstConfPage::Addons(InstConfAddon::Resourcepacks) == *active
-                            )
-                            .on_press(Message::InstanceConf(
-                                InstanceConfMsg::Page(InstConfPage::Addons(
-                                    InstConfAddon::Resourcepacks
-                                ))
-                            )),
-                            sidebar_button(
-                                crate::icons::shaderpacks(),
-                                fl!("mc-shader", number = 2),
-                                InstConfPage::Addons(InstConfAddon::Shaderpacks) == *active
-                            )
-                            .on_press(Message::InstanceConf(
-                                InstanceConfMsg::Page(InstConfPage::Addons(
-                                    InstConfAddon::Shaderpacks
-                                ))
-                            )),
-                            sidebar_button(
                                 crate::icons::coffee(),
                                 "Java",
                                 InstConfPage::Java == *active
@@ -381,7 +387,31 @@ impl App {
                             .on_press(Message::InstanceConf(
                                 InstanceConfMsg::Page(InstConfPage::LaunchOptions)
                             )),
-                            rule::horizontal(2),
+                            sidebar_button(
+                                crate::icons::mods(),
+                                fl!("mc-mod", number = 2),
+                                InstConfPage::Mods == *active
+                            )
+                            .on_press(Message::InstanceConf(
+                                InstanceConfMsg::Page(InstConfPage::Mods)
+                            )),
+                            sidebar_button(
+                                crate::icons::resourcepacks(),
+                                fl!("mc-resourcepack", number = 2),
+                                InstConfPage::Resourcepacks == *active
+                            )
+                            .on_press(Message::InstanceConf(
+                                InstanceConfMsg::Page(InstConfPage::Resourcepacks)
+                            )),
+                            sidebar_button(
+                                crate::icons::shaderpacks(),
+                                fl!("mc-shader", number = 2),
+                                InstConfPage::Shaderpacks == *active
+                            )
+                            .on_press(Message::InstanceConf(
+                                InstanceConfMsg::Page(InstConfPage::Shaderpacks)
+                            )),
+                            rule::horizontal(1),
                             sidebar_button(
                                 crate::icons::folder(),
                                 fl!("inst-settings-open-mc-folder"),

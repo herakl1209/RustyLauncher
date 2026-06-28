@@ -1,7 +1,7 @@
 use iced::{
     Alignment::Center,
     ContentFit, Element, Font,
-    Length::{Fill, FillPortion, Shrink},
+    Length::{Fill, FillPortion, Fit, Shrink},
     Theme, mouse,
     widget::{
         Column, Row, button, center, center_x, column, combo_box, container, image, keyed_column,
@@ -208,13 +208,10 @@ impl ModrinthState {
                 ))
                 .size(SUB_TITLE_SIZE),
                 status,
-                container(
-                    text(&hit.description)
-                        .size(SMOL_TEXT_SIZE)
-                        .ellipsis(text::Ellipsis::End)
-                        .height(Fill)
-                )
-                .max_height(96),
+                text(&hit.description)
+                    .size(SMOL_TEXT_SIZE)
+                    .ellipsis(text::Ellipsis::End)
+                    .height(Fit.max(96)),
                 space::vertical(),
                 category_footer
             ]

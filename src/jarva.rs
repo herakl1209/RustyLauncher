@@ -12,7 +12,6 @@ pub(crate) enum JavaMsg {
     MemChange(JavaRam),
     JavaChange(JavaInstall),
     Term(bool),
-    TermSize(String),
     OptimizedDefaults(bool),
     JavaArgEditor(iced::widget::text_editor::Action),
     JavaPicker(JavaPickerMsg),
@@ -51,7 +50,6 @@ pub struct JavaSettings {
     pub min_mb: u32,
     pub max_mb: u32,
     pub spawn_term: bool,
-    pub term_limit: usize,
     pub optimized_defaults: bool,
     pub custom_args: String,
 }
@@ -62,7 +60,6 @@ impl Default for JavaSettings {
             min_mb: 4096,
             max_mb: 4096,
             spawn_term: false,
-            term_limit: 1000,
             optimized_defaults: true,
             custom_args: String::new(),
         }

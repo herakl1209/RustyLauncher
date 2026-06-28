@@ -7,14 +7,13 @@ use crate::{
     instances::Loader,
     moyang::VersionType,
 };
-use iced::border;
-use iced::widget::container;
 use iced::{
-    Alignment::Center,
-    Element,
-    Length::Fill,
+    Center, Element, Fill,
+    Length::Fit,
+    border,
     widget::{
-        Row, button, center, column, combo_box, row, scrollable, svg, text, text_input, tooltip,
+        Row, button, center, column, combo_box, container, row, scrollable, svg, text, text_input,
+        tooltip,
     },
 };
 use sweeten::widget::{Column, checkbox};
@@ -107,9 +106,11 @@ impl App {
                         }),
                 )
                 .spacing(FORM_SPACING)
+                .width(Fill)
                 .id(self.instance_popup.column_id.clone()),
             )
             .height(150)
+            .width(Fill)
             .id(self.instance_popup.scrollable_id.clone())
             .spacing(SCROLLABLE_SPACING)
             .into(),
@@ -203,7 +204,7 @@ impl App {
 
                 let tooltip_content: Element<'_, InstancePopupMessage> = if let Some(err) = error {
                     container(text(err).font(self.monospace_font()))
-                        .max_width(300)
+                        .width(Fit.max(300))
                         .padding(2)
                         .style(container::rounded_box)
                         .into()

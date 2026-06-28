@@ -2,7 +2,7 @@
 
 #[cfg(target_os = "linux")]
 use crate::instances::LinuxSettings;
-use crate::{handlers::logging, moyang::maven_to_path};
+use crate::{handlers::logging, instances::MINECRAFT_DIR, moyang::maven_to_path};
 use iced::{
     Task,
     futures::{StreamExt, pin_mut, stream::select},
@@ -281,7 +281,7 @@ fn build_launch_config(
     java: &JavaInstall,
     data_path: &Path,
 ) -> anyhow::Result<LaunchConfig> {
-    let game_dir = instance.path.join(".minecraft");
+    let game_dir = instance.path.join(MINECRAFT_DIR);
     let authlib = match account.kind {
         AccountType::Msa => "",
         AccountType::Ely => "ely.by",

@@ -9,8 +9,8 @@ reset = Сбросить
 back = Назад
 check = Проверить
 or = ИЛИ
-go-to-bottom = Пролистать вверх
-go-to-top = Пролистать вниз
+go-to-bottom = Пролистать вниз
+go-to-top = Пролистать вверх
 width = Ширина
 height = Длина
 enabled = Включено
@@ -83,7 +83,7 @@ inst-loading = Загружаем { -profile(case: "plural", form: "lowercase") 
 inst-settings-title = Настройки { -profile(case: "genetive") } для { $value }
 inst-settings-back-title = Настройки { -profile(case: "genetive") }
 
-inst-settings-open-mc-folder = Открыть папку .minecraft
+inst-settings-open-mc-folder = Открыть папку Minecraft
 
 inst-settings-mem-title = Настройки памяти
 inst-settings-mem-min = Минимум
@@ -356,8 +356,12 @@ io-error-unexpected-eof = Ошибка: при I/O был получен нео�
 io-error-oom = Ошибка: не достаточно оперативной памяти.
 
 json-error = Ошибка при парсинге JSON: { $error }.
-ron-error = Ошибка при парсинге RON: { $error }.
-ron-ser-error = Ошибка при сериализации RON: { $error }.
+toml-de-error = Ошибка при парсинге TOML: { $error }.
+toml-ser-error = Ошибка при сериализации TOML: { $error }.
+
+zip-error-generic = Произошла неизвестная ошибка с zip: { $error }.
+zip-error-invalid-archive = Ошибка при работе с zip: недействительный архив. Доп. информация: { $info }.
+zip-error-unsupported-archive = Ошибка при работе с zip: неподержанный архив. Доп. информация: { $info }.
 
 no-file-picked-error = Не выбран файл!
 

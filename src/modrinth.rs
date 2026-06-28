@@ -76,6 +76,7 @@ pub struct ModrinthFile {
     pub hashes: ModrinthFileHashes,
     pub url: String,
     pub filename: String,
+    pub primary: bool,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -117,6 +118,15 @@ pub struct ModrinthVersion {
 impl std::fmt::Display for ModrinthVersion {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.version_number.fmt(f)
+    }
+}
+
+impl ModrinthVersion {
+    pub fn primary_file(&self) -> Option<&ModrinthFile> {
+        self.files
+            .iter()
+            .find(|f| f.primary)
+            .or_else(|| self.files.first())
     }
 }
 
@@ -298,11 +308,9 @@ pub fn versions_to_batch(
     download_streamer::Batch {
         entries: versions
             .iter()
-            .map(|version| {
-                version
-                    .files
-                    .iter()
-                    .map(|file| download_streamer::DownloadEntry {
+            .flat_map(|version| {
+                if let Some(file) = version.primary_file() {
+                    Some(download_streamer::DownloadEntry {
                         url: file.url.clone(),
                         path: base_path.join(&file.filename),
                         checksum: Some(download_streamer::Checksum::Sha512(
@@ -310,9 +318,14 @@ pub fn versions_to_batch(
                         )),
                         executable: false,
                     })
-                    .collect::<Vec<download_streamer::DownloadEntry>>()
+                } else {
+                    spdlog::warn!(
+                        "modrinth version id {} has no primary version nor first version. skipping",
+                        version.id
+                    );
+                    None
+                }
             })
-            .flatten()
             .collect(),
     }
 }

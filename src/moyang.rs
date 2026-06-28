@@ -237,7 +237,6 @@ pub(crate) struct VersionDetail {
     pub libraries: Vec<Library>,
     pub logging: Option<Logging>,
     pub main_class: Option<String>,
-    pub minimum_launcher_version: Option<u32>,
     pub release_time: Option<String>,
     pub time: Option<String>,
     #[serde(rename = "type")]

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 use iced::{Animation, Task, animation::Easing, time, widget::text_editor};
 use iced_toaster::{error_toast, success_toast};
@@ -6,25 +6,23 @@ use iced_toaster::{error_toast, success_toast};
 use crate::{
     App, Menu, Message,
     action::Action,
+    error::DialogError,
     fl,
     handlers::{instances::InstanceLoadable, modrinth::ModrinthState},
-    instances::Instance,
+    instances::{Instance, MINECRAFT_DIR},
+    io::IoError,
     jarva::{JavaMsg, JavaPickerMsg, JavaRam},
+    modrinth::ModrinthProjectType,
 };
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum InstConfPage {
     Java,
-    Addons(InstConfAddon), // serves as basically the entire mods, shaderpacks, resourcepacks entry,
     LaunchOptions,
-    Delete,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum InstConfAddon {
     Mods,
-    Shaderpacks,
     Resourcepacks,
+    Shaderpacks,
+    Delete,
 }
 
 #[derive(Debug, Clone)]
@@ -54,10 +52,10 @@ pub(crate) enum InstanceConfMsg {
     LaunchOptions(LaunchOptions),
     Page(InstConfPage),
     Delete(InstanceDeleteMsg),
-    OpenModrinth(InstConfAddon),
+    OpenModrinth(ModrinthProjectType),
     OpenMinecraftFolder,
     Close,
-    Saved(Result<(), String>),
+    Saved(Result<(), Arc<IoError>>),
     Deleted(Result<PathBuf, String>),
 }
 
@@ -99,7 +97,7 @@ impl Default for InstanceSettingsMenu {
 pub(crate) enum Event {
     Close,
     Delete,
-    Modrinth(InstConfAddon),
+    Modrinth(ModrinthProjectType),
 }
 
 impl InstanceSettingsMenu {
@@ -130,11 +128,6 @@ impl InstanceSettingsMenu {
                 },
                 JavaMsg::OptimizedDefaults(t) => inst.settings.java_settings.optimized_defaults = t,
                 JavaMsg::Term(t) => inst.settings.java_settings.spawn_term = t,
-                JavaMsg::TermSize(size) => {
-                    if let Ok(parsed) = size.parse::<usize>() {
-                        inst.settings.java_settings.term_limit = parsed;
-                    }
-                }
                 JavaMsg::JavaArgEditor(action) => self.custom_java_args.perform(action),
                 JavaMsg::JavaPicker(jpmsg) => match jpmsg {
                     JavaPickerMsg::Visible(t) => self.java_picker.open = t,
@@ -166,7 +159,7 @@ impl InstanceSettingsMenu {
                 LaunchOptions::MangoHud(t) => inst.settings.linux_settings.mangohud = t,
             },
             InstanceConfMsg::OpenMinecraftFolder => {
-                let _ = open::that_detached(inst.path.join(".minecraft"));
+                let _ = open::that_in_background(inst.path.join(MINECRAFT_DIR));
             }
             InstanceConfMsg::Delete(dmsg) => match dmsg {
                 InstanceDeleteMsg::Confirm => {
@@ -223,8 +216,7 @@ impl App {
             InstanceConfMsg::Saved(r) => match r {
                 Ok(_) => {}
                 Err(err) => {
-                    self.toaster
-                        .push(error_toast!(fl!("inst-settings-savefail", error = err)));
+                    self.dialog_errors.push(DialogError::ProfileSettings(err));
                 }
             },
             InstanceConfMsg::Deleted(r) => match r {
@@ -279,7 +271,7 @@ impl App {
 
                             self.menu = Menu::Instance;
                             Task::perform(
-                                async move { settings.save(&path).map_err(|e| format!("{e:#}")) },
+                                async move { settings.save(&path).map_err(Arc::new) },
                                 |r| Message::InstanceConf(InstanceConfMsg::Saved(r)),
                             )
                         }
@@ -304,7 +296,7 @@ impl App {
                             self.menu = Menu::Rinth(state);
                             Task::batch([
                                 Task::perform(
-                                    async move { settings.save(&path).map_err(|e| format!("{e:#}")) },
+                                    async move { settings.save(&path).map_err(Arc::new) },
                                     |r| Message::InstanceConf(InstanceConfMsg::Saved(r)),
                                 ),
                                 task.map(Message::ModrinthMsg),

@@ -1,4 +1,7 @@
-use std::{collections::HashSet, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+};
 
 use serde::Deserialize;
 
@@ -205,4 +208,20 @@ pub async fn get_everything(loader_url: &str, game_url: &str) -> reqwest::Result
         game_versions: version_set,
         loader_versions: loader_vec,
     })
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum FabricIcon {
+    Single(String),
+    Multiple(HashMap<String, String>),
+}
+
+#[derive(Deserialize)]
+pub struct FabricModData {
+    pub name: Option<String>,
+    pub id: String,
+    pub version: String,
+    pub description: Option<String>,
+    pub icon: FabricIcon,
 }

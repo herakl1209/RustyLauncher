@@ -215,11 +215,7 @@ impl App {
                 };
 
                 let task = if instance.settings.java_settings.spawn_term {
-                    let mut state = MCLogger::new(
-                        instance.path.clone(),
-                        instance.settings.java_settings.term_limit,
-                        detail.logging.is_none(),
-                    );
+                    let mut state = MCLogger::new(instance.path.clone(), detail.logging.is_none());
                     let (id, open_task) = state.start();
 
                     match llaunch(&detail, &instance, account, &java, &self.data_path, id) {

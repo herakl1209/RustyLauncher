@@ -75,7 +75,7 @@ inst-loading = Loading { -profile(case: "plural", form: "lowercase") }...
 inst-settings-title = { -profile(form: "uppercase") } settings for { $value }
 inst-settings-back-title = { -profile(form: "uppercase") } settings
 
-inst-settings-open-mc-folder = Open .minecraft folder
+inst-settings-open-mc-folder = Open Minecraft folder
 
 inst-settings-mem-title = Memory settings
 inst-settings-mem-min = Min
@@ -268,6 +268,11 @@ io-startup-error = { $kind ->
     [account-store] Failed to load account data
 }
 
+dialog-error-settings-title = Failed to load settings
+dialog-error-themes-title = Failed to load theme
+dialog-error-account-store-title = Failed to load account data
+dialog-error-profile-settings-title = Failed to save { -profile } settings
+
 try-save-settings = Failed to save settings, error: { $error }.
 try-save-account-data = Failed to save account data, error: { $error }.
 
@@ -348,8 +353,12 @@ io-error-oom = Error: out of memory.
 
 # these errors are mostly for technical users, so why bother much with giving them their 50 variants?
 json-error = Error while parsing JSON: { $error }.
-ron-error = Error while parsing RON: { $error }.
-ron-ser-error = Error while serializing RON: { $error }.
+toml-de-error = Error while parsing TOML: { $error }.
+toml-ser-error = Error while serializing TOML: { $error }.
+
+zip-error-generic = An unknown zip error has occured: { $error }.
+zip-error-invalid-archive = Error while working with zip: invalid archive. Additional info: { $info }.
+zip-error-unsupported-archive = Error while working with zip: unsupported archive. Additional info: { $info }.
 
 no-file-picked-error = No file picked!
 
