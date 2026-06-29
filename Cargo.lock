@@ -4755,7 +4755,7 @@ dependencies = [
 [[package]]
 name = "sweeten"
 version = "0.15.0-dev"
-source = "git+https://github.com/airstrike/sweeten.git?rev=f2cac0dea9d4b3145cae283ae39490917a5c1ee5#f2cac0dea9d4b3145cae283ae39490917a5c1ee5"
+source = "git+https://github.com/airstrike/sweeten.git?rev=a7e3727685ad0bac6c8ef9e631057c43451f742d#a7e3727685ad0bac6c8ef9e631057c43451f742d"
 dependencies = [
  "iced_core",
  "iced_runtime",

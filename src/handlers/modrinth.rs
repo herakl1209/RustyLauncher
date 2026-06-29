@@ -110,7 +110,7 @@ pub(crate) enum ModrinthMsg {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) enum Event {
+pub enum Event {
     Close,
     Download,
 }

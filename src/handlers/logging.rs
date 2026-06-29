@@ -2,9 +2,9 @@
 
 use std::{path::PathBuf, sync::LazyLock};
 
-use crate::widgets::list;
 use iced::{Size, Task, widget, window};
 use memchr::memmem;
+use sweeten::widget::list;
 
 use crate::{App, Message, SYSTEM_TIME_ZONE};
 

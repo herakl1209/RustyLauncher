@@ -9,8 +9,8 @@ use crate::{
     handlers::logging::{Event, LogKind, MCLogger},
     instances::Instance,
     utils::{PAGE_PADDING, PAGE_SPACING, SCROLLABLE_SPACING, TIGHT_SPACING},
-    widgets::list,
 };
+use sweeten::widget::list;
 
 impl MCLogger {
     pub fn view<'a>(&'a self, held_instance: &'a Instance, font: Font) -> Element<'a, Event> {
