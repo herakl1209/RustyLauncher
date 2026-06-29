@@ -120,20 +120,22 @@ impl App {
             (!self.cached_vm.is_loading()).then_some(InstancePopupMessage::Refresh),
         );
 
-        let type_str = |t: &VersionType| match t {
-            VersionType::Release => "release",
-            VersionType::Snapshot => "snapshot",
-            VersionType::OldBeta => "beta",
-            VersionType::OldAlpha => "alpha",
-        };
-
         let version_row = Row::with_children(VERSION_TYPES.iter().map(|kind| {
-            let t = type_str(kind);
             tooltip(
                 checkbox(self.instance_popup.version_type.contains(kind))
-                    .label(fl!("version-type", kind = t))
+                    .label(match kind {
+                        VersionType::Release => fl!("version-type-release"),
+                        VersionType::Snapshot => fl!("version-type-snapshot"),
+                        VersionType::OldBeta => fl!("version-type-beta"),
+                        VersionType::OldAlpha => fl!("version-type-alpha"),
+                    })
                     .on_toggle(|toggle| InstancePopupMessage::VersionTypeChange { kind, toggle }),
-                quick_tooltip(fl!("version-type-desc", kind = t)),
+                quick_tooltip(match kind {
+                    VersionType::Release => fl!("version-type-release", "description"),
+                    VersionType::Snapshot => fl!("version-type-snapshot", "description"),
+                    VersionType::OldBeta => fl!("version-type-beta", "description"),
+                    VersionType::OldAlpha => fl!("version-type-alpha", "description"),
+                }),
                 tooltip::Position::Bottom,
             )
             .into()

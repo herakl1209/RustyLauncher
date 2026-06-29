@@ -135,19 +135,14 @@ inst-creation-toast-success = Successfully created { -profile }!
 inst-creation-toast-manifest = Failed to fetch versions, error: { $error }
 inst-creation-toast-creation = Failed to create { -profile }, error: { $error }
 
-version-type = { $kind ->
-   *[release] Release
-    [snapshot] Snapshot
-    [beta] Beta
-    [alpha] Alpha
-}
-
-version-type-desc = { $kind ->
-   *[release] Stable releases of Minecraft. Recommended.
-    [snapshot] Unstable releases of Minecraft to test the latest updates.
-    [beta] Beta versions of Minecraft, before version 1.0 but after Alpha.
-    [alpha] The earliest versions of Minecraft.
-}
+version-type-release = Release
+    .description = Stable releases of Minecraft. Recommended.
+version-type-snapshot = Snapshot
+    .description = Unstable releases of Minecraft used to test the upcoming releases.
+version-type-beta = Beta
+    .description = Beta versions of Minecraft (pre-1.0).
+version-type-alpha = Alpha
+    .description = The earliest versions of Minecraft.
 
 modloader-desc-vanilla = The default Minecraft.
 modloader-desc-fabric = The most popular option for modern versions. Lightweight, used by many optimization { -mod(case: "plural") }.

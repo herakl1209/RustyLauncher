@@ -143,19 +143,14 @@ inst-creation-toast-success = Успешно создали { -profile }!
 inst-creation-toast-manifest = Не удалось загрузить версии, ошибка: { $error }
 inst-creation-toast-creation = Не удалось создать { -profile }, ошибка: { $error }
 
-version-type = { $kind ->
-   *[release] Релиз
-    [snapshot] Снапшот
-    [beta] Бета
-    [alpha] Альфа
-}
-
-version-type-desc = { $kind ->
-   *[release] Стабильные версии Minecraft. Рекоммендовано.
-    [snapshot] Нестабильные релизы Minecraft чтобы проверить самые последние обновления.
-    [beta] Бета версии Minecraft, до версии 1.0 но после альфы.
-    [alpha] Самые ранние версии Minecraft.
-}
+version-type-release = Релиз
+    .description = Стабильные релизы Minecraft. Рекоммендовано.
+version-type-snapshot = Снапшот
+    .description = Нестабильные релизы Minecraft, используемые для тестинга будущих релизов.
+version-type-beta = Бета
+    .description = Бета версии Minecraft (до 1.0).
+version-type-alpha = Альфа
+    .description = Самые ранние версии Minecraft.
 
 modloader-desc-vanilla = Обычный Minecraft.
 modloader-desc-fabric = Самый популярный вариант для новых версий. Очень хорошо работает на слабых ПК, используется многими оптимизационными { -mod(case: "instrumental-plural") }.
