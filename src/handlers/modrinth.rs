@@ -39,7 +39,6 @@ pub(crate) struct ModrinthState {
     pub visible_projects: HashSet<usize>,
     pub categories: HashMap<ModrinthProjectType, Loadable<Vec<ModrinthCategoryUnit>>>,
     pub category_type: Vec<ModrinthCategoryUnit>,
-    pub category_search: String,
     pub project_type: ModrinthProjectType,
     pub search: String,
     pub search_temperature: usize,
@@ -76,7 +75,6 @@ pub(crate) enum ModrinthMsg {
         data: ModrinthTaskResult<Vec<ModrinthCategoryUnit>>,
     },
     SetCategoryType(ModrinthCategoryUnit),
-    CategorySearch(String),
     FetchedList {
         page: u16,
         data: ModrinthTaskResult<ModrinthSearchResult>,
@@ -131,7 +129,6 @@ impl ModrinthState {
             project_type,
             search: String::new(),
             search_temperature: 0,
-            category_search: String::new(),
             category_type: Vec::new(),
             reqwest_client: reqwest::Client::builder()
                 .user_agent("RustyLauncher/0.0.0")
@@ -301,7 +298,6 @@ impl ModrinthState {
                     return Action::task(self.search_task(held_instance));
                 }
             }
-            ModrinthMsg::CategorySearch(s) => self.category_search = s.to_lowercase(),
             ModrinthMsg::FetchedList { page, data } => {
                 if self.page != page {
                     // we already skipped these search results

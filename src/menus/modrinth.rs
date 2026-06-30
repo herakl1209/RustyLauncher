@@ -109,27 +109,19 @@ impl ModrinthState {
             .into(),
             Some(Loadable::Loaded(categories)) => column![
                 text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
-                text_input(&fl!("search"), &self.category_search)
-                    .on_input(ModrinthMsg::CategorySearch)
-                    .icon(crate::icons::search_input()),
                 scrollable(
-                    Column::with_children(
-                        categories
-                            .iter()
-                            .filter(|c| c.name.contains(&self.category_search))
-                            .map(|item| {
-                                let selected = self.category_type.contains(&item);
-                                button(construct_category_content(item, false))
-                                    .on_press_with(|| ModrinthMsg::SetCategoryType(item.clone()))
-                                    .width(Fill)
-                                    .style(if selected {
-                                        button::primary
-                                    } else {
-                                        button::secondary
-                                    })
-                                    .into()
+                    Column::with_children(categories.iter().map(|item| {
+                        let selected = self.category_type.contains(&item);
+                        button(construct_category_content(item, false))
+                            .on_press_with(|| ModrinthMsg::SetCategoryType(item.clone()))
+                            .width(Fill)
+                            .style(if selected {
+                                button::primary
+                            } else {
+                                button::secondary
                             })
-                    )
+                            .into()
+                    }))
                     .spacing(TIGHT_SPACING)
                 )
                 .spacing(SCROLLABLE_SPACING)
@@ -206,16 +198,18 @@ impl ModrinthState {
                     title = hit.title.as_str(),
                     author = hit.author.as_str()
                 ))
-                .size(SUB_TITLE_SIZE),
+                .size(SUB_TITLE_SIZE)
+                .ellipsis(text::Ellipsis::End)
+                .wrapping(text::Wrapping::None),
                 status,
                 text(&hit.description)
                     .size(SMOL_TEXT_SIZE)
                     .ellipsis(text::Ellipsis::End)
-                    .height(Fit.max(96)),
+                    .height(64),
                 space::vertical(),
                 category_footer
             ]
-            .spacing(TIGHT_SPACING);
+            .spacing(FORM_SPACING);
 
             let content = row![
                 column![
@@ -361,7 +355,7 @@ impl ModrinthState {
                         .height(Fill)
                     )
                     .spacing(SCROLLABLE_SPACING)
-                    .height(FillPortion(2)),
+                    .height(Fill),
                     &self.list_scrollable_tree
                 ),
                 self.view_list_filtering()
@@ -439,10 +433,10 @@ impl ModrinthState {
         theme: Theme,
         mono_font: Font,
     ) -> Element<'_, ModrinthMsg> {
-        match self.cached_projects.get(&state.id) {
+        container(match self.cached_projects.get(&state.id) {
             None | Some(Loadable::NotAsked) | Some(Loadable::Loading) => {
                 // again the none case here is very weird, shouldn't happen but rust can get angy
-                center(
+                Element::new(center(
                     column![
                         Circular::new()
                             .size(SPINNER_LG_SIZE)
@@ -451,8 +445,7 @@ impl ModrinthState {
                     ]
                     .spacing(TIGHT_SPACING)
                     .align_x(Center),
-                )
-                .into()
+                ))
             }
             Some(Loadable::Failed(e)) => center(
                 text(e.localize())
@@ -497,14 +490,18 @@ impl ModrinthState {
                     .map(|link| ModrinthMsg::Link(LinkMsg::Dialog(Some(link))))
                 )
                 .spacing(SCROLLABLE_SPACING)
-                .height(FillPortion(2)),
+                .height(Fill),
                 rule::horizontal(2),
                 self.view_project_version_picker(&state, mono_font)
             ]
             .spacing(PAGE_SPACING)
             .padding(PAGE_PADDING)
             .into(),
-        }
+        })
+        .width(Fill)
+        .height(Fill)
+        .style(weakest_container)
+        .into()
     }
 
     fn main_content<'a>(
@@ -572,10 +569,7 @@ impl ModrinthState {
         let content: Element<'_, ModrinthMsg> = if let Some(ref project) = self.selected_project {
             row![
                 self.main_content(mono_font, metadata),
-                container(self.view_project(&project, theme, mono_font))
-                    .style(weakest_container)
-                    .width(Fill)
-                    .height(Fill)
+                self.view_project(&project, theme, mono_font)
             ]
             .padding(PAGE_PADDING)
             .spacing(FORM_SPACING)
