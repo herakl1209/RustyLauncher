@@ -14,7 +14,7 @@ use crate::{
     },
 };
 use iced::{
-    Background, Center, Color, Fill, Font, border, mouse, time,
+    Background, Center, Fill, Font, mouse, time,
     widget::{
         Column, button, column, container, mouse_area, row, rule, scrollable, space, text,
         text_editor, text_input, void,
@@ -66,7 +66,8 @@ impl InstanceSettingsMenu {
                 &fl!("inst-settings-jvm-dialog-input-placeholder"),
                 &self.java_picker.search
             )
-            .on_input(|s| JavaMsg::JavaPicker(JavaPickerMsg::Input(s))),
+            .on_input(|s| JavaMsg::JavaPicker(JavaPickerMsg::Input(s)))
+            .icon(crate::icons::search_input()),
             row![
                 text(fl!("inst-settings-jvm-dialog-major")).width(64.0),
                 space::horizontal(),
@@ -87,46 +88,37 @@ impl InstanceSettingsMenu {
                         javas
                             .iter()
                             .filter(|i| i.version.contains(&self.java_picker.search))
-                            .enumerate()
-                            .map(|(index, install)| {
+                            .flat_map(|install| {
                                 let is_selected = selected_bin == Some(&install.java_bin);
-                                mouse_area(
-                                    container(row![
-                                        text(&install.major).width(64.0),
-                                        space::horizontal(),
-                                        space::horizontal(),
-                                        text(&install.vendor)
-                                            .width(64.0)
-                                            .ellipsis(text::Ellipsis::End),
-                                        space::horizontal(),
-                                        space::horizontal(),
-                                        text(&install.version)
-                                            .width(64.0)
-                                            .ellipsis(text::Ellipsis::End)
-                                    ])
-                                    .padding([5, 10])
-                                    .style(
-                                        move |theme: &iced::Theme| {
-                                            let palette = theme.palette();
-                                            let mut style = if !is_selected {
-                                                container::background(Background::Color(
-                                                    if index % 2 == 0 {
-                                                        palette.background.weaker.color
-                                                    } else {
-                                                        palette.background.weakest.color
-                                                    },
-                                                ))
+                                [
+                                    mouse_area(
+                                        container(row![
+                                            text(&install.major).width(64.0),
+                                            space::horizontal(),
+                                            space::horizontal(),
+                                            text(&install.vendor)
+                                                .width(64.0)
+                                                .ellipsis(text::Ellipsis::End),
+                                            space::horizontal(),
+                                            space::horizontal(),
+                                            text(&install.version)
+                                                .width(64.0)
+                                                .ellipsis(text::Ellipsis::End)
+                                        ])
+                                        .padding([5, 10])
+                                        .style(
+                                            if is_selected {
+                                                container::primary
                                             } else {
-                                                container::primary(theme)
-                                            };
-                                            style.border = border::color(Color::TRANSPARENT);
-                                            style
-                                        },
-                                    ),
-                                )
-                                .on_press(JavaMsg::JavaChange(install.clone()))
-                                .interaction(mouse::Interaction::Pointer)
-                                .into()
+                                                container::transparent
+                                            },
+                                        ),
+                                    )
+                                    .on_press(JavaMsg::JavaChange(install.clone()))
+                                    .interaction(mouse::Interaction::Pointer)
+                                    .into(),
+                                    rule::horizontal(1).into(),
+                                ]
                             }),
                     ))
                     .spacing(SCROLLABLE_SPACING)
@@ -192,28 +184,13 @@ impl InstanceSettingsMenu {
         .into()
     }
 
-    fn instance_addon_view<'a>(
-        &'a self,
-        idx: usize,
-        addon: &'a InstanceAddon,
-    ) -> Element<'a, InstanceConfMsg> {
-        container(
-            row![text(&addon.name).ellipsis(text::Ellipsis::End)]
-                .spacing(FORM_SPACING)
-                .align_y(Center),
-        )
-        .style(move |theme: &iced::Theme| {
-            let palette = theme.palette();
-            container::background(Background::Color(if idx % 2 == 0 {
-                palette.background.weaker.color
-            } else {
-                palette.background.weakest.color
-            }))
-        })
-        .height(32)
-        .width(Fill)
-        .center_y(Fill)
-        .into()
+    fn instance_addon_view<'a>(&'a self, addon: &'a InstanceAddon) -> Element<'a, InstanceConfMsg> {
+        row![text(&addon.name).ellipsis(text::Ellipsis::End)]
+            .spacing(FORM_SPACING)
+            .align_y(Center)
+            .height(48)
+            .width(Fill)
+            .into()
     }
 
     fn mod_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
@@ -221,13 +198,10 @@ impl InstanceSettingsMenu {
             text(fl!("mc-mod", number = 2)).size(PAGE_TITLE_SIZE),
             button("browse modrinth")
                 .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Mod)),
-            Column::with_children(
-                inst.addon_cache
-                    .mods
-                    .iter()
-                    .enumerate()
-                    .map(|(idx, addon)| self.instance_addon_view(idx, addon))
-            )
+            Column::with_children(inst.addon_cache.mods.iter().flat_map(|addon| [
+                self.instance_addon_view(addon).into(),
+                rule::horizontal(1).into()
+            ]))
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -240,13 +214,10 @@ impl InstanceSettingsMenu {
             button("browse modrinth").on_press(InstanceConfMsg::OpenModrinth(
                 ModrinthProjectType::Resourcepack
             )),
-            Column::with_children(
-                inst.addon_cache
-                    .resourcepacks
-                    .iter()
-                    .enumerate()
-                    .map(|(idx, addon)| self.instance_addon_view(idx, addon))
-            )
+            Column::with_children(inst.addon_cache.resourcepacks.iter().flat_map(|addon| [
+                self.instance_addon_view(addon).into(),
+                rule::horizontal(1).into()
+            ]))
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -258,13 +229,10 @@ impl InstanceSettingsMenu {
             text(fl!("mc-shader", number = 2)).size(PAGE_TITLE_SIZE),
             button("browse modrinth")
                 .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Shader)),
-            Column::with_children(
-                inst.addon_cache
-                    .shaderpacks
-                    .iter()
-                    .enumerate()
-                    .map(|(idx, addon)| self.instance_addon_view(idx, addon))
-            )
+            Column::with_children(inst.addon_cache.shaderpacks.iter().flat_map(|addon| [
+                self.instance_addon_view(addon).into(),
+                rule::horizontal(1).into()
+            ]))
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
