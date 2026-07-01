@@ -16,7 +16,7 @@ use crate::{
 use iced::{
     Background, Center, Color, Fill, Font, border, mouse, time,
     widget::{
-        Column, button, column, container, image, mouse_area, row, rule, scrollable, space, text,
+        Column, button, column, container, mouse_area, row, rule, scrollable, space, text,
         text_editor, text_input,
     },
 };
@@ -275,8 +275,8 @@ impl InstanceSettingsMenu {
         &'a self,
         inst: &'a Instance,
         mono_font: Font,
-        gamemode: bool,
-        mangohud: bool,
+        gamemode_installed: bool,
+        mangohud_installed: bool,
     ) -> Element<'a, LaunchOptions> {
         let mut view = column![
             text(fl!("inst-settings-launch-options-title")).size(PAGE_TITLE_SIZE),
@@ -297,28 +297,32 @@ impl InstanceSettingsMenu {
             text(fl!("inst-settings-launch-options-arg-title")).size(SECTION_HEADER_SIZE),
             text_editor(&self.custom_game_args)
                 .font(mono_font)
-                .on_action(LaunchOptions::GameArgAction)
+                .on_action(LaunchOptions::GameArgAction),
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING);
 
         #[cfg(target_os = "linux")]
         {
-            view = view.push(text(fl!("performance")).size(SECTION_HEADER_SIZE));
-            view = view.push(settings_with_info(
-                toggler(inst.settings.linux_settings.mangohud)
-                    .label(fl!("inst-settings-launch-options-mangohud"))
-                    .on_toggle_maybe(mangohud.then_some(LaunchOptions::MangoHud))
-                    .interaction(mouse::Interaction::Pointer),
-                fl!("inst-settings-launch-options-mangohud", "tooltip"),
-            ));
-            view = view.push(settings_with_info(
-                toggler(inst.settings.linux_settings.gamemode)
-                    .label(fl!("inst-settings-launch-options-gamemode"))
-                    .on_toggle_maybe(gamemode.then_some(LaunchOptions::Gamemode))
-                    .interaction(mouse::Interaction::Pointer),
-                fl!("inst-settings-launch-options-gamemode", "tooltip"),
-            ));
+            let performance_view: Vec<Element<'_, LaunchOptions>> = vec![
+                text(fl!("performance")).size(SECTION_HEADER_SIZE).into(),
+                settings_with_info(
+                    toggler(inst.settings.linux_settings.mangohud)
+                        .on_toggle_maybe(mangohud_installed.then_some(LaunchOptions::MangoHud))
+                        .label(fl!("inst-settings-launch-options-mangohud"))
+                        .interaction(mouse::Interaction::Pointer),
+                    fl!("inst-settings-launch-options-mangohud", "tooltip"),
+                ),
+                settings_with_info(
+                    toggler(inst.settings.linux_settings.gamemode)
+                        .on_toggle_maybe(gamemode_installed.then_some(LaunchOptions::Gamemode))
+                        .label(fl!("inst-settings-launch-options-gamemode"))
+                        .interaction(mouse::Interaction::Pointer),
+                    fl!("inst-settings-launch-options-gamemode", "tooltip"),
+                ),
+            ];
+
+            view = view.extend(performance_view);
         }
 
         view.into()
@@ -328,7 +332,7 @@ impl InstanceSettingsMenu {
         let now = time::Instant::now();
         let animating = self.delete.is_animating(now);
         let armed = self.delete.value();
-        let progress = self.delete.remaining(time::Instant::now()).as_secs();
+        let progress = self.delete.remaining(now).as_secs();
 
         column![
             text(fl!("inst-delete-title")).size(PAGE_TITLE_SIZE),
