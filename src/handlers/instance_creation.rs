@@ -18,7 +18,6 @@ use iced::{
     widget::{Id, combo_box},
 };
 use iced_toaster::{error_toast, success_toast};
-use slug::slugify;
 use sweeten::{scrollable::AbsoluteOffset, widget::operation::position};
 
 pub type ManifestLoadable<T, E = String> = GenericLoadable<T, E>;
@@ -37,7 +36,6 @@ pub(crate) enum InstancePopupMessage {
     Open,
     Manifest(ManifestMessage),
     NameChange(String),
-    RevertName,
     LoaderChange(Loader),
     LoaderVersionChange(String),
     VersionChange(String),
@@ -55,8 +53,6 @@ pub(crate) enum InstancePopupMessage {
 pub(crate) struct InstanceCreationPopup {
     pub open: bool,
     pub name: String,
-    pub slugified_name: String, // preview
-    pub name_changed: bool, // default version name = version, if the user doesn't change the name then it shall keep changing for each version
     pub search: String,
     pub meta: InstanceMetadata,
     pub version_type: Vec<VersionType>,
@@ -70,9 +66,7 @@ impl InstanceCreationPopup {
     pub fn new() -> Self {
         Self {
             open: false,
-            name: "My profile".to_string(),
-            slugified_name: "my-profile".to_string(),
-            name_changed: false,
+            name: String::new(),
             search: String::new(),
             meta: InstanceMetadata::default(),
             version_type: vec![VersionType::Release],
@@ -126,7 +120,6 @@ impl App {
                     }
                     ManifestLoadable::Loaded(cache) => {
                         self.instance_popup.meta.version = cache.latest.release.clone();
-                        self.instance_popup.slugified_name = slugify(&cache.latest.release);
                     }
                     _ => {}
                 }
@@ -244,20 +237,10 @@ impl App {
                     }
                     _ => {}
                 }
-
-                if !self.instance_popup.name_changed {
-                    self.instance_popup.name = ver.clone();
-                    self.instance_popup.slugified_name = slugify(&self.instance_popup.name);
-                }
             }
             InstancePopupMessage::Manifest(manifest_msg) => match manifest_msg {
                 ManifestMessage::Mojang(Ok(v)) => {
                     self.instance_popup.meta.version = v.latest.release.clone();
-                    if !self.instance_popup.name_changed {
-                        self.instance_popup.name = v.latest.release.clone();
-                        self.instance_popup.slugified_name = slugify(&v.latest.release);
-                    };
-
                     self.cached_vm = ManifestLoadable::Loaded(v)
                 }
                 ManifestMessage::Mojang(Err(e)) => {
@@ -294,20 +277,7 @@ impl App {
                 }
             },
             InstancePopupMessage::NameChange(name) => {
-                self.instance_popup.name_changed = true;
                 self.instance_popup.name = name;
-
-                if !self.instance_popup.name.is_empty() {
-                    self.instance_popup.slugified_name = slugify(&self.instance_popup.name)
-                } else {
-                    self.instance_popup.slugified_name = "...".to_string();
-                }
-            }
-            InstancePopupMessage::RevertName => {
-                self.instance_popup.name_changed = false;
-                self.instance_popup.name = self.instance_popup.meta.version.clone();
-
-                self.instance_popup.slugified_name = slugify(&self.instance_popup.name);
             }
             InstancePopupMessage::LoaderChange(loader) => {
                 // the Else clause is there just in case. technically, it shouldn't be possible to switch to any modloader while their data is still loading;
@@ -366,11 +336,6 @@ impl App {
                     };
 
                     self.instance_popup.meta.version = fallback.to_owned();
-                    if !self.instance_popup.name_changed {
-                        self.instance_popup.name = self.instance_popup.meta.version.clone();
-                        self.instance_popup.slugified_name =
-                            slugify(&self.instance_popup.meta.version);
-                    };
 
                     // find the version type used
                     let Some(fallback_info) =
@@ -464,15 +429,9 @@ impl App {
                     self.instance_popup.errors.push("nover");
                 }
 
-                if self.instance_popup.name.trim().is_empty() {
-                    self.instance_popup.errors.push("empty");
-                }
-
                 if self.instance_popup.name.len() > 255 {
                     self.instance_popup.errors.push("long");
                 }
-
-                let normalized_name = slugify(&self.instance_popup.name);
 
                 #[cfg(target_os = "windows")]
                 {
@@ -493,7 +452,13 @@ impl App {
                 if !self.instance_popup.errors.is_empty() {
                     return Task::none();
                 }
-                self.instance_popup.meta.display_name = self.instance_popup.name.clone();
+
+                self.instance_popup.meta.display_name =
+                    if self.instance_popup.name.trim().is_empty() {
+                        self.instance_popup.meta.version.clone()
+                    } else {
+                        self.instance_popup.name.clone()
+                    };
 
                 let next_index = self
                     .cached_instances
@@ -504,11 +469,7 @@ impl App {
 
                 let instances_dir = self.data_path.join("instances");
 
-                let task = match create_instance(
-                    &instances_dir,
-                    self.instance_popup.meta.clone(),
-                    &normalized_name,
-                ) {
+                let task = match create_instance(&instances_dir, self.instance_popup.meta.clone()) {
                     Ok(inst) => {
                         let cache_task = if let InstanceLoadable::Loaded(ref mut cache) =
                             self.cached_instances

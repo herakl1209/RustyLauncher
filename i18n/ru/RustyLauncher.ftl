@@ -80,7 +80,7 @@ inst-folder = Открыть папку { -profile(case: "genetive-plural") }
 inst-zero = У Вас ещё нету ни одного { -profile(case: "genetive") }!
 inst-loading = Загружаем { -profile(case: "plural", form: "lowercase") }...
 
-inst-settings-title = Настройки { -profile(case: "genetive") } для { $value }
+inst-settings-title = Настройки { -profile(case: "genetive") } для { $name } - { $version }
 inst-settings-back-title = Настройки { -profile(case: "genetive") }
 
 inst-settings-open-mc-folder = Открыть папку Minecraft

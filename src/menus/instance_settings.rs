@@ -17,7 +17,7 @@ use iced::{
     Background, Center, Color, Fill, Font, border, mouse, time,
     widget::{
         Column, button, column, container, mouse_area, row, rule, scrollable, space, text,
-        text_editor, text_input,
+        text_editor, text_input, void,
     },
 };
 use iced_palace::widget::labeled_slider;
@@ -28,7 +28,7 @@ use crate::{
     jarva::JavaRam,
     jarva::{JavaInstall, JavaMsg},
 };
-use sweeten::{fit_text, toggler};
+use sweeten::toggler;
 
 pub const MEMORY_SLIDER_LIMITS: (RangeInclusive<u32>, u32) = (512..=32768, 512);
 
@@ -364,106 +364,105 @@ impl App {
         &'a self,
         menu: &'a InstanceSettingsMenu,
     ) -> Element<'a, Message> {
-        match self
+        let Some(inst) = self
             .cached_instances
             .maybe_get()
             .and_then(|cache| cache.iter().find(|i| i.path == menu.target))
-        {
-            Some(inst) => {
-                // construct a sidebar and title
-                let active = &menu.page;
-                let full_content = row![
-                    sidebar(
-                        column![
-                            sidebar_button(
-                                crate::icons::coffee(),
-                                "Java",
-                                InstConfPage::Java == *active
-                            )
-                            .on_press(Message::InstanceConf(
-                                InstanceConfMsg::Page(InstConfPage::Java)
-                            )),
-                            sidebar_button(
-                                crate::icons::settings(),
-                                fl!("inst-settings-launch-options-title"),
-                                InstConfPage::LaunchOptions == *active
-                            )
-                            .on_press(Message::InstanceConf(
-                                InstanceConfMsg::Page(InstConfPage::LaunchOptions)
-                            )),
-                            sidebar_button(
-                                crate::icons::mods(),
-                                fl!("mc-mod", number = 2),
-                                InstConfPage::Mods == *active
-                            )
-                            .on_press(Message::InstanceConf(
-                                InstanceConfMsg::Page(InstConfPage::Mods)
-                            )),
-                            sidebar_button(
-                                crate::icons::resourcepacks(),
-                                fl!("mc-resourcepack", number = 2),
-                                InstConfPage::Resourcepacks == *active
-                            )
-                            .on_press(Message::InstanceConf(
-                                InstanceConfMsg::Page(InstConfPage::Resourcepacks)
-                            )),
-                            sidebar_button(
-                                crate::icons::shaderpacks(),
-                                fl!("mc-shader", number = 2),
-                                InstConfPage::Shaderpacks == *active
-                            )
-                            .on_press(Message::InstanceConf(
-                                InstanceConfMsg::Page(InstConfPage::Shaderpacks)
-                            )),
-                            rule::horizontal(1),
-                            sidebar_button(
-                                crate::icons::folder(),
-                                fl!("inst-settings-open-mc-folder"),
-                                false
-                            )
-                            .on_press(Message::InstanceConf(InstanceConfMsg::OpenMinecraftFolder)),
-                            space::vertical(),
-                            self.get_silly_icon()
-                        ]
-                        .spacing(PAGE_SPACING)
-                    ),
-                    column![
-                        fit_text(fl!(
-                            "inst-settings-title",
-                            value = format!(
-                                "{} - {}",
-                                &inst.metadata.display_name, &inst.metadata.version
-                            )
-                        ))
-                        .width(Fill),
-                        menu.view(
-                            inst,
-                            self.monospace_font(),
-                            self.gamemode_available,
-                            self.mangohud_available,
-                        )
-                        .map(Message::InstanceConf)
-                    ]
-                    .spacing(TIGHT_SPACING)
+        else {
+            return void().into();
+        };
+
+        let active = &menu.page;
+        let full_content = row![
+            sidebar(
+                column![
+                    sidebar_button(
+                        crate::icons::coffee(),
+                        "Java",
+                        InstConfPage::Java == *active
+                    )
+                    .on_press(Message::InstanceConf(InstanceConfMsg::Page(
+                        InstConfPage::Java
+                    ))),
+                    sidebar_button(
+                        crate::icons::settings(),
+                        fl!("inst-settings-launch-options-title"),
+                        InstConfPage::LaunchOptions == *active
+                    )
+                    .on_press(Message::InstanceConf(InstanceConfMsg::Page(
+                        InstConfPage::LaunchOptions
+                    ))),
+                    sidebar_button(
+                        crate::icons::mods(),
+                        fl!("mc-mod", number = 2),
+                        InstConfPage::Mods == *active
+                    )
+                    .on_press(Message::InstanceConf(InstanceConfMsg::Page(
+                        InstConfPage::Mods
+                    ))),
+                    sidebar_button(
+                        crate::icons::resourcepacks(),
+                        fl!("mc-resourcepack", number = 2),
+                        InstConfPage::Resourcepacks == *active
+                    )
+                    .on_press(Message::InstanceConf(InstanceConfMsg::Page(
+                        InstConfPage::Resourcepacks
+                    ))),
+                    sidebar_button(
+                        crate::icons::shaderpacks(),
+                        fl!("mc-shader", number = 2),
+                        InstConfPage::Shaderpacks == *active
+                    )
+                    .on_press(Message::InstanceConf(InstanceConfMsg::Page(
+                        InstConfPage::Shaderpacks
+                    ))),
+                    rule::horizontal(1),
+                    sidebar_button(
+                        crate::icons::folder(),
+                        fl!("inst-settings-open-mc-folder"),
+                        false
+                    )
+                    .on_press(Message::InstanceConf(InstanceConfMsg::OpenMinecraftFolder)),
+                    space::vertical(),
+                    self.get_silly_icon()
                 ]
                 .spacing(PAGE_SPACING)
-                .padding(PAGE_PADDING);
-
-                dialog(
-                    menu.java_picker.open,
-                    full_content,
-                    menu.java_dialog(inst, self.cached_javas.as_deref())
-                        .map(|msg| Message::InstanceConf(InstanceConfMsg::Java(msg))),
+            ),
+            column![
+                text(fl!(
+                    "inst-settings-title",
+                    name = inst.metadata.display_name.as_str(),
+                    version = inst.metadata.version.as_str()
+                ))
+                .size(PAGE_TITLE_SIZE)
+                .width(Fill)
+                .ellipsis(text::Ellipsis::End)
+                .wrapping(text::Wrapping::None),
+                menu.view(
+                    inst,
+                    self.monospace_font(),
+                    self.gamemode_available,
+                    self.mangohud_available,
                 )
-                .title(fl!("inst-settings-jvm-dialog-title"))
-                .on_press(Message::InstanceConf(InstanceConfMsg::Java(
-                    JavaMsg::JavaPicker(JavaPickerMsg::Visible(false)),
-                )))
-                .max_width(500)
-                .max_height(500)
-                .into()
-            }
-            None => self.view_instance_menu(),
-        }
+                .map(Message::InstanceConf)
+            ]
+            .spacing(TIGHT_SPACING)
+        ]
+        .spacing(PAGE_SPACING)
+        .padding(PAGE_PADDING);
+
+        dialog(
+            menu.java_picker.open,
+            full_content,
+            menu.java_dialog(inst, self.cached_javas.as_deref())
+                .map(|msg| Message::InstanceConf(InstanceConfMsg::Java(msg))),
+        )
+        .title(fl!("inst-settings-jvm-dialog-title"))
+        .on_press(Message::InstanceConf(InstanceConfMsg::Java(
+            JavaMsg::JavaPicker(JavaPickerMsg::Visible(false)),
+        )))
+        .max_width(500)
+        .max_height(500)
+        .into()
     }
 }

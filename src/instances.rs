@@ -4,6 +4,7 @@ use crate::loaders::fabric_quilt::{FabricIcon, FabricModData};
 use crate::loaders::forge::{ForgeModData, LegacyForgeModData};
 use crate::modrinth::{ModrinthProjectType, ModrinthVersion};
 use serde::{Deserialize, Serialize};
+use slug::slugify;
 use snafu::prelude::*;
 use std::collections::HashMap;
 use std::fmt::Debug;
@@ -562,12 +563,8 @@ pub fn find_instances(path: &Path) -> IoResult<Vec<Instance>> {
 
 pub const MINECRAFT_DIR: &str = "minecraft";
 
-pub fn create_instance(
-    instances_dir: &Path,
-    metadata: InstanceMetadata,
-    name: &str,
-) -> IoResult<Instance> {
-    let dir = instances_dir.join(name);
+pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) -> IoResult<Instance> {
+    let dir = instances_dir.join(slugify(&metadata.display_name));
 
     std::fs::create_dir(&dir).context(IoSnafu)?;
 

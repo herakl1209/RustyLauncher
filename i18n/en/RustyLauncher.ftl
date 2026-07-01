@@ -72,7 +72,7 @@ inst-folder = Open { -profile } folder
 inst-zero = It looks like you don't have any { -profile(case: "plural", form: "lowercase") } yet!
 inst-loading = Loading { -profile(case: "plural", form: "lowercase") }...
 
-inst-settings-title = { -profile(form: "uppercase") } settings for { $value }
+inst-settings-title = { -profile(form: "uppercase") } settings for { $name } - { $version }
 inst-settings-back-title = { -profile(form: "uppercase") } settings
 
 inst-settings-open-mc-folder = Open Minecraft folder

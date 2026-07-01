@@ -1,5 +1,5 @@
 use crate::fl;
-use crate::stylefns::{button_with_radius, quick_tooltip, text_input_with_radius};
+use crate::stylefns::{button_with_radius, quick_tooltip};
 use crate::utils::{FORM_SPACING, PAGE_SPACING, SCROLLABLE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
 use crate::{
     App,
@@ -228,29 +228,8 @@ impl App {
 
         column![
             text(fl!("inst-creation-name")).size(SUB_TITLE_SIZE),
-            row![
-                text_input(&fl!("inst-creation-name-input"), &self.instance_popup.name)
-                    .on_input(InstancePopupMessage::NameChange)
-                    .style(text_input_with_radius(
-                        text_input::default,
-                        border::left(2.0)
-                    )),
-                button(crate::icons::revert())
-                    .on_press_maybe(
-                        (self.instance_popup.name_changed && !self.cached_vm.is_loading())
-                            .then_some(InstancePopupMessage::RevertName)
-                    )
-                    .style(button_with_radius(button::primary, border::right(2.0)))
-            ]
-            .align_y(Center),
-            (!self.instance_popup.slugified_name.is_empty()).then(|| text!(
-                "@{}",
-                &self.instance_popup.slugified_name
-            )
-            .style(text::secondary)
-            .wrapping(text::Wrapping::None)
-            .ellipsis(text::Ellipsis::End)
-            .size(12.0)),
+            text_input(&self.instance_popup.meta.version, &self.instance_popup.name)
+                .on_input(InstancePopupMessage::NameChange),
             version_row,
             text_input("", &self.instance_popup.search)
                 .icon(crate::icons::search_input())

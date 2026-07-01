@@ -35,18 +35,6 @@ pub fn button_with_radius(
     }
 }
 
-pub fn text_input_with_radius(
-    f: impl Fn(&Theme, text_input::Status) -> text_input::Style,
-    r: impl Into<border::Radius>,
-) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
-    let r = r.into();
-    move |t, s| {
-        let mut style = f(t, s);
-        style.border.radius = r;
-        style
-    }
-}
-
 fn sidebar_button_style(theme: &Theme, status: button::Status, is_active: bool) -> button::Style {
     let palette = theme.palette();
     let mut style = button::text(theme, status);
