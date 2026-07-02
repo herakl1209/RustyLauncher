@@ -1,9 +1,9 @@
-use super::msa::MsaProfile;
+use super::{ImageSnafu, NetworkSnafu, OAuthResult, msa::MsaProfile};
 use base64::{Engine, engine::general_purpose};
 use serde::{Deserialize, Serialize};
 use snafu::prelude::*;
 
-pub fn crop_head(skin_bytes: &[u8]) -> SkinResult<String> {
+pub fn crop_head(skin_bytes: &[u8]) -> OAuthResult<String> {
     let img = image::load_from_memory_with_format(skin_bytes, image::ImageFormat::Png)
         .context(ImageSnafu)?;
 
@@ -29,22 +29,10 @@ pub struct Skin {
     pub head: String,
 }
 
-#[derive(Debug, Snafu)]
-pub enum SkinError {
-    #[snafu(display("network error: {source}"))]
-    NetworkError { source: reqwest::Error },
-    #[snafu(display("image parsing error: {source}"))]
-    ImageError { source: image::ImageError },
-    #[snafu(whatever, display("{message}"))]
-    Whatever { message: String },
-}
-
-type SkinResult<T> = Result<T, SkinError>;
-
 const ELY_SKIN_URL: &str = "https://skinsystem.ely.by/skins";
 
 impl Skin {
-    pub async fn from_ely(username: &str) -> SkinResult<Self> {
+    pub async fn from_ely(username: &str) -> OAuthResult<Self> {
         let skin_bytes = reqwest::get(format!("{ELY_SKIN_URL}/{username}.png"))
             .await
             .context(NetworkSnafu)?
@@ -60,8 +48,8 @@ impl Skin {
     }
 
     // we require the profile from mojang
-    pub async fn from_mojang(profile: &MsaProfile) -> SkinResult<Self> {
-        let Some(skin) = profile.skins.get(0) else {
+    pub async fn from_mojang(profile: &MsaProfile) -> OAuthResult<Self> {
+        let Some(skin) = profile.skins.first() else {
             whatever!("no skins available")
         };
 

@@ -1,25 +1,15 @@
 use iced::widget::qr_code;
 
-use crate::accounts::base::{AuthResult, DeviceCodeResponse, OAuthResponse, OAuthType};
+use super::{Account, AccountToken, DeviceCode, OAuthError, OAuthType};
+use std::sync::Arc;
 
+#[derive(Default)]
 pub(crate) struct OAuthPopup {
     pub open: bool,
     pub provider: OAuthType,
-    pub user_code: String,
+    pub user_code: Option<String>,
     pub qr_code: Option<qr_code::Data>,
     pub cancel: Option<iced::task::Handle>,
-}
-
-impl Default for OAuthPopup {
-    fn default() -> Self {
-        Self {
-            open: false,
-            provider: OAuthType::Ely,
-            user_code: String::new(),
-            qr_code: None,
-            cancel: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -29,13 +19,15 @@ pub(crate) enum OfflinePopupMessage {
     Close(bool),
 }
 
+pub type ArcOAuthResult<T> = Result<T, Arc<OAuthError>>;
+
 #[derive(Debug, Clone)]
 pub(crate) enum OAuthMessage {
-    PollEnd(OAuthResponse),
-    AuthEnd(AuthResult),
-    CodeStart(OAuthType),
-    CodeEnd(DeviceCodeResponse),
-    CancelPopup,
+    Start(OAuthType),
+    CodeCallback(ArcOAuthResult<DeviceCode>),
+    TokenCallback(ArcOAuthResult<AccountToken>),
+    AccountCallback(ArcOAuthResult<Account>),
+    Cancel,
 }
 
 #[derive(Default)]

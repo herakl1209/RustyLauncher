@@ -5,7 +5,7 @@ use crate::io::IoResult;
 use crate::{IOSEVKA_TERM_FONT, fl};
 use std::path::Path;
 
-use crate::accounts::base::Account;
+use crate::accounts::Account;
 use crate::instances::Instance;
 use crate::themes::{BLOBCAT, BLOBCAT_HISS, FERRIS, FERRIS_EYES, SillyIcon};
 use crate::{App, Message};

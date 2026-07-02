@@ -1,19 +1,25 @@
 // i hate this
 
 use super::{
-    base::{
-        Account, AccountToken, AccountType, AuthResult, DeviceCode, DeviceCodeResponse,
-        OAuthResponse,
-    },
-    skin::Skin,
+    Account, AccountToken, AccountType, DeviceCode, NetworkSnafu, OAuthResult,
+    TOKEN_INTERVAL_DURATION, TokenPollResult, skin::Skin,
 };
 
-use crate::crash;
-use anyhow::Context;
 use serde::Deserialize;
+
+use crate::crash;
+
+use snafu::{ResultExt, whatever};
+
+#[derive(Deserialize)]
+struct MinecraftToken {
+    access_token: String,
+    expires_in: u64, // i64 because of jiff::Timestamp return type
+}
+
 // The main Microsoft auth chain. Made to be used in other functions so they don't have to go through this chain
 // XBL -> XSTS -> MC token
-pub async fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
+pub async fn msa_chain(msa_token: &str) -> OAuthResult<AccountToken> {
     let client = reqwest::Client::new();
 
     // MSA -> XBL
@@ -32,21 +38,23 @@ pub async fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
         .json(&xbl_body)
         .send()
         .await
-        .context("Failed to send JSON data to MSA -> XBL auth")?
+        .context(NetworkSnafu)?
         .error_for_status()
-        .context("MSA -> XBL auth returned error status")?
+        .context(NetworkSnafu)?
         .json()
         .await
-        .context("Failed to read JSON from MSA -> XBL auth")?;
+        .context(NetworkSnafu)?;
 
-    let (xbl_token, uhs) = (
-        xbl_json["Token"]
-            .as_str()
-            .context("Failed to get Token from XBL JSON")?,
-        xbl_json["DisplayClaims"]["xui"][0]["uhs"]
-            .as_str()
-            .context("Failed to get UHS from XBL JSON")?,
-    );
+    let Some(xbl_token) = xbl_json.get("Token").and_then(|v| v.as_str()) else {
+        whatever!("xbl_json has no token value")
+    };
+
+    let Some(uhs) = xbl_json
+        .pointer("/DisplayClaims/xui/0/uhs")
+        .and_then(|v| v.as_str())
+    else {
+        whatever!("xbl_json has no uhs value")
+    };
 
     // XBL -> XSTS
     let xsts_body = serde_json::json!({
@@ -63,54 +71,46 @@ pub async fn msa_chain(msa_token: &str) -> anyhow::Result<AccountToken> {
         .json(&xsts_body)
         .send()
         .await
-        .context("Failed to send JSON data to XBL -> XSTS auth")?
+        .context(NetworkSnafu)?
         .error_for_status()
-        .context("XBL -> XSTS auth returned error status")?
+        .context(NetworkSnafu)?
         .json()
         .await
-        .context("Failed to read JSON from XBL -> XSTS auth")?;
+        .context(NetworkSnafu)?;
 
-    let xsts_token = xsts_json["Token"]
-        .as_str()
-        .context("Failed to get Token from XSTS JSON")?;
+    let Some(xsts_token) = xsts_json.get("Token").and_then(|v| v.as_str()) else {
+        whatever!("xsts_json has no token")
+    };
 
     // XSTS -> Minecraft
     let mc_body = serde_json::json!({
         "identityToken": format!("XBL3.0 x={uhs};{xsts_token}")
     });
 
-    let mc_json: serde_json::Value = client
+    let mc_token: MinecraftToken = client
         .post("https://api.minecraftservices.com/authentication/login_with_xbox")
         .json(&mc_body)
         .send()
         .await
-        .context("Failed to send JSON data to XSTS -> Minecraft auth")?
+        .context(NetworkSnafu)?
         .error_for_status()
-        .context("XSTS -> Minecraft auth returned error status")?
+        .context(NetworkSnafu)?
         .json()
         .await
-        .context("Failed to read JSON from XSTS -> MC auth")?;
-
-    let (mc_token, expires_at) = (
-        mc_json["access_token"]
-            .as_str()
-            .context("Failed to get access_token from MC JSON")?,
-        mc_json["expires_in"]
-            .as_i64()
-            .context("Failed to get expires_in from MC JSON")?,
-    );
+        .context(NetworkSnafu)?;
 
     Ok(AccountToken {
-        access_token: mc_token.into(),
-        token_type: "Bearer".into(),
+        access_token: mc_token.access_token,
         refresh_token: None, // The caller will set this
-        expires_at: Some(jiff::Timestamp::now().as_second() + expires_at),
+        expires_at: Some(
+            (jiff::Timestamp::now().as_second() as u64).saturating_add(mc_token.expires_in),
+        ),
     })
 }
 
 // Standard OAuth
 
-pub async fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
+pub async fn device_code() -> OAuthResult<DeviceCode> {
     let client_id = env!("MSA_CLIENT_ID");
 
     if client_id.is_empty() {
@@ -125,27 +125,27 @@ pub async fn msa_device_code() -> anyhow::Result<DeviceCodeResponse> {
         ])
         .send()
         .await
-        .context("Failed code request")?
+        .context(NetworkSnafu)?
         .error_for_status()
-        .context("Failed code request")?
+        .context(NetworkSnafu)?
         .json()
         .await
-        .context("failed to parse code request")?;
+        .context(NetworkSnafu)?;
 
-    Ok(DeviceCodeResponse::Success(response))
+    Ok(response)
 }
 
-pub async fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
+pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
     let client_id = env!("MSA_CLIENT_ID");
-
-    let interval = std::time::Duration::from_secs(5);
 
     let client = reqwest::Client::new();
 
-    let (token_post, is_ok): (serde_json::Value, String) = loop {
+    let mut interval = TOKEN_INTERVAL_DURATION;
+
+    let (token, refresh_token): (String, String) = loop {
         tokio::time::sleep(interval).await;
 
-        match client
+        let result: TokenPollResult = client
             .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
             .form(&[
                 ("client_id", client_id),
@@ -154,48 +154,39 @@ pub async fn msa_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
             ])
             .send()
             .await
-        {
-            Ok(resp) => {
-                let status = resp.status();
-                let body: serde_json::Value = resp
-                    .json()
-                    .await
-                    .context("Failed to parse token exchange JSON for MSA")?;
+            .context(NetworkSnafu)?
+            .json()
+            .await
+            .context(NetworkSnafu)?;
 
-                if !status.is_success() {
-                    match body["error"].as_str().unwrap_or("") {
-                        "authorization_pending" | "slow_down" => {}
-                        _ => {
-                            spdlog::warn!("token polling for MSA had a silly error: {}", body);
-                        }
-                    }
+        match result {
+            TokenPollResult::Success {
+                access_token,
+                refresh_token,
+            } => {
+                if let Some(refresh_token) = refresh_token {
+                    break (access_token, refresh_token);
                 } else {
-                    break (body, String::new());
+                    whatever!("msa token has no refresh token")
                 }
             }
-            Err(err) => {
-                spdlog::error!("fatal error while polling token for MSA: {:?}", err);
-                break (serde_json::json!([]), err.to_string());
-            }
-        };
+            TokenPollResult::Error { error, message } => match error.as_str() {
+                "authorization_pending" => {}
+                "slow_down" => {
+                    interval = interval.saturating_add(TOKEN_INTERVAL_DURATION);
+                }
+                other => {
+                    spdlog::error!("token polling error. error:{other}, message:{:?}", message);
+                    whatever!("Token polling error: {other}, message: {:?}", message);
+                }
+            },
+        }
     };
 
-    if !is_ok.is_empty() {
-        return Ok(OAuthResponse::PollingFailure(is_ok));
-    }
+    let mut token = msa_chain(&token).await?;
+    token.refresh_token = Some(refresh_token);
 
-    let Some(token) = token_post["access_token"].as_str() else {
-        return Ok(OAuthResponse::InvalidData);
-    };
-
-    let Some(refresh_token) = token_post["refresh_token"].as_str() else {
-        return Ok(OAuthResponse::InvalidData);
-    };
-
-    let mut mc_token = msa_chain(token).await?;
-    mc_token.refresh_token = Some(refresh_token.into());
-
-    Ok(OAuthResponse::Success(mc_token))
+    Ok(token)
 }
 
 #[derive(Deserialize)]
@@ -210,18 +201,18 @@ pub struct MsaProfile {
     pub skins: Vec<MsaSkin>,
 }
 
-pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult> {
+pub async fn fetch_account(token: AccountToken) -> OAuthResult<Account> {
     let profile: MsaProfile = reqwest::Client::new()
         .get("https://api.minecraftservices.com/minecraft/profile")
         .bearer_auth(&token.access_token)
         .send()
         .await
-        .context("Failed to fetch MC profile")?
+        .context(NetworkSnafu)?
         .error_for_status()
-        .context("MC profile request returned error status")?
+        .context(NetworkSnafu)?
         .json()
         .await
-        .context("Failed to parse MC profile JSON")?;
+        .context(NetworkSnafu)?;
 
     let skin = match Skin::from_mojang(&profile).await {
         Ok(skin) => skin,
@@ -231,46 +222,54 @@ pub async fn fetch_msa_account(token: AccountToken) -> anyhow::Result<AuthResult
         }
     };
 
-    Ok(AuthResult::Success(Account {
+    Ok(Account {
         token: Some(token),
         skin,
         uuid: profile.id,
         name: profile.name,
         kind: AccountType::Msa,
-    }))
+    })
 }
 
 // For account refreshing. This is why we need a separate MSA chain function...
-pub async fn msa_refresh(refresh_token: &str) -> anyhow::Result<AuthResult> {
+pub async fn msa_refresh(old_refresh_token: &str) -> OAuthResult<Account> {
     let client_id = env!("MSA_CLIENT_ID");
 
-    let body: serde_json::Value = reqwest::Client::new()
+    let result: TokenPollResult = reqwest::Client::new()
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")
         .form(&[
             ("client_id", client_id),
             ("grant_type", "refresh_token"),
-            ("refresh_token", refresh_token),
+            ("refresh_token", old_refresh_token),
             ("scope", "XboxLive.signin offline_access"),
         ])
         .send()
         .await
-        .context("MSA refresh token request failed")?
-        .error_for_status()
-        .context("MSA refresh returned error status")?
+        .context(NetworkSnafu)?
         .json()
         .await
-        .context("Failed to parse MSA refresh response")?;
+        .context(NetworkSnafu)?;
 
-    let new_msa_token = body["access_token"]
-        .as_str()
-        .context("No access_token in refresh response")?;
-    let new_refresh = body["refresh_token"]
-        .as_str()
-        .context("No refresh_token in refresh response")?;
+    match result {
+        TokenPollResult::Success {
+            access_token,
+            refresh_token,
+        } => {
+            if let Some(refresh_token) = refresh_token {
+                let mut token = msa_chain(&access_token).await?;
+                token.refresh_token = Some(refresh_token);
 
-    let mut mc_token = msa_chain(new_msa_token).await?;
-    mc_token.refresh_token = Some(new_refresh.into());
-
-    // Fetch an account
-    fetch_msa_account(mc_token).await
+                Ok(fetch_account(token).await?)
+            } else {
+                whatever!("MSA token refresh has no refresh_token")
+            }
+        }
+        TokenPollResult::Error { error, message } => {
+            spdlog::error!(
+                "failure while refreshing MSA account. error:{error}, message:{:?}",
+                message
+            );
+            whatever!("MSA token refresh error: {error}, message: {:?}", message);
+        }
+    }
 }

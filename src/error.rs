@@ -1,7 +1,9 @@
 use std::{io::ErrorKind, sync::Arc};
 
-use crate::{App, Message, fl, io, stylefns::dialog, themes, utils::SUB_TITLE_SIZE};
-use iced::{Element, Font, widget::text};
+use crate::{
+    App, Message, accounts::OAuthError, fl, io, stylefns::dialog, themes, utils::SUB_TITLE_SIZE,
+};
+use iced::{Element, Font, Length::Fit, widget::text};
 use zip::result::ZipError;
 
 // i18n for errors
@@ -63,6 +65,7 @@ pub enum DialogError {
     AccountData(Arc<io::IoError>),
     ProfileSettings(Arc<io::IoError>),
     Theme(Arc<themes::ThemeError>),
+    Account(Arc<OAuthError>),
 }
 
 impl DialogError {
@@ -70,10 +73,12 @@ impl DialogError {
         text(match self {
             Self::Settings(e) | Self::AccountData(e) | Self::ProfileSettings(e) => e.to_string(),
             Self::Theme(e) => e.to_string(),
+            Self::Account(e) => e.to_string(),
         })
         .font(mono_font)
         .size(SUB_TITLE_SIZE)
         .ellipsis(text::Ellipsis::End)
+        .height(Fit.max(250))
         .into()
     }
 
@@ -83,6 +88,7 @@ impl DialogError {
             Self::AccountData(_) => fl!("dialog-error-account-store-title"),
             Self::Theme(_) => fl!("dialog-error-themes-title"),
             Self::ProfileSettings(_) => fl!("dialog-error-profile-settings-title"),
+            Self::Account(_) => fl!("dialog-error-account-title"),
         }
     }
 }
@@ -99,7 +105,7 @@ impl App {
         dialog(true, base, error.view(self.monospace_font()))
             .title(error.title())
             .push_button(iced_dialog::button("OK", Message::DismissDialogError))
-            .max_height(250)
+            .max_height(300)
             .width(350)
             .into()
     }

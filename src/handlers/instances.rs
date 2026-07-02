@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::{
     App, Message,
-    accounts::base::AccountType,
+    accounts::AccountType,
     download_streamer::DownloadRequest,
     fl,
     handlers::{

@@ -20,11 +20,10 @@ mod utils;
 mod widgets;
 
 use crate::{
-    accounts::base::AuthResult,
     download_streamer::{DownloadProgress, DownloadProgressMessage},
     error::DialogError,
     handlers::{
-        account_additionals::AccountMsg,
+        accounts::AccountMsg,
         download::{DownloadErrorMsg, DownloadErrorPopup, DownloadMessage},
         download_prep::{DownloadPrep, PrepMessage},
         instance_creation::{InstanceCreationPopup, InstancePopupMessage, ManifestLoadable},
@@ -192,7 +191,6 @@ pub(crate) struct App {
     hovered_instance: Option<Instance>,
     is_dragging_instances: bool,
     hovered_account: Option<String>,
-    pending_refreshes: usize,
     download_progress: Option<DownloadProgress>,
     download_cancel: Option<task::Handle>,
     base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
@@ -238,8 +236,6 @@ pub(crate) enum Message {
     DismissToast(ToastId),
     HoverToast(ToastId, bool),
     ToastTick,
-    RefreshTick,
-    RefreshResult(String, AuthResult),
     InstancesScanned(Result<Vec<Instance>, Arc<IoError>>),
     JavasRefreshed(Vec<JavaInstall>),
     Download(DownloadMessage),
@@ -304,8 +300,6 @@ impl App {
 
         let toaster = toaster().max_toasts(10);
 
-        let pending_refreshes = 0;
-
         let instances_dir = data_dir.clone().join("instances");
 
         let (id, open) = window::open(window::Settings {
@@ -315,8 +309,7 @@ impl App {
         });
 
         let tasks = vec![
-            open.discard(),                   // open da main window
-            Task::done(Message::RefreshTick), // refresh accounts
+            open.discard(),
             Task::perform(
                 async move {
                     tokio::task::spawn_blocking(move || {
@@ -370,7 +363,6 @@ impl App {
             hovered_instance: None,
             is_dragging_instances: false,
             hovered_account: None,
-            pending_refreshes,
             download_progress: None,
             download_cancel: None,
             base64_cache: RefCell::new(HashMap::new()),
@@ -390,13 +382,11 @@ impl App {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        // Make skin subscription refresh a bit less, people rarely change their skins
-        let skins = time::every(time::Duration::from_secs(1800)).map(|_| Message::RefreshTick);
         let now = time::Instant::now();
 
         let window_close = window::close_events().map(Message::WindowCloseRequested);
 
-        let mut subs = vec![window_close, skins];
+        let mut subs = vec![window_close];
 
         if !self.toaster.is_empty() {
             let tick = time::every(time::Duration::from_millis(200)).map(|_| Message::ToastTick);
@@ -421,7 +411,7 @@ impl App {
 
         match message {
             Message::MenuSwitch(instances) => return self.switch_menu(instances),
-            Message::OAuth(msg) => return self.auth_handler(msg),
+            Message::OAuth(msg) => return self.auth_handler(msg).map(Message::OAuth),
             Message::InstancePopup(msg) => return self.instance_handler(msg),
             Message::InstanceConf(msg) => return self.instance_settings_handler(msg),
             Message::ModrinthMsg(msg) => return self.handle_modrinth_message(msg),
@@ -439,32 +429,6 @@ impl App {
                 self.toaster.dismiss_expired();
             }
             Message::ClipboardCopy(text) => return clipboard::write(text).map(|_| Message::Dummy),
-            Message::RefreshTick => return self.refresh_accounts(),
-            Message::RefreshResult(uuid, result) => {
-                self.pending_refreshes = self.pending_refreshes.saturating_sub(1);
-                match result {
-                    AuthResult::Success(refreshed) => {
-                        if let Some(acc) = self
-                            .account_store
-                            .accounts
-                            .iter_mut()
-                            .find(|a| a.uuid == uuid)
-                        {
-                            acc.token = refreshed.token;
-                            acc.skin = refreshed.skin;
-                            acc.name = refreshed.name;
-                            info!("refreshed account: {}", acc.name);
-                        }
-                        self.try_save_accounts();
-                    }
-                    other => {
-                        warn!(
-                            "failed to refresh account: uuid={}, result={:?}",
-                            uuid, other
-                        );
-                    }
-                }
-            }
             Message::InstancesScanned(result) => match result {
                 Ok(mut list) => {
                     list.sort_by_key(|i| i.metadata.index);

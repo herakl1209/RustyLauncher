@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 use iced::Theme;
 
-use crate::accounts::base::Account;
+use crate::accounts::Account;
 use crate::themes::SillyIcon;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

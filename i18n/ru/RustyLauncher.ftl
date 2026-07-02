@@ -248,7 +248,6 @@ acc-add = Добавить { $provider } аккаунт
 acc-manager = Менеджер аккаунтов
 acc-oauth-sub = Нажмите этот текст, и введите код: { $code }
 acc-oauth-title = Войти
-acc-updating = Возобновляем данные об аккаунтах...
 
 dialogs-setting-reset-confirm = Это сбросит все настройки до заводских. Вы уверены?
 dialogs-account-reset-confirm = Это удалит все данные об аккаунтах. Вы уверены?
@@ -258,18 +257,14 @@ dialogs-setting-reset = Успешно сбросили настройки до 
 dialogs-account-reset = Успешно удалили все данные об аккаунтах.
 
 auth-toast-success = Успешно зашли в аккаунт { $user }!
-auth-toast-code-edge = Не удалось войти. Внутренняя ошибка во время запроса кода устройства: { $error }
-auth-toast-polling = Не удалось войти. Не удалось получить токен.
-auth-toast-invalid-polling = Не удалось войти. Получены некорректные данные от запроса токена.
-auth-toast-polling-edge = Не удалось войти. Внутренняя ошибка во время запроса токена: { $error }
-auth-toast-info-edge = Не удалось войти. Внутренняя ошибка от запроса информации о аккаунте: { $error }
-
+auth-toast-already-exists = Аккаунт { $user } уже добавлен!
 auth-toast-cancel = Вход отменён.
-io-startup-error = { $kind ->
-   *[settings] Не удалось загрузить настройки
-   [account-store] Не удалось загрузить аккаунты
-   [themes] Не удалось загрузить тему
-}
+
+dialog-error-settings-title = Не удалось загрузить настройки
+dialog-error-themes-title = Не удалось загрузить тему
+dialog-error-account-store-title = Не удалось загрузить данные об аккаунтах
+dialog-error-profile-settings-title = Не удалось сохранить настройки { -profile(case: "genetive") }
+dialog-error-account-title = Не удалось войти в аккаунт
 
 try-save-settings = Не удалось сохранить настройки, ошибка: { $error }.
 try-save-account-data = Не удалось сохранить данные об аккаунтах, ошибка: { $error }.

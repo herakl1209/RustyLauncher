@@ -1,23 +1,20 @@
 // Ely.by uses standard protocols for OAuth :)
 
-use anyhow::Context;
 use serde::Deserialize;
 
 use super::{
-    base::{
-        Account, AccountToken, AccountType, AuthResult, DeviceCode, DeviceCodeResponse,
-        OAuthResponse,
-    },
-    skin::Skin,
+    Account, AccountToken, AccountType, DeviceCode, NetworkSnafu, OAuthResult,
+    TOKEN_INTERVAL_DURATION, TokenPollResult, skin::Skin,
 };
 
 use crate::crash;
+use snafu::{ResultExt, whatever};
 
-pub async fn ely_device_code() -> anyhow::Result<DeviceCodeResponse> {
+pub async fn device_code() -> OAuthResult<DeviceCode> {
     let client_id = env!("ELYBY_CLIENT_ID");
 
     if client_id.is_empty() {
-        crash("Tried to call ely_device_code() while env variable ELY_CLIENT_ID is empty.")
+        crash("Tried to call ely_device_code() while env variable ELYBY_CLIENT_ID is empty.")
     }
 
     let response: DeviceCode = reqwest::Client::new()
@@ -28,27 +25,27 @@ pub async fn ely_device_code() -> anyhow::Result<DeviceCodeResponse> {
         ])
         .send()
         .await
-        .context("Failed code request")?
+        .context(NetworkSnafu)?
         .error_for_status()
-        .context("Failed code request")?
+        .context(NetworkSnafu)?
         .json()
         .await
-        .context("Failed to parse code request")?;
+        .context(NetworkSnafu)?;
 
-    Ok(DeviceCodeResponse::Success(response))
+    Ok(response)
 }
 
-pub async fn ely_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
+pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
     let client_id = env!("ELYBY_CLIENT_ID");
-
-    let interval = std::time::Duration::from_secs(5);
 
     let client = reqwest::Client::new();
 
-    let (token_post, is_ok): (serde_json::Value, String) = loop {
+    let mut interval = TOKEN_INTERVAL_DURATION;
+
+    let token: String = loop {
         tokio::time::sleep(interval).await;
 
-        match client
+        let result: TokenPollResult = client
             .post("https://account.ely.by/api/oauth2/v1/token")
             .form(&[
                 ("client_id", client_id),
@@ -57,46 +54,31 @@ pub async fn ely_flow(device_code: &str) -> anyhow::Result<OAuthResponse> {
             ])
             .send()
             .await
-        {
-            Ok(resp) => {
-                let status = resp.status();
-                let body: serde_json::Value = resp
-                    .json()
-                    .await
-                    .context("Failed to parse token exchange JSON for Ely.by")?;
+            .context(NetworkSnafu)?
+            .json()
+            .await
+            .context(NetworkSnafu)?;
 
-                if !status.is_success() {
-                    match body["error"].as_str().unwrap_or("") {
-                        "authorization_pending" | "slow_down" => {}
-                        _ => {
-                            spdlog::warn!("token polling for Ely.by had a silly error: {}", body);
-                        }
-                    }
-                } else {
-                    break (body, String::new());
+        match result {
+            TokenPollResult::Success { access_token, .. } => break access_token,
+            TokenPollResult::Error { error, message } => match error.as_str() {
+                "authorization_pending" => {}
+                "slow_down" => {
+                    interval = interval.saturating_add(TOKEN_INTERVAL_DURATION);
                 }
-            }
-            Err(err) => {
-                spdlog::error!("fatal error while polling token for Ely.by: {:?}", err);
-                break (serde_json::json!([]), err.to_string());
-            }
+                other => {
+                    spdlog::error!("token polling error. error:{other}, message:{:?}", message);
+                    whatever!("Token polling error: {other}, message: {:?}", message);
+                }
+            },
         }
     };
 
-    if !is_ok.is_empty() {
-        return Ok(OAuthResponse::PollingFailure(is_ok));
-    };
-
-    let Some(token) = token_post["access_token"].as_str() else {
-        return Ok(OAuthResponse::InvalidData);
-    };
-
-    Ok(OAuthResponse::Success(AccountToken {
-        access_token: token.to_string(),
-        token_type: "Bearer".to_string(),
+    Ok(AccountToken {
+        access_token: token,
         refresh_token: None,
         expires_at: None,
-    }))
+    })
 }
 
 #[derive(Deserialize)]
@@ -105,20 +87,18 @@ struct ElyAccount {
     uuid: String,
 }
 
-pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult> {
-    let access_token = token.access_token;
-
+pub async fn fetch_account(token: AccountToken) -> OAuthResult<Account> {
     let account: ElyAccount = reqwest::Client::new()
         .post("https://account.ely.by/api/account/v1/info")
-        .bearer_auth(&access_token)
+        .bearer_auth(&token.access_token)
         .send()
         .await
-        .context("failed to fetch account info from Ely.by")?
+        .context(NetworkSnafu)?
         .error_for_status()
-        .context("failed to fetch account info from Ely.by")?
+        .context(NetworkSnafu)?
         .json()
         .await
-        .context("failed to parse account info from Ely.by")?;
+        .context(NetworkSnafu)?;
 
     let skin = match Skin::from_ely(&account.username).await {
         Ok(skin) => skin,
@@ -128,18 +108,11 @@ pub async fn fetch_ely_account(token: AccountToken) -> anyhow::Result<AuthResult
         }
     };
 
-    let my_client = Account {
-        token: Some(AccountToken {
-            token_type: "Bearer".into(),
-            access_token,
-            refresh_token: None,
-            expires_at: None,
-        }),
+    Ok(Account {
+        token: Some(token),
         skin,
         uuid: account.uuid,
         name: account.username,
         kind: AccountType::Ely,
-    };
-
-    Ok(AuthResult::Success(my_client))
+    })
 }

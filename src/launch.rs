@@ -14,7 +14,7 @@ use tokio_util::codec::{BytesCodec, FramedRead};
 
 use crate::{
     Message,
-    accounts::base::{Account, AccountType},
+    accounts::{Account, AccountType},
     instances::Instance,
     jarva::JavaInstall,
     moyang::{self, Argument, ArgumentValue, Rule, RuleAction, VersionDetail},

@@ -1,40 +1,23 @@
 use crate::{
     AccountMsg, App, Message, OAuthMessage, OfflinePopupMessage,
-    accounts::base::{Account, AccountType, OAuthType},
+    accounts::{Account, AccountType, OAuthType},
     fl,
     stylefns::{dialog, sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SPINNER_LG_BAR, SPINNER_LG_SIZE, TIGHT_SPACING,
+        TIGHT_SPACING,
     },
-    widgets::Circular,
 };
 use iced::{
     Center, Element, Fill,
     widget::{
-        Column, button, center, column, container, mouse_area, qr_code, responsive, rich_text, row,
-        scrollable, space, span, text, text_input,
+        Column, button, column, container, image, mouse_area, qr_code, rich_text, row, scrollable,
+        space, span, text, text_input,
     },
 };
 
 impl App {
     fn view_account_base(&self) -> Element<'_, Message> {
-        if self.pending_refreshes > 0 {
-            return center(
-                column![
-                    Circular::new()
-                        .size(SPINNER_LG_SIZE)
-                        .bar_height(SPINNER_LG_BAR),
-                    text(fl!("acc-updating")).size(PAGE_TITLE_SIZE)
-                ]
-                .align_x(Center)
-                .spacing(TIGHT_SPACING),
-            )
-            .width(Fill)
-            .height(Fill)
-            .into();
-        }
-
         row![
             self.view_account_menu_sidebar(),
             scrollable(
@@ -56,15 +39,16 @@ impl App {
     }
 
     pub(crate) fn view_account_menu(&self) -> Element<'_, Message> {
-        // Return early if offline popup is open...
         if self.offline_popup.open {
-            return responsive(|size| {
-                dialog(true, self.view_account_base(), self.view_offline_popup())
-                    .title(fl!("offline-acc-title"))
-                    .on_press(Message::Dummy)
-                    .max_width(size.width * 0.6)
-                    .max_height(size.height * 0.4)
-            })
+            return dialog(
+                true,
+                self.view_account_base(),
+                self.view_offline_popup().map(Message::OfflinePopup),
+            )
+            .title(fl!("offline-acc-title"))
+            .on_press(Message::Dummy)
+            .max_width(450)
+            .max_height(250)
             .into();
         }
 
@@ -83,7 +67,7 @@ impl App {
     fn create_account_row(&self, account: &Account) -> Element<'_, AccountMsg> {
         let head_widget: Element<AccountMsg> = if !account.skin.head.is_empty() {
             if let Some(handle) = self.base64_to_image_handle(&account.skin.head) {
-                iced::widget::Image::new(handle).width(64).height(64).into()
+                image(handle).width(64).height(64).into()
             } else {
                 self.get_thinking_icon(64.0, 64.0)
             }
@@ -157,13 +141,13 @@ impl App {
                 fl!("acc-add", provider = "Microsoft"),
                 false
             )
-            .on_press(Message::OAuth(OAuthMessage::CodeStart(OAuthType::Msa)))),
+            .on_press(Message::OAuth(OAuthMessage::Start(OAuthType::Msa)))),
             ely_enabled.then(|| sidebar_button(
                 crate::icons::plus(),
                 fl!("acc-add", provider = "Ely.by"),
                 false
             )
-            .on_press(Message::OAuth(OAuthMessage::CodeStart(OAuthType::Ely)))),
+            .on_press(Message::OAuth(OAuthMessage::Start(OAuthType::Ely)))),
             space::vertical(),
             self.get_silly_icon()
         ]
@@ -179,36 +163,38 @@ impl App {
         };
 
         column![
-            self.oauth_popup.qr_code.as_ref().map(|data| qr_code(data)),
-            text(&self.oauth_popup.user_code).size(PAGE_TITLE_SIZE),
-            button(crate::icons::clipboard())
-                .on_press_with(|| Message::ClipboardCopy(self.oauth_popup.user_code.clone())),
+            self.oauth_popup.qr_code.as_ref().map(qr_code),
+            match &self.oauth_popup.user_code {
+                None => Element::new(text(fl!("loading")).size(PAGE_TITLE_SIZE)),
+                Some(c) => column![
+                    text(c).size(PAGE_TITLE_SIZE),
+                    button(crate::icons::clipboard())
+                        .on_press_with(|| Message::ClipboardCopy(c.clone()))
+                ]
+                .spacing(PAGE_SPACING)
+                .align_x(Center)
+                .into(),
+            },
             rich_text![span(link_url).link(link_url)].on_link_click(Message::OpenLink),
-            iced_dialog::button(fl!("cancel"), Message::OAuth(OAuthMessage::CancelPopup))
+            iced_dialog::button(fl!("cancel"), Message::OAuth(OAuthMessage::Cancel))
         ]
         .spacing(PAGE_SPACING)
         .align_x(Center)
         .into()
     }
 
-    fn view_offline_popup(&self) -> Element<'_, Message> {
+    fn view_offline_popup(&self) -> Element<'_, OfflinePopupMessage> {
         column![
             row![
                 text(fl!("offline-acc-user")),
                 text_input(&fl!("offline-acc-user-input"), &self.offline_popup.username)
-                    .on_input(|s| Message::OfflinePopup(OfflinePopupMessage::Username(s)))
+                    .on_input(OfflinePopupMessage::Username)
             ]
             .spacing(PAGE_SPACING)
             .align_y(Center),
             row![
-                iced_dialog::button(
-                    fl!("create"),
-                    Message::OfflinePopup(OfflinePopupMessage::Close(true))
-                ),
-                iced_dialog::button(
-                    fl!("cancel"),
-                    Message::OfflinePopup(OfflinePopupMessage::Close(false))
-                ),
+                iced_dialog::button(fl!("create"), OfflinePopupMessage::Close(true)),
+                iced_dialog::button(fl!("cancel"), OfflinePopupMessage::Close(false)),
             ]
             .spacing(TIGHT_SPACING),
             self.offline_popup

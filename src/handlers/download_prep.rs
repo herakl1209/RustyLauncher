@@ -3,7 +3,7 @@ use iced_toaster::error_toast;
 
 use crate::{
     App, Message,
-    accounts::base::AccountType,
+    accounts::AccountType,
     download_streamer::{DownloadPlan, DownloadRequest},
     fl,
     handlers::download::DownloadMessage,

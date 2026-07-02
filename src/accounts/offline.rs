@@ -1,5 +1,5 @@
 use super::{
-    base::{Account, AccountType},
+    Account, AccountType,
     skin::{Skin, crop_head},
 };
 

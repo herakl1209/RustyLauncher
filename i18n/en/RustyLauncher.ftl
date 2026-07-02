@@ -240,7 +240,6 @@ acc-add = Add { $provider } account
 acc-manager = Account manager
 acc-oauth-sub = Click this, and enter the code: { $code }
 acc-oauth-title = Sign in
-acc-updating = Refreshing account data...
 
 dialogs-setting-reset-confirm = This will reset all settings to their defaults. Are you sure?
 dialogs-account-reset-confirm = This will delete all account data. Are you sure?
@@ -250,23 +249,14 @@ dialogs-setting-reset = Successfully reset all settings to their defaults.
 dialogs-account-reset = Successfully deleted all account data.
 
 auth-toast-success = Successfully signed in with { $user }!
-auth-toast-code-edge = Failed to sign in. Internal error while making code request: { $error }
-auth-toast-polling = Failed to sign in. Failed to poll token.
-auth-toast-invalid-polling = Failed to sign in. Invalid token response.
-auth-toast-polling-edge = Failed to sign in. Internal error while polling token: { $error }
-auth-toast-info-edge = Failed to sign in. Internal error while fetching account info: { $error }
+auth-toast-already-exists = Account { $user } is already added!
 auth-toast-cancel = Sign in cancelled.
-
-io-startup-error = { $kind ->
-   *[settings] Failed to load settings
-    [themes] Failed to load theme
-    [account-store] Failed to load account data
-}
 
 dialog-error-settings-title = Failed to load settings
 dialog-error-themes-title = Failed to load theme
 dialog-error-account-store-title = Failed to load account data
 dialog-error-profile-settings-title = Failed to save { -profile } settings
+dialog-error-account-title = Failed to login
 
 try-save-settings = Failed to save settings, error: { $error }.
 try-save-account-data = Failed to save account data, error: { $error }.
