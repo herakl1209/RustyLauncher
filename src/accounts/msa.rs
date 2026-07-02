@@ -111,11 +111,9 @@ pub async fn msa_chain(msa_token: &str) -> OAuthResult<AccountToken> {
 // Standard OAuth
 
 pub async fn device_code() -> OAuthResult<DeviceCode> {
-    let client_id = env!("MSA_CLIENT_ID");
-
-    if client_id.is_empty() {
-        crash("Tried to call msa_device_code() while MSA_CLIENT_ID is empty.")
-    }
+    let Some(client_id) = option_env!("MSA_CLIENT_ID") else {
+        crash("Tried to call msa::device_code() while MSA_CLIENT_ID is empty.")
+    };
 
     let response: DeviceCode = reqwest::Client::new()
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
@@ -136,7 +134,9 @@ pub async fn device_code() -> OAuthResult<DeviceCode> {
 }
 
 pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
-    let client_id = env!("MSA_CLIENT_ID");
+    let Some(client_id) = option_env!("MSA_CLIENT_ID") else {
+        crash("Watermelon.")
+    };
 
     let client = reqwest::Client::new();
 
@@ -233,7 +233,9 @@ pub async fn fetch_account(token: AccountToken) -> OAuthResult<Account> {
 
 // For account refreshing. This is why we need a separate MSA chain function...
 pub async fn msa_refresh(old_refresh_token: &str) -> OAuthResult<Account> {
-    let client_id = env!("MSA_CLIENT_ID");
+    let Some(client_id) = option_env!("MSA_CLIENT_ID") else {
+        crash("Watermelon.")
+    };
 
     let result: TokenPollResult = reqwest::Client::new()
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/token")

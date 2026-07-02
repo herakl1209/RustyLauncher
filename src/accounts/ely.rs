@@ -11,11 +11,9 @@ use crate::crash;
 use snafu::{ResultExt, whatever};
 
 pub async fn device_code() -> OAuthResult<DeviceCode> {
-    let client_id = env!("ELYBY_CLIENT_ID");
-
-    if client_id.is_empty() {
-        crash("Tried to call ely_device_code() while env variable ELYBY_CLIENT_ID is empty.")
-    }
+    let Some(client_id) = option_env!("ELYBY_CLIENT_ID") else {
+        crash("Tried to call ely::device_code() while env variable ELYBY_CLIENT_ID is none.")
+    };
 
     let response: DeviceCode = reqwest::Client::new()
         .post("https://account.ely.by/api/oauth2/v1/devicecode")
@@ -36,7 +34,9 @@ pub async fn device_code() -> OAuthResult<DeviceCode> {
 }
 
 pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
-    let client_id = env!("ELYBY_CLIENT_ID");
+    let Some(client_id) = option_env!("ELYBY_CLIENT_ID") else {
+        crash("Watermelon.")
+    };
 
     let client = reqwest::Client::new();
 

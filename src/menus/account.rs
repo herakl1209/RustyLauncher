@@ -126,8 +126,8 @@ impl App {
     }
 
     fn view_account_menu_sidebar(&self) -> Element<'_, Message> {
-        let msa_enabled = !env!("MSA_CLIENT_ID").is_empty();
-        let ely_enabled = !env!("ELYBY_CLIENT_ID").is_empty();
+        let msa_enabled = option_env!("MSA_CLIENT_ID").is_some();
+        let ely_enabled = option_env!("ELYBY_CLIENT_ID").is_some();
 
         let content = column![
             sidebar_button(
