@@ -120,8 +120,10 @@ fn check_mangohud_gamemode() -> (bool, bool) {
 static IOSEVKA_TERM_BYTES: &[u8] = include_bytes!("../assets/fonts/IosevkaTerm.ttf");
 pub static IOSEVKA_TERM_FONT: Font = Font::new("Iosevka Term");
 
-pub const SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
-    LazyLock::new(|| jiff::tz::TimeZone::system());
+pub static SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
+    LazyLock::new(jiff::tz::TimeZone::system);
+
+pub const DEFAULT_THEME: Theme = Theme::CatppuccinFrappe;
 
 fn main() -> iced::Result {
     // handle directories
@@ -397,10 +399,10 @@ impl App {
             subs.push(time::every(time::Duration::from_secs_f32(0.05)).map(|_| Message::Dummy))
         }
 
-        if let Menu::InstanceSettings(menu) = &self.menu {
-            if menu.delete.is_animating(now) {
-                subs.push(time::every(time::Duration::from_secs_f32(0.5)).map(|_| Message::Dummy))
-            }
+        if let Menu::InstanceSettings(menu) = &self.menu
+            && menu.delete.is_animating(now)
+        {
+            subs.push(time::every(time::Duration::from_secs_f32(0.5)).map(|_| Message::Dummy))
         }
 
         Subscription::batch(subs)
@@ -465,7 +467,7 @@ impl App {
                         return Task::none();
                     };
 
-                    id_clone = id.clone();
+                    id_clone = *id;
                     path_clone = state.path.clone();
 
                     state.update(logging::Event::Close, &id_clone).discard()
@@ -644,9 +646,7 @@ impl App {
     }
 
     fn current_theme(&self) -> Theme {
-        let fallback = &Theme::CatppuccinFrappe; // very neutral-ish and nice theme (i prefer Ferra)
-
-        self.settings.resolve_theme(&self.themes, fallback)
+        self.settings.resolve_theme(&self.themes, &DEFAULT_THEME)
     }
 
     fn theme(&self, _: window::Id) -> Theme {

@@ -1,5 +1,5 @@
 use crate::{
-    App, Message, SettingsMsg, SettingsPage, fl,
+    App, DEFAULT_THEME, Message, SettingsMsg, SettingsPage, fl,
     handlers::settings::DeleteSomething,
     stylefns::{settings_row, settings_with_info, sidebar, sidebar_button},
     themes::SillyIcon,
@@ -167,9 +167,7 @@ impl App {
     }
 
     fn theming_buttons(&self) -> Element<'_, SettingsMsg> {
-        let selected_theme = self
-            .settings
-            .resolve_theme(&self.themes, &Theme::CatppuccinFrappe);
+        let selected_theme = self.settings.resolve_theme(&self.themes, &DEFAULT_THEME);
 
         let theme_row = self.themes.iter().fold(
             Grid::new()

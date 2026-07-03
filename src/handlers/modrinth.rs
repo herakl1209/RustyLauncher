@@ -345,44 +345,41 @@ impl ModrinthState {
                 }
             },
             ModrinthMsg::ProjectPoppedIn(id) => {
-                match self.list {
-                    Loadable::Loaded(ref list) => {
-                        let Some(data) = list.get(id) else {
-                            return Action::none();
-                        };
+                if let Loadable::Loaded(ref list) = self.list {
+                    let Some(data) = list.get(id) else {
+                        return Action::none();
+                    };
 
-                        self.visible_projects.insert(id);
+                    self.visible_projects.insert(id);
 
-                        // loading icons
-                        if data.icon_url.is_empty() {
-                            return Action::none();
-                        };
+                    // loading icons
+                    if data.icon_url.is_empty() {
+                        return Action::none();
+                    };
 
-                        if self.loading_icons.contains_key(&data.icon_url) {
-                            return Action::none();
-                        };
+                    if self.loading_icons.contains_key(&data.icon_url) {
+                        return Action::none();
+                    };
 
-                        let icon_url = data.icon_url.clone();
-                        let client = self.reqwest_client.clone();
+                    let icon_url = data.icon_url.clone();
+                    let client = self.reqwest_client.clone();
 
-                        let (task, mut handle) = Task::perform(
-                            async move {
-                                let r = modrinth::fetch_icon(&icon_url, &client)
-                                    .await
-                                    .map_err(Arc::new);
-                                (r, icon_url)
-                            },
-                            |(data, url)| ModrinthMsg::ImageLoaded { url, data },
-                        )
-                        .abortable();
+                    let (task, mut handle) = Task::perform(
+                        async move {
+                            let r = modrinth::fetch_icon(&icon_url, &client)
+                                .await
+                                .map_err(Arc::new);
+                            (r, icon_url)
+                        },
+                        |(data, url)| ModrinthMsg::ImageLoaded { url, data },
+                    )
+                    .abortable();
 
-                        handle = handle.abort_on_drop();
+                    handle = handle.abort_on_drop();
 
-                        self.loading_icons.insert(data.icon_url.clone(), handle);
+                    self.loading_icons.insert(data.icon_url.clone(), handle);
 
-                        return Action::task(task);
-                    }
-                    _ => {}
+                    return Action::task(task);
                 }
             }
             ModrinthMsg::ProjectPoppedOut(id) => {
@@ -615,7 +612,7 @@ impl App {
                     let request = download_streamer::DownloadRequest::Modrinth {
                         base_path: inst.path.clone(),
                         project_type: state.project_type,
-                        versions: state.queue.values().map(|v| v.clone()).collect(),
+                        versions: state.queue.values().cloned().collect(),
                     };
 
                     state.queue.clear();

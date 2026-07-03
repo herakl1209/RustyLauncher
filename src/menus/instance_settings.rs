@@ -14,7 +14,7 @@ use crate::{
     },
 };
 use iced::{
-    Background, Center, Fill, Font, mouse, time,
+    Center, Fill, Font, mouse, time,
     widget::{
         Column, button, column, container, mouse_area, row, rule, scrollable, space, text,
         text_editor, text_input, void,
@@ -48,7 +48,7 @@ impl InstanceSettingsMenu {
             InstConfPage::Mods => self.mod_view(inst),
             InstConfPage::Resourcepacks => self.resourcepack_view(inst),
             InstConfPage::Shaderpacks => self.shader_view(inst),
-            InstConfPage::Delete { .. } => self.delete_view(),
+            InstConfPage::Delete => self.delete_view(),
         })
         .spacing(SCROLLABLE_SPACING)
         .width(Fill)
@@ -80,7 +80,7 @@ impl InstanceSettingsMenu {
             .padding([0, 10]),
             match cached_javas {
                 None => Element::from(text(fl!("inst-settings-jvm-loading")).size(SUB_TITLE_SIZE)),
-                Some(j) if j.is_empty() => text(fl!("inst-settings-jvm-zero"))
+                Some([]) => text(fl!("inst-settings-jvm-zero"))
                     .size(SUB_TITLE_SIZE)
                     .into(),
                 Some(javas) => {
@@ -93,7 +93,7 @@ impl InstanceSettingsMenu {
                                 [
                                     mouse_area(
                                         container(row![
-                                            text(&install.major).width(64.0),
+                                            text(install.major).width(64.0),
                                             space::horizontal(),
                                             space::horizontal(),
                                             text(&install.vendor)
@@ -198,10 +198,12 @@ impl InstanceSettingsMenu {
             text(fl!("mc-mod", number = 2)).size(PAGE_TITLE_SIZE),
             button("browse modrinth")
                 .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Mod)),
-            Column::with_children(inst.addon_cache.mods.iter().flat_map(|addon| [
-                self.instance_addon_view(addon).into(),
-                rule::horizontal(1).into()
-            ]))
+            Column::with_children(
+                inst.addon_cache.mods.iter().flat_map(|addon| [
+                    self.instance_addon_view(addon),
+                    rule::horizontal(1).into()
+                ])
+            )
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -214,10 +216,12 @@ impl InstanceSettingsMenu {
             button("browse modrinth").on_press(InstanceConfMsg::OpenModrinth(
                 ModrinthProjectType::Resourcepack
             )),
-            Column::with_children(inst.addon_cache.resourcepacks.iter().flat_map(|addon| [
-                self.instance_addon_view(addon).into(),
-                rule::horizontal(1).into()
-            ]))
+            Column::with_children(
+                inst.addon_cache.resourcepacks.iter().flat_map(|addon| [
+                    self.instance_addon_view(addon),
+                    rule::horizontal(1).into()
+                ])
+            )
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -229,10 +233,12 @@ impl InstanceSettingsMenu {
             text(fl!("mc-shader", number = 2)).size(PAGE_TITLE_SIZE),
             button("browse modrinth")
                 .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Shader)),
-            Column::with_children(inst.addon_cache.shaderpacks.iter().flat_map(|addon| [
-                self.instance_addon_view(addon).into(),
-                rule::horizontal(1).into()
-            ]))
+            Column::with_children(
+                inst.addon_cache.shaderpacks.iter().flat_map(|addon| [
+                    self.instance_addon_view(addon),
+                    rule::horizontal(1).into()
+                ])
+            )
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -299,7 +305,6 @@ impl InstanceSettingsMenu {
     fn delete_view<'a>(&'a self) -> Element<'a, InstanceConfMsg> {
         let now = time::Instant::now();
         let animating = self.delete.is_animating(now);
-        let armed = self.delete.value();
         let progress = self.delete.remaining(now).as_secs();
 
         column![
@@ -307,13 +312,11 @@ impl InstanceSettingsMenu {
             text(fl!("inst-delete-msg")).wrapping(text::Wrapping::WordOrGlyph),
             row![
                 button(text(fl!("cancel"))).on_press(InstanceConfMsg::Close),
-                button(if animating {
-                    text(fl!("inst-delete-btn", seconds = progress))
-                } else if armed {
-                    text(fl!("delete"))
+                button(text(if animating {
+                    fl!("inst-delete-btn", seconds = progress)
                 } else {
-                    text(fl!("delete"))
-                })
+                    fl!("delete")
+                }))
                 .on_press_maybe(
                     (!animating).then_some(InstanceConfMsg::Delete(InstanceDeleteMsg::Confirm))
                 )

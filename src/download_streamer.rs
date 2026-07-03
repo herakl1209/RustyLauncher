@@ -178,10 +178,9 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         return Ok(());
     } else if let Some(ref checksum) = entry.checksum
         && entry.path.exists()
+        && hash_check(&entry.path, checksum).await?
     {
-        if hash_check(&entry.path, checksum).await? {
-            return Ok(());
-        }
+        return Ok(());
     }
 
     if let Some(parent) = entry.path.parent() {
@@ -316,7 +315,5 @@ pub fn execute_plan(plan: DownloadPlan) -> impl Sipper<(), DownloadProgressMessa
                 async move { download_one(&client, &entry, &mut output2).await }
             })
             .await;
-
-        ()
     })
 }

@@ -218,7 +218,6 @@ impl App {
                         Loader::NeoForge => fl!("modloader-desc-neoforge"),
                         Loader::Forge => fl!("modloader-desc-forge"),
                     })
-                    .into()
                 };
 
                 tooltip(loader_button, tooltip_content, tooltip::Position::Top).into()

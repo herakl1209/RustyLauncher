@@ -49,7 +49,7 @@ pub async fn get_versions() -> reqwest::Result<HashMap<String, Vec<String>>> {
     let mut map: HashMap<String, Vec<String>> = HashMap::new();
 
     for version in manifest.versions.iter() {
-        let mc_key = neoforge_to_mc(&version);
+        let mc_key = neoforge_to_mc(version);
         map.entry(mc_key).or_default().push(version.to_owned());
     }
 

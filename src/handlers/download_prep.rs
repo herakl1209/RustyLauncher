@@ -86,7 +86,7 @@ impl App {
                                     } => {
                                         let fabric_entry = fabric_quilt::fetch_version(
                                             &inst.metadata.version,
-                                            &loader_version,
+                                            loader_version,
                                             fabric_quilt::FABRIC_META,
                                         )
                                         .await?;
@@ -122,7 +122,7 @@ impl App {
                                     } => {
                                         let quilt_entry = fabric_quilt::fetch_version(
                                             &inst.metadata.version,
-                                            &loader_version,
+                                            loader_version,
                                             fabric_quilt::QUILT_META,
                                         )
                                         .await?;
@@ -165,7 +165,7 @@ impl App {
 
                                         if !installer_path.exists() {
                                             let installer_bytes =
-                                                forge::fetch_version(&loader_version).await?;
+                                                forge::fetch_version(loader_version).await?;
 
                                             if let Some(parent) = installer_path.parent() {
                                                 std::fs::create_dir_all(parent)?;
@@ -238,7 +238,7 @@ impl App {
 
                                         if !installer_path.exists() {
                                             let installer_bytes =
-                                                neoforge::fetch_version(&loader_version).await?;
+                                                neoforge::fetch_version(loader_version).await?;
 
                                             if let Some(parent) = installer_path.parent() {
                                                 std::fs::create_dir_all(parent)?;
@@ -312,7 +312,7 @@ impl App {
                                     _ => todo!(),
                                 });
 
-                                let modrinth_batch = modrinth::versions_to_batch(&versions, &path);
+                                let modrinth_batch = modrinth::versions_to_batch(versions, &path);
 
                                 Ok(DownloadPlan {
                                     batches: vec![modrinth_batch],
@@ -351,7 +351,7 @@ impl App {
 
                 if let Some(id) = self.main_window_id.as_ref() {
                     return window::request_user_attention(
-                        id.clone(),
+                        *id,
                         Some(window::UserAttention::Critical),
                     );
                 };

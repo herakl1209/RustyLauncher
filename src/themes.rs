@@ -67,7 +67,7 @@ pub fn load_custom_themes(data_path: &Path) -> ThemeResult<Vec<Theme>> {
     for entry in entries.flatten() {
         let path = entry.path();
 
-        if !path.extension().is_some_and(|ext| ext == "ron") {
+        if path.extension().is_none_or(|ext| ext != "toml") {
             spdlog::warn!("wrong file extension detected in themes folder: {:?}", path);
             continue;
         }
@@ -107,13 +107,13 @@ pub async fn import_theme(data_path: &Path) -> ThemeResult<Theme> {
 
 // ferris and stuff idk
 
-pub const BLOBCAT: LazyLock<svg::Handle> =
+pub static BLOBCAT: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/blobcat.svg")));
-pub const BLOBCAT_HISS: LazyLock<svg::Handle> =
+pub static BLOBCAT_HISS: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/blobcat_hiss.svg")));
-pub const FERRIS: LazyLock<svg::Handle> =
+pub static FERRIS: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/ferris.svg")));
-pub const FERRIS_EYES: LazyLock<svg::Handle> =
+pub static FERRIS_EYES: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/ferris_eyes.svg")));
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]

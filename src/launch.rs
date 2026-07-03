@@ -340,16 +340,12 @@ fn build_launch_config(
             .iter()
             .map(|a| substitute(a, &vars))
             .collect();
-        let default_args = if let Some(ref default_args) = arguments.default_user_jvm {
-            Some(
-                collect_args(&default_args)
-                    .iter()
-                    .map(|a| substitute(a, &vars))
-                    .collect(),
-            )
-        } else {
-            None
-        };
+        let default_args = arguments.default_user_jvm.as_ref().map(|default_args| {
+            collect_args(default_args)
+                .iter()
+                .map(|a| substitute(a, &vars))
+                .collect()
+        });
         (jvm, game, default_args)
     } else if let Some(ref legacy) = detail.minecraft_arguments {
         let jvm = vec![
@@ -642,8 +638,6 @@ pub fn llaunch(
                 }
             }
         }
-
-        ()
     });
 
     let task = Task::sip(

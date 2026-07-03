@@ -312,7 +312,7 @@ impl InstanceAddonCache {
                 .flat_map(|data| match data {
                     Ok(entry) => {
                         let path = entry.path();
-                        if !path.extension().is_some_and(|ext| ext == "jar") {
+                        if path.extension().is_none_or(|ext| ext != "jar") {
                             spdlog::warn!(
                                 "wrong file extension detected in mods folder: {:?}",
                                 path
@@ -438,7 +438,7 @@ impl InstanceAddonCache {
                                 Some(String::from("pack.png"))
                             }
                         } else {
-                            if !path.extension().is_some_and(|ext| ext == "zip") {
+                            if path.extension().is_none_or(|ext| ext != "zip") {
                                 spdlog::error!(
                                     "wrong file extension detected in resourcepacks folder: {:?}",
                                     path
@@ -515,11 +515,11 @@ impl Instance {
     // convenience method
 
     pub fn load(path: &Path) -> IoResult<Self> {
-        let metadata = InstanceMetadata::load(&path)?;
-        let settings = InstanceSettings::load(&path)?;
-        let rinth_meta = InstanceModrinthData::load(&path)?;
+        let metadata = InstanceMetadata::load(path)?;
+        let settings = InstanceSettings::load(path)?;
+        let rinth_meta = InstanceModrinthData::load(path)?;
 
-        let addon_cache = InstanceAddonCache::load(&path, metadata.install.loader())?;
+        let addon_cache = InstanceAddonCache::load(path, metadata.install.loader())?;
 
         Ok(Instance {
             metadata,

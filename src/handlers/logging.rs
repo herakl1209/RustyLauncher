@@ -136,7 +136,7 @@ impl Log4jParser {
     }
 }
 
-static PARSER: LazyLock<Log4jParser> = LazyLock::new(|| Log4jParser::new());
+static PARSER: LazyLock<Log4jParser> = LazyLock::new(Log4jParser::new);
 
 pub fn parse_logs(log: &str) -> Option<LogLine> {
     PARSER.parse(log.as_bytes())
@@ -153,14 +153,14 @@ impl MCLogger {
         }
     }
 
-    pub fn start<'a>(&self) -> (window::Id, Task<window::Id>) {
+    pub fn start(&self) -> (window::Id, Task<window::Id>) {
         window::open(window::Settings {
             size: Size::new(600.0, 400.0),
             ..Default::default()
         })
     }
 
-    pub fn update<'a>(&mut self, event: Event, window: &window::Id) -> Task<Event> {
+    pub fn update(&mut self, event: Event, window: &window::Id) -> Task<Event> {
         match event {
             Event::Line(line) => {
                 self.content.push(line);

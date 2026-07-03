@@ -52,13 +52,11 @@ pub(crate) struct VersionManifest {
 
 // https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
 pub(crate) async fn fetch_version_manifest() -> reqwest::Result<VersionManifest> {
-    Ok(
-        reqwest::get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
-            .await?
-            .error_for_status()?
-            .json()
-            .await?,
-    )
+    reqwest::get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+        .await?
+        .error_for_status()?
+        .json()
+        .await
 }
 
 // Version specific manifest

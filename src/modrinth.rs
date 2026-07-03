@@ -153,14 +153,14 @@ pub async fn fetch_versions(
         include_changelog: false,
     };
 
-    Ok(client
+    client
         .get(url)
         .query(&query)
         .send()
         .await?
         .error_for_status()?
         .json()
-        .await?)
+        .await
 }
 
 const SEARCH_URL: &str = "https://api.modrinth.com/v2/search";
@@ -257,14 +257,14 @@ pub async fn search(
         facets: serialized_facets,
     };
 
-    Ok(client
+    client
         .get(SEARCH_URL)
         .query(&query)
         .send()
         .await?
         .error_for_status()?
         .json()
-        .await?)
+        .await
 }
 
 const PROJECT_URL: &str = "https://api.modrinth.com/v2/project";
@@ -291,13 +291,13 @@ pub async fn fetch_project(
     project_id: &str,
     client: &reqwest::Client,
 ) -> reqwest::Result<ModrinthProject> {
-    Ok(client
+    client
         .get(format!("{PROJECT_URL}/{project_id}"))
         .send()
         .await?
         .error_for_status()?
         .json()
-        .await?)
+        .await
 }
 
 /// Turn a Vec<ModrinthVersion> into a batch.

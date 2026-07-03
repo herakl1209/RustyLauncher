@@ -125,10 +125,11 @@ impl App {
                 Ok(fonts) => self.fonts = Some(combo_box::State::new(fonts)),
                 Err(e) => spdlog::error!("unable to load all system fonts: {:?}", e),
             },
-            SettingsMsg::ChangeLoggingFont(family) => match family {
-                Family::Name(s) => self.settings.set_logging_font(Some(s.to_owned())),
-                _ => {}
-            },
+            SettingsMsg::ChangeLoggingFont(family) => {
+                if let Family::Name(s) = family {
+                    self.settings.set_logging_font(Some(s.to_owned()));
+                }
+            }
         }
         Task::none()
     }

@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::{
     App, Message,
     download_streamer::{
@@ -7,15 +5,11 @@ use crate::{
         execute_plan,
     },
     fl,
-    instances::InstanceModrinthItem,
-    io::IoSnafu,
     jarva::find_all_javas,
-    modrinth::ModrinthProjectType,
 };
 
 use iced::Task;
 use iced_toaster::{info_toast, success_toast};
-use snafu::prelude::*;
 
 #[derive(Debug, Clone)]
 pub(crate) enum DownloadMessage {
@@ -57,12 +51,11 @@ impl App {
                 let progress = DownloadProgress::new(request);
                 self.download_progress = Some(progress);
 
-                let (task, handle) = Task::sip(
-                    execute_plan(plan),
-                    move |progress| Message::DownloadProgress(progress),
-                    |_| Message::Download(DownloadMessage::Finished),
-                )
-                .abortable();
+                let (task, handle) =
+                    Task::sip(execute_plan(plan), Message::DownloadProgress, |_| {
+                        Message::Download(DownloadMessage::Finished)
+                    })
+                    .abortable();
 
                 self.download_cancel = Some(handle);
 
@@ -75,7 +68,7 @@ impl App {
 
                 self.download_cancel = None;
 
-                if progress.failed.len() > 0 {
+                if !progress.failed.is_empty() {
                     self.download_error_popup.open = true;
                     self.download_error_popup.failures = progress.failed;
                     return Task::none();
@@ -89,11 +82,7 @@ impl App {
                         });
 
                         Task::perform(
-                            async {
-                                tokio::task::spawn_blocking(|| find_all_javas())
-                                    .await
-                                    .unwrap()
-                            },
+                            async { tokio::task::spawn_blocking(find_all_javas).await.unwrap() },
                             Message::JavasRefreshed,
                         )
                     }

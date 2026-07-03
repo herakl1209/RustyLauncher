@@ -118,7 +118,7 @@ pub async fn device_code() -> OAuthResult<DeviceCode> {
     let response: DeviceCode = reqwest::Client::new()
         .post("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode")
         .form(&[
-            ("client_id", &*client_id),
+            ("client_id", client_id),
             ("scope", "XboxLive.signin offline_access"),
         ])
         .send()

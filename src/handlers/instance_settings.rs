@@ -161,27 +161,25 @@ impl InstanceSettingsMenu {
             InstanceConfMsg::OpenMinecraftFolder => {
                 let _ = open::that_in_background(inst.path.join(MINECRAFT_DIR));
             }
-            InstanceConfMsg::Delete(dmsg) => match dmsg {
-                InstanceDeleteMsg::Confirm => {
-                    // check animation state, dispatch based on...
+            InstanceConfMsg::Delete(dmsg) => {
+                if let InstanceDeleteMsg::Confirm = dmsg {
                     let now = time::Instant::now();
 
                     if !self.delete.is_animating(now) && !self.delete.value() {
                         self.delete.go_mut(true, now);
                         return Action::none();
-                    }
+                    };
 
                     return Action::instruction(Event::Delete);
                 }
-                _ => {}
-            },
+            }
             InstanceConfMsg::Close => return Action::instruction(Event::Close),
             InstanceConfMsg::OpenModrinth(addon) => {
                 return Action::instruction(Event::Modrinth(addon));
             }
             _ => {}
         }
-        return Action::none();
+        Action::none()
     }
 }
 
@@ -291,7 +289,7 @@ impl App {
                         Event::Modrinth(addon) => {
                             let settings = inst.settings.clone();
                             let path = inst.path.clone();
-                            let (state, task) = ModrinthState::new(&inst, addon);
+                            let (state, task) = ModrinthState::new(inst, addon);
 
                             self.menu = Menu::Rinth(state);
                             Task::batch([
@@ -309,6 +307,6 @@ impl App {
                 }
             }
         }
-        return Task::none();
+        Task::none()
     }
 }

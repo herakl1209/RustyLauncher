@@ -174,38 +174,37 @@ impl App {
                 if let Some(installer_path) = get_installer_path(
                     &self.data_path.join("libraries"),
                     &instance.metadata.install,
-                ) {
-                    if installer_path.exists() {
-                        let profile = match forge::read_install_profile(&installer_path) {
-                            Ok(p) => p,
-                            Err(e) => {
-                                spdlog::error!("forging watermelon: {:?}", e);
-                                return Task::none();
-                            }
-                        };
-                        if let forge::InstallProfile::Modern(p) = profile {
-                            let (task, handle) = Task::abortable(forge::run_processors(
-                                p,
-                                installer_path,
-                                self.data_path.clone(),
-                                java.clone(),
-                                instance.metadata.version.clone(),
-                            ));
-
-                            let loader_name = match &instance.metadata.install {
-                                LoaderInstall::Forge { .. } => "Forge",
-                                LoaderInstall::NeoForge { .. } => "NeoForge",
-                                _ => unreachable!(),
-                            };
-
-                            self.forge_popup.cancel = Some(handle);
-                            self.forge_popup.title = loader_name.to_string();
-                            self.forge_popup.open = true;
-
-                            return task;
+                ) && installer_path.exists()
+                {
+                    let profile = match forge::read_install_profile(&installer_path) {
+                        Ok(p) => p,
+                        Err(e) => {
+                            spdlog::error!("forging watermelon: {:?}", e);
+                            return Task::none();
                         }
-                        std::fs::remove_file(&installer_path).ok();
+                    };
+                    if let forge::InstallProfile::Modern(p) = profile {
+                        let (task, handle) = Task::abortable(forge::run_processors(
+                            p,
+                            installer_path,
+                            self.data_path.clone(),
+                            java.clone(),
+                            instance.metadata.version.clone(),
+                        ));
+
+                        let loader_name = match &instance.metadata.install {
+                            LoaderInstall::Forge { .. } => "Forge",
+                            LoaderInstall::NeoForge { .. } => "NeoForge",
+                            _ => unreachable!(),
+                        };
+
+                        self.forge_popup.cancel = Some(handle);
+                        self.forge_popup.title = loader_name.to_string();
+                        self.forge_popup.open = true;
+
+                        return task;
                     }
+                    std::fs::remove_file(&installer_path).ok();
                 };
 
                 let Some(account) = self.active_account() else {

@@ -18,11 +18,11 @@ const FORGE_VERSION_URL: &str =
     "https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json";
 
 pub async fn get_versions() -> reqwest::Result<HashMap<String, Vec<String>>> {
-    Ok(reqwest::get(FORGE_VERSION_URL)
+    reqwest::get(FORGE_VERSION_URL)
         .await?
         .error_for_status()?
         .json()
-        .await?)
+        .await
 }
 
 pub async fn fetch_version(version: &str) -> reqwest::Result<Vec<u8>> {
@@ -182,7 +182,7 @@ pub fn extract_from_installer(
         if entry.name() == "version.json" {
             let mut buf = Vec::new();
             std::io::Read::read_to_end(&mut entry, &mut buf)?;
-            let version_folder = data_path.join("versions").join(&prefix);
+            let version_folder = data_path.join("versions").join(prefix);
             std::fs::create_dir_all(&version_folder).context("failed to create version folder")?;
             std::fs::write(version_folder.join(format!("{}.json", &prefix)), buf)
                 .context("failed to write version detail")?;
@@ -274,7 +274,7 @@ pub fn profile_libraries_to_batch(libs: &[Library], data_path: &Path) -> Batch {
                 };
 
                 DownloadEntry {
-                    url: url,
+                    url,
                     path: data_path
                         .join("libraries")
                         .join(moyang::maven_to_path(&lib.name)),
@@ -302,8 +302,7 @@ fn resolve_arg(
     }
 
     // /path entries are paths inside the installer JAR — extract to temp
-    if arg.starts_with('/') {
-        let entry_name = &arg[1..]; // strip leading /
+    if let Some(entry_name) = arg.strip_prefix('/') {
         let file = std::fs::File::open(installer_path)
             .context("failed to open installer for data extraction")?;
         let mut zip = zip::ZipArchive::new(file)?;

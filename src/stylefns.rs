@@ -2,7 +2,7 @@ use iced::{
     Background, Border, Center, Element, Fill,
     Length::Fit,
     Shadow, Shrink, Theme, border,
-    widget::{button, column, container, row, text, text_input},
+    widget::{button, column, container, row, text},
 };
 use sweeten::widget::progress_bar;
 
