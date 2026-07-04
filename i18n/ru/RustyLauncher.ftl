@@ -224,10 +224,8 @@ settings-theme-import = + Импортировать тему
 
 settings-mascot = Маскот
     .info = Это иконка, которая будет отображаться в нижнем левом углу.
-settings-mascot-picker = Выберите Вашего любимого маскота здесь...
 
 settings-language = Язык
-settings-language-picker = Выберите Ваш язык здесь...
 
 settings-link-dialog = Подтверждать открытие внешних ссылок
     .info = Действует только на странице Modrinth.
@@ -352,6 +350,8 @@ toml-ser-error = Ошибка при сериализации TOML: { $error }.
 zip-error-generic = Произошла неизвестная ошибка с zip: { $error }.
 zip-error-invalid-archive = Ошибка при работе с zip: недействительный архив. Доп. информация: { $info }.
 zip-error-unsupported-archive = Ошибка при работе с zip: неподержанный архив. Доп. информация: { $info }.
+
+join-paths-error = Ошибка при соединении путей к файлам. Это очень редкая ошибка которая не должна происходить. Попробуйте переустановить { -profile }. Ошибка: { $error }.
 
 no-file-picked-error = Не выбран файл!
 

@@ -216,10 +216,8 @@ settings-theme-import = + Import theme
 
 settings-mascot = Mascot
     .info = This is the icon that will be displayed in the bottom of the sidebar.
-settings-mascot-picker = Choose your favourite mascot here...
 
 settings-language = Language
-settings-language-picker = Pick your language here...
 
 settings-link-dialog = Ask before opening external links
     .info = This applies only to the Modrinth browser.
@@ -344,6 +342,8 @@ toml-ser-error = Error while serializing TOML: { $error }.
 zip-error-generic = An unknown zip error has occured: { $error }.
 zip-error-invalid-archive = Error while working with zip: invalid archive. Additional info: { $info }.
 zip-error-unsupported-archive = Error while working with zip: unsupported archive. Additional info: { $info }.
+
+join-paths-error = Error while joining paths. This is a really rare error and shouldn't happen. Try reinstalling the profile. Error: { $error }.
 
 no-file-picked-error = No file picked!
 

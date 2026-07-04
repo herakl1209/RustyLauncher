@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use crate::{
-    App, Message,
+    App,
+    Message,
     accounts::AccountType,
     download_streamer::DownloadRequest,
     fl,
@@ -12,7 +13,8 @@ use crate::{
     },
     instances::{Instance, LoaderInstall},
     io::IoError,
-    launch::{launch, llaunch},
+    // launch::{launch, llaunch},
+    launch::{build_launch_args, launch},
     loaders::forge,
     moyang::{VersionDetail, maven_to_path},
     utils::GenericLoadable,
@@ -213,46 +215,53 @@ impl App {
                     return Task::none();
                 };
 
+                let launch_args =
+                    build_launch_args(&detail, account, &instance, &java, &self.data_path)
+                        .expect("lol");
+
                 let task = if instance.settings.java_settings.spawn_term {
                     let mut state = MCLogger::new(instance.path.clone(), detail.logging.is_none());
                     let (id, open_task) = state.start();
 
-                    match llaunch(&detail, &instance, account, &java, &self.data_path, id) {
-                        Ok((child, stream_task)) => {
-                            let (real_task, handle) = Task::abortable(stream_task);
-                            self.running_instances.insert(
-                                instance.path.clone(),
-                                RunningInstance::Streaming { child, handle },
-                            );
+                    // match llaunch(&detail, &instance, account, &java, &self.data_path, id) {
+                    //     Ok((child, stream_task)) => {
+                    //         let (real_task, handle) = Task::abortable(stream_task);
+                    //         self.running_instances.insert(
+                    //             instance.path.clone(),
+                    //             RunningInstance::Streaming { child, handle },
+                    //         );
 
-                            self.loggers.insert(id, state);
-                            Task::batch([real_task, open_task.discard()])
-                        }
-                        Err(e) => {
-                            spdlog::error!("failed to launch instance (streaming): {:?}", e);
-                            self.toaster.push(error_toast!(fl!(
-                                "inst-launch-toast-internalerr",
-                                error = format!("{e:#}")
-                            )));
-                            state.update(logging::Event::Close, &id).discard()
-                        }
-                    }
+                    //         self.loggers.insert(id, state);
+                    //         Task::batch([real_task, open_task.discard()])
+                    //     }
+                    //     Err(e) => {
+                    //         spdlog::error!("failed to launch instance (streaming): {:?}", e);
+                    //         self.toaster.push(error_toast!(fl!(
+                    //             "inst-launch-toast-internalerr",
+                    //             error = format!("{e:#}")
+                    //         )));
+                    //         state.update(logging::Event::Close, &id).discard()
+                    //     }
+                    // }
+                    Task::none()
                 } else {
-                    match launch(&detail, &instance, account, &java, &self.data_path) {
-                        Ok(child) => {
-                            self.running_instances
-                                .insert(instance.path.clone(), RunningInstance::Silent(child));
-                            Task::none()
-                        }
-                        Err(e) => {
-                            spdlog::error!("failed to launch instance (regular): {:?}", e);
-                            self.toaster.push(error_toast!(fl!(
-                                "inst-launch-toast-internalerr",
-                                error = format!("{e:#}")
-                            )));
-                            Task::none()
-                        }
-                    }
+                    // match launch(&detail, &instance, account, &java, &self.data_path) {
+                    //     Ok(child) => {
+                    //         self.running_instances
+                    //             .insert(instance.path.clone(), RunningInstance::Silent(child));
+                    //         Task::none()
+                    //     }
+                    //     Err(e) => {
+                    //         spdlog::error!("failed to launch instance (regular): {:?}", e);
+                    //         self.toaster.push(error_toast!(fl!(
+                    //             "inst-launch-toast-internalerr",
+                    //             error = format!("{e:#}")
+                    //         )));
+                    //         Task::none()
+                    //     }
+                    // }
+                    launch(launch_args).expect("lol failed to launch lol lol lol");
+                    Task::none()
                 };
 
                 self.update_cached_instance(&instance.path, |c| {

@@ -10,10 +10,10 @@ use crate::{
 };
 use i18n_embed::LanguageLoader;
 use iced::{
-    Center, Element, Fill, FillPortion, Theme, border, mouse,
+    Center, Element, Fill, Theme, border, mouse,
     widget::{
-        Grid, button, column, combo_box, container, grid::Sizing, iced, pick_list, right_center,
-        row, rule, scrollable, space, text,
+        Grid, Row, button, column, combo_box, container, grid::Sizing, iced, pick_list,
+        right_center, row, rule, scrollable, space, text,
     },
 };
 use sweeten::toggler;
@@ -86,7 +86,6 @@ impl App {
                 fl!("settings-language"),
                 pick_list(current_locale, Locale::all(), Locale::to_string)
                     .on_select(|l| SettingsMsg::LocaleSwitch(l.code))
-                    .placeholder(fl!("settings-language-picker"))
             ),
             settings_with_info(
                 toggler(!self.settings.no_link_dialog)
@@ -140,7 +139,6 @@ impl App {
                         SillyIcon::to_string
                     )
                     .on_select(SettingsMsg::IconSwitch)
-                    .placeholder(fl!("settings-mascot-picker"))
                 ),
                 fl!("settings-mascot", "info")
             ),
@@ -201,14 +199,11 @@ impl App {
                         text(theme_text)
                             .size(14.0)
                             .ellipsis(text::Ellipsis::Middle)
-                            .width(FillPortion(1)),
-                        right_center(colors.into_iter().fold(
-                            row![].spacing(FORM_SPACING),
-                            |mut row, color| {
-                                row = row.push(swatch(color));
-                                row
-                            }
-                        ),)
+                            .width(Fill),
+                        right_center(
+                            Row::with_children(colors.into_iter().map(swatch))
+                                .spacing(FORM_SPACING)
+                        )
                     ]
                     .align_y(Center)
                     .spacing(PAGE_SPACING)

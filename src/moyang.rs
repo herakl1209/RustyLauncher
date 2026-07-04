@@ -19,13 +19,13 @@ pub(crate) enum VersionType {
     OldBeta,
 }
 
-impl std::fmt::Display for VersionType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl VersionType {
+    pub fn as_str(self) -> &'static str {
         match self {
-            VersionType::Release => write!(f, "Release"),
-            VersionType::Snapshot => write!(f, "Snapshot"),
-            VersionType::OldAlpha => write!(f, "Alpha"),
-            VersionType::OldBeta => write!(f, "Beta"),
+            VersionType::Release => "release",
+            VersionType::Snapshot => "snapshot",
+            VersionType::OldAlpha => "old_alpha",
+            VersionType::OldBeta => "old_beta",
         }
     }
 }
