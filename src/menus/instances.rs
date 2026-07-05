@@ -96,7 +96,11 @@ impl App {
                                     } else {
                                         InstanceMsg::KillRequest
                                     })
-                                    .style(button::success),
+                                    .style(if !running {
+                                        button::success
+                                    } else {
+                                        button::danger
+                                    }),
                                     button(crate::icons::settings())
                                         .on_press(InstanceMsg::OpenSettings),
                                     button(crate::icons::delete())

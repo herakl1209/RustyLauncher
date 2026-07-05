@@ -57,7 +57,7 @@ flate2 = "1"
 tar = "0.4"
 
 tokio.version = "1"
-tokio.features = ["rt", "time", "process"]
+tokio.features = ["rt", "time", "process", "macros"]
 tokio-util.version = "0.7"
 tokio-util.features = ["io"]
 

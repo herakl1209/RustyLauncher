@@ -25,12 +25,13 @@ impl MCLogger {
                             LogKind::Error => "ERROR",
                             LogKind::Warn => "WARN",
                             LogKind::Normal => "INFO",
+                            LogKind::Stderr => "STDERR",
                         }
                     )
                     .font(font)
                     .style(|theme: &iced::Theme| {
                         match line.kind {
-                            LogKind::Error => text::danger(theme),
+                            LogKind::Error | LogKind::Stderr => text::danger(theme),
                             LogKind::Warn => text::warning(theme),
                             LogKind::Normal => text::base(theme),
                         }
@@ -46,7 +47,7 @@ impl MCLogger {
             } else {
                 text(&line.line)
                     .style(|theme: &iced::Theme| match line.kind {
-                        LogKind::Error => text::danger(theme),
+                        LogKind::Error | LogKind::Stderr => text::danger(theme),
                         LogKind::Warn => text::warning(theme),
                         LogKind::Normal => text::base(theme),
                     })

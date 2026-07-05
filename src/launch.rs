@@ -1,16 +1,28 @@
+use memchr::memmem;
 use regex::Regex;
+use tokio_util::codec::{BytesCodec, FramedRead};
 
 use crate::{
     accounts::{Account, AccountType},
     error::Localizable,
     fl,
+    handlers::logging,
     instances::{Instance, LinuxSettings, Loader, MINECRAFT_DIR},
     jarva::JavaInstall,
     moyang,
 };
+use iced::{
+    futures::{StreamExt, channel::oneshot, pin_mut, stream},
+    task::{Sipper, sipper},
+};
 use snafu::prelude::*;
-use std::{borrow::Cow, path::PathBuf, sync::LazyLock};
-use std::{path::Path, process::Stdio};
+use std::{
+    borrow::Cow,
+    path::{Path, PathBuf},
+    process::Stdio,
+    sync::LazyLock,
+};
+use tokio::process::{ChildStderr, ChildStdout};
 
 static OS_INFO: LazyLock<os_info::Info> = LazyLock::new(os_info::get);
 
@@ -245,6 +257,7 @@ pub struct LaunchArgs {
     pub game_path: PathBuf,
     pub java_bin: PathBuf,
     pub linux_settings: Option<LinuxSettings>,
+    pub legacy_logging: bool,
 }
 
 pub fn build_launch_args(
@@ -482,6 +495,7 @@ pub fn build_launch_args(
         game_path,
         java_bin: java.java_bin.clone(),
         linux_settings: inst.settings.linux_settings.clone(),
+        legacy_logging: detail.logging.is_none(),
     })
 }
 
@@ -538,11 +552,164 @@ fn build_launch_command(args: LaunchArgs) -> tokio::process::Command {
     command
 }
 
-pub fn launch(args: LaunchArgs) -> LaunchResult<()> {
+#[derive(Debug, Clone)]
+pub enum LaunchMessage {
+    Log(logging::LogLine),
+}
+
+enum LogStream {
+    Stdout(String),
+    Stderr(String),
+}
+
+static LOG_END_FINDER: LazyLock<memmem::Finder> =
+    LazyLock::new(|| memmem::Finder::new("</log4j:Event>"));
+
+async fn log_stream(
+    output: &mut sipper::Sender<LaunchMessage>,
+    stdout: ChildStdout,
+    stderr: ChildStderr,
+    legacy_logging: bool,
+) {
+    // the logging code remains as its mostly good enough
+
+    let stdout_stream = FramedRead::new(stdout, BytesCodec::new()).filter_map(|l| async move {
+        match l {
+            Ok(bytes) => {
+                let s = String::from_utf8_lossy(&bytes).into_owned();
+                Some(LogStream::Stdout(s))
+            }
+            Err(e) => {
+                spdlog::warn!("failed to get log from stdout: {:?}", e);
+                None
+            }
+        }
+    });
+
+    let stderr_stream = FramedRead::new(stderr, BytesCodec::new()).filter_map(|l| async move {
+        match l {
+            Ok(bytes) => {
+                let s = String::from_utf8_lossy(&bytes).into_owned();
+                Some(LogStream::Stderr(s))
+            }
+            Err(e) => {
+                spdlog::warn!("failed to get log from stderr: {:?}", e);
+                None
+            }
+        }
+    });
+
+    let log_stream = stream::select(stdout_stream, stderr_stream);
+    pin_mut!(log_stream);
+
+    let mut xml_buffer = String::with_capacity(16384);
+
+    while let Some(log) = log_stream.next().await {
+        if legacy_logging {
+            let log_content = match log {
+                LogStream::Stdout(l) | LogStream::Stderr(l) => l,
+            }; // Old minecraft used stderr alot
+
+            let kind = logging::parse_legacy_line(&log_content);
+
+            output
+                .send(LaunchMessage::Log(logging::LogLine {
+                    line: log_content,
+                    kind,
+                    timestamp_str: String::new(),
+                    thread: String::new(),
+                }))
+                .await;
+        } else {
+            // Modern log4j with xml
+
+            match log {
+                LogStream::Stderr(log_content) => {
+                    output
+                        .send(LaunchMessage::Log(logging::LogLine {
+                            line: log_content,
+                            kind: logging::LogKind::Stderr,
+                            timestamp_str: String::new(),
+                            thread: String::new(),
+                        }))
+                        .await;
+                }
+                LogStream::Stdout(log_content) => {
+                    xml_buffer.push_str(&log_content);
+                    xml_buffer.push('\n');
+
+                    if let Some(end) = LOG_END_FINDER.find(xml_buffer.as_bytes()) {
+                        let event_len = end + "</log4j:Event>".len();
+
+                        if let Some(parsed_log) = logging::parse_logs(&xml_buffer) {
+                            output.send(LaunchMessage::Log(parsed_log)).await;
+                        }
+
+                        xml_buffer.drain(..event_len);
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn launch(
+    args: LaunchArgs,
+    logging_enabled: bool,
+    receiver: oneshot::Receiver<()>,
+) -> LaunchResult<impl Sipper<(), LaunchMessage>> {
+    let legacy_logging = args.legacy_logging;
+
     let mut command = build_launch_command(args);
 
-    command.stdout(Stdio::null()).stderr(Stdio::null());
-    command.spawn().context(IoSnafu)?;
+    if !logging_enabled {
+        command.stdout(Stdio::null());
+        command.stderr(Stdio::null());
+    } else {
+        command.stdout(Stdio::piped());
+        command.stderr(Stdio::piped());
+    };
 
-    Ok(())
+    let mut child = command.spawn().context(IoSnafu)?;
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+
+    Ok(sipper(move |output| async move {
+        tokio::select! {
+            _ = async {
+                if logging_enabled && let Some(stdout) = stdout && let Some(stderr) = stderr {
+                    let mut output2 = output.clone();
+
+                    log_stream(&mut output2, stdout, stderr, legacy_logging).await;
+                } else {
+                    match child.wait().await {
+                        Ok(_) => {},
+                        Err(e) => {
+                            spdlog::error!("failed to wait till instance exit: {:?}", e);
+                        }
+                    }
+                }
+            } => {
+                spdlog::info!("instance finished working safely :)")
+            }
+            msg = receiver => {
+                match msg {
+                    Ok(_) => {
+                        match child.kill().await {
+                            Ok(_) => {
+                                spdlog::info!("successfully killed instance!")
+                            }
+                            Err(e) => {
+                                spdlog::error!("failed to kill instance. error: {:?}", e);
+                            }
+                        }
+                    },
+                    Err(e) => {
+                        spdlog::error!("error while receiving oneshot messages: {:?}", e);
+                    }
+                }
+            }
+        }
+    }))
 }

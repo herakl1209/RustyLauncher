@@ -22,15 +22,14 @@ pub enum Event {
     Line(LogLine),
     ScrollBottom,
     ScrollTop,
-    Stopped,
-    Close,
 }
 
 #[derive(Debug, Clone)]
 pub enum LogKind {
-    Warn,
-    Error,
     Normal,
+    Error,
+    Stderr,
+    Warn,
 }
 
 #[derive(Debug, Clone)]
@@ -153,14 +152,14 @@ impl MCLogger {
         }
     }
 
-    pub fn start(&self) -> (window::Id, Task<window::Id>) {
+    pub fn open(&self) -> (window::Id, Task<window::Id>) {
         window::open(window::Settings {
             size: Size::new(600.0, 400.0),
             ..Default::default()
         })
     }
 
-    pub fn update(&mut self, event: Event, window: &window::Id) -> Task<Event> {
+    pub fn update(&mut self, event: Event) -> Task<Event> {
         match event {
             Event::Line(line) => {
                 self.content.push(line);
@@ -177,13 +176,6 @@ impl MCLogger {
                     widget::scrollable::RelativeOffset::START,
                 );
             }
-            Event::Stopped => {
-                self.is_alive = false; // this will determine the title. Rather than closing, we now actually let the users see the logs! Wow, how shocking!
-            }
-            Event::Close => {
-                // used for emergency cases like literally the launch code failing
-                return window::close(*window);
-            }
         };
 
         Task::none()
@@ -192,17 +184,15 @@ impl MCLogger {
 
 impl App {
     pub(crate) fn handle_logging(&mut self, id: window::Id, event: Event) -> Task<Message> {
-        if let Some(state) = self.loggers.get_mut(&id) {
-            let task = state.update(event, &id);
-
-            return task.map(move |t| Message::Logging {
-                window: id,
-                event: t,
-            });
+        let Some(state) = self.loggers.get_mut(&id) else {
+            return Task::none();
         };
 
-        spdlog::info!("log state doesn't exist for window: {}", id);
+        let task = state.update(event);
 
-        Task::none()
+        task.map(move |t| Message::Logging {
+            window: id,
+            event: t,
+        })
     }
 }

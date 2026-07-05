@@ -28,7 +28,7 @@ use crate::{
         download_prep::{DownloadPrep, PrepMessage},
         instance_creation::{InstanceCreationPopup, InstancePopupMessage, ManifestLoadable},
         instance_settings::{InstanceConfMsg, InstanceSettingsMenu},
-        instances::{InstanceLoadable, InstanceMsg, RunningInstance},
+        instances::{InstanceLoadable, InstanceMsg},
         logging::{self, MCLogger},
         modrinth::{ModrinthMsg, ModrinthState},
         settings::{SettingsMsg, SettingsPage},
@@ -49,6 +49,7 @@ use crate::{
 use iced::{
     Center, Element, Fill, Font, Subscription, Task, Theme, clipboard,
     font::Family,
+    futures::channel::oneshot,
     task, time,
     widget::{Image, button, column, combo_box, container, row, space, text, void},
     window,
@@ -199,7 +200,7 @@ pub(crate) struct App {
     download_error_popup: DownloadErrorPopup,
     download_prep: Option<DownloadPrep>,
     main_window_id: Option<window::Id>,
-    running_instances: HashMap<PathBuf, RunningInstance>,
+    running_instances: HashMap<PathBuf, oneshot::Sender<()>>,
     ferry_anim: iced::Animation<f32>,
     forge_popup: ForgeInstallProgress,
     forge_error_popup: ForgeErrors,
@@ -457,32 +458,15 @@ impl App {
                     return iced::exit();
                 }
 
-                // drop unused loggers after the window closes
-                let id_clone;
-                let path_clone;
-
-                // create a scope so self.loggers.iter_mut() can be dropped and we can safely remove
-                let task = {
-                    let Some((id, state)) = self.loggers.iter_mut().find(|a| a.0 == &id) else {
-                        return Task::none();
-                    };
-
-                    id_clone = *id;
-                    path_clone = state.path.clone();
-
-                    state.update(logging::Event::Close, &id_clone).discard()
+                let Some((id, _)) = self.loggers.iter().find(|a| a.0 == &id) else {
+                    return Task::none();
                 };
+
+                let id_clone = id.clone();
 
                 self.loggers.remove(&id_clone);
 
-                if let Some(RunningInstance::Streaming { handle, .. }) =
-                    self.running_instances.get(&path_clone)
-                {
-                    info!("aborted sipper task for logging window: {}", id);
-                    handle.abort();
-                };
-
-                return task;
+                return window::close(id_clone);
             }
             Message::ForgeInstall(msg) => return self.handle_forge_install(msg),
             Message::Logging { window, event } => return self.handle_logging(window, event),

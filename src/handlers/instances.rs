@@ -14,12 +14,12 @@ use crate::{
     instances::{Instance, LoaderInstall},
     io::IoError,
     // launch::{launch, llaunch},
-    launch::{build_launch_args, launch},
+    launch::{LaunchMessage, build_launch_args, launch},
     loaders::forge,
     moyang::{VersionDetail, maven_to_path},
     utils::GenericLoadable,
 };
-use iced::Task;
+use iced::{Task, futures::channel::oneshot};
 use iced_toaster::{error_toast, info_toast};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use snafu::prelude::*;
@@ -51,18 +51,11 @@ pub(crate) enum InstanceMsg {
     LaunchError(String),
     HoveredInstance(Option<Instance>),
     ReorderInstances(DragEvent),
+    InstanceFinished(PathBuf),
     OpenSettings,
     OpenDelete,
     KillRequest,
     Kill(PathBuf),
-}
-
-pub(crate) enum RunningInstance {
-    Silent(tokio::process::Child),
-    Streaming {
-        child: tokio::process::Child,
-        handle: iced::task::Handle,
-    },
 }
 
 #[derive(Debug, Snafu)]
@@ -216,53 +209,73 @@ impl App {
                 };
 
                 let launch_args =
-                    build_launch_args(&detail, account, &instance, &java, &self.data_path)
-                        .expect("lol");
+                    match build_launch_args(&detail, account, &instance, &java, &self.data_path) {
+                        Ok(a) => a,
+                        Err(e) => {
+                            spdlog::error!("failed to build launch arguments: {:?}", e);
+                            self.toaster.push(error_toast!(fl!(
+                                "inst-launch-toast-internalerr",
+                                error = e.to_string()
+                            )));
+                            return Task::none();
+                        }
+                    };
+
+                let (tx, rx) = oneshot::channel();
+
+                let path = instance.path.clone();
 
                 let task = if instance.settings.java_settings.spawn_term {
-                    let mut state = MCLogger::new(instance.path.clone(), detail.logging.is_none());
-                    let (id, open_task) = state.start();
+                    let state = MCLogger::new(instance.path.clone(), detail.logging.is_none());
+                    let (id, open_task) = state.open();
 
-                    // match llaunch(&detail, &instance, account, &java, &self.data_path, id) {
-                    //     Ok((child, stream_task)) => {
-                    //         let (real_task, handle) = Task::abortable(stream_task);
-                    //         self.running_instances.insert(
-                    //             instance.path.clone(),
-                    //             RunningInstance::Streaming { child, handle },
-                    //         );
+                    let sip = match launch(launch_args, true, rx) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            spdlog::error!("failed to launch instance in logging mode: {:?}", e);
+                            self.toaster.push(error_toast!(fl!(
+                                "inst-launch-toast-internalerr",
+                                error = e.to_string()
+                            )));
+                            return Task::none();
+                        }
+                    };
 
-                    //         self.loggers.insert(id, state);
-                    //         Task::batch([real_task, open_task.discard()])
-                    //     }
-                    //     Err(e) => {
-                    //         spdlog::error!("failed to launch instance (streaming): {:?}", e);
-                    //         self.toaster.push(error_toast!(fl!(
-                    //             "inst-launch-toast-internalerr",
-                    //             error = format!("{e:#}")
-                    //         )));
-                    //         state.update(logging::Event::Close, &id).discard()
-                    //     }
-                    // }
-                    Task::none()
+                    self.loggers.insert(id, state);
+
+                    open_task.discard().chain(Task::sip(
+                        sip,
+                        move |m| match m {
+                            LaunchMessage::Log(l) => Message::Logging {
+                                window: id,
+                                event: logging::Event::Line(l),
+                            },
+                        },
+                        move |_| Message::InstanceMsg(InstanceMsg::InstanceFinished(path)),
+                    ))
                 } else {
-                    // match launch(&detail, &instance, account, &java, &self.data_path) {
-                    //     Ok(child) => {
-                    //         self.running_instances
-                    //             .insert(instance.path.clone(), RunningInstance::Silent(child));
-                    //         Task::none()
-                    //     }
-                    //     Err(e) => {
-                    //         spdlog::error!("failed to launch instance (regular): {:?}", e);
-                    //         self.toaster.push(error_toast!(fl!(
-                    //             "inst-launch-toast-internalerr",
-                    //             error = format!("{e:#}")
-                    //         )));
-                    //         Task::none()
-                    //     }
-                    // }
-                    launch(launch_args).expect("lol failed to launch lol lol lol");
-                    Task::none()
+                    let sip = match launch(launch_args, false, rx) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            spdlog::error!("failed to launch instance in regular mode: {:?}", e);
+                            self.toaster.push(error_toast!(fl!(
+                                "inst-launch-toast-internalerr",
+                                error = e.to_string()
+                            )));
+                            return Task::none();
+                        }
+                    };
+
+                    Task::sip(
+                        sip,
+                        |m| match m {
+                            LaunchMessage::Log(_) => unreachable!("logging not enabled"),
+                        },
+                        move |_| Message::InstanceMsg(InstanceMsg::InstanceFinished(path)),
+                    )
                 };
+
+                self.running_instances.insert(instance.path.clone(), tx);
 
                 self.update_cached_instance(&instance.path, |c| {
                     c.settings.java_install = Some(java.clone());
@@ -350,15 +363,22 @@ impl App {
                 );
             }
             InstanceMsg::Kill(path) => match self.running_instances.remove(&path) {
-                Some(RunningInstance::Silent(mut child)) => {
-                    child.start_kill().ok();
-                }
-                Some(RunningInstance::Streaming { mut child, handle }) => {
-                    handle.abort();
-                    child.start_kill().ok();
+                Some(sender) => {
+                    let _ = sender.send(());
                 }
                 None => {}
             },
+            InstanceMsg::InstanceFinished(path) => {
+                self.running_instances.remove(&path);
+
+                if let Some((_, logger_state)) = self
+                    .loggers
+                    .iter_mut()
+                    .find(|(_, state)| state.path == path)
+                {
+                    logger_state.is_alive = false;
+                };
+            }
         }
         Task::none()
     }
