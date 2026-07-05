@@ -3,12 +3,12 @@ use iced::{
     ContentFit, Element, Fill, FillPortion, Font, Shrink, Theme, mouse,
     widget::{
         Column, Row, button, center, center_x, column, combo_box, container, image, keyed_column,
-        markdown, mouse_area, pick_list, right, row, rule, sensor, space, svg, text, text_input,
-        tooltip, void,
+        markdown, mouse_area, right, row, rule, sensor, space, svg, text, text_input, tooltip,
+        void,
     },
 };
 use iced_persistent::persistent;
-use sweeten::{scrollable, widget::checkbox};
+use sweeten::{checkbox, pick_list, scrollable};
 
 use crate::{
     App, Message,

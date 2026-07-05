@@ -12,11 +12,11 @@ use i18n_embed::LanguageLoader;
 use iced::{
     Center, Element, Fill, Theme, border, mouse,
     widget::{
-        Grid, Row, button, column, combo_box, container, grid::Sizing, iced, pick_list,
-        right_center, row, rule, scrollable, space, text,
+        Grid, Row, button, column, combo_box, container, grid::Sizing, iced, right_center, row,
+        rule, scrollable, space, text,
     },
 };
-use sweeten::toggler;
+use sweeten::{pick_list, toggler};
 
 // this is purely for UI so it stays here
 
