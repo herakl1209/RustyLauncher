@@ -6,7 +6,7 @@ use crate::{
     stylefns::{dialog, progress_bar_style, sidebar, sidebar_button},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SMOL_TEXT_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
+        SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
     },
     widgets::Circular,
 };
@@ -18,7 +18,7 @@ use iced::{
         text,
     },
 };
-use sweeten::widget::progress_bar;
+use sweeten::widget::{fit_text, progress_bar};
 
 impl App {
     fn instance_sidebar(&self) -> Element<'_, Message> {
@@ -75,7 +75,7 @@ impl App {
                         Element::new(
                             column![
                                 text(&inst.metadata.display_name)
-                                    .size(SMOL_TEXT_SIZE)
+                                    .size(SUB_TITLE_SIZE)
                                     .wrapping(text::Wrapping::None)
                                     .ellipsis(text::Ellipsis::End),
                                 row![
@@ -117,9 +117,14 @@ impl App {
                             .spacing(TIGHT_SPACING),
                         )
                     } else {
-                        text(&inst.metadata.display_name)
+                        fit_text(&inst.metadata.display_name)
                             .wrapping(text::Wrapping::WordOrGlyph)
-                            .size(SUB_TITLE_SIZE)
+                            .min_size(14)
+                            .max_size(48)
+                            .height(Fill)
+                            .width(Fill)
+                            .align_y(Center)
+                            .align_x(Center)
                             .into()
                     })
                     .width(150)
