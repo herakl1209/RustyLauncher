@@ -138,7 +138,7 @@ impl InstanceMetadata {
             version: String::new(),
             install: LoaderInstall::Pending {
                 loader: Loader::Vanilla,
-                loader_version: "".into(),
+                loader_version: String::new(),
             },
             index: -1,
             java_major: None,
@@ -154,7 +154,6 @@ impl InstanceMetadata {
     }
 }
 
-#[cfg(target_os = "linux")]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct LinuxSettings {
     pub mangohud: bool,
@@ -174,10 +173,7 @@ pub struct InstanceSettings {
     pub java_install: Option<JavaInstall>,
     pub window_settings: WindowSettings,
     pub game_args: String,
-
-    // linux specific settings
-    #[cfg(target_os = "linux")]
-    pub linux_settings: LinuxSettings,
+    pub linux_settings: Option<LinuxSettings>, // just unused everywhere other than Linux
 }
 
 impl InstanceSettings {
@@ -187,9 +183,7 @@ impl InstanceSettings {
             java_install: None,
             window_settings: WindowSettings::default(),
             game_args: String::new(),
-
-            #[cfg(target_os = "linux")]
-            linux_settings: LinuxSettings::default(),
+            linux_settings: cfg!(target_os = "linux").then(|| LinuxSettings::default()),
         }
     }
 

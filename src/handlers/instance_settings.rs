@@ -37,11 +37,8 @@ pub(crate) enum LaunchOptions {
     Height(String),
     WindowSizeEnabled(bool),
     GameArgAction(text_editor::Action),
-
-    // linux
-    #[cfg(target_os = "linux")]
+    // linux-only stuff
     MangoHud(bool),
-    #[cfg(target_os = "linux")]
     Gamemode(bool),
 }
 
@@ -129,10 +126,8 @@ impl InstanceSettingsMenu {
                 JavaMsg::OptimizedDefaults(t) => inst.settings.java_settings.optimized_defaults = t,
                 JavaMsg::Term(t) => inst.settings.java_settings.spawn_term = t,
                 JavaMsg::JavaArgEditor(action) => self.custom_java_args.perform(action),
-                JavaMsg::JavaPicker(jpmsg) => match jpmsg {
-                    JavaPickerMsg::Visible(t) => self.java_picker.open = t,
-                    JavaPickerMsg::Input(s) => self.java_picker.search = s,
-                },
+                JavaMsg::JavaPicker(JavaPickerMsg::Visible(t)) => self.java_picker.open = t,
+                JavaMsg::JavaPicker(JavaPickerMsg::Input(s)) => self.java_picker.search = s,
             },
             InstanceConfMsg::LaunchOptions(lmsg) => match lmsg {
                 LaunchOptions::Width(w) => {
@@ -151,12 +146,16 @@ impl InstanceSettingsMenu {
                 }
                 LaunchOptions::WindowSizeEnabled(t) => inst.settings.window_settings.enabled = t,
                 LaunchOptions::GameArgAction(action) => self.custom_game_args.perform(action),
-
-                // linux settings. sorry, there appears to be no better way to do this, i hope im wrong
-                #[cfg(target_os = "linux")]
-                LaunchOptions::Gamemode(t) => inst.settings.linux_settings.gamemode = t,
-                #[cfg(target_os = "linux")]
-                LaunchOptions::MangoHud(t) => inst.settings.linux_settings.mangohud = t,
+                LaunchOptions::MangoHud(t) => {
+                    if let Some(settings) = inst.settings.linux_settings.as_mut() {
+                        settings.mangohud = t;
+                    }
+                }
+                LaunchOptions::Gamemode(t) => {
+                    if let Some(settings) = inst.settings.linux_settings.as_mut() {
+                        settings.gamemode = t;
+                    }
+                }
             },
             InstanceConfMsg::OpenMinecraftFolder => {
                 let _ = open::that_in_background(inst.path.join(MINECRAFT_DIR));

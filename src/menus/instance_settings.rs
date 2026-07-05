@@ -278,17 +278,21 @@ impl InstanceSettingsMenu {
 
         #[cfg(target_os = "linux")]
         {
-            let performance_view: Vec<Element<'_, LaunchOptions>> = vec![
+            let Some(linux_settings) = inst.settings.linux_settings.as_ref() else {
+                return view.into();
+            };
+
+            let performance_view: [Element<'_, LaunchOptions>; 3] = [
                 text(fl!("performance")).size(SECTION_HEADER_SIZE).into(),
                 settings_with_info(
-                    toggler(inst.settings.linux_settings.mangohud)
+                    toggler(linux_settings.mangohud)
                         .on_toggle_maybe(mangohud_installed.then_some(LaunchOptions::MangoHud))
                         .label(fl!("inst-settings-launch-options-mangohud"))
                         .interaction(mouse::Interaction::Pointer),
                     fl!("inst-settings-launch-options-mangohud", "tooltip"),
                 ),
                 settings_with_info(
-                    toggler(inst.settings.linux_settings.gamemode)
+                    toggler(linux_settings.gamemode)
                         .on_toggle_maybe(gamemode_installed.then_some(LaunchOptions::Gamemode))
                         .label(fl!("inst-settings-launch-options-gamemode"))
                         .interaction(mouse::Interaction::Pointer),
