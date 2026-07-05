@@ -4,7 +4,7 @@ use crate::{
     accounts::{Account, AccountType},
     error::Localizable,
     fl,
-    instances::{Instance, Loader, MINECRAFT_DIR},
+    instances::{Instance, LinuxSettings, Loader, MINECRAFT_DIR},
     jarva::JavaInstall,
     moyang,
 };
@@ -244,6 +244,7 @@ pub struct LaunchArgs {
     pub main_class: String,
     pub game_path: PathBuf,
     pub java_bin: PathBuf,
+    pub linux_settings: Option<LinuxSettings>,
 }
 
 pub fn build_launch_args(
@@ -480,19 +481,68 @@ pub fn build_launch_args(
         main_class,
         game_path,
         java_bin: java.java_bin.clone(),
+        linux_settings: inst.settings.linux_settings.clone(),
     })
 }
 
-pub fn launch(args: LaunchArgs) -> LaunchResult<()> {
-    tokio::process::Command::new(args.java_bin)
+#[cfg(target_os = "linux")]
+fn build_launch_command(args: LaunchArgs) -> tokio::process::Command {
+    let Some(linux_settings) = args.linux_settings else {
+        let mut command = tokio::process::Command::new(args.java_bin);
+
+        command
+            .current_dir(args.game_path)
+            .args(args.jvm_args)
+            .arg(args.main_class)
+            .args(args.game_args);
+        return command;
+    };
+
+    let mut wrapped_command = if linux_settings.gamemode {
+        let mut command = tokio::process::Command::new("gamemoderun");
+
+        if linux_settings.mangohud {
+            command.args(["mangohud", "--dlsym"]);
+        };
+
+        command.arg(&args.java_bin);
+
+        command
+    } else if linux_settings.mangohud {
+        let mut command = tokio::process::Command::new("mangohud");
+        command.arg("--dlsym");
+        command.arg(&args.java_bin);
+
+        command
+    } else {
+        tokio::process::Command::new(&args.java_bin)
+    };
+
+    wrapped_command
         .current_dir(args.game_path)
         .args(args.jvm_args)
         .arg(args.main_class)
-        .args(args.game_args)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .context(IoSnafu)?;
+        .args(args.game_args);
+    wrapped_command
+}
+
+#[cfg(not(target_os = "linux"))]
+fn build_launch_command(args: LaunchArgs) -> tokio::process::Command {
+    let mut command = tokio::process::Command::new(args.java_bin);
+
+    command
+        .current_dir(args.game_path)
+        .args(args.jvm_args)
+        .arg(args.main_class)
+        .args(args.game_args);
+    command
+}
+
+pub fn launch(args: LaunchArgs) -> LaunchResult<()> {
+    let mut command = build_launch_command(args);
+
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+    command.spawn().context(IoSnafu)?;
 
     Ok(())
 }
