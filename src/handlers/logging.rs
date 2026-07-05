@@ -1,5 +1,3 @@
-// revamped logging system. Log4R was made in a bad pattern, one-window only and was overall a terrible foundation
-
 use std::{path::PathBuf, sync::LazyLock};
 
 use iced::{Size, Task, widget, window};
