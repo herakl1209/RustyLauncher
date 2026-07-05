@@ -52,7 +52,7 @@ pub(crate) struct VersionManifest {
 
 // https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
 pub(crate) async fn fetch_version_manifest() -> reqwest::Result<VersionManifest> {
-    reqwest::get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")
+    reqwest::get("https://piston-meta.mojang.com/mc/game/version_manifest.json")
         .await?
         .error_for_status()?
         .json()
@@ -136,7 +136,6 @@ pub(crate) struct Arguments {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub(crate) struct MojangArtifact {
     pub sha1: String,
-    pub size: u64,
     pub url: String,
 }
 
@@ -152,7 +151,6 @@ pub(crate) struct VersionDownloads {
 pub(crate) struct AssetIndex {
     pub id: String,
     pub sha1: String,
-    pub size: u64,
     pub total_size: Option<u64>,
     pub url: String,
 }
@@ -170,7 +168,6 @@ pub(crate) struct JavaVersion {
 pub(crate) struct LibraryArtifact {
     pub path: String,
     pub sha1: String,
-    pub size: u64,
     pub url: String,
 }
 
@@ -200,7 +197,6 @@ pub(crate) struct Library {
 pub(crate) struct LoggingFile {
     pub id: String,
     pub sha1: String,
-    pub size: u64,
     pub url: String,
 }
 
@@ -226,7 +222,6 @@ pub(crate) struct VersionDetail {
     pub minecraft_arguments: Option<String>,
     pub asset_index: Option<AssetIndex>,
     pub assets: Option<String>,
-    pub compliance_level: Option<u32>,
     pub downloads: Option<VersionDownloads>,
     pub id: String,
     #[serde(rename = "inheritsFrom")]
@@ -235,8 +230,6 @@ pub(crate) struct VersionDetail {
     pub libraries: Vec<Library>,
     pub logging: Option<Logging>,
     pub main_class: Option<String>,
-    pub release_time: Option<String>,
-    pub time: Option<String>,
     #[serde(rename = "type")]
     pub version_type: Option<VersionType>,
 }
@@ -292,7 +285,6 @@ impl VersionDetail {
             None => base.logging,
         };
         self.main_class = self.main_class.or(base.main_class);
-        self.compliance_level = self.compliance_level.or(base.compliance_level);
 
         self
     }
@@ -303,7 +295,6 @@ impl VersionDetail {
 
 pub(crate) struct AssetObject {
     pub hash: String,
-    pub size: u64,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -356,13 +347,12 @@ pub(crate) async fn build_download_plan(
         .await
         .context("Failed to parse JSON from version manifest")?;
 
-    let native_os_key = if cfg!(target_os = "linux") {
-        "linux"
-    } else if cfg!(target_os = "windows") {
-        "windows"
-    } else {
+    let native_os_key = if cfg!(target_os = "macos") {
         "osx"
+    } else {
+        std::env::consts::OS
     };
+
     let arch_bits = if cfg!(target_pointer_width = "64") {
         "64"
     } else {
