@@ -212,7 +212,7 @@ impl App {
                     ))
                     .on_input(InstancePopupMessage::SearchChange),
                 button(crate::icons::refresh())
-                    .style(weak_button)
+                    .style(button_with_radius(weak_button, border::right(4.0)))
                     .on_press_maybe(
                         (!self.cached_vm.is_loading()).then_some(InstancePopupMessage::Refresh)
                     )
