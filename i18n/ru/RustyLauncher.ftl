@@ -21,6 +21,7 @@ per-page = на странице: { $number }
 sort-by = сортировка по: { $thing }
 yes = Да
 no = Нет
+error = Ошибка
 please-wait = Подождите...
 
 -mod = { $case ->

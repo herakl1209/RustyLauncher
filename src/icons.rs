@@ -98,6 +98,7 @@ icon!(search_x = 0xE30E);
 icon!(x = 0xE4F6);
 icon!(star = 0xE46A);
 icon!(heart = 0xE2A8);
+icon!(refresh = 0xE038);
 input_icon!(search_input = 0xE30C);
 
 pub static FABRIC_SVG: LazyLock<svg::Handle> = LazyLock::new(|| {

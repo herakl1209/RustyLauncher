@@ -120,7 +120,7 @@ impl App {
                         fit_text(&inst.metadata.display_name)
                             .wrapping(text::Wrapping::WordOrGlyph)
                             .min_size(14)
-                            .max_size(48)
+                            .max_size(24)
                             .height(Fill)
                             .width(Fill)
                             .align_y(Center)
@@ -251,17 +251,15 @@ impl App {
             .into();
         }
 
-        responsive(|size| {
-            dialog(
-                self.instance_popup.open,
-                self.instance_base(),
-                self.view_instance_creation().map(Message::InstancePopup),
-            )
-            .title(fl!("inst-creation-title"))
-            .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
-            .max_width(size.width * 0.6)
-            .max_height(size.height * 1.0)
-        })
+        dialog(
+            self.instance_popup.open,
+            self.instance_base(),
+            self.view_instance_creation().map(Message::InstancePopup),
+        )
+        .title(fl!("inst-creation-title"))
+        .on_press(Message::InstancePopup(InstancePopupMessage::Cancel))
+        .max_width(550)
+        .max_height(500)
         .into()
     }
 }

@@ -104,7 +104,7 @@ iced_runtime.git = "https://github.com/iced-rs/iced.git"
 iced_runtime.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
 
 sweeten.git = "https://github.com/airstrike/sweeten.git"
-sweeten.rev = "9b7c4fb8cde2dd4a52d45dc530f2da3786816e06"
+sweeten.rev = "40705407afcb9f8c991d9bb457c5e13620ece64f"
 
 iced_dialog.git = "git://git.pml68.dev/iced_dialog"
 iced_dialog.rev = "7a66942275fb6db4cb477cfc3e7d0acf312422b1"

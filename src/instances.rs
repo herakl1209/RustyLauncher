@@ -31,6 +31,16 @@ impl std::fmt::Display for Loader {
     }
 }
 
+impl Loader {
+    pub const ALL: [Loader; 5] = [
+        Loader::Vanilla,
+        Loader::Fabric,
+        Loader::Quilt,
+        Loader::NeoForge,
+        Loader::Forge,
+    ];
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum LoaderInstall {
     Vanilla,
@@ -558,7 +568,19 @@ pub fn find_instances(path: &Path) -> IoResult<Vec<Instance>> {
 pub const MINECRAFT_DIR: &str = "minecraft";
 
 pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) -> IoResult<Instance> {
-    let dir = instances_dir.join(slugify(&metadata.display_name));
+    let slug = slugify(&metadata.display_name);
+
+    // THIS WILL ALWAYS RETURN
+    let dir = (0..)
+        .map(|i| {
+            if i == 0 {
+                instances_dir.join(&slug)
+            } else {
+                instances_dir.join(format!("{slug}({i})"))
+            }
+        })
+        .find(|p| !p.exists())
+        .unwrap();
 
     std::fs::create_dir(&dir).context(IoSnafu)?;
 

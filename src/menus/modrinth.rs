@@ -1,6 +1,8 @@
 use iced::{
     Alignment::Center,
-    ContentFit, Element, Fill, FillPortion, Font, Shrink, Theme, mouse,
+    ContentFit, Element, Fill, FillPortion, Font,
+    Length::Fit,
+    Shrink, Theme, mouse,
     widget::{
         Column, Row, button, center, center_x, column, combo_box, container, image, keyed_column,
         markdown, mouse_area, right, row, rule, sensor, space, svg, text, text_input, tooltip,
@@ -19,7 +21,7 @@ use crate::{
     },
     instances::InstanceModrinthData,
     modrinth::{ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex},
-    stylefns::{dialog, quick_tooltip, weakest_container},
+    stylefns::{dialog, weakest_container},
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
         SECTION_HEADER_SIZE, SMOL_TEXT_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE,
@@ -291,9 +293,12 @@ impl ModrinthState {
                 checkbox(self.show_unsupported)
                     .on_toggle(ModrinthMsg::ShowUnsupported)
                     .label(fl!("modrinth-show-unsupported")),
-                quick_tooltip(tooltip_text),
+                text(tooltip_text).width(Fit.max(250)),
                 tooltip::Position::Right
-            ),
+            )
+            .style(container::rounded_box)
+            .padding(2)
+            .gap(4),
             self.category_view(mono_font),
         ]
         .align_x(Center)

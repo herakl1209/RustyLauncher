@@ -21,6 +21,7 @@ per-page = per page: { $number }
 sort-by = sort by: { $thing }
 yes = Yes
 no = No
+error = Error
 please-wait = Please wait...
 
 -mod = { $case ->
@@ -121,15 +122,6 @@ inst-creation-name = { -profile(form: "uppercase") } name
 inst-creation-modlnotsupported = { $version } (unsupported by your modloader!)
 inst-creation-name-input = Enter your { -profile } name here...
 inst-creation-pick-modloader-version = Pick modloader version here...
-
-inst-creation-err = { $kind ->
-    [empty] { -profile(case: "uppercase") } name cannot be empty!
-    [long] { -profile(case: "uppercase") } name cannot be longer than 255 characters!
-    [reserved] { -profile(case: "uppercase") } name is blocked by the OS!
-    [nover] No { -profile } version selected!
-    [taken] This { -profile } name is already in use!
-   *[unknown] Unknown error
-}
 
 inst-creation-toast-success = Successfully created { -profile }!
 inst-creation-toast-manifest = Failed to fetch versions, error: { $error }

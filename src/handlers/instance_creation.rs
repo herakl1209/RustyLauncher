@@ -59,7 +59,6 @@ pub(crate) struct InstanceCreationPopup {
     pub modloader_state: Option<combo_box::State<String>>,
     pub column_id: position::Id,
     pub scrollable_id: Id,
-    pub errors: Vec<&'static str>,
 }
 
 impl InstanceCreationPopup {
@@ -73,7 +72,6 @@ impl InstanceCreationPopup {
             modloader_state: None,
             column_id: position::Id::unique(),
             scrollable_id: Id::unique(),
-            errors: Vec::new(),
         }
     }
 }
@@ -102,6 +100,8 @@ fn nearest_version<'a>(
         .min_by_key(|(i, _)| i.abs_diff(target_idx))
         .map(|(_, v)| v.id.as_str())
 }
+
+const MAX_NAME_LENGTH: usize = 128;
 
 impl App {
     pub(crate) fn instance_handler(&mut self, msg: InstancePopupMessage) -> Task<Message> {
@@ -277,7 +277,7 @@ impl App {
                 }
             },
             InstancePopupMessage::NameChange(name) => {
-                self.instance_popup.name = name;
+                self.instance_popup.name = name.chars().take(MAX_NAME_LENGTH).collect();
             }
             InstancePopupMessage::LoaderChange(loader) => {
                 // the Else clause is there just in case. technically, it shouldn't be possible to switch to any modloader while their data is still loading;
@@ -421,38 +421,6 @@ impl App {
                 self.instance_popup.search = new.to_lowercase()
             }
             InstancePopupMessage::Create => {
-                // Check errors
-                self.instance_popup.errors.clear();
-
-                if self.instance_popup.meta.version.is_empty() {
-                    // What
-                    self.instance_popup.errors.push("nover");
-                }
-
-                if self.instance_popup.name.len() > 255 {
-                    self.instance_popup.errors.push("long");
-                }
-
-                #[cfg(target_os = "windows")]
-                {
-                    const RESERVED: &[&str] = &[
-                        "CON", "PRN", "AUX", "NUL", "COM0", "COM1", "COM2", "COM3", "COM4", "COM5",
-                        "COM6", "COM7", "COM8", "COM9", "LPT0", "LPT1", "LPT2", "LPT3", "LPT4",
-                        "LPT5", "LPT6", "LPT7", "LPT8", "CONIN$", "CONOUT$",
-                    ];
-
-                    if RESERVED
-                        .iter()
-                        .any(|r| self.instance_popup.name.eq_ignore_ascii_case(r))
-                    {
-                        self.instance_popup.errors.push("reserved");
-                    };
-                }
-
-                if !self.instance_popup.errors.is_empty() {
-                    return Task::none();
-                }
-
                 self.instance_popup.meta.display_name =
                     if self.instance_popup.name.trim().is_empty() {
                         self.instance_popup.meta.version.clone()

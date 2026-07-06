@@ -1,22 +1,10 @@
 use iced::{
-    Background, Border, Center, Element, Fill,
-    Length::Fit,
-    Shadow, Shrink, Theme, border,
-    widget::{button, column, container, row, text},
+    Background, Border, Center, Element, Fill, Shadow, Shrink, Theme, border,
+    widget::{button, column, container, row, text, text_input},
 };
 use sweeten::widget::progress_bar;
 
 use crate::utils::{FORM_SPACING, PAGE_PADDING, SMOL_TEXT_SIZE, TIGHT_SPACING};
-
-pub fn quick_tooltip<'a, Message: 'a>(
-    tooltip_text: impl text::IntoFragment<'a>,
-) -> Element<'a, Message> {
-    container(text(tooltip_text))
-        .style(container::rounded_box)
-        .width(Fit.max(250))
-        .padding(2)
-        .into()
-}
 
 pub fn weakest_container(t: &Theme) -> container::Style {
     let palette = t.palette();
@@ -27,6 +15,41 @@ pub fn button_with_radius(
     f: impl Fn(&Theme, button::Status) -> button::Style,
     r: impl Into<border::Radius>,
 ) -> impl Fn(&Theme, button::Status) -> button::Style {
+    let r = r.into();
+    move |t, s| {
+        let mut style = f(t, s);
+        style.border.radius = r;
+        style
+    }
+}
+
+pub fn weak_button(theme: &Theme, status: button::Status) -> button::Style {
+    let palette = theme.palette();
+    let base = button::Style {
+        background: Some(Background::Color(palette.background.weak.color)),
+        text_color: palette.background.weak.text,
+        border: border::rounded(2.0),
+        ..Default::default()
+    };
+
+    match status {
+        button::Status::Active | button::Status::Pressed => base,
+        button::Status::Hovered => button::Style {
+            background: Some(Background::Color(palette.background.neutral.color)),
+            ..base
+        },
+        button::Status::Disabled => button::Style {
+            background: base.background.map(|c| c.scale_alpha(0.5)),
+            text_color: base.text_color.scale_alpha(0.5),
+            ..base
+        },
+    }
+}
+
+pub fn text_input_with_radius(
+    f: impl Fn(&Theme, text_input::Status) -> text_input::Style,
+    r: impl Into<border::Radius>,
+) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
     let r = r.into();
     move |t, s| {
         let mut style = f(t, s);
