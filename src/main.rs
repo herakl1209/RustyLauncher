@@ -47,7 +47,7 @@ use crate::{
 };
 
 use iced::{
-    Center, Element, Fill, Font, Subscription, Task, Theme, clipboard,
+    Center, Element, Fill, Subscription, Task, Theme, clipboard,
     font::Family,
     futures::channel::oneshot,
     task, time,
@@ -118,9 +118,6 @@ fn check_mangohud_gamemode() -> (bool, bool) {
     }
 }
 
-static IOSEVKA_TERM_BYTES: &[u8] = include_bytes!("../assets/fonts/IosevkaTerm.ttf");
-pub static IOSEVKA_TERM_FONT: Font = Font::new("Iosevka Term");
-
 pub static SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
     LazyLock::new(jiff::tz::TimeZone::system);
 
@@ -168,7 +165,6 @@ fn main() -> iced::Result {
     .subscription(App::subscription)
     .antialiasing(true)
     .font(PHOSPHOR_BYTES)
-    .font(IOSEVKA_TERM_BYTES)
     .run()
 }
 

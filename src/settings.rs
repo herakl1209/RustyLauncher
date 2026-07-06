@@ -34,7 +34,7 @@ impl Default for Settings {
                 .split_once('-')
                 .map(|(main, _)| main.to_string())
                 .unwrap_or_else(|| "en".to_string()),
-            logging_font: Some("Iosevka Term".to_string()),
+            logging_font: None,
             no_link_dialog: false,
             family_cache: OnceLock::new(),
         }

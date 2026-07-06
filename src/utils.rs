@@ -1,8 +1,8 @@
 // UI utilities...
 
+use crate::fl;
 use crate::handlers::instances::InstanceLoadable;
 use crate::io::IoResult;
-use crate::{IOSEVKA_TERM_FONT, fl};
 use std::path::Path;
 
 use crate::accounts::Account;
@@ -174,7 +174,7 @@ impl App {
     pub(crate) fn monospace_font(&self) -> Font {
         match self.settings.logging_family() {
             Some(f) => Font::with_family(*f),
-            None => IOSEVKA_TERM_FONT,
+            None => Font::MONOSPACE,
         }
     }
 }
