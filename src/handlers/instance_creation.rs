@@ -3,9 +3,14 @@
 use std::{collections::HashMap, sync::Arc};
 
 use crate::{
-    App, Message, fl,
+    App, Message,
+    error::DialogError,
+    fl,
     handlers::instances::InstanceLoadable,
-    instances::{InstanceMetadata, Loader, LoaderInstall, create_instance, find_instances},
+    instances::{
+        Instance, InstanceMetadata, Loader, LoaderInstall, create_instance, find_instances,
+    },
+    io::IoError,
     loaders::{
         fabric_quilt::{self, FabricCache},
         forge, neoforge,
@@ -45,6 +50,7 @@ pub(crate) enum InstancePopupMessage {
     },
     SearchChange(String),
     ScrollResults(Option<iced::Rectangle>),
+    InstanceCreated(Result<Instance, Arc<IoError>>),
     Refresh,
     Create,
     Cancel,
@@ -437,53 +443,40 @@ impl App {
 
                 let instances_dir = self.data_path.join("instances");
 
-                let task = match create_instance(&instances_dir, self.instance_popup.meta.clone()) {
-                    Ok(inst) => {
-                        let cache_task = if let InstanceLoadable::Loaded(ref mut cache) =
-                            self.cached_instances
-                        {
-                            cache.push(inst);
-                            Task::none()
-                        } else {
-                            spdlog::warn!(
-                                "still trying to find instances while creating one! are we overload?"
-                            );
-
-                            Task::perform(
-                                async move {
-                                    tokio::task::spawn_blocking(move || {
-                                        find_instances(&instances_dir).map_err(Arc::new)
-                                    })
-                                    .await
-                                    .unwrap()
-                                },
-                                Message::InstancesScanned,
-                            )
-                        };
-
-                        self.toaster.push(
-                            success_toast!(fl!("inst-creation-toast-success"))
-                                .title(fl!("inst-creation-manager")),
-                        );
-
-                        cache_task
-                    }
-                    Err(e) => {
-                        spdlog::error!("failed to create instance: {:?}", e);
-                        self.toaster.push(
-                            error_toast!(fl!(
-                                "inst-creation-toast-creation",
-                                error = e.to_string()
-                            ))
-                            .title(fl!("inst-creation-manager")),
-                        );
-                        Task::none()
-                    }
-                };
+                let meta_clone = self.instance_popup.meta.clone();
 
                 self.instance_popup = InstanceCreationPopup::new();
-                return task;
+
+                // move stuff to async, for good practice. This shouldn't be too slow
+                return Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || {
+                            create_instance(&instances_dir, meta_clone).map_err(Arc::new)
+                        })
+                        .await
+                        .unwrap()
+                    },
+                    |r| Message::InstancePopup(InstancePopupMessage::InstanceCreated(r)),
+                );
             }
+            InstancePopupMessage::InstanceCreated(data) => match data {
+                Ok(inst) => {
+                    if let InstanceLoadable::Loaded(ref mut cache) = self.cached_instances {
+                        cache.push(inst);
+                    } else {
+                        spdlog::warn!("instances not loaded at the time of instance creation");
+                    };
+
+                    self.toaster.push(
+                        success_toast!(fl!("inst-creation-toast-success"))
+                            .title(fl!("inst-creation-manager")),
+                    );
+                }
+                Err(e) => {
+                    spdlog::error!("failed to create instance: {:?}", e);
+                    self.dialog_errors.push(DialogError::InstanceCreation(e));
+                }
+            },
             InstancePopupMessage::Cancel => {
                 self.instance_popup = InstanceCreationPopup::new();
             }

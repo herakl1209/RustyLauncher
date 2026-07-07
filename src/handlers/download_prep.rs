@@ -20,10 +20,6 @@ use anyhow::Context;
 #[derive(Debug, Clone)]
 pub(crate) enum PrepMessage {
     Start(DownloadRequest),
-    Ready {
-        plan: DownloadPlan,
-        request: DownloadRequest,
-    },
     Failed(String),
     Cancel,
 }
@@ -327,7 +323,10 @@ impl App {
                         }
                     },
                     move |result: anyhow::Result<DownloadPlan>| match result {
-                        Ok(plan) => Message::PrepMessage(PrepMessage::Ready { plan, request }),
+                        Ok(plan) => Message::Download(DownloadMessage::Start {
+                            plan,
+                            request: Box::new(request),
+                        }),
                         Err(e) => Message::PrepMessage(PrepMessage::Failed(format!("{e:#}"))),
                     },
                 ));
@@ -336,10 +335,6 @@ impl App {
                     prep.cancel = Some(handle);
                 }
                 return task;
-            }
-            PrepMessage::Ready { plan, request } => {
-                self.download_prep = None;
-                return Task::done(Message::Download(DownloadMessage::Start { plan, request }));
             }
             PrepMessage::Failed(e) => {
                 self.download_prep = None;

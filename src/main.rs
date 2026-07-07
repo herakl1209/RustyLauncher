@@ -458,7 +458,7 @@ impl App {
                     return Task::none();
                 };
 
-                let id_clone = id.clone();
+                let id_clone = *id;
 
                 self.loggers.remove(&id_clone);
 

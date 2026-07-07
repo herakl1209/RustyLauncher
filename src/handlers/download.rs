@@ -15,7 +15,7 @@ use iced_toaster::{info_toast, success_toast};
 pub(crate) enum DownloadMessage {
     Start {
         plan: DownloadPlan,
-        request: DownloadRequest,
+        request: Box<DownloadRequest>,
     },
     Finished,
     Cancel,
@@ -48,7 +48,9 @@ impl App {
     pub(crate) fn download_message_handler(&mut self, msg: DownloadMessage) -> Task<Message> {
         match msg {
             DownloadMessage::Start { plan, request } => {
-                let progress = DownloadProgress::new(request);
+                self.download_prep = None;
+
+                let progress = DownloadProgress::new(*request);
                 self.download_progress = Some(progress);
 
                 let (task, handle) =

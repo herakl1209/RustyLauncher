@@ -113,19 +113,13 @@ iced_dialog.rev = "7a66942275fb6db4cb477cfc3e7d0acf312422b1"
 iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
 iced_toaster.git = "https://codeberg.org/herakl/iced_toaster.git"
 
-[profile.release]
-opt-level = 3
-lto = "thin"
-codegen-units = 1
-debug = "line-tables-only"
-strip = "debuginfo"
-panic = "abort"
-
 [profile.dev]
-opt-level = 0
-debug = true
-incremental = true
-split-debuginfo = "unpacked"
+opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+panic = "abort"

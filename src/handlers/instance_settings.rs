@@ -213,7 +213,7 @@ impl App {
             InstanceConfMsg::Saved(r) => match r {
                 Ok(_) => {}
                 Err(err) => {
-                    self.dialog_errors.push(DialogError::ProfileSettings(err));
+                    self.dialog_errors.push(DialogError::InstanceSettings(err));
                 }
             },
             InstanceConfMsg::Deleted(r) => match r {

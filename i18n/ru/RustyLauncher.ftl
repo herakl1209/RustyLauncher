@@ -262,7 +262,8 @@ auth-toast-cancel = Вход отменён.
 dialog-error-settings-title = Не удалось загрузить настройки
 dialog-error-themes-title = Не удалось загрузить тему
 dialog-error-account-store-title = Не удалось загрузить данные об аккаунтах
-dialog-error-profile-settings-title = Не удалось сохранить настройки { -profile(case: "genetive") }
+dialog-error-inst-settings-title = Не удалось сохранить настройки { -profile(case: "genetive") }
+dialog-error-inst-creation-title = Не удалось создать { -profile }
 dialog-error-account-title = Не удалось войти в аккаунт
 
 try-save-settings = Не удалось сохранить настройки, ошибка: { $error }.
@@ -340,7 +341,7 @@ io-error-not-found = Ошибка: файл не найден.
 io-error-already-exists = Ошибка: файл уже существует.
 io-error-not-dir = Ошибка: файл не папка.
 io-error-storage-full = Ошибка: на Вашем устройстве не достаточно места. Освободите место на диске.
-io-error-invalid-filename = Ошибка: некорректное имя файла.
+io-error-invalid-filename = Ошибка: некорректное имя файла. Попробуйте использовать другое имя.
 io-error-unexpected-eof = Ошибка: при I/O был получен неожиданный EOF.
 io-error-oom = Ошибка: не достаточно оперативной памяти.
 

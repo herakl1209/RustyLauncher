@@ -29,7 +29,10 @@ impl App {
                     fl!("inst-add"),
                     self.instance_popup.open
                 )
-                .on_press(Message::InstancePopup(InstancePopupMessage::Open)),
+                .on_press_maybe(
+                    (self.cached_instances.maybe_get().is_some())
+                        .then_some(Message::InstancePopup(InstancePopupMessage::Open))
+                ),
                 rule::horizontal(1),
                 sidebar_button(crate::icons::folder(), fl!("inst-folder"), false)
                     .on_press_with(|| Message::OpenPath(self.data_path.join("instances"))),

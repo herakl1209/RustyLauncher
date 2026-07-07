@@ -63,7 +63,8 @@ impl Localizable for ZipError {
 pub enum DialogError {
     Settings(Arc<io::IoError>),
     AccountData(Arc<io::IoError>),
-    ProfileSettings(Arc<io::IoError>),
+    InstanceSettings(Arc<io::IoError>),
+    InstanceCreation(Arc<io::IoError>),
     Theme(Arc<themes::ThemeError>),
     Account(Arc<OAuthError>),
 }
@@ -71,7 +72,10 @@ pub enum DialogError {
 impl DialogError {
     pub fn view(&self, mono_font: Font) -> Element<'_, Message> {
         text(match self {
-            Self::Settings(e) | Self::AccountData(e) | Self::ProfileSettings(e) => e.to_string(),
+            Self::Settings(e)
+            | Self::AccountData(e)
+            | Self::InstanceSettings(e)
+            | Self::InstanceCreation(e) => e.to_string(),
             Self::Theme(e) => e.to_string(),
             Self::Account(e) => e.to_string(),
         })
@@ -87,7 +91,8 @@ impl DialogError {
             Self::Settings(_) => fl!("dialog-error-settings-title"),
             Self::AccountData(_) => fl!("dialog-error-account-store-title"),
             Self::Theme(_) => fl!("dialog-error-themes-title"),
-            Self::ProfileSettings(_) => fl!("dialog-error-profile-settings-title"),
+            Self::InstanceSettings(_) => fl!("dialog-error-inst-settings-title"),
+            Self::InstanceCreation(_) => fl!("dialog-error-inst-creation-title"),
             Self::Account(_) => fl!("dialog-error-account-title"),
         }
     }

@@ -193,7 +193,7 @@ impl InstanceSettings {
             java_install: None,
             window_settings: WindowSettings::default(),
             game_args: String::new(),
-            linux_settings: cfg!(target_os = "linux").then(|| LinuxSettings::default()),
+            linux_settings: cfg!(target_os = "linux").then(LinuxSettings::default),
         }
     }
 

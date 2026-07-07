@@ -245,7 +245,8 @@ auth-toast-cancel = Sign in cancelled.
 dialog-error-settings-title = Failed to load settings
 dialog-error-themes-title = Failed to load theme
 dialog-error-account-store-title = Failed to load account data
-dialog-error-profile-settings-title = Failed to save { -profile } settings
+dialog-error-inst-settings-title = Failed to save { -profile } settings
+dialog-error-inst-creation-title = Failed to create { -profile }
 dialog-error-account-title = Failed to login
 
 try-save-settings = Failed to save settings, error: { $error }.
@@ -322,7 +323,7 @@ io-error-not-found = Error: file not found.
 io-error-already-exists = Error: file already exists.
 io-error-not-dir = Error: file is not a directory.
 io-error-storage-full = Error: your device is out of storage space. Free some disk space.
-io-error-invalid-filename = Error: invalid filename.
+io-error-invalid-filename = Error: invalid filename. Try using a different name.
 io-error-unexpected-eof = Error: I/O operation got unexpected EOF.
 io-error-oom = Error: out of memory.
 
