@@ -1,6 +1,10 @@
 use crate::fl;
 use crate::stylefns::{button_with_radius, weak_button};
-use crate::utils::{FORM_SPACING, PAGE_SPACING, SCROLLABLE_SPACING, SUB_TITLE_SIZE, TIGHT_SPACING};
+use crate::utils::{
+    FORM_SPACING, PAGE_SPACING, SCROLLABLE_SPACING, SPINNER_LG_BAR, SPINNER_LG_SIZE,
+    SUB_TITLE_SIZE, TIGHT_SPACING,
+};
+use crate::widgets::{Circular, Linear};
 use crate::{
     App,
     handlers::instance_creation::{InstancePopupMessage, ManifestLoadable},
@@ -32,12 +36,18 @@ impl App {
         let selected_loader = self.instance_popup.meta.install.loader();
 
         let game_versions: Element<'_, InstancePopupMessage> = match &self.cached_vm {
-            ManifestLoadable::Loading | ManifestLoadable::NotAsked => {
-                center(text(fl!("loading")).size(SUB_TITLE_SIZE))
-                    .height(150)
-                    .width(Fill)
-                    .into()
-            }
+            ManifestLoadable::Loading | ManifestLoadable::NotAsked => center(
+                column![
+                    Circular::new()
+                        .size(SPINNER_LG_SIZE)
+                        .bar_height(SPINNER_LG_BAR),
+                    text(fl!("loading")).size(SUB_TITLE_SIZE)
+                ]
+                .spacing(TIGHT_SPACING),
+            )
+            .height(150)
+            .width(Fill)
+            .into(),
             ManifestLoadable::Failed(e) => {
                 center(text(e).size(SUB_TITLE_SIZE).font(self.monospace_font()))
                     .height(150)
