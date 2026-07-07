@@ -43,6 +43,7 @@ use crate::{
     },
     moyang::VersionManifest,
     settings::{AccountStore, Settings},
+    stylefns::weakest_button,
     utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING},
 };
 
@@ -561,8 +562,14 @@ impl App {
             Menu::Rinth(state) => self.view_modrinth(state),
         };
 
-        let nav_btn = |icon, txt, message| {
-            button(row![icon, text(txt)].spacing(TIGHT_SPACING).align_y(Center)).on_press(message)
+        let nav_btn = |icon, txt, message, selected| {
+            button(row![icon, text(txt)].spacing(TIGHT_SPACING).align_y(Center))
+                .on_press(message)
+                .style(if selected {
+                    button::primary
+                } else {
+                    weakest_button
+                })
         };
 
         let back_btn = |icon: crate::icons::Icon, txt, message| {
@@ -600,16 +607,23 @@ impl App {
                 nav_btn(
                     crate::icons::instances(),
                     fl!("navbar-instances"),
-                    Message::MenuSwitch(MenuInstances::Instance)
+                    Message::MenuSwitch(MenuInstances::Instance),
+                    matches!(self.menu, Menu::Instance)
                 ),
                 nav_btn(
                     crate::icons::settings(),
                     fl!("navbar-settings"),
-                    Message::MenuSwitch(MenuInstances::Settings)
+                    Message::MenuSwitch(MenuInstances::Settings),
+                    matches!(self.menu, Menu::Settings { .. })
                 ),
                 space::horizontal(),
                 button(self.construct_account_btn_content())
                     .on_press(Message::MenuSwitch(MenuInstances::Accounts))
+                    .style(if matches!(self.menu, Menu::Account) {
+                        button::primary
+                    } else {
+                        weakest_button
+                    })
             ]
             .spacing(PAGE_SPACING)
             .into(),

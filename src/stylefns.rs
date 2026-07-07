@@ -1,5 +1,6 @@
 use iced::{
     Background, Border, Center, Element, Fill, Shadow, Shrink, Theme, border,
+    theme::palette,
     widget::{button, column, container, row, text, text_input},
 };
 use sweeten::widget::progress_bar;
@@ -23,14 +24,28 @@ pub fn button_with_radius(
     }
 }
 
+fn styled_button(pair: palette::Pair) -> button::Style {
+    button::Style {
+        background: Some(Background::Color(pair.color)),
+        text_color: pair.text,
+        border: border::rounded(2),
+        ..button::Style::default()
+    }
+}
+
+fn disabled_button(style: button::Style) -> button::Style {
+    button::Style {
+        background: style
+            .background
+            .map(|background| background.scale_alpha(0.5)),
+        text_color: style.text_color.scale_alpha(0.5),
+        ..style
+    }
+}
+
 pub fn weak_button(theme: &Theme, status: button::Status) -> button::Style {
     let palette = theme.palette();
-    let base = button::Style {
-        background: Some(Background::Color(palette.background.weak.color)),
-        text_color: palette.background.weak.text,
-        border: border::rounded(2.0),
-        ..Default::default()
-    };
+    let base = styled_button(palette.background.weak);
 
     match status {
         button::Status::Active | button::Status::Pressed => base,
@@ -38,11 +53,21 @@ pub fn weak_button(theme: &Theme, status: button::Status) -> button::Style {
             background: Some(Background::Color(palette.background.neutral.color)),
             ..base
         },
-        button::Status::Disabled => button::Style {
-            background: base.background.map(|c| c.scale_alpha(0.5)),
-            text_color: base.text_color.scale_alpha(0.5),
+        button::Status::Disabled => disabled_button(base),
+    }
+}
+
+pub fn weakest_button(theme: &Theme, status: button::Status) -> button::Style {
+    let palette = theme.palette();
+    let base = styled_button(palette.background.weakest);
+
+    match status {
+        button::Status::Active | button::Status::Pressed => base,
+        button::Status::Hovered => button::Style {
+            background: Some(Background::Color(palette.background.weaker.color)),
             ..base
         },
+        button::Status::Disabled => disabled_button(base),
     }
 }
 
