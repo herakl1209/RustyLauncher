@@ -137,8 +137,6 @@ pub struct InstanceMetadata {
     pub version: String,
     pub install: LoaderInstall,
     pub index: i32,
-    #[serde(default)]
-    pub java_major: Option<u32>,
 }
 
 impl InstanceMetadata {
@@ -151,7 +149,6 @@ impl InstanceMetadata {
                 loader_version: String::new(),
             },
             index: -1,
-            java_major: None,
         }
     }
 
