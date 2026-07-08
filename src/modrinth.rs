@@ -49,21 +49,14 @@ pub struct ModrinthCategoryUnit {
 }
 
 /// Fetch Modrinth categories by type.
-pub async fn categories(
-    project_type: ModrinthProjectType,
-    client: &reqwest::Client,
-) -> reqwest::Result<Vec<ModrinthCategoryUnit>> {
-    let mut category_units: Vec<ModrinthCategoryUnit> = client
+pub async fn categories(client: &reqwest::Client) -> reqwest::Result<Vec<ModrinthCategoryUnit>> {
+    client
         .get(CATEGORY_URL)
         .send()
         .await?
         .error_for_status()?
         .json()
-        .await?;
-
-    category_units.retain(|a| a.project_type == project_type);
-
-    Ok(category_units)
+        .await
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -330,12 +323,46 @@ pub fn versions_to_batch(
     }
 }
 
+#[derive(Debug, Clone)]
+pub enum ModrinthCachedIcon {
+    Image(widget::image::Handle),
+    Svg(widget::svg::Handle),
+}
+
 /// Fetch Icon by URL.
 pub async fn fetch_icon(
     url: &str,
     client: &reqwest::Client,
-) -> reqwest::Result<widget::image::Handle> {
-    let data = client.get(url).send().await?.bytes().await?;
+    cache_dir: &Path,
+) -> reqwest::Result<ModrinthCachedIcon> {
+    let request = client.get(url).send().await?;
+    let headers = request.headers().clone();
 
-    Ok(widget::image::Handle::from_bytes(data))
+    // Could we have used the Content-Type header here? Yes. But for some reason it's inaccurate in some cases
+    if let Some(etag) = headers.get("etag").and_then(|v| v.to_str().ok())
+        && let Some(file_extension) = url.split('.').last()
+    {
+        // widget::image::Handle::from_path automatically detects the extension from the file's
+        // data now! Thanks hecrj!
+        let cached_path = cache_dir.join(format!("{}", etag.trim_matches('"')));
+
+        if !cached_path.exists() {
+            let data = request.bytes().await?;
+            std::fs::write(&cached_path, data).expect("oh noes");
+        };
+
+        return Ok(if file_extension == "svg" {
+            ModrinthCachedIcon::Svg(widget::svg::Handle::from_path(cached_path))
+        } else {
+            ModrinthCachedIcon::Image(widget::image::Handle::from_path(cached_path))
+        });
+    }
+
+    // this shouldn't really happen, so just attempt to fetch bytes and return as an image
+    spdlog::warn!("etag/file_extension doesn't exist on url: {url}. downloading raw data...");
+
+    let bytes = request.bytes().await?;
+    Ok(ModrinthCachedIcon::Image(
+        widget::image::Handle::from_bytes(bytes),
+    ))
 }

@@ -288,7 +288,11 @@ impl App {
                         Event::Modrinth(addon) => {
                             let settings = inst.settings.clone();
                             let path = inst.path.clone();
-                            let (state, task) = ModrinthState::new(inst, addon);
+                            let (state, task) = ModrinthState::new(
+                                inst,
+                                addon,
+                                &mut self.cached_modrinth_categories,
+                            );
 
                             self.menu = Menu::Rinth(state);
                             Task::batch([

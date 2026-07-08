@@ -41,6 +41,7 @@ use crate::{
         fabric_quilt::FabricCache,
         forge::{ForgeErrors, ForgeInstallProgress, InstallEvent},
     },
+    modrinth::ModrinthCategoryUnit,
     moyang::VersionManifest,
     settings::{AccountStore, Settings},
     stylefns::weakest_button,
@@ -97,6 +98,7 @@ pub fn create_core_dirs(data_path: &Path) -> anyhow::Result<()> {
         &data_path.join("themes"),
         &data_path.join("versions"),
         &data_path.join("log4j_config"),
+        &data_path.join("cache"),
     ] {
         std::fs::create_dir_all(path)?;
     }
@@ -180,6 +182,7 @@ pub(crate) struct App {
     cached_quilt_versions: ManifestLoadable<FabricCache>,
     cached_forge_versions: ManifestLoadable<HashMap<String, Vec<String>>>,
     cached_neoforge_versions: ManifestLoadable<HashMap<String, Vec<String>>>,
+    cached_modrinth_categories: handlers::modrinth::Loadable<Vec<ModrinthCategoryUnit>>,
     offline_popup: OfflinePopup,
     oauth_popup: OAuthPopup,
     instance_popup: InstanceCreationPopup,
@@ -352,6 +355,7 @@ impl App {
             cached_quilt_versions: ManifestLoadable::NotAsked,
             cached_forge_versions: ManifestLoadable::NotAsked,
             cached_neoforge_versions: ManifestLoadable::NotAsked,
+            cached_modrinth_categories: handlers::modrinth::Loadable::NotAsked,
             offline_popup: OfflinePopup::default(),
             oauth_popup: OAuthPopup::default(),
             instance_popup: InstanceCreationPopup::new(),

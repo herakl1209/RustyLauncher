@@ -6,21 +6,23 @@ use crate::{
     handlers::{download_prep::PrepMessage, instance_settings::InstanceConfMsg},
     instances::{Instance, Loader},
     modrinth::{
-        self, ModrinthCategoryUnit, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
-        ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion, ModrinthVersionType,
+        self, ModrinthCachedIcon, ModrinthCategoryUnit, ModrinthProject, ModrinthProjectType,
+        ModrinthSearchHit, ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion,
+        ModrinthVersionType,
     },
     utils::GenericLoadable,
 };
 use iced::{
     Task, task, time,
-    widget::{combo_box, image, markdown},
+    widget::{combo_box, markdown},
 };
 use iced_toaster::error_toast;
 use std::{
-    collections::{HashMap, HashSet, hash_map::Entry},
-    path::PathBuf,
+    collections::{HashMap, hash_map::Entry},
+    path::{Path, PathBuf},
     sync::Arc,
 };
+use sweeten::widget::list;
 
 type ModrinthTaskResult<T> = Result<T, Arc<reqwest::Error>>;
 
@@ -35,15 +37,13 @@ pub struct SelectedProject {
 pub(crate) struct ModrinthState {
     pub page: u16,
     pub total_pages: Option<u16>,
-    pub list: Loadable<Vec<ModrinthSearchHit>>,
-    pub visible_projects: HashSet<usize>,
-    pub categories: HashMap<ModrinthProjectType, Loadable<Vec<ModrinthCategoryUnit>>>,
+    pub list: Loadable<list::Content<ModrinthSearchHit>>,
     pub category_type: Vec<ModrinthCategoryUnit>,
     pub project_type: ModrinthProjectType,
     pub search: String,
     pub search_temperature: usize,
     pub reqwest_client: reqwest::Client,
-    pub icon_cache: HashMap<String, image::Handle>,
+    pub icon_cache: HashMap<String, ModrinthCachedIcon>,
     pub loading_icons: HashMap<String, task::Handle>, // handle to cancel the task in FLIGHT
     pub show_amount: u8,
     pub index: ModrinthSearchIndex,
@@ -70,11 +70,8 @@ pub enum LinkMsg {
 #[derive(Debug, Clone)]
 pub(crate) enum ModrinthMsg {
     Page(u16),
-    UpdateCategories {
-        project_type: ModrinthProjectType,
-        data: ModrinthTaskResult<Vec<ModrinthCategoryUnit>>,
-    },
-    SetCategoryType(ModrinthCategoryUnit),
+    UpdateCategories(ModrinthTaskResult<Vec<ModrinthCategoryUnit>>),
+    SelectCategory(ModrinthCategoryUnit),
     FetchedList {
         page: u16,
         data: ModrinthTaskResult<ModrinthSearchResult>,
@@ -83,10 +80,9 @@ pub(crate) enum ModrinthMsg {
     Search,
     ImageLoaded {
         url: String,
-        data: ModrinthTaskResult<image::Handle>,
+        data: ModrinthTaskResult<ModrinthCachedIcon>,
     },
     ProjectPoppedIn(usize), // by item in Vec
-    ProjectPoppedOut(usize),
     ShowAmount(u8),
     Index(ModrinthSearchIndex),
     ShowUnsupported(bool),
@@ -117,6 +113,7 @@ impl ModrinthState {
     pub fn new(
         instance: &Instance,
         project_type: ModrinthProjectType,
+        category_cache: &mut Loadable<Vec<ModrinthCategoryUnit>>,
     ) -> (Self, Task<ModrinthMsg>) {
         let path = instance.path.clone();
 
@@ -124,8 +121,6 @@ impl ModrinthState {
             page: 1,
             total_pages: None,
             list: Loadable::NotAsked,
-            visible_projects: HashSet::new(),
-            categories: HashMap::new(),
             project_type,
             search: String::new(),
             search_temperature: 0,
@@ -150,7 +145,18 @@ impl ModrinthState {
         };
 
         let search_task = state.search_task(instance);
-        let category_task = state.category_task();
+        let category_task = if category_cache.not_asked() {
+            let client_clone = state.reqwest_client.clone();
+
+            *category_cache = Loadable::Loading;
+
+            Task::perform(
+                async move { modrinth::categories(&client_clone).await.map_err(Arc::new) },
+                ModrinthMsg::UpdateCategories,
+            )
+        } else {
+            Task::none()
+        };
 
         (state, Task::batch([search_task, category_task]))
     }
@@ -206,26 +212,6 @@ impl ModrinthState {
         task
     }
 
-    fn category_task(&mut self) -> Task<ModrinthMsg> {
-        let project_clone = self.project_type;
-        let client_clone = self.reqwest_client.clone();
-
-        self.categories.insert(project_clone, Loadable::Loading);
-
-        Task::perform(
-            async move {
-                let r = modrinth::categories(project_clone, &client_clone)
-                    .await
-                    .map_err(Arc::new);
-                (project_clone, r)
-            },
-            |(project_type, result)| ModrinthMsg::UpdateCategories {
-                project_type,
-                data: result,
-            },
-        )
-    }
-
     fn project_version_task(&mut self, held_instance: &Instance, id: String) -> Task<ModrinthMsg> {
         let client_clone = self.reqwest_client.clone();
 
@@ -252,25 +238,28 @@ impl ModrinthState {
         &mut self,
         msg: ModrinthMsg,
         held_instance: &Instance,
+        category_cache: &mut Loadable<Vec<ModrinthCategoryUnit>>,
         toaster: &mut iced_toaster::Toaster<Message>,
+        data_path: &Path,
         no_link_dialog: &mut bool,
     ) -> Action<Event, ModrinthMsg> {
         match msg {
             ModrinthMsg::Page(page) => {
                 self.page = page;
+                self.icon_cache.clear();
+
                 return Action::task(self.search_task(held_instance));
             }
-            ModrinthMsg::UpdateCategories { project_type, data } => match data {
+            ModrinthMsg::UpdateCategories(data) => match data {
                 Ok(categories) => {
-                    self.categories
-                        .insert(project_type, Loadable::Loaded(categories));
+                    *category_cache = Loadable::Loaded(categories);
                 }
                 Err(e) => {
                     spdlog::error!("failed to load Modrinth categories: {:?}", e);
-                    self.categories.insert(project_type, Loadable::Failed(e));
+                    *category_cache = Loadable::Failed(e);
                 }
             },
-            ModrinthMsg::SetCategoryType(kind) => {
+            ModrinthMsg::SelectCategory(kind) => {
                 if self.category_type.contains(&kind) {
                     self.category_type.retain(|a| a != &kind);
                 } else {
@@ -304,13 +293,12 @@ impl ModrinthState {
                     return Action::none();
                 };
 
-                self.visible_projects.clear();
                 self.loading_icons.clear();
 
                 match data {
                     Ok(results) => {
                         if results.total_hits == 0 {
-                            self.list = Loadable::Loaded(Vec::new());
+                            self.list = Loadable::Loaded(list::Content::new());
                             self.total_pages = Some(1);
                             self.page = 1;
                             return Action::none();
@@ -325,7 +313,7 @@ impl ModrinthState {
                             return Action::task(self.search_task(held_instance));
                         };
 
-                        self.list = Loadable::Loaded(results.hits);
+                        self.list = Loadable::Loaded(list::Content::with_items(results.hits));
 
                         self.list_scrollable_tree = iced_persistent::Tree::default();
                     }
@@ -350,8 +338,6 @@ impl ModrinthState {
                         return Action::none();
                     };
 
-                    self.visible_projects.insert(id);
-
                     // loading icons
                     if data.icon_url.is_empty() {
                         return Action::none();
@@ -363,10 +349,11 @@ impl ModrinthState {
 
                     let icon_url = data.icon_url.clone();
                     let client = self.reqwest_client.clone();
+                    let cache_dir = data_path.join("cache");
 
                     let (task, mut handle) = Task::perform(
                         async move {
-                            let r = modrinth::fetch_icon(&icon_url, &client)
+                            let r = modrinth::fetch_icon(&icon_url, &client, &cache_dir)
                                 .await
                                 .map_err(Arc::new);
                             (r, icon_url)
@@ -382,11 +369,10 @@ impl ModrinthState {
                     return Action::task(task);
                 }
             }
-            ModrinthMsg::ProjectPoppedOut(id) => {
-                self.visible_projects.remove(&id);
-            }
             ModrinthMsg::ShowAmount(amount) => {
+                self.page = 1;
                 self.show_amount = amount;
+
                 return Action::task(self.search_task(held_instance));
             }
             ModrinthMsg::Index(index) => {
@@ -599,7 +585,9 @@ impl App {
         let action = state.update(
             msg,
             inst,
+            &mut self.cached_modrinth_categories,
             &mut self.toaster,
+            &self.data_path,
             &mut self.settings.no_link_dialog,
         );
 

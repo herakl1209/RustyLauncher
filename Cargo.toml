@@ -15,7 +15,7 @@ iced.default-features = false
 iced.features = [
   "advanced",
   "svg",
-  "image-without-codecs",
+  "image",
   "tokio",
   "sipper",
   "qr_code",
@@ -91,27 +91,27 @@ os_info = "3"
 which = "8" # for finding MangoHud and gamemode
 
 [patch.crates-io]
-iced.git = "https://github.com/iced-rs/iced.git"
-iced.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
+iced.git = "https://github.com/iced-rs/iced"
+iced.rev = "a4d9b78f1296211d2dc7a698c644a8ce61f5ad43"
 
-iced_core.git = "https://github.com/iced-rs/iced.git"
-iced_core.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
+iced_core.git = "https://github.com/iced-rs/iced"
+iced_core.rev = "a4d9b78f1296211d2dc7a698c644a8ce61f5ad43"
 
-iced_widget.git = "https://github.com/iced-rs/iced.git"
-iced_widget.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
+iced_widget.git = "https://github.com/iced-rs/iced"
+iced_widget.rev = "a4d9b78f1296211d2dc7a698c644a8ce61f5ad43"
 
-iced_runtime.git = "https://github.com/iced-rs/iced.git"
-iced_runtime.rev = "36b6ed0aec85fb01afbb63b4f48afa7763487967"
+iced_runtime.git = "https://github.com/iced-rs/iced"
+iced_runtime.rev = "a4d9b78f1296211d2dc7a698c644a8ce61f5ad43"
 
-sweeten.git = "https://github.com/airstrike/sweeten.git"
-sweeten.rev = "40705407afcb9f8c991d9bb457c5e13620ece64f"
+sweeten.git = "https://github.com/herakl1209/sweeten"
+sweeten.rev = "6dd5996f8b73aa23f48260634a378fad958ed7fe"
 
 iced_dialog.git = "git://git.pml68.dev/iced_dialog"
 iced_dialog.rev = "7a66942275fb6db4cb477cfc3e7d0acf312422b1"
 
-# iced_palace is a fork and iced_toaster is mine, so we can rely on them :)
-iced_palace.git = "https://github.com/herakl1209/iced_palace.git"
-iced_toaster.git = "https://codeberg.org/herakl/iced_toaster.git"
+iced_palace.git = "https://github.com/hecrj/iced_palace"
+
+iced_toaster.git = "https://codeberg.org/herakl/iced_toaster"
 
 [profile.dev]
 opt-level = 1
