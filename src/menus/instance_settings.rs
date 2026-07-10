@@ -72,7 +72,7 @@ impl InstanceSettingsMenu {
                 text(fl!("inst-settings-jvm-dialog-major")).width(64.0),
                 space::horizontal(),
                 space::horizontal(),
-                text(fl!("inst-settings-jvm-dialog-vendor")).width(64.0),
+                text(fl!("inst-settings-jvm-dialog-vendor")).width(96.0),
                 space::horizontal(),
                 space::horizontal(),
                 text(fl!("inst-settings-jvm-dialog-version")).width(64.0)
@@ -97,8 +97,9 @@ impl InstanceSettingsMenu {
                                             space::horizontal(),
                                             space::horizontal(),
                                             text(&install.vendor)
-                                                .width(64.0)
-                                                .ellipsis(text::Ellipsis::End),
+                                                .width(96.0)
+                                                .ellipsis(text::Ellipsis::End)
+                                                .wrapping(text::Wrapping::None),
                                             space::horizontal(),
                                             space::horizontal(),
                                             text(&install.version)
