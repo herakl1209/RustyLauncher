@@ -6,9 +6,9 @@ use crate::{
     handlers::{download_prep::PrepMessage, instance_settings::InstanceConfMsg},
     instances::{Instance, Loader},
     modrinth::{
-        self, ModrinthCachedIcon, ModrinthCategoryUnit, ModrinthProject, ModrinthProjectType,
-        ModrinthSearchHit, ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion,
-        ModrinthVersionType,
+        self, ModrinthCachedIcon, ModrinthCategoryUnit, ModrinthIconCache, ModrinthIconCacheError,
+        ModrinthIconCacheItem, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
+        ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion, ModrinthVersionType,
     },
     utils::GenericLoadable,
 };
@@ -80,7 +80,10 @@ pub(crate) enum ModrinthMsg {
     Search,
     ImageLoaded {
         url: String,
-        data: ModrinthTaskResult<ModrinthCachedIcon>,
+        data: Result<
+            (ModrinthCachedIcon, Option<(String, ModrinthIconCacheItem)>),
+            Arc<ModrinthIconCacheError>,
+        >,
     },
     ProjectPoppedIn(usize), // by item in Vec
     ShowAmount(u8),
@@ -239,6 +242,7 @@ impl ModrinthState {
         msg: ModrinthMsg,
         held_instance: &Instance,
         category_cache: &mut Loadable<Vec<ModrinthCategoryUnit>>,
+        disk_icon_cache: &mut ModrinthIconCache,
         toaster: &mut iced_toaster::Toaster<Message>,
         data_path: &Path,
         no_link_dialog: &mut bool,
@@ -324,12 +328,16 @@ impl ModrinthState {
                 }
             }
             ModrinthMsg::ImageLoaded { url, data } => match data {
-                Ok(handle) => {
-                    self.icon_cache.insert(url, handle);
+                Ok((icon, None)) => {
+                    self.icon_cache.insert(url, icon);
+                }
+                Ok((icon, Some((hash, data)))) => {
+                    self.icon_cache.insert(url, icon);
+                    disk_icon_cache.0.insert(hash, data);
                 }
                 Err(e) => {
                     spdlog::error!("failed to fetch icon from Modrinth's CDN: {:?}", e);
-                    toaster.push(error_toast!(e.localize()));
+                    toaster.push(error_toast!(e.to_string()));
                 }
             },
             ModrinthMsg::ProjectPoppedIn(id) => {
@@ -350,12 +358,16 @@ impl ModrinthState {
                     let icon_url = data.icon_url.clone();
                     let client = self.reqwest_client.clone();
                     let cache_dir = data_path.join("cache");
+                    let hash = ModrinthIconCache::hash(&icon_url);
+                    let entry = disk_icon_cache.0.get(&hash).cloned();
 
                     let (task, mut handle) = Task::perform(
                         async move {
-                            let r = modrinth::fetch_icon(&icon_url, &client, &cache_dir)
-                                .await
-                                .map_err(Arc::new);
+                            let r = ModrinthIconCache::get_icon(
+                                entry, hash, &client, &cache_dir, &icon_url,
+                            )
+                            .await
+                            .map_err(Arc::new);
                             (r, icon_url)
                         },
                         |(data, url)| ModrinthMsg::ImageLoaded { url, data },
@@ -586,6 +598,7 @@ impl App {
             msg,
             inst,
             &mut self.cached_modrinth_categories,
+            &mut self.modrinth_icon_cache,
             &mut self.toaster,
             &self.data_path,
             &mut self.settings.no_link_dialog,

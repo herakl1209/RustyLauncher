@@ -245,6 +245,7 @@ auth-toast-cancel = Sign in cancelled.
 dialog-error-settings-title = Failed to load settings
 dialog-error-themes-title = Failed to load theme
 dialog-error-account-store-title = Failed to load account data
+dialog-error-modrinth-icon-cache-title = Failed to load Modrinth disk cache
 dialog-error-inst-settings-title = Failed to save { -profile } settings
 dialog-error-inst-creation-title = Failed to create { -profile }
 dialog-error-account-title = Failed to login

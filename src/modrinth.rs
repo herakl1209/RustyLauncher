@@ -1,8 +1,14 @@
 use iced::widget;
 use serde::{Deserialize, Serialize};
 
-use crate::{download_streamer, instances::Loader};
-use std::path::Path;
+use crate::{
+    download_streamer,
+    error::Localizable,
+    instances::Loader,
+    io::{IoResult, load_json, save_json},
+};
+use snafu::prelude::*;
+use std::{collections::HashMap, path::Path};
 
 const CATEGORY_URL: &str = "https://api.modrinth.com/v2/tag/category";
 
@@ -329,40 +335,161 @@ pub enum ModrinthCachedIcon {
     Svg(widget::svg::Handle),
 }
 
-/// Fetch Icon by URL.
-pub async fn fetch_icon(
-    url: &str,
-    client: &reqwest::Client,
-    cache_dir: &Path,
-) -> reqwest::Result<ModrinthCachedIcon> {
-    let request = client.get(url).send().await?;
-    let headers = request.headers().clone();
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct ModrinthIconCacheItem {
+    etag: String,
+    max_age: i64,
+    received_at: i64,
+}
 
-    // Could we have used the Content-Type header here? Yes. But for some reason it's inaccurate in some cases
-    if let Some(etag) = headers.get("etag").and_then(|v| v.to_str().ok())
-        && let Some(file_extension) = url.split('.').last()
-    {
-        // widget::image::Handle::from_path automatically detects the extension from the file's
-        // data now! Thanks hecrj!
-        let cached_path = cache_dir.join(format!("{}", etag.trim_matches('"')));
+#[derive(Serialize, Deserialize, Default)]
+pub struct ModrinthIconCache(pub HashMap<String, ModrinthIconCacheItem>);
 
-        if !cached_path.exists() {
-            let data = request.bytes().await?;
-            std::fs::write(&cached_path, data).expect("oh noes");
-        };
+#[derive(Debug, Snafu)]
+pub enum ModrinthIconCacheError {
+    #[snafu(display("{}", source.localize()))]
+    NetworkError { source: reqwest::Error },
+    #[snafu(display("{}", source.localize()))]
+    IoError { source: std::io::Error },
+    #[snafu(whatever, display("{message}"))]
+    Whatever { message: String },
+}
 
-        return Ok(if file_extension == "svg" {
-            ModrinthCachedIcon::Svg(widget::svg::Handle::from_path(cached_path))
-        } else {
-            ModrinthCachedIcon::Image(widget::image::Handle::from_path(cached_path))
-        });
+pub type ModrinthIconCacheResult<T, E = ModrinthIconCacheError> = Result<T, E>;
+
+impl ModrinthIconCache {
+    fn get_max_age(headers: &reqwest::header::HeaderMap) -> Option<i64> {
+        headers
+            .get(reqwest::header::CACHE_CONTROL)?
+            .to_str()
+            .ok()?
+            .split(',')
+            .find_map(|directive| {
+                let (key, value) = directive.split_once('=')?;
+                key.trim()
+                    .eq_ignore_ascii_case("max-age")
+                    .then(|| value.trim().parse::<i64>().ok())
+                    .flatten()
+            })
     }
 
-    // this shouldn't really happen, so just attempt to fetch bytes and return as an image
-    spdlog::warn!("etag/file_extension doesn't exist on url: {url}. downloading raw data...");
+    pub fn hash(url: &str) -> String {
+        sha1_smol::Sha1::from(url).digest().to_string()
+    }
 
-    let bytes = request.bytes().await?;
-    Ok(ModrinthCachedIcon::Image(
-        widget::image::Handle::from_bytes(bytes),
-    ))
+    pub async fn get_icon(
+        entry: Option<ModrinthIconCacheItem>,
+        hash: String,
+        client: &reqwest::Client,
+        cache_dir: &Path,
+        url: &str,
+    ) -> ModrinthIconCacheResult<(ModrinthCachedIcon, Option<(String, ModrinthIconCacheItem)>)>
+    {
+        let now = jiff::Timestamp::now().as_second();
+        let path = cache_dir.join(&hash);
+        let Some(ext) = url.split('.').last() else {
+            whatever!("url has no file extension. shouldn't happen")
+        };
+
+        if let Some(cached) = entry
+            && path.exists()
+        {
+            let mut modified = cached.clone();
+
+            if (now - cached.received_at) >= cached.max_age {
+                let mut headers = reqwest::header::HeaderMap::new();
+                headers.insert(reqwest::header::IF_NONE_MATCH, cached.etag.parse().unwrap());
+
+                let refresh_request = client
+                    .get(url)
+                    .headers(headers)
+                    .send()
+                    .await
+                    .context(NetworkSnafu)?
+                    .error_for_status()
+                    .context(NetworkSnafu)?;
+                let received_headers = refresh_request.headers().clone();
+
+                modified.received_at = now;
+
+                if refresh_request.status() != reqwest::StatusCode::NOT_MODIFIED {
+                    // we have gotten the full body and new headers
+                    let bytes = refresh_request.bytes().await.context(NetworkSnafu)?;
+
+                    if let Some(etag) = received_headers
+                        .get(reqwest::header::ETAG)
+                        .and_then(|v| v.to_str().ok())
+                        && let Some(max_age) = ModrinthIconCache::get_max_age(&received_headers)
+                    {
+                        modified.etag = etag.to_string();
+                        modified.max_age = max_age;
+
+                        tokio::fs::write(&path, bytes).await.context(IoSnafu)?;
+                    }
+                }
+            }
+
+            return Ok((
+                if ext == "svg" {
+                    ModrinthCachedIcon::Svg(widget::svg::Handle::from_path(path))
+                } else {
+                    ModrinthCachedIcon::Image(widget::image::Handle::from_path(path))
+                },
+                Some((hash, modified)),
+            ));
+        }
+
+        let request = client
+            .get(url)
+            .send()
+            .await
+            .context(NetworkSnafu)?
+            .error_for_status()
+            .context(NetworkSnafu)?;
+        let headers = request.headers().clone();
+        let bytes = request.bytes().await.context(NetworkSnafu)?;
+
+        if let Some(etag) = headers
+            .get(reqwest::header::ETAG)
+            .and_then(|v| v.to_str().ok())
+            && let Some(max_age) = ModrinthIconCache::get_max_age(&headers)
+        {
+            tokio::fs::write(&path, bytes).await.context(IoSnafu)?;
+
+            return Ok((
+                if ext == "svg" {
+                    ModrinthCachedIcon::Svg(widget::svg::Handle::from_path(path))
+                } else {
+                    ModrinthCachedIcon::Image(widget::image::Handle::from_path(path))
+                },
+                Some((
+                    hash,
+                    ModrinthIconCacheItem {
+                        etag: etag.to_string(),
+                        max_age,
+                        received_at: now,
+                    },
+                )),
+            ));
+        }
+
+        spdlog::warn!("failed to get etag/max_age headers from url: {url}... returning raw bytes");
+
+        Ok((
+            if ext == "svg" {
+                ModrinthCachedIcon::Svg(widget::svg::Handle::from_memory(bytes.to_vec()))
+            } else {
+                ModrinthCachedIcon::Image(widget::image::Handle::from_bytes(bytes))
+            },
+            None,
+        ))
+    }
+
+    pub fn load(data_path: &Path) -> IoResult<ModrinthIconCache> {
+        load_json(data_path, "modrinth-cache.json")
+    }
+
+    pub fn save(&self, data_path: &Path) -> IoResult<()> {
+        save_json(&self, data_path, "modrinth-cache.json")
+    }
 }

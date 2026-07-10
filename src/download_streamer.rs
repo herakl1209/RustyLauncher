@@ -1,9 +1,6 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::{
-    io::{BufWriter, Write},
-    path::PathBuf,
-};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter};
 
 use iced::futures::{StreamExt, stream};
 use iced::task::{Sipper, sipper};
@@ -128,9 +125,7 @@ pub enum DownloadProgressMessage {
 }
 
 async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
-    use std::io::Read;
-
-    let mut file = std::fs::File::open(path).context(IoSnafu {
+    let mut file = tokio::fs::File::open(path).await.context(IoSnafu {
         path: path.display().to_string(),
     })?;
     let mut buf = [0u8; 8192];
@@ -142,7 +137,7 @@ async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
     };
 
     loop {
-        let n = file.read(&mut buf).context(IoSnafu {
+        let n = file.read(&mut buf).await.context(IoSnafu {
             path: path.display().to_string(),
         })?;
         if n == 0 {
@@ -184,7 +179,7 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
     }
 
     if let Some(parent) = entry.path.parent() {
-        std::fs::create_dir_all(parent).context(IoSnafu {
+        tokio::fs::create_dir_all(parent).await.context(IoSnafu {
             path: parent.display().to_string(),
         })?;
     }
@@ -195,11 +190,13 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
             .with_added_extension(format!("part.{}", uuid::Uuid::new_v4())),
     );
 
-    let file = std::fs::File::create(&part_file.0).context(IoSnafu {
-        path: &entry.path.display().to_string(),
-    })?;
+    let file = tokio::fs::File::create(&part_file.0)
+        .await
+        .context(IoSnafu {
+            path: &entry.path.display().to_string(),
+        })?;
 
-    let mut writer = BufWriter::new(&file);
+    let mut writer = BufWriter::new(file);
 
     let mut hasher: Option<Hasher> = match &entry.checksum {
         Some(Checksum::Sha1(_)) => Some(Hasher::Sha1(sha1_smol::Sha1::new())),
@@ -217,7 +214,7 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         .context(NetworkSnafu)?;
 
     while let Some(chunk) = response.chunk().await.context(NetworkSnafu)? {
-        writer.write_all(&chunk).context(IoSnafu {
+        writer.write_all(&chunk).await.context(IoSnafu {
             path: &part_file.0.display().to_string(),
         })?;
 
@@ -226,7 +223,7 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         }
     }
 
-    writer.flush().context(IoSnafu {
+    writer.flush().await.context(IoSnafu {
         path: part_file.0.display().to_string(),
     })?;
 
@@ -243,18 +240,20 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         }
     }
     // rename part file back to normal lol
-    std::fs::rename(&part_file.0, &entry.path).context(IoSnafu {
-        path: part_file.0.display().to_string(),
-    })?;
+    tokio::fs::rename(&part_file.0, &entry.path)
+        .await
+        .context(IoSnafu {
+            path: part_file.0.display().to_string(),
+        })?;
 
     #[cfg(unix)]
     if entry.executable {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&entry.path, std::fs::Permissions::from_mode(0o755)).context(
-            IoSnafu {
+        tokio::fs::set_permissions(&entry.path, std::fs::Permissions::from_mode(0o755))
+            .await
+            .context(IoSnafu {
                 path: &entry.path.display().to_string(),
-            },
-        )?;
+            })?;
     }
 
     Ok(())

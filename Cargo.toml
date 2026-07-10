@@ -57,7 +57,7 @@ flate2 = "1"
 tar = "0.4"
 
 tokio.version = "1"
-tokio.features = ["rt", "time", "process", "macros"]
+tokio.features = ["fs", "time", "process", "macros"]
 tokio-util.version = "0.7"
 tokio-util.features = ["io"]
 
@@ -92,16 +92,16 @@ which = "8" # for finding MangoHud and gamemode
 
 [patch.crates-io]
 iced.git = "https://github.com/iced-rs/iced"
-iced.rev = "a4d9b78f1296211d2dc7a698c644a8ce61f5ad43"
+iced.rev = "56b706fcd35aa881baede77a696bbb842773fdc6"
 
 iced_core.git = "https://github.com/iced-rs/iced"
-iced_core.rev = "a4d9b78f1296211d2dc7a698c644a8ce61f5ad43"
+iced_core.rev = "56b706fcd35aa881baede77a696bbb842773fdc6"
 
 iced_widget.git = "https://github.com/iced-rs/iced"
-iced_widget.rev = "a4d9b78f1296211d2dc7a698c644a8ce61f5ad43"
+iced_widget.rev = "56b706fcd35aa881baede77a696bbb842773fdc6"
 
 iced_runtime.git = "https://github.com/iced-rs/iced"
-iced_runtime.rev = "a4d9b78f1296211d2dc7a698c644a8ce61f5ad43"
+iced_runtime.rev = "56b706fcd35aa881baede77a696bbb842773fdc6"
 
 sweeten.git = "https://github.com/herakl1209/sweeten"
 sweeten.rev = "6dd5996f8b73aa23f48260634a378fad958ed7fe"

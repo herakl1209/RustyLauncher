@@ -262,6 +262,7 @@ auth-toast-cancel = Вход отменён.
 dialog-error-settings-title = Не удалось загрузить настройки
 dialog-error-themes-title = Не удалось загрузить тему
 dialog-error-account-store-title = Не удалось загрузить данные об аккаунтах
+dialog-error-modrinth-icon-cache-title = Не удалось загрузить данные о кэше Modrinth
 dialog-error-inst-settings-title = Не удалось сохранить настройки { -profile(case: "genetive") }
 dialog-error-inst-creation-title = Не удалось создать { -profile }
 dialog-error-account-title = Не удалось войти в аккаунт

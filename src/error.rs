@@ -63,6 +63,7 @@ impl Localizable for ZipError {
 pub enum DialogError {
     Settings(Arc<io::IoError>),
     AccountData(Arc<io::IoError>),
+    ModrinthIconCache(Arc<io::IoError>),
     InstanceSettings(Arc<io::IoError>),
     InstanceCreation(Arc<io::IoError>),
     Theme(Arc<themes::ThemeError>),
@@ -74,6 +75,7 @@ impl DialogError {
         text(match self {
             Self::Settings(e)
             | Self::AccountData(e)
+            | Self::ModrinthIconCache(e)
             | Self::InstanceSettings(e)
             | Self::InstanceCreation(e) => e.to_string(),
             Self::Theme(e) => e.to_string(),
@@ -90,6 +92,7 @@ impl DialogError {
         match self {
             Self::Settings(_) => fl!("dialog-error-settings-title"),
             Self::AccountData(_) => fl!("dialog-error-account-store-title"),
+            Self::ModrinthIconCache(_) => fl!("dialog-error-modrinth-icon-cache-title"),
             Self::Theme(_) => fl!("dialog-error-themes-title"),
             Self::InstanceSettings(_) => fl!("dialog-error-inst-settings-title"),
             Self::InstanceCreation(_) => fl!("dialog-error-inst-creation-title"),

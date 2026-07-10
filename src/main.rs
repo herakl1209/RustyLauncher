@@ -41,7 +41,7 @@ use crate::{
         fabric_quilt::FabricCache,
         forge::{ForgeErrors, ForgeInstallProgress, InstallEvent},
     },
-    modrinth::ModrinthCategoryUnit,
+    modrinth::{ModrinthCategoryUnit, ModrinthIconCache},
     moyang::VersionManifest,
     settings::{AccountStore, Settings},
     stylefns::weakest_button,
@@ -175,6 +175,7 @@ pub(crate) struct App {
     menu: Menu,
     data_path: PathBuf,
     settings: Settings,
+    modrinth_icon_cache: ModrinthIconCache,
     cached_javas: Option<Vec<JavaInstall>>,
     cached_instances: InstanceLoadable,
     cached_vm: ManifestLoadable<VersionManifest>,
@@ -211,14 +212,16 @@ pub(crate) struct App {
 
 impl Drop for App {
     fn drop(&mut self) {
-        match self.account_store.save(&self.data_path) {
-            Ok(_) => {}
-            Err(e) => error!("failed to save accounts on exit: {:?}", e),
+        if let Err(e) = self.account_store.save(&self.data_path) {
+            error!("failed to save account data on exit: {:?}", e);
         }
 
-        match self.settings.save(&self.data_path) {
-            Ok(_) => {}
-            Err(e) => error!("failed to save settings on exit: {:?}", e),
+        if let Err(e) = self.settings.save(&self.data_path) {
+            error!("failed to save settings on exit: {:?}", e);
+        }
+
+        if let Err(e) = self.modrinth_icon_cache.save(&self.data_path) {
+            error!("failed to save modrinth disk cache on exit: {:?}", e);
         }
 
         info!("Goodbye!");
@@ -298,6 +301,17 @@ impl App {
             }
         };
 
+        let modrinth_icon_cache =
+            match ModrinthIconCache::load(data_dir.as_path()).map_err(Arc::new) {
+                Ok(modrinth_icon_cache) => modrinth_icon_cache,
+                Err(e) => {
+                    if root_existed {
+                        errors.push(DialogError::ModrinthIconCache(e));
+                    }
+                    ModrinthIconCache::default()
+                }
+            };
+
         localize::localize();
         localize::set_locale(&settings.locale);
 
@@ -348,6 +362,7 @@ impl App {
             menu: Menu::Instance,
             data_path: data_dir.clone(),
             settings,
+            modrinth_icon_cache,
             cached_javas: None,
             cached_instances: InstanceLoadable::NotAsked,
             cached_vm: ManifestLoadable::NotAsked,
