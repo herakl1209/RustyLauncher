@@ -49,7 +49,7 @@ use crate::{
 };
 
 use iced::{
-    Center, Element, Fill, Subscription, Task, Theme, clipboard,
+    Center, Element, Fill, Font, Subscription, Task, Theme, clipboard,
     font::Family,
     futures::channel::oneshot,
     task, time,
@@ -94,7 +94,7 @@ pub fn create_core_dirs(data_path: &Path) -> anyhow::Result<()> {
         &data_path.join("libraries"),
         &data_path.join("assets"),
         &data_path.join("instances"),
-        &data_path.join("rusty_logs"),
+        &data_path.join("logs"),
         &data_path.join("themes"),
         &data_path.join("versions"),
         &data_path.join("log4j_config"),
@@ -126,6 +126,12 @@ pub static SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
 
 pub const DEFAULT_THEME: Theme = Theme::CatppuccinFrappe;
 
+pub static NOTO_SANS_BYTES: &[u8] = include_bytes!("../assets/fonts/NotoSans.ttf");
+pub static NOTO_SANS_FONT: Font = Font {
+    family: Family::Name("Noto Sans"),
+    ..Font::DEFAULT
+};
+
 fn main() -> iced::Result {
     // handle directories
     let data_dir = match dirs::data_dir() {
@@ -145,7 +151,7 @@ fn main() -> iced::Result {
         .unwrap_or_else(|_| crash("RustyLauncher is already running!"));
 
     let file_sink = RotatingFileSink::builder()
-        .base_path(data_dir.join("rusty_logs/launcher.log"))
+        .base_path(data_dir.join("logs/launcher.log"))
         .rotation_policy(RotationPolicy::Daily { hour: 0, minute: 0 })
         .build_arc()
         .unwrap();
@@ -168,6 +174,8 @@ fn main() -> iced::Result {
     .subscription(App::subscription)
     .antialiasing(true)
     .font(PHOSPHOR_BYTES)
+    .font(NOTO_SANS_BYTES)
+    .default_font(NOTO_SANS_FONT)
     .run()
 }
 
