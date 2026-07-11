@@ -379,14 +379,11 @@ impl ModrinthIconCache {
 
     pub async fn get_icon(
         entry: Option<ModrinthIconCacheItem>,
-        hash: String,
+        path: &Path,
         client: &reqwest::Client,
-        cache_dir: &Path,
         url: &str,
-    ) -> ModrinthIconCacheResult<(ModrinthCachedIcon, Option<(String, ModrinthIconCacheItem)>)>
-    {
+    ) -> ModrinthIconCacheResult<(ModrinthCachedIcon, Option<ModrinthIconCacheItem>)> {
         let now = jiff::Timestamp::now().as_second();
-        let path = cache_dir.join(&hash);
         let Some(ext) = url.split('.').last() else {
             whatever!("url has no file extension. shouldn't happen")
         };
@@ -435,7 +432,7 @@ impl ModrinthIconCache {
                 } else {
                     ModrinthCachedIcon::Image(widget::image::Handle::from_path(path))
                 },
-                Some((hash, modified)),
+                Some(modified),
             ));
         }
 
@@ -462,18 +459,18 @@ impl ModrinthIconCache {
                 } else {
                     ModrinthCachedIcon::Image(widget::image::Handle::from_path(path))
                 },
-                Some((
-                    hash,
-                    ModrinthIconCacheItem {
-                        etag: etag.to_string(),
-                        max_age,
-                        received_at: now,
-                    },
-                )),
+                Some(ModrinthIconCacheItem {
+                    etag: etag.to_string(),
+                    max_age,
+                    received_at: now,
+                }),
             ));
         }
 
-        spdlog::warn!("failed to get etag/max_age headers from url: {url}... returning raw bytes");
+        spdlog::warn!(
+            "failed to get etag/max_age headers from url: {url}... returning raw bytes. headers: {:?}",
+            headers
+        );
 
         Ok((
             if ext == "svg" {

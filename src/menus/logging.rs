@@ -17,7 +17,7 @@ impl MCLogger {
         let log_column = list(&self.content, move |_, line| {
             if !self.legacy {
                 row![
-                    text(&line.timestamp_str).font(font).width(Fit.max(96)),
+                    text(&line.timestamp_str).font(font).width(Fit.max(128)),
                     text!(
                         "[{}/{}]",
                         &line.thread,

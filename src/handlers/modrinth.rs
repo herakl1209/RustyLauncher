@@ -2,7 +2,6 @@ use crate::{
     App, Menu, Message,
     action::Action,
     download_streamer,
-    error::Localizable,
     handlers::{download_prep::PrepMessage, instance_settings::InstanceConfMsg},
     instances::{Instance, Loader},
     modrinth::{
@@ -80,8 +79,9 @@ pub(crate) enum ModrinthMsg {
     Search,
     ImageLoaded {
         url: String,
+        hash: String,
         data: Result<
-            (ModrinthCachedIcon, Option<(String, ModrinthIconCacheItem)>),
+            (ModrinthCachedIcon, Option<ModrinthIconCacheItem>),
             Arc<ModrinthIconCacheError>,
         >,
     },
@@ -327,11 +327,11 @@ impl ModrinthState {
                     }
                 }
             }
-            ModrinthMsg::ImageLoaded { url, data } => match data {
+            ModrinthMsg::ImageLoaded { url, hash, data } => match data {
                 Ok((icon, None)) => {
                     self.icon_cache.insert(url, icon);
                 }
-                Ok((icon, Some((hash, data)))) => {
+                Ok((icon, Some(data))) => {
                     self.icon_cache.insert(url, icon);
                     disk_icon_cache.0.insert(hash, data);
                 }
@@ -357,20 +357,18 @@ impl ModrinthState {
 
                     let icon_url = data.icon_url.clone();
                     let client = self.reqwest_client.clone();
-                    let cache_dir = data_path.join("cache");
                     let hash = ModrinthIconCache::hash(&icon_url);
                     let entry = disk_icon_cache.0.get(&hash).cloned();
+                    let path = data_path.join(format!("cache/modrinth/{}", hash));
 
                     let (task, mut handle) = Task::perform(
                         async move {
-                            let r = ModrinthIconCache::get_icon(
-                                entry, hash, &client, &cache_dir, &icon_url,
-                            )
-                            .await
-                            .map_err(Arc::new);
-                            (r, icon_url)
+                            let r = ModrinthIconCache::get_icon(entry, &path, &client, &icon_url)
+                                .await
+                                .map_err(Arc::new);
+                            (r, hash, icon_url)
                         },
-                        |(data, url)| ModrinthMsg::ImageLoaded { url, data },
+                        |(data, hash, url)| ModrinthMsg::ImageLoaded { url, hash, data },
                     )
                     .abortable();
 

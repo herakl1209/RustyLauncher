@@ -90,17 +90,18 @@ pub(crate) fn crash(message: &str) -> ! {
 
 pub fn create_core_dirs(data_path: &Path) -> anyhow::Result<()> {
     for path in [
-        &data_path.join("java"),
-        &data_path.join("libraries"),
-        &data_path.join("assets"),
-        &data_path.join("instances"),
-        &data_path.join("logs"),
-        &data_path.join("themes"),
-        &data_path.join("versions"),
-        &data_path.join("log4j_config"),
-        &data_path.join("cache"),
+        "java",
+        "libraries",
+        "assets",
+        "instances",
+        "logs",
+        "themes",
+        "versions",
+        "log4j_config",
+        "cache",
+        "cache/modrinth",
     ] {
-        std::fs::create_dir_all(path)?;
+        std::fs::create_dir_all(data_path.join(path))?;
     }
 
     Ok(())
