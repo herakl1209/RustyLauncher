@@ -127,12 +127,6 @@ pub static SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
 
 pub const DEFAULT_THEME: Theme = Theme::CatppuccinFrappe;
 
-pub static NOTO_SANS_BYTES: &[u8] = include_bytes!("../assets/fonts/NotoSans.ttf");
-pub static NOTO_SANS_FONT: Font = Font {
-    family: Family::Name("Noto Sans"),
-    ..Font::DEFAULT
-};
-
 fn main() -> iced::Result {
     // handle directories
     let data_dir = match dirs::data_dir() {
@@ -175,8 +169,6 @@ fn main() -> iced::Result {
     .subscription(App::subscription)
     .antialiasing(true)
     .font(PHOSPHOR_BYTES)
-    .font(NOTO_SANS_BYTES)
-    .default_font(NOTO_SANS_FONT)
     .run()
 }
 

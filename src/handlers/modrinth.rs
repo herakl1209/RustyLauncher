@@ -17,7 +17,7 @@ use iced::{
 };
 use iced_toaster::error_toast;
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::{HashMap, HashSet, hash_map::Entry},
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -25,7 +25,7 @@ use sweeten::widget::list;
 
 type ModrinthTaskResult<T> = Result<T, Arc<reqwest::Error>>;
 
-// smol Loadable enum to make everything more explicit and sdtore errors
+// smol Loadable enum to make everything more explicit and store errors
 pub type Loadable<T, E = Arc<reqwest::Error>> = GenericLoadable<T, E>;
 
 pub struct SelectedProject {
@@ -43,13 +43,13 @@ pub(crate) struct ModrinthState {
     pub search_temperature: usize,
     pub reqwest_client: reqwest::Client,
     pub icon_cache: HashMap<String, ModrinthCachedIcon>,
-    pub loading_icons: HashMap<String, task::Handle>, // handle to cancel the task in FLIGHT
+    pub loading_icons: HashSet<String>,
     pub show_amount: u8,
     pub index: ModrinthSearchIndex,
     pub selected_instance: PathBuf,
     pub show_unsupported: bool,
     pub list_scrollable_tree: iced_persistent::Tree, // to make sure that the scrollable doesn't reset with the project sidebar
-    pub research_handle: Option<task::Handle>,
+    pub search_handle: Option<task::Handle>,
     pub selected_project: Option<SelectedProject>,
     pub cached_projects: HashMap<String, Loadable<ModrinthProject>>,
     pub cached_project_versions: HashMap<String, Loadable<combo_box::State<ModrinthVersion>>>,
@@ -133,13 +133,13 @@ impl ModrinthState {
                 .build()
                 .unwrap(),
             icon_cache: HashMap::new(),
-            loading_icons: HashMap::new(),
+            loading_icons: HashSet::new(),
             show_amount: 10,
             index: ModrinthSearchIndex::Downloads,
             selected_instance: path,
             show_unsupported: false,
             list_scrollable_tree: iced_persistent::Tree::default(),
-            research_handle: None,
+            search_handle: None,
             selected_project: None,
             cached_projects: HashMap::new(),
             cached_project_versions: HashMap::new(),
@@ -181,7 +181,7 @@ impl ModrinthState {
 
         self.list = Loadable::Loading;
 
-        if let Some(handle) = self.research_handle.take()
+        if let Some(handle) = self.search_handle.take()
             && !handle.is_aborted()
         {
             handle.abort();
@@ -210,7 +210,7 @@ impl ModrinthState {
             |(r, page)| ModrinthMsg::FetchedList { page, data: r },
         )
         .abortable();
-        self.research_handle = Some(handle);
+        self.search_handle = Some(handle);
 
         task
     }
@@ -297,8 +297,6 @@ impl ModrinthState {
                     return Action::none();
                 };
 
-                self.loading_icons.clear();
-
                 match data {
                     Ok(results) => {
                         if results.total_hits == 0 {
@@ -351,17 +349,21 @@ impl ModrinthState {
                         return Action::none();
                     };
 
-                    if self.loading_icons.contains_key(&data.icon_url) {
+                    if self.loading_icons.contains(&data.icon_url) {
                         return Action::none();
                     };
 
                     let icon_url = data.icon_url.clone();
                     let client = self.reqwest_client.clone();
+
                     let hash = ModrinthIconCache::hash(&icon_url);
                     let entry = disk_icon_cache.0.get(&hash).cloned();
-                    let path = data_path.join(format!("cache/modrinth/{}", hash));
+                    let path = data_path.join(format!("cache/modrinth/{hash}"));
 
-                    let (task, mut handle) = Task::perform(
+                    self.loading_icons.insert(icon_url.clone());
+
+                    // task is no longer abortable, because with the new cache system that would possibly mean half written files on disk
+                    return Action::task(Task::perform(
                         async move {
                             let r = ModrinthIconCache::get_icon(entry, &path, &client, &icon_url)
                                 .await
@@ -369,14 +371,7 @@ impl ModrinthState {
                             (r, hash, icon_url)
                         },
                         |(data, hash, url)| ModrinthMsg::ImageLoaded { url, hash, data },
-                    )
-                    .abortable();
-
-                    handle = handle.abort_on_drop();
-
-                    self.loading_icons.insert(data.icon_url.clone(), handle);
-
-                    return Action::task(task);
+                    ));
                 }
             }
             ModrinthMsg::ShowAmount(amount) => {
@@ -535,18 +530,11 @@ impl ModrinthState {
                 return Action::instruction(Event::Download);
             }
             ModrinthMsg::Close => {
-                if let Some(handle) = self.research_handle.take()
+                if let Some(handle) = self.search_handle.take()
                     && !handle.is_aborted()
                 {
                     handle.abort()
                 };
-
-                // abort all icon load handles
-                for (_, handle) in self.loading_icons.iter() {
-                    if !handle.is_aborted() {
-                        handle.abort()
-                    }
-                }
 
                 return Action::instruction(Event::Close);
             }

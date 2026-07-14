@@ -12,7 +12,7 @@ use iced_persistent::persistent;
 use sweeten::{checkbox, list, pick_list, scrollable};
 
 use crate::{
-    App, Message, NOTO_SANS_FONT,
+    App, Message,
     error::Localizable,
     fl,
     handlers::modrinth::{
@@ -496,7 +496,6 @@ impl ModrinthState {
                         markdown::Settings::with_style(markdown::Style {
                             inline_code_font: mono_font,
                             code_block_font: mono_font,
-                            font: NOTO_SANS_FONT,
                             ..markdown::Style::from_palette(theme.seed())
                         })
                     )
@@ -559,7 +558,8 @@ impl ModrinthState {
         column![
             text(fl!("link-open-warn", link = link))
                 .size(SUB_TITLE_SIZE)
-                .ellipsis(text::Ellipsis::Start),
+                .ellipsis(text::Ellipsis::Start)
+                .height(Fit.max(400)),
             checkbox(no_link_dialog)
                 .on_toggle(LinkMsg::AskToggle)
                 .label(fl!("modrinth-dont-ask-again")),
