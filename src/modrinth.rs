@@ -1,4 +1,7 @@
-use iced::widget;
+use iced::{
+    task::{Sipper, sipper},
+    widget,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -8,7 +11,10 @@ use crate::{
     io::{IoResult, load_json, save_json},
 };
 use snafu::prelude::*;
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 const CATEGORY_URL: &str = "https://api.modrinth.com/v2/tag/category";
 
@@ -340,10 +346,15 @@ pub struct ModrinthIconCacheItem {
     etag: String,
     max_age: i64,
     received_at: i64,
+    accessed_at: i64,
+    pub size_bytes: u64,
 }
 
 #[derive(Serialize, Deserialize, Default)]
-pub struct ModrinthIconCache(pub HashMap<String, ModrinthIconCacheItem>);
+pub struct ModrinthIconCache {
+    pub cache: HashMap<String, ModrinthIconCacheItem>,
+    pub total_size: u64,
+}
 
 #[derive(Debug, Snafu)]
 pub enum ModrinthIconCacheError {
@@ -356,6 +367,9 @@ pub enum ModrinthIconCacheError {
 }
 
 pub type ModrinthIconCacheResult<T, E = ModrinthIconCacheError> = Result<T, E>;
+
+pub const MODRINTH_ICON_CACHE_SIZE_BUDGET: u64 = 50 * 1024 * 1024;
+const MODRINTH_ICON_CACHE_DELETION: usize = 128;
 
 impl ModrinthIconCache {
     fn get_max_age(headers: &reqwest::header::HeaderMap) -> Option<i64> {
@@ -377,6 +391,44 @@ impl ModrinthIconCache {
         sha1_smol::Sha1::from(url).digest().to_string()
     }
 
+    pub fn cleanup(&self, cache_dir: PathBuf) -> impl Sipper<(), String> + use<> {
+        let mut sort: Vec<(&String, i64)> = self
+            .cache
+            .iter()
+            .map(|(hash, val)| (hash, val.accessed_at))
+            .collect();
+
+        sort.sort_by_key(|(_, timestamp)| *timestamp);
+
+        let deletion_hashes: Vec<String> = sort
+            .iter()
+            .take(MODRINTH_ICON_CACHE_DELETION)
+            .map(|(hash, _)| hash.to_string())
+            .collect();
+
+        sipper(|mut output| async move {
+            for hash in deletion_hashes.into_iter() {
+                let path = cache_dir.join(&hash);
+
+                if !path.exists() {
+                    spdlog::warn!(
+                        "skipping cached Modrinth icon; path doesn't exist. hash: {hash}"
+                    );
+                    continue;
+                };
+
+                match tokio::fs::remove_file(&path).await {
+                    Ok(_) => {
+                        output.send(hash).await;
+                    }
+                    Err(e) => {
+                        spdlog::warn!("failed to cleanup old modrinth disk cache entry: {:?}", e);
+                    }
+                };
+            }
+        })
+    }
+
     pub async fn get_icon(
         entry: Option<ModrinthIconCacheItem>,
         path: &Path,
@@ -388,14 +440,19 @@ impl ModrinthIconCache {
             whatever!("url has no file extension. shouldn't happen")
         };
 
-        if let Some(cached) = entry
+        if let Some(mut cached) = entry
             && path.exists()
         {
-            let mut modified = cached.clone();
+            cached.accessed_at = now;
 
             if (now - cached.received_at) >= cached.max_age {
                 let mut headers = reqwest::header::HeaderMap::new();
-                headers.insert(reqwest::header::IF_NONE_MATCH, cached.etag.parse().unwrap());
+
+                let Ok(etag) = cached.etag.parse::<reqwest::header::HeaderValue>() else {
+                    whatever!("failed to parse etag into reqwest::header::HeaderValue")
+                };
+
+                headers.insert(reqwest::header::IF_NONE_MATCH, etag);
 
                 let refresh_request = client
                     .get(url)
@@ -407,19 +464,21 @@ impl ModrinthIconCache {
                     .context(NetworkSnafu)?;
                 let received_headers = refresh_request.headers().clone();
 
-                modified.received_at = now;
+                cached.received_at = now;
 
                 if refresh_request.status() != reqwest::StatusCode::NOT_MODIFIED {
                     // we have gotten the full body and new headers
                     let bytes = refresh_request.bytes().await.context(NetworkSnafu)?;
+                    let size = bytes.len() as u64;
 
                     if let Some(etag) = received_headers
                         .get(reqwest::header::ETAG)
                         .and_then(|v| v.to_str().ok())
                         && let Some(max_age) = ModrinthIconCache::get_max_age(&received_headers)
                     {
-                        modified.etag = etag.to_string();
-                        modified.max_age = max_age;
+                        cached.etag = etag.to_string();
+                        cached.max_age = max_age;
+                        cached.size_bytes = size;
 
                         tokio::fs::write(&path, bytes).await.context(IoSnafu)?;
                     }
@@ -432,7 +491,7 @@ impl ModrinthIconCache {
                 } else {
                     ModrinthCachedIcon::Image(widget::image::Handle::from_path(path))
                 },
-                Some(modified),
+                Some(cached),
             ));
         }
 
@@ -445,6 +504,7 @@ impl ModrinthIconCache {
             .context(NetworkSnafu)?;
         let headers = request.headers().clone();
         let bytes = request.bytes().await.context(NetworkSnafu)?;
+        let size = bytes.len() as u64;
 
         if let Some(etag) = headers
             .get(reqwest::header::ETAG)
@@ -463,6 +523,8 @@ impl ModrinthIconCache {
                     etag: etag.to_string(),
                     max_age,
                     received_at: now,
+                    accessed_at: now,
+                    size_bytes: size,
                 }),
             ));
         }
