@@ -24,7 +24,7 @@ iced.features = [
   "wayland",
   "x11",
   "wgpu",
-  "crisp"
+  "crisp",
 ]
 sipper = "0.1" # used for reexports
 

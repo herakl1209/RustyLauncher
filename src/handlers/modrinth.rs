@@ -5,10 +5,9 @@ use crate::{
     handlers::{download_prep::PrepMessage, instance_settings::InstanceConfMsg},
     instances::{Instance, Loader},
     modrinth::{
-        self, MODRINTH_ICON_CACHE_SIZE_BUDGET, ModrinthCachedIcon, ModrinthCategoryUnit,
-        ModrinthIconCache, ModrinthIconCacheError, ModrinthIconCacheItem, ModrinthProject,
-        ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex, ModrinthSearchResult,
-        ModrinthVersion, ModrinthVersionType,
+        self, ModrinthCachedIcon, ModrinthCategoryUnit, ModrinthIconCache, ModrinthIconCacheError,
+        ModrinthIconCacheItem, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
+        ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion, ModrinthVersionType,
     },
     utils::GenericLoadable,
 };
@@ -55,7 +54,6 @@ pub(crate) struct ModrinthState {
     pub cached_projects: HashMap<String, Loadable<ModrinthProject>>,
     pub cached_project_versions: HashMap<String, Loadable<combo_box::State<ModrinthVersion>>>,
     pub queue: HashMap<String, ModrinthVersion>, // indexed by the Project ID with the chosen Version. the ID is used PURELY for indexation here since we can't rely much on the cache; so, the "names" of the versions are used for display
-    pub disk_cache_cleanup_handle: Option<task::Handle>,
     pub link_dialog: Option<String>,
 }
 
@@ -87,8 +85,6 @@ pub(crate) enum ModrinthMsg {
             Arc<ModrinthIconCacheError>,
         >,
     },
-    EvictDiskIconEntry(String),
-    DiskCacheFinished,
     ProjectPoppedIn(usize), // by item in Vec
     ShowAmount(u8),
     Index(ModrinthSearchIndex),
@@ -148,7 +144,6 @@ impl ModrinthState {
             cached_projects: HashMap::new(),
             cached_project_versions: HashMap::new(),
             queue: HashMap::new(),
-            disk_cache_cleanup_handle: None,
             link_dialog: None,
         };
 
@@ -170,10 +165,10 @@ impl ModrinthState {
     }
 
     fn search_task(&mut self, held_instance: &Instance) -> Task<ModrinthMsg> {
-        let query_clone = self.search.clone();
+        let query = self.search.clone();
         let client_clone = self.reqwest_client.clone();
-        let page_clone = self.page;
-        let project_clone = self.project_type;
+        let page = self.page;
+        let project_type = self.project_type;
         let show_amount = self.show_amount;
 
         let offset = (self.page - 1) as u32 * self.show_amount as u32;
@@ -195,24 +190,26 @@ impl ModrinthState {
         let (task, handle) = Task::perform(
             async move {
                 let r = modrinth::search(
-                    (!query_clone.is_empty()).then_some(query_clone),
+                    (!query.is_empty()).then_some(query),
                     offset,
                     show_amount,
                     categories,
-                    Some(project_clone),
+                    Some(project_type),
                     (loader != Loader::Vanilla
-                        && (project_clone == ModrinthProjectType::Mod
-                            || project_clone == ModrinthProjectType::Modpack))
-                        .then_some(loader),
+                        && matches!(
+                            project_type,
+                            ModrinthProjectType::Mod | ModrinthProjectType::Modpack
+                        ))
+                    .then_some(loader),
                     (!show_unsupported).then_some(version),
                     index,
                     &client_clone,
                 )
                 .await
                 .map_err(Arc::new);
-                (r, page_clone)
+                (r, page)
             },
-            |(r, page)| ModrinthMsg::FetchedList { page, data: r },
+            |(data, page)| ModrinthMsg::FetchedList { page, data },
         )
         .abortable();
         self.search_handle = Some(handle);
@@ -346,49 +343,13 @@ impl ModrinthState {
                 Ok((icon, Some(cached))) => {
                     self.icon_cache.insert(url, icon);
 
-                    disk_icon_cache.total_size += cached.size_bytes;
-                    disk_icon_cache.cache.insert(hash, cached);
-
-                    if self.disk_cache_cleanup_handle.is_none()
-                        && disk_icon_cache.total_size >= MODRINTH_ICON_CACHE_SIZE_BUDGET
-                    {
-                        // perform cleanup
-                        let cache_dir = data_path.join("cache/modrinth");
-                        let cleanup = disk_icon_cache.cleanup(cache_dir);
-
-                        let (task, handle) =
-                            Task::sip(cleanup, ModrinthMsg::EvictDiskIconEntry, |_| {
-                                ModrinthMsg::DiskCacheFinished
-                            })
-                            .abortable();
-
-                        self.disk_cache_cleanup_handle = Some(handle);
-
-                        return Action::task(task);
-                    }
+                    disk_icon_cache.0.insert(hash, cached);
                 }
                 Err(e) => {
                     spdlog::error!("failed to fetch icon from Modrinth's CDN: {:?}", e);
                     toaster.push(error_toast!(e.to_string()));
                 }
             },
-            ModrinthMsg::EvictDiskIconEntry(hash) => {
-                spdlog::info!("wiping hash: {hash}");
-
-                match disk_icon_cache.cache.entry(hash) {
-                    Entry::Occupied(e) => {
-                        disk_icon_cache.total_size -= e.get().size_bytes;
-
-                        e.remove();
-                    }
-                    Entry::Vacant(_) => {
-                        spdlog::warn!("attempted to remove vacant entry in disk cache");
-                    }
-                }
-            }
-            ModrinthMsg::DiskCacheFinished => {
-                self.disk_cache_cleanup_handle = None;
-            }
             ModrinthMsg::ProjectPoppedIn(id) => {
                 if let Loadable::Loaded(ref list) = self.list {
                     let Some(data) = list.get(id) else {
@@ -408,7 +369,7 @@ impl ModrinthState {
                     let client = self.reqwest_client.clone();
 
                     let hash = ModrinthIconCache::hash(&icon_url);
-                    let entry = disk_icon_cache.cache.get(&hash).cloned();
+                    let entry = disk_icon_cache.0.get(&hash).cloned();
                     let path = data_path.join(format!("cache/modrinth/{hash}"));
 
                     self.loading_icons.insert(icon_url.clone());
@@ -584,14 +545,6 @@ impl ModrinthState {
                 if let Some(handle) = self.search_handle.take()
                     && !handle.is_aborted()
                 {
-                    handle.abort()
-                };
-
-                if let Some(handle) = self.disk_cache_cleanup_handle.take()
-                    && !handle.is_aborted()
-                {
-                    spdlog::info!("aborting disk cache cleanup for Modrinth...");
-
                     handle.abort()
                 };
 
