@@ -569,14 +569,14 @@ impl ModrinthState {
                     };
 
                     if *no_link_dialog {
-                        let _ = open::that_detached(&link);
+                        let _ = open::that_in_background(&link);
                     } else {
                         self.link_dialog = Some(link);
                     }
                 }
                 LinkMsg::Open => {
                     if let Some(link) = self.link_dialog.take() {
-                        let _ = open::that_detached(&link);
+                        let _ = open::that_in_background(&link);
                     }
                 }
                 LinkMsg::AskToggle(t) => *no_link_dialog = t,
