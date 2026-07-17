@@ -4,12 +4,13 @@ use iced::{
     Length::Fit,
     Shrink, Theme, mouse,
     widget::{
-        Column, Row, button, center, center_x, column, combo_box, container, image, markdown,
-        mouse_area, right, row, rule, sensor, space, svg, text, text_input, tooltip, void,
+        Column, Row, button, center, center_x, column, combo_box, container, image, keyed_column,
+        markdown, mouse_area, right, row, rule, sensor, space, svg, text, text_input, tooltip,
+        void,
     },
 };
 use iced_persistent::persistent;
-use sweeten::{checkbox, list, pick_list, scrollable};
+use sweeten::{checkbox, pick_list, scrollable};
 
 use crate::{
     App, Message,
@@ -175,79 +176,85 @@ impl ModrinthState {
         installed: bool,
         categories: &'a Loadable<Vec<ModrinthCategoryUnit>>,
     ) -> Element<'a, ModrinthMsg> {
-        let icon = self.quick_icon(&hit.icon_url);
+        let content: Element<'a, ModrinthMsg> = if self.visible_projects.contains(&idx) {
+            let icon = self.quick_icon(&hit.icon_url);
 
-        let category_footer = if let Loadable::Loaded(total_categories) = categories {
-            Row::with_children(hit.categories.iter().take(3).filter_map(|item| {
-                let category = total_categories.iter().find(|a| &a.name == item)?;
+            let hit_categories = if let Loadable::Loaded(total_categories) = categories {
+                Row::with_children(hit.categories.iter().take(3).filter_map(|item| {
+                    let category = total_categories.iter().find(|a| &a.name == item)?;
 
-                Some(construct_category_content(category, true))
-            }))
-            .spacing(TIGHT_SPACING)
-        } else {
-            Row::new()
-        };
-
-        let stats_footer = |icon, num| {
-            row![icon, text(fmt_downloads(num))]
+                    Some(construct_category_content(category, true))
+                }))
                 .spacing(TIGHT_SPACING)
-                .align_y(Center)
-        };
+            } else {
+                Row::new()
+            };
 
-        let smol_secondary = |txt| text(txt).size(SMOL_TEXT_SIZE).style(text::secondary);
+            let stats_text = |icon, num| {
+                row![icon, text(fmt_downloads(num))]
+                    .spacing(TIGHT_SPACING)
+                    .align_y(Center)
+            };
 
-        let status: Element<'_, ModrinthMsg> = if self.queue.contains_key(&hit.project_id) {
-            smol_secondary(fl!("modrinth-in-queue")).into()
-        } else if installed {
-            smol_secondary(fl!("modrinth-installed")).into()
-        } else {
-            void().into()
-        };
+            let small_secondary_text = |txt| text(txt).size(SMOL_TEXT_SIZE).style(text::secondary);
 
-        let main_content = column![
-            text(fl!(
-                "modrinth-search-hit-title",
-                title = hit.title.as_str(),
-                author = hit.author.as_str()
-            ))
-            .size(SUB_TITLE_SIZE)
-            .ellipsis(text::Ellipsis::End)
-            .wrapping(text::Wrapping::None),
-            status,
-            text(&hit.description)
-                .size(SMOL_TEXT_SIZE)
+            let status: Element<'_, ModrinthMsg> = if self.queue.contains_key(&hit.project_id) {
+                small_secondary_text(fl!("modrinth-in-queue")).into()
+            } else if installed {
+                small_secondary_text(fl!("modrinth-installed")).into()
+            } else {
+                void().into()
+            };
+
+            let text_content = column![
+                text(fl!(
+                    "modrinth-search-hit-title",
+                    title = hit.title.as_str(),
+                    author = hit.author.as_str()
+                ))
+                .size(SUB_TITLE_SIZE)
                 .ellipsis(text::Ellipsis::End)
-                .height(64),
-            space::vertical(),
-            category_footer
-        ]
-        .spacing(FORM_SPACING);
-
-        let content = row![
-            column![
-                icon,
+                .wrapping(text::Wrapping::None),
+                status,
+                text(&hit.description)
+                    .size(SMOL_TEXT_SIZE)
+                    .ellipsis(text::Ellipsis::End)
+                    .height(64),
                 space::vertical(),
-                stats_footer(crate::icons::download(), hit.downloads),
-                stats_footer(crate::icons::heart(), hit.follows)
-            ],
-            main_content.width(FillPortion(5))
-        ]
-        .padding(PAGE_PADDING)
-        .spacing(FORM_SPACING);
+                hit_categories
+            ]
+            .spacing(FORM_SPACING);
 
-        sensor(
             mouse_area(
-                container(content)
-                    .width(Fill)
-                    .height(150)
-                    .style(container::bordered_box),
+                container(
+                    row![
+                        column![
+                            icon,
+                            space::vertical(),
+                            stats_text(crate::icons::download(), hit.downloads),
+                            stats_text(crate::icons::heart(), hit.follows)
+                        ],
+                        text_content.width(FillPortion(5))
+                    ]
+                    .padding(PAGE_PADDING)
+                    .spacing(FORM_SPACING),
+                )
+                .width(Fill)
+                .height(150)
+                .style(container::bordered_box),
             )
             .on_press(ModrinthMsg::ProjectSelected(Some(hit.project_id.clone())))
-            .interaction(mouse::Interaction::Pointer),
-        )
-        .anticipate(100)
-        .on_show(move |_| ModrinthMsg::ProjectPoppedIn(idx))
-        .into()
+            .interaction(mouse::Interaction::Pointer)
+            .into()
+        } else {
+            space().height(150).width(Fill).into()
+        };
+
+        sensor(content)
+            .anticipate(100)
+            .on_show(move |_| ModrinthMsg::ProjectPoppedIn(idx))
+            .on_hide(ModrinthMsg::ProjectPoppedOut(idx))
+            .into()
     }
 
     fn view_list_filtering(&self) -> Element<'_, ModrinthMsg> {
@@ -359,11 +366,11 @@ impl ModrinthState {
             Loadable::Loaded(content) => column![
                 persistent(
                     scrollable(
-                        list(content, |idx, hit| {
+                        keyed_column(content.iter().enumerate().map(|(idx, hit)| {
                             let installed = metadata.0.contains_key(&hit.project_id);
 
-                            self.card_view(idx, hit, installed, categories)
-                        })
+                            (idx, self.card_view(idx, hit, installed, categories))
+                        }))
                         .spacing(FORM_SPACING)
                     )
                     .spacing(SCROLLABLE_SPACING)

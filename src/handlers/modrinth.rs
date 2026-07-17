@@ -21,7 +21,6 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
-use sweeten::widget::list;
 
 type ModrinthTaskResult<T> = Result<T, Arc<reqwest::Error>>;
 
@@ -36,7 +35,7 @@ pub struct SelectedProject {
 pub(crate) struct ModrinthState {
     pub page: u16,
     pub total_pages: Option<u16>,
-    pub list: Loadable<list::Content<ModrinthSearchHit>>,
+    pub list: Loadable<Vec<ModrinthSearchHit>>,
     pub category_type: Vec<ModrinthCategoryUnit>,
     pub project_type: ModrinthProjectType,
     pub search: String,
@@ -44,6 +43,7 @@ pub(crate) struct ModrinthState {
     pub reqwest_client: reqwest::Client,
     pub icon_cache: HashMap<String, ModrinthCachedIcon>,
     pub loading_icons: HashSet<String>,
+    pub visible_projects: HashSet<usize>,
     pub show_amount: u8,
     pub index: ModrinthSearchIndex,
     pub selected_instance: PathBuf,
@@ -86,6 +86,7 @@ pub(crate) enum ModrinthMsg {
         >,
     },
     ProjectPoppedIn(usize), // by item in Vec
+    ProjectPoppedOut(usize),
     ShowAmount(u8),
     Index(ModrinthSearchIndex),
     ShowUnsupported(bool),
@@ -134,6 +135,7 @@ impl ModrinthState {
                 .unwrap(),
             icon_cache: HashMap::new(),
             loading_icons: HashSet::new(),
+            visible_projects: HashSet::new(),
             show_amount: 10,
             index: ModrinthSearchIndex::Downloads,
             selected_instance: path,
@@ -311,7 +313,7 @@ impl ModrinthState {
                 match data {
                     Ok(results) => {
                         if results.total_hits == 0 {
-                            self.list = Loadable::Loaded(list::Content::new());
+                            self.list = Loadable::Loaded(Vec::new());
                             self.total_pages = Some(1);
                             self.page = 1;
                             return Action::none();
@@ -326,7 +328,7 @@ impl ModrinthState {
                             return Action::task(self.search_task(held_instance));
                         };
 
-                        self.list = Loadable::Loaded(list::Content::with_items(results.hits));
+                        self.list = Loadable::Loaded(results.hits);
 
                         self.list_scrollable_tree = iced_persistent::Tree::default();
                     }
@@ -336,25 +338,31 @@ impl ModrinthState {
                     }
                 }
             }
-            ModrinthMsg::ImageLoaded { url, hash, data } => match data {
-                Ok((icon, None)) => {
-                    self.icon_cache.insert(url, icon);
-                }
-                Ok((icon, Some(cached))) => {
-                    self.icon_cache.insert(url, icon);
+            ModrinthMsg::ImageLoaded { url, hash, data } => {
+                self.loading_icons.remove(&url);
 
-                    disk_icon_cache.0.insert(hash, cached);
+                match data {
+                    Ok((icon, None)) => {
+                        self.icon_cache.insert(url, icon);
+                    }
+                    Ok((icon, Some(cached))) => {
+                        self.icon_cache.insert(url, icon);
+
+                        disk_icon_cache.0.insert(hash, cached);
+                    }
+                    Err(e) => {
+                        spdlog::error!("failed to fetch modrinth image: {:?}", e);
+                        toaster.push(error_toast!(e.to_string()));
+                    }
                 }
-                Err(e) => {
-                    spdlog::error!("failed to fetch icon from Modrinth's CDN: {:?}", e);
-                    toaster.push(error_toast!(e.to_string()));
-                }
-            },
-            ModrinthMsg::ProjectPoppedIn(id) => {
+            }
+            ModrinthMsg::ProjectPoppedIn(idx) => {
                 if let Loadable::Loaded(ref list) = self.list {
-                    let Some(data) = list.get(id) else {
+                    let Some(data) = list.get(idx) else {
                         return Action::none();
                     };
+
+                    self.visible_projects.insert(idx);
 
                     // loading icons
                     if data.icon_url.is_empty() {
@@ -385,6 +393,9 @@ impl ModrinthState {
                         |(data, hash, url)| ModrinthMsg::ImageLoaded { url, hash, data },
                     ));
                 }
+            }
+            ModrinthMsg::ProjectPoppedOut(idx) => {
+                self.visible_projects.remove(&idx);
             }
             ModrinthMsg::ShowAmount(amount) => {
                 self.page = 1;
