@@ -17,8 +17,8 @@ enabled = Enabled
 performance = Performance
 something-went-wrong = Something went wrong...
 no-search-results = Nothing here yet.
-per-page = per page: { $number }
-sort-by = sort by: { $thing }
+sort-by = sort by
+per-page = per page
 yes = Yes
 no = No
 error = Error
@@ -180,7 +180,7 @@ modrinth-index = { $kind ->
    *[downloads] Downloads
     [relevance] Relevance
     [newest] Newest
-    [updated] Recently updated
+    [updated] Updated
     [follows] Followers
 }
 modrinth-icon-error-toast = Failed to grab Modrinth icon. Error: { $error }.

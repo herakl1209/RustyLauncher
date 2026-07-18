@@ -17,8 +17,8 @@ enabled = Включено
 performance = Производительность
 something-went-wrong = Что-то пошло не так...
 no-search-results = Пока что здесь ничего нет.
-per-page = на странице: { $number }
-sort-by = сортировка по: { $thing }
+per-page = на странице
+sort-by = сортировка по
 yes = Да
 no = Нет
 error = Ошибка
@@ -197,7 +197,7 @@ modrinth-index = { $kind ->
    *[downloads] Скачиваниям
     [relevance] Популярности
     [newest] Свежести
-    [updated] Недавно обновлённым
+    [updated] Обновлённым
     [follows] Подписчикам
 }
 modrinth-icon-error-toast = Не удалось взять иконку в Modrinth. Ошибка: { $error }.

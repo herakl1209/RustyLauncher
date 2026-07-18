@@ -293,19 +293,24 @@ impl ModrinthState {
                 .align_y(Center)
                 .spacing(FORM_SPACING),
                 row![
-                    pick_list(Some(self.show_amount), PAGE_OPTIONS, |a| fl!(
-                        "per-page",
-                        number = a.to_string()
-                    ))
-                    .on_select(ModrinthMsg::ShowAmount),
-                    pick_list(Some(self.index), INDEXES, |a| fl!(
-                        "sort-by",
-                        thing = fl!("modrinth-index", kind = a.to_string())
+                    text(fl!("per-page"))
+                        .width(Fill)
+                        .ellipsis(text::Ellipsis::End),
+                    pick_list(Some(self.show_amount), PAGE_OPTIONS, u8::to_string)
+                        .on_select(ModrinthMsg::ShowAmount)
+                ]
+                .align_y(Center),
+                row![
+                    text(fl!("sort-by"))
+                        .width(Fill)
+                        .ellipsis(text::Ellipsis::End),
+                    pick_list(Some(self.index), INDEXES, |i| fl!(
+                        "modrinth-index",
+                        kind = i.to_string()
                     ))
                     .on_select(ModrinthMsg::Index)
                 ]
                 .align_y(Center)
-                .spacing(TIGHT_SPACING)
             ]
             .align_x(Center)
             .spacing(TIGHT_SPACING),
