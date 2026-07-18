@@ -61,7 +61,7 @@ impl App {
             SettingsPage::Appearance => self.settings_appearance(),
             SettingsPage::About => self.settings_about(),
         }
-        .map(Message::SettingMsg);
+        .map(Message::SettingsMsg);
 
         row![
             self.settings_sidebar(page),
@@ -100,7 +100,7 @@ impl App {
                 settings_row(
                     fl!("settings-reset"),
                     button(text(fl!("reset")).width(64).center())
-                        .on_press(SettingsMsg::DeleteThings(DeleteSomething::SettingsRequest))
+                        .on_press(SettingsMsg::DeleteThings(DeleteSomething::Settings))
                         .style(button::danger)
                 ),
                 fl!("settings-reset", "info")
@@ -109,9 +109,7 @@ impl App {
                 settings_row(
                     fl!("settings-reset-accounts"),
                     button(text(fl!("delete")).width(64).center())
-                        .on_press(SettingsMsg::DeleteThings(
-                            DeleteSomething::AccountDataRequest
-                        ))
+                        .on_press(SettingsMsg::DeleteThings(DeleteSomething::AccountData))
                         .style(button::danger)
                 ),
                 fl!("settings-reset-accounts", "info")
@@ -258,7 +256,7 @@ impl App {
                     fl!("settings-general"),
                     *page == SettingsPage::General
                 )
-                .on_press(Message::SettingMsg(SettingsMsg::PageSwitch(
+                .on_press(Message::SettingsMsg(SettingsMsg::PageSwitch(
                     SettingsPage::General
                 ))),
                 sidebar_button(
@@ -266,7 +264,7 @@ impl App {
                     fl!("settings-appearance"),
                     *page == SettingsPage::Appearance
                 )
-                .on_press(Message::SettingMsg(SettingsMsg::PageSwitch(
+                .on_press(Message::SettingsMsg(SettingsMsg::PageSwitch(
                     SettingsPage::Appearance
                 ))),
                 sidebar_button(
@@ -274,7 +272,7 @@ impl App {
                     fl!("settings-about"),
                     *page == SettingsPage::About
                 )
-                .on_press(Message::SettingMsg(SettingsMsg::PageSwitch(
+                .on_press(Message::SettingsMsg(SettingsMsg::PageSwitch(
                     SettingsPage::About
                 ))),
                 space::vertical(),

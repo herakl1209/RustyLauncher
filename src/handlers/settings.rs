@@ -1,7 +1,7 @@
 // settings menu handler, to not scatter it around main.rs
 
 use crate::{
-    App, Menu, Message,
+    App, Menu,
     error::DialogError,
     fl, localize,
     settings::{AccountStore, Settings},
@@ -39,14 +39,14 @@ pub(crate) enum SettingsMsg {
 
 #[derive(Debug, Clone)]
 pub(crate) enum DeleteSomething {
-    AccountDataRequest,
-    SettingsRequest,
     AccountData,
     Settings,
+    AccountDataCallback(MessageDialogResult),
+    SettingsCallback(MessageDialogResult),
 }
 
 impl App {
-    pub(crate) fn settings_msg_handler(&mut self, msg: SettingsMsg) -> Task<Message> {
+    pub(crate) fn settings_msg_handler(&mut self, msg: SettingsMsg) -> Task<SettingsMsg> {
         match msg {
             SettingsMsg::ThemeSwitch(theme) => self.settings.theme = theme.to_string(),
             SettingsMsg::IconSwitch(icon) => self.settings.icon = icon,
@@ -59,7 +59,7 @@ impl App {
 
                 return Task::perform(
                     async move { themes::import_theme(&data_path).await.map_err(Arc::new) },
-                    |r| Message::SettingMsg(SettingsMsg::ImportThemeResult(r)),
+                    SettingsMsg::ImportThemeResult,
                 );
             }
             SettingsMsg::ImportThemeResult(Ok(theme)) => {
@@ -69,8 +69,8 @@ impl App {
             SettingsMsg::ImportThemeResult(Err(e)) => {
                 self.dialog_errors.push(DialogError::Theme(e));
             }
-            SettingsMsg::DeleteThings(stuff) => match stuff {
-                DeleteSomething::SettingsRequest => {
+            SettingsMsg::DeleteThings(dmsg) => match dmsg {
+                DeleteSomething::Settings => {
                     return Task::perform(
                         async {
                             AsyncMessageDialog::new()
@@ -81,20 +81,22 @@ impl App {
                                 .show()
                                 .await
                         },
-                        |r| match r {
-                            MessageDialogResult::Yes => Message::SettingMsg(
-                                SettingsMsg::DeleteThings(DeleteSomething::Settings),
-                            ),
-                            _ => Message::Dummy,
-                        },
+                        |r| SettingsMsg::DeleteThings(DeleteSomething::SettingsCallback(r)),
                     );
                 }
-                DeleteSomething::Settings => {
+                DeleteSomething::SettingsCallback(MessageDialogResult::Yes) => {
+                    let locale = self.settings.locale.clone();
+
                     self.settings = Settings::default();
+                    self.settings.locale = locale;
+
                     self.toaster
                         .push(success_toast!(fl!("dialogs-setting-reset")));
                 }
-                DeleteSomething::AccountDataRequest => {
+                DeleteSomething::SettingsCallback(_) => {
+                    spdlog::info!("user declined settings reset dialog");
+                }
+                DeleteSomething::AccountData => {
                     return Task::perform(
                         async {
                             AsyncMessageDialog::new()
@@ -105,18 +107,16 @@ impl App {
                                 .show()
                                 .await
                         },
-                        |r| match r {
-                            MessageDialogResult::Yes => Message::SettingMsg(
-                                SettingsMsg::DeleteThings(DeleteSomething::AccountData),
-                            ),
-                            _ => Message::Dummy,
-                        },
+                        |r| SettingsMsg::DeleteThings(DeleteSomething::AccountDataCallback(r)),
                     );
                 }
-                DeleteSomething::AccountData => {
+                DeleteSomething::AccountDataCallback(MessageDialogResult::Yes) => {
                     self.account_store = AccountStore::default();
                     self.toaster
                         .push(success_toast!(fl!("dialogs-account-reset")));
+                }
+                DeleteSomething::AccountDataCallback(_) => {
+                    spdlog::info!("user declined account data reset dialog");
                 }
             },
             SettingsMsg::LinkDialogToggle(t) => self.settings.no_link_dialog = t,

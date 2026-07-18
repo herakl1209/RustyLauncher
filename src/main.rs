@@ -232,7 +232,7 @@ impl Drop for App {
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
     MenuSwitch(MenuInstances),
-    SettingMsg(SettingsMsg),
+    SettingsMsg(SettingsMsg),
     OAuth(OAuthMessage),
     InstancePopup(InstancePopupMessage),
     InstanceConf(InstanceConfMsg),
@@ -342,7 +342,7 @@ impl App {
                 async { tokio::task::spawn_blocking(find_all_javas).await.unwrap() },
                 Message::JavasRefreshed,
             ), // find javas
-            iced::font::list().map(|r| Message::SettingMsg(SettingsMsg::FontsLoaded(r))),
+            iced::font::list().map(|r| Message::SettingsMsg(SettingsMsg::FontsLoaded(r))),
         ];
 
         let ferry_anim = iced::Animation::new(1.0)
@@ -436,7 +436,9 @@ impl App {
             Message::InstanceConf(msg) => return self.instance_settings_handler(msg),
             Message::ModrinthMsg(msg) => return self.handle_modrinth_message(msg),
             Message::InstanceMsg(msg) => return self.instance_msg_handler(msg),
-            Message::SettingMsg(msg) => return self.settings_msg_handler(msg),
+            Message::SettingsMsg(msg) => {
+                return self.settings_msg_handler(msg).map(Message::SettingsMsg);
+            }
             Message::Dummy => {}
             Message::OfflinePopup(msg) => return self.offline_handler(msg),
             Message::DismissToast(id) => {
