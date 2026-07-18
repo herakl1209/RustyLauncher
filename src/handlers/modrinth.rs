@@ -16,8 +16,9 @@ use iced::{
     widget::{combo_box, markdown},
 };
 use iced_toaster::error_toast;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
-    collections::{HashMap, HashSet, hash_map::Entry},
+    collections::{HashMap, hash_map::Entry},
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -41,9 +42,9 @@ pub(crate) struct ModrinthState {
     pub search: String,
     pub search_temperature: usize,
     pub reqwest_client: reqwest::Client,
-    pub icon_cache: HashMap<String, ModrinthCachedIcon>,
-    pub loading_icons: HashSet<String>,
-    pub visible_projects: HashSet<usize>,
+    pub icon_cache: FxHashMap<String, ModrinthCachedIcon>,
+    pub loading_icons: FxHashSet<String>,
+    pub visible_projects: FxHashSet<usize>,
     pub show_amount: u8,
     pub index: ModrinthSearchIndex,
     pub selected_instance: PathBuf,
@@ -130,12 +131,12 @@ impl ModrinthState {
             search_temperature: 0,
             category_type: Vec::new(),
             reqwest_client: reqwest::Client::builder()
-                .user_agent("RustyLauncher/0.0.0")
+                .user_agent(format!("RustyLauncher/{}", env!("CARGO_PKG_VERSION")))
                 .build()
                 .unwrap(),
-            icon_cache: HashMap::new(),
-            loading_icons: HashSet::new(),
-            visible_projects: HashSet::new(),
+            icon_cache: FxHashMap::default(),
+            loading_icons: FxHashSet::default(),
+            visible_projects: FxHashSet::default(),
             show_amount: 10,
             index: ModrinthSearchIndex::Downloads,
             selected_instance: path,

@@ -49,7 +49,7 @@ use crate::{
 };
 
 use iced::{
-    Center, Element, Fill, Font, Subscription, Task, Theme, clipboard,
+    Center, Element, Fill, Subscription, Task, Theme, clipboard,
     font::Family,
     futures::channel::oneshot,
     task, time,
@@ -326,7 +326,7 @@ impl App {
             ..Default::default()
         });
 
-        let tasks = vec![
+        let tasks = [
             open.discard(),
             Task::perform(
                 async move {
