@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use iced::{
     Alignment::Center,
     ContentFit, Element, Fill, FillPortion, Font,
@@ -17,7 +19,7 @@ use crate::{
     error::Localizable,
     fl,
     handlers::modrinth::{
-        LinkMsg, Loadable, ModrinthMsg, ModrinthState, PAGE_OPTIONS, SelectedProject,
+        LinkMsg, Loadable, ModrinthMsg, ModrinthState, PAGE_OPTIONS, RetryMsg, SelectedProject,
     },
     instances::InstanceModrinthData,
     modrinth::{
@@ -87,6 +89,27 @@ const INDEXES: [ModrinthSearchIndex; 5] = [
 ];
 
 impl ModrinthState {
+    fn error_view<'a>(
+        &'a self,
+        error: &'a Arc<reqwest::Error>,
+        mono_font: Font,
+        retry: Option<RetryMsg>,
+    ) -> Element<'a, ModrinthMsg> {
+        center(
+            column![
+                text(error.localize())
+                    .font(mono_font)
+                    .size(SUB_TITLE_SIZE)
+                    .wrapping(text::Wrapping::WordOrGlyph),
+                retry.map(|m| button(crate::icons::refresh()).on_press(ModrinthMsg::Retry(m)))
+            ]
+            .spacing(TIGHT_SPACING)
+            .align_x(Center),
+        )
+        .height(Fill)
+        .into()
+    }
+
     fn category_view<'a>(
         &'a self,
         categories: &'a Loadable<Vec<ModrinthCategoryUnit>>,
@@ -106,14 +129,7 @@ impl ModrinthState {
             )
             .height(Fill)
             .into(),
-            Loadable::Failed(e) => center(
-                text(e.localize())
-                    .font(mono_font)
-                    .size(SUB_TITLE_SIZE)
-                    .wrapping(text::Wrapping::WordOrGlyph),
-            )
-            .height(Fill)
-            .into(),
+            Loadable::Failed(e) => self.error_view(e, mono_font, Some(RetryMsg::Categories)),
             Loadable::Loaded(categories) => column![
                 text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
                 scrollable(
@@ -345,14 +361,7 @@ impl ModrinthState {
             )
             .height(Fill)
             .into(),
-            Loadable::Failed(e) => center(
-                text(e.localize())
-                    .font(mono_font)
-                    .size(SUB_TITLE_SIZE)
-                    .wrapping(text::Wrapping::WordOrGlyph),
-            )
-            .height(Fill)
-            .into(),
+            Loadable::Failed(e) => self.error_view(e, mono_font, Some(RetryMsg::Search)),
             Loadable::Loaded(list) if list.is_empty() => center(
                 column![
                     crate::icons::search_x(),
@@ -466,13 +475,7 @@ impl ModrinthState {
                     .align_x(Center),
                 ))
             }
-            Some(Loadable::Failed(e)) => center(
-                text(e.localize())
-                    .font(mono_font)
-                    .size(SUB_TITLE_SIZE)
-                    .wrapping(text::Wrapping::WordOrGlyph),
-            )
-            .into(),
+            Some(Loadable::Failed(e)) => self.error_view(e, mono_font, None),
             Some(Loadable::Loaded(project)) => column![
                 right(
                     button(crate::icons::x())

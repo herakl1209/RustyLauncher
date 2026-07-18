@@ -183,7 +183,7 @@ modrinth-index = { $kind ->
     [updated] Recently updated
     [follows] Followers
 }
-modrinth-icon-error-toast = Failed to fetch icon. Error: { $error }.
+modrinth-icon-error-toast = Failed to grab Modrinth icon. Error: { $error }.
 
 offline-acc-title = Offline account creation
 offline-acc-user = Username

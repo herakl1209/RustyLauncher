@@ -200,7 +200,7 @@ modrinth-index = { $kind ->
     [updated] Недавно обновлённым
     [follows] Подписчикам
 }
-modrinth-icon-error-toast = Не удалось загрузить иконку. Ошибка: { $error }.
+modrinth-icon-error-toast = Не удалось взять иконку в Modrinth. Ошибка: { $error }.
 
 offline-acc-title = Создание оффлайн аккаунта
 offline-acc-user = Ник

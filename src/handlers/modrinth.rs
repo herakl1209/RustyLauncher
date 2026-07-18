@@ -1,7 +1,7 @@
 use crate::{
     App, Menu, Message,
     action::Action,
-    download_streamer,
+    download_streamer, fl,
     handlers::{download_prep::PrepMessage, instance_settings::InstanceConfMsg},
     instances::{Instance, Loader},
     modrinth::{
@@ -68,6 +68,12 @@ pub enum LinkMsg {
 }
 
 #[derive(Debug, Clone)]
+pub enum RetryMsg {
+    Search,
+    Categories,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) enum ModrinthMsg {
     Page(u16),
     UpdateCategories(ModrinthTaskResult<Vec<ModrinthCategoryUnit>>),
@@ -105,6 +111,7 @@ pub(crate) enum ModrinthMsg {
     ToggleProject,
     Download,
     Link(LinkMsg),
+    Retry(RetryMsg),
     Close,
 }
 
@@ -152,19 +159,26 @@ impl ModrinthState {
 
         let search_task = state.search_task(instance);
         let category_task = if category_cache.not_asked() {
-            let client_clone = state.reqwest_client.clone();
-
-            *category_cache = Loadable::Loading;
-
-            Task::perform(
-                async move { modrinth::categories(&client_clone).await.map_err(Arc::new) },
-                ModrinthMsg::UpdateCategories,
-            )
+            state.category_task(category_cache)
         } else {
             Task::none()
         };
 
         (state, Task::batch([search_task, category_task]))
+    }
+
+    fn category_task(
+        &mut self,
+        category_cache: &mut Loadable<Vec<ModrinthCategoryUnit>>,
+    ) -> Task<ModrinthMsg> {
+        let client_clone = self.reqwest_client.clone();
+
+        *category_cache = Loadable::Loading;
+
+        Task::perform(
+            async move { modrinth::categories(&client_clone).await.map_err(Arc::new) },
+            ModrinthMsg::UpdateCategories,
+        )
     }
 
     fn search_task(&mut self, held_instance: &Instance) -> Task<ModrinthMsg> {
@@ -352,8 +366,11 @@ impl ModrinthState {
                         disk_icon_cache.0.insert(hash, cached);
                     }
                     Err(e) => {
-                        spdlog::error!("failed to fetch modrinth image: {:?}", e);
-                        toaster.push(error_toast!(e.to_string()));
+                        spdlog::error!("failed to grab modrinth image: {:?}", e);
+                        toaster.push(error_toast!(fl!(
+                            "modrinth-icon-error-toast",
+                            error = e.to_string()
+                        )));
                     }
                 }
             }
@@ -581,6 +598,22 @@ impl ModrinthState {
                     }
                 }
                 LinkMsg::AskToggle(t) => *no_link_dialog = t,
+            },
+            ModrinthMsg::Retry(rmsg) => match rmsg {
+                RetryMsg::Search => {
+                    if self.list.error().is_none() {
+                        return Action::none();
+                    };
+
+                    return Action::task(self.search_task(held_instance));
+                }
+                RetryMsg::Categories => {
+                    if category_cache.error().is_none() {
+                        return Action::none();
+                    };
+
+                    return Action::task(self.category_task(category_cache));
+                }
             },
         };
 
