@@ -46,7 +46,6 @@ impl App {
                 self.view_offline_popup().map(Message::OfflinePopup),
             )
             .title(fl!("offline-acc-title"))
-            .on_press(Message::Dummy)
             .max_width(450)
             .max_height(250)
             .into();
@@ -58,7 +57,6 @@ impl App {
             self.view_oauth_card(),
         )
         .title(fl!("acc-oauth-title"))
-        .on_press(Message::Dummy)
         .max_width(350) // Honestly? This doesn't need responsive...
         .max_height(450)
         .into()
@@ -69,10 +67,10 @@ impl App {
             if let Some(handle) = self.base64_to_image_handle(&account.skin.head) {
                 image(handle).width(64).height(64).into()
             } else {
-                self.get_thinking_icon(64.0, 64.0)
+                self.get_thinking_icon(64.0, 64.0).map(iced::never)
             }
         } else {
-            self.get_thinking_icon(64.0, 64.0)
+            self.get_thinking_icon(64.0, 64.0).map(iced::never)
         };
 
         let username = &account.name;

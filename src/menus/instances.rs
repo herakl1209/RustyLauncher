@@ -234,7 +234,6 @@ impl App {
             return responsive(|size| {
                 dialog(true, self.instance_base(), self.forge_progress())
                     .title(fl!("forge-title", name = forge_title))
-                    .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
                     .max_height(size.height * 0.4)
             })
@@ -247,7 +246,6 @@ impl App {
             return responsive(|size| {
                 dialog(true, self.instance_base(), self.forge_errors())
                     .title(fl!("forge-errors", name = forge_title))
-                    .on_press(Message::Dummy)
                     .max_width(size.width * 0.5)
                     .max_height(size.height * 0.5)
             })

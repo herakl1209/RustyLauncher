@@ -80,14 +80,6 @@ fn fmt_downloads(n: u64) -> String {
     }
 }
 
-const INDEXES: [ModrinthSearchIndex; 5] = [
-    ModrinthSearchIndex::Downloads,
-    ModrinthSearchIndex::Relevance,
-    ModrinthSearchIndex::Follows,
-    ModrinthSearchIndex::Updated,
-    ModrinthSearchIndex::Newest,
-];
-
 impl ModrinthState {
     fn error_view<'a>(
         &'a self,
@@ -307,7 +299,7 @@ impl ModrinthState {
                     text(fl!("sort-by"))
                         .width(Fill)
                         .wrapping(text::Wrapping::Glyph),
-                    pick_list(Some(self.index), INDEXES, |i| match i {
+                    pick_list(Some(self.index), ModrinthSearchIndex::ALL, |i| match i {
                         ModrinthSearchIndex::Downloads => fl!("modrinth-index-downloads"),
                         ModrinthSearchIndex::Relevance => fl!("modrinth-index-relevance"),
                         ModrinthSearchIndex::Newest => fl!("modrinth-index-newest"),

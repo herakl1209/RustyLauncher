@@ -126,18 +126,14 @@ impl App {
         .into()
     }
 
-    pub(crate) fn get_thinking_icon(
-        &self,
-        width: f32,
-        height: f32,
-    ) -> Element<'_, crate::AccountMsg> {
+    pub(crate) fn get_thinking_icon(&self, width: f32, height: f32) -> Element<'_, iced::Never> {
         let chooser = match self.settings.icon {
             SillyIcon::Ferris => FERRIS_EYES.clone(),
             SillyIcon::Blobcat => BLOBCAT_HISS.clone(),
             SillyIcon::None => return crate::icons::question().size(64.0).into(),
         };
 
-        svg::Svg::new(chooser)
+        svg(chooser)
             .width(width)
             .height(height)
             .style(|theme: &Theme, _| svg::Style {

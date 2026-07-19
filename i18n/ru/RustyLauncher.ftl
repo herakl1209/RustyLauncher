@@ -328,6 +328,8 @@ mc-shader = { $number ->
 }
 
 open-link = Открыли ссылку, проверьте Ваш браузер!
+clipboard-copied = Скопировано в буфер обмена!
+
 link-open-warn = Сейчас вы перейдёте на ссылку { $link }. Вы уверены?
 link-open-title = Открыть ссылку
 

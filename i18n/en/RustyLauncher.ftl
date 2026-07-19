@@ -307,6 +307,8 @@ mc-shader = { $number ->
 }
 
 open-link = Opened link, check your browser!
+clipboard-copied = Copied to clipboard!
+
 link-open-warn = You are about to open the link { $link }. Are you sure?
 link-open-title = Open link
 

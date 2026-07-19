@@ -55,7 +55,10 @@ pub(crate) enum InstanceMsg {
     OpenSettings,
     OpenDelete,
     KillRequest,
-    Kill(PathBuf),
+    Kill {
+        path: PathBuf,
+        dialog_result: MessageDialogResult,
+    },
 }
 
 #[derive(Debug, Snafu)]
@@ -356,18 +359,25 @@ impl App {
                             .show()
                             .await
                     },
-                    |r| match r {
-                        MessageDialogResult::Yes => Message::InstanceMsg(InstanceMsg::Kill(path)),
-                        _ => Message::Dummy,
+                    |r| {
+                        Message::InstanceMsg(InstanceMsg::Kill {
+                            path,
+                            dialog_result: r,
+                        })
                     },
                 );
             }
-            InstanceMsg::Kill(path) => match self.running_instances.remove(&path) {
-                Some(sender) => {
+            InstanceMsg::Kill {
+                path,
+                dialog_result: MessageDialogResult::Yes,
+            } => {
+                if let Some(sender) = self.running_instances.remove(&path) {
                     let _ = sender.send(());
-                }
-                None => {}
-            },
+                };
+            }
+            InstanceMsg::Kill { .. } => {
+                spdlog::info!("user cancelled instance kill dialog");
+            }
             InstanceMsg::InstanceFinished(path) => {
                 self.running_instances.remove(&path);
 

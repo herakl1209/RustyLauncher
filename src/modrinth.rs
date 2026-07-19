@@ -203,6 +203,16 @@ impl std::fmt::Display for ModrinthSearchIndex {
     }
 }
 
+impl ModrinthSearchIndex {
+    pub const ALL: [ModrinthSearchIndex; 5] = [
+        ModrinthSearchIndex::Relevance,
+        ModrinthSearchIndex::Downloads,
+        ModrinthSearchIndex::Follows,
+        ModrinthSearchIndex::Newest,
+        ModrinthSearchIndex::Updated,
+    ];
+}
+
 #[derive(Serialize)]
 struct SearchQuery {
     offset: u32,

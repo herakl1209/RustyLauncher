@@ -53,7 +53,7 @@ use iced::{
     font::Family,
     futures::channel::oneshot,
     task, time,
-    widget::{Image, button, column, combo_box, container, row, space, text, void},
+    widget::{button, column, combo_box, container, image, row, space, text, void},
     window,
 };
 
@@ -198,7 +198,7 @@ pub(crate) struct App {
     hovered_account: Option<String>,
     download_progress: Option<DownloadProgress>,
     download_cancel: Option<task::Handle>,
-    base64_cache: RefCell<HashMap<String, iced::widget::image::Handle>>,
+    base64_cache: RefCell<HashMap<String, image::Handle>>,
     download_error_popup: DownloadErrorPopup,
     download_prep: Option<DownloadPrep>,
     main_window_id: Option<window::Id>,
@@ -238,9 +238,10 @@ pub(crate) enum Message {
     InstancePopup(InstancePopupMessage),
     InstanceConf(InstanceConfMsg),
     InstanceMsg(InstanceMsg),
-    Dummy,
+    AnimationTick,
     OfflinePopup(OfflinePopupMessage),
     ClipboardCopy(String),
+    ClipboardResult(Result<(), clipboard::Error>),
     DismissToast(ToastId),
     HoverToast(ToastId, bool),
     ToastTick,
@@ -416,13 +417,17 @@ impl App {
         };
 
         if self.ferry_anim.is_animating(now) {
-            subs.push(time::every(time::Duration::from_secs_f32(0.05)).map(|_| Message::Dummy))
+            subs.push(
+                time::every(time::Duration::from_secs_f32(0.05)).map(|_| Message::AnimationTick),
+            )
         }
 
         if let Menu::InstanceSettings(menu) = &self.menu
             && menu.delete.is_animating(now)
         {
-            subs.push(time::every(time::Duration::from_secs_f32(0.5)).map(|_| Message::Dummy))
+            subs.push(
+                time::every(time::Duration::from_secs_f32(0.5)).map(|_| Message::AnimationTick),
+            )
         }
 
         Subscription::batch(subs)
@@ -441,7 +446,7 @@ impl App {
             Message::SettingsMsg(msg) => {
                 return self.settings_msg_handler(msg).map(Message::SettingsMsg);
             }
-            Message::Dummy => {}
+            Message::AnimationTick => {}
             Message::OfflinePopup(msg) => return self.offline_handler(msg),
             Message::DismissToast(id) => {
                 self.toaster.dismiss(id);
@@ -452,7 +457,17 @@ impl App {
             Message::ToastTick => {
                 self.toaster.dismiss_expired();
             }
-            Message::ClipboardCopy(text) => return clipboard::write(text).map(|_| Message::Dummy),
+            Message::ClipboardCopy(text) => {
+                return clipboard::write(text).map(Message::ClipboardResult);
+            }
+            Message::ClipboardResult(r) => match r {
+                Ok(_) => {
+                    self.toaster.push(success_toast!(fl!("clipboard-copied")));
+                }
+                Err(e) => {
+                    spdlog::error!("failed to copy text to clipboard: {:?}", e);
+                }
+            },
             Message::InstancesScanned(result) => match result {
                 Ok(mut list) => {
                     list.sort_by_key(|i| i.metadata.index);
@@ -548,8 +563,8 @@ impl App {
         if let Some(account) = self.active_account() {
             row![
                 self.base64_to_image_handle(&account.skin.head)
-                    .map(|handle| Element::from(Image::new(handle).width(20).height(20)))
-                    .unwrap_or(self.get_thinking_icon(20.0, 20.0).map(|_| Message::Dummy)),
+                    .map(|handle| Element::from(image(handle).width(20).height(20)))
+                    .unwrap_or(self.get_thinking_icon(20.0, 20.0).map(iced::never)),
                 text(&account.name)
             ]
         } else {
