@@ -19,7 +19,7 @@ performance = Производительность
 something-went-wrong = Что-то пошло не так...
 no-search-results = Пока что здесь ничего нет.
 per-page = на странице
-sort-by = сортировка по
+sort-by = сортировка
 yes = Да
 no = Нет
 error = Ошибка
@@ -194,13 +194,12 @@ modrinth-show-unsupported-mod-tooltip = Показывает { -mod(case: "plura
 modrinth-show-unsupported-resource-tooltip = Показывает { -resourcepack(case: "plural") } несовместимые с Вашей версией Minecraft. Из-за этого могут быть глюки с текстурами.
 modrinth-show-unsupported-shader-tooltip = Показывает { -shaderpack(case: "plural") } несовместимые с Вашей версией Minecraft. Обычно, это мало на что влияет.
 
-modrinth-index = { $kind ->
-   *[downloads] Скачиваниям
-    [relevance] Популярности
-    [newest] Свежести
-    [updated] Обновлённым
-    [follows] Подписчикам
-}
+modrinth-index-downloads = Скачивания
+modrinth-index-relevance = Популярность
+modrinth-index-newest = Свежесть
+modrinth-index-updated = Обновлённость
+modrinth-index-follows = Подписчики
+
 modrinth-icon-error-toast = Не удалось взять иконку в Modrinth. Ошибка: { $error }.
 
 offline-acc-title = Создание оффлайн аккаунта

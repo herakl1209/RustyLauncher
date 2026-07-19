@@ -177,13 +177,12 @@ modrinth-show-unsupported-mod-tooltip = Show mods that are incompatible with you
 modrinth-show-unsupported-resource-tooltip = Show resourcepacks that are incompatible with your Minecraft version. This may cause the game textures to glitch.
 modrinth-show-unsupported-shader-tooltip = Show shaderpacks that are incompatible with your Minecraft version. This usually has little to no effect.
 
-modrinth-index = { $kind ->
-   *[downloads] Downloads
-    [relevance] Relevance
-    [newest] Newest
-    [updated] Updated
-    [follows] Followers
-}
+modrinth-index-downloads = Downloads
+modrinth-index-relevance = Relevance
+modrinth-index-newest = Newest
+modrinth-index-updated = Updated
+modrinth-index-follows = Follows
+
 modrinth-icon-error-toast = Failed to grab Modrinth icon. Error: { $error }.
 
 offline-acc-title = Offline account creation

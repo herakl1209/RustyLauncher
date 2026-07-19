@@ -8,6 +8,7 @@ use crate::{
         self, ModrinthCachedIcon, ModrinthCategoryUnit, ModrinthIconCache, ModrinthIconCacheError,
         ModrinthIconCacheItem, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
         ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion, ModrinthVersionType,
+        SearchConfig,
     },
     utils::GenericLoadable,
 };
@@ -208,19 +209,20 @@ impl ModrinthState {
         let (task, handle) = Task::perform(
             async move {
                 let r = modrinth::search(
-                    (!query.is_empty()).then_some(query),
-                    offset,
-                    show_amount,
-                    categories,
-                    Some(project_type),
-                    (loader != Loader::Vanilla
-                        && matches!(
+                    SearchConfig {
+                        query: (!query.is_empty()).then_some(query),
+                        offset,
+                        limit: show_amount,
+                        categories,
+                        project_type: Some(project_type),
+                        loader: matches!(
                             project_type,
                             ModrinthProjectType::Mod | ModrinthProjectType::Modpack
-                        ))
-                    .then_some(loader),
-                    (!show_unsupported).then_some(version),
-                    index,
+                        )
+                        .then_some(loader),
+                        version: (!show_unsupported).then_some(version),
+                        index,
+                    },
                     &client_clone,
                 )
                 .await

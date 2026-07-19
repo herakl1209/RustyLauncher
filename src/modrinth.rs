@@ -8,10 +8,7 @@ use crate::{
     io::{IoResult, load_json, save_json},
 };
 use snafu::prelude::*;
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashMap, path::Path};
 
 const CATEGORY_URL: &str = "https://api.modrinth.com/v2/tag/category";
 
@@ -215,35 +212,40 @@ struct SearchQuery {
     facets: String,
 }
 
+pub struct SearchConfig {
+    pub query: Option<String>,
+    pub offset: u32,
+    pub limit: u8,
+    pub categories: Vec<ModrinthCategoryUnit>,
+    pub project_type: Option<ModrinthProjectType>,
+    pub loader: Option<Loader>,
+    pub version: Option<String>,
+    pub index: ModrinthSearchIndex,
+}
+
 /// Do a search through Modrinth, sorted by `index`.
 /// Query (obviously!) dictates the query used, if it is None - the most downloaded mods are returned.
 /// Offset is used to tell how many mods we've skipped past, so pagination
 pub async fn search(
-    query: Option<String>,
-    offset: u32,
-    limit: u8,
-    categories: Vec<ModrinthCategoryUnit>,
-    project_type: Option<ModrinthProjectType>,
-    loader: Option<Loader>, // lumped in with categories, per modrinth docs
-    version: Option<String>,
-    index: ModrinthSearchIndex,
+    config: SearchConfig,
     client: &reqwest::Client,
 ) -> reqwest::Result<ModrinthSearchResult> {
     let facets: Vec<Vec<String>> = {
         let mut f = Vec::new();
-        if let Some(version) = version {
+        if let Some(version) = config.version {
             f.push(vec![format!("versions:{version}")]);
         };
-        if let Some(project_type) = project_type {
+        if let Some(project_type) = config.project_type {
             f.push(vec![format!("project_type:{project_type}")]);
         };
-        if let Some(loader) = loader {
+        if let Some(loader) = config.loader {
             f.push(vec![format!(
                 "categories:{}",
                 loader.to_string().to_lowercase()
             )]);
         };
-        categories
+        config
+            .categories
             .iter()
             .for_each(|c| f.push(vec![format!("categories:{}", c.name)]));
         f
@@ -252,10 +254,10 @@ pub async fn search(
     let serialized_facets = serde_json::to_string(&facets).unwrap(); // pray; ok but this really should never happen
 
     let query = SearchQuery {
-        offset,
-        limit,
-        query,
-        index: index.to_string(),
+        offset: config.offset,
+        limit: config.limit,
+        query: config.query,
+        index: config.index.to_string(),
         facets: serialized_facets,
     };
 

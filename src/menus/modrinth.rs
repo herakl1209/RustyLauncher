@@ -115,20 +115,21 @@ impl ModrinthState {
         categories: &'a Loadable<Vec<ModrinthCategoryUnit>>,
         mono_font: Font,
     ) -> Element<'a, ModrinthMsg> {
-        match categories {
+        container(match categories {
             // the NotAsked case is pretty weird, but show a loading screen anyway
-            Loadable::NotAsked | Loadable::Loading => center(
-                column![
-                    Circular::new()
-                        .size(SPINNER_LG_SIZE)
-                        .bar_height(SPINNER_LG_BAR),
-                    text(fl!("loading")).size(SUB_TITLE_SIZE)
-                ]
-                .align_x(Center)
-                .spacing(TIGHT_SPACING),
-            )
-            .height(Fill)
-            .into(),
+            Loadable::NotAsked | Loadable::Loading => Element::new(
+                center(
+                    column![
+                        Circular::new()
+                            .size(SPINNER_LG_SIZE)
+                            .bar_height(SPINNER_LG_BAR),
+                        text(fl!("loading")).size(SUB_TITLE_SIZE)
+                    ]
+                    .align_x(Center)
+                    .spacing(TIGHT_SPACING),
+                )
+                .height(Fill),
+            ),
             Loadable::Failed(e) => self.error_view(e, mono_font, RetryMsg::Categories),
             Loadable::Loaded(categories) => column![
                 text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
@@ -158,7 +159,9 @@ impl ModrinthState {
             .spacing(TIGHT_SPACING)
             .height(Fill)
             .into(),
-        }
+        })
+        .width(FillPortion(2).max(450))
+        .into()
     }
 
     fn quick_icon<'a>(&self, url: &'a str) -> Element<'a, ModrinthMsg> {
@@ -303,12 +306,16 @@ impl ModrinthState {
                 row![
                     text(fl!("sort-by"))
                         .width(Fill)
-                        .ellipsis(text::Ellipsis::End),
-                    pick_list(Some(self.index), INDEXES, |i| fl!(
-                        "modrinth-index",
-                        kind = i.to_string()
-                    ))
+                        .wrapping(text::Wrapping::Glyph),
+                    pick_list(Some(self.index), INDEXES, |i| match i {
+                        ModrinthSearchIndex::Downloads => fl!("modrinth-index-downloads"),
+                        ModrinthSearchIndex::Relevance => fl!("modrinth-index-relevance"),
+                        ModrinthSearchIndex::Newest => fl!("modrinth-index-newest"),
+                        ModrinthSearchIndex::Updated => fl!("modrinth-index-updated"),
+                        ModrinthSearchIndex::Follows => fl!("modrinth-index-follows"),
+                    })
                     .on_select(ModrinthMsg::Index)
+                    .width(120)
                 ]
                 .align_y(Center)
             ]
