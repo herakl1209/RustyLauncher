@@ -3,6 +3,7 @@ create = Create
 cancel = Cancel
 loading = Loading...
 close = Close
+clear = Clear
 show-details = Show details
 delete = Delete
 reset = Reset
@@ -217,6 +218,9 @@ settings-link-dialog = Ask before opening external links
 settings-logging = Logging font
 settings-logging-picker = Pick your favourite font for logging...
 
+settings-clear-modrinth-cache = Clear Modrinth icon cache
+    .info = This will clear the Modrinth icon cache. Useful for freeing up a tiny bit of space on your disk.
+
 settings-danger = Danger zone
 settings-reset = Reset settings to defaults
     .info = This will reset all launcher settings to their defaults (except language).
@@ -233,10 +237,12 @@ acc-oauth-title = Sign in
 
 dialogs-setting-reset-confirm = This will reset all settings to their defaults. Are you sure?
 dialogs-account-reset-confirm = This will delete all account data. Are you sure?
+dialogs-modrinth-cache-clear-confirm = This will clear the Modrinth icon cache. Are you sure?
 dialogs-inst-kill-confirm = This will KILL the Profile, and may corrupt it. Only use this if the Profile is FROZEN.
 
 dialogs-setting-reset = Successfully reset all settings to their defaults.
 dialogs-account-reset = Successfully deleted all account data.
+dialogs-modrinth-cache-clear = Successfully cleared Modrinth cache.
 
 auth-toast-success = Successfully signed in with { $user }!
 auth-toast-already-exists = Account { $user } is already added!
@@ -249,6 +255,7 @@ dialog-error-modrinth-icon-cache-title = Failed to load Modrinth disk cache
 dialog-error-inst-settings-title = Failed to save { -profile } settings
 dialog-error-inst-creation-title = Failed to create { -profile }
 dialog-error-account-title = Failed to login
+dialog-error-modrinth-icon-cache-clear-title = Failed to clear Modrinth icon cache
 
 try-save-settings = Failed to save settings, error: { $error }.
 try-save-account-data = Failed to save account data, error: { $error }.

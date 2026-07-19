@@ -4,6 +4,7 @@ use crate::{
     App, Menu,
     error::DialogError,
     fl, localize,
+    modrinth::{ModrinthIconCache, ModrinthIconCacheError},
     settings::{AccountStore, Settings},
     themes::{self, SillyIcon, ThemeError},
 };
@@ -30,19 +31,22 @@ pub(crate) enum SettingsMsg {
     LocaleSwitch(String),
     ImportTheme,
     ImportThemeResult(Result<Theme, Arc<ThemeError>>),
-    DeleteThings(DeleteSomething),
     PageSwitch(SettingsPage),
     LinkDialogToggle(bool),
     FontsLoaded(Result<Vec<Family>, font::Error>),
     ChangeLoggingFont(Family),
+    Delete(DeleteSomething),
 }
 
 #[derive(Debug, Clone)]
 pub(crate) enum DeleteSomething {
     AccountData,
     Settings,
+    ModrinthCache,
     AccountDataCallback(MessageDialogResult),
     SettingsCallback(MessageDialogResult),
+    ModrinthCacheCallback(MessageDialogResult),
+    ModrinthCacheDeleteOperationCallback(Result<(), Arc<ModrinthIconCacheError>>),
 }
 
 impl App {
@@ -69,7 +73,18 @@ impl App {
             SettingsMsg::ImportThemeResult(Err(e)) => {
                 self.dialog_errors.push(DialogError::Theme(e));
             }
-            SettingsMsg::DeleteThings(dmsg) => match dmsg {
+            SettingsMsg::LinkDialogToggle(t) => self.settings.no_link_dialog = t,
+            SettingsMsg::PageSwitch(page) => self.menu = Menu::Settings { page },
+            SettingsMsg::FontsLoaded(r) => match r {
+                Ok(fonts) => self.fonts = Some(combo_box::State::new(fonts)),
+                Err(e) => spdlog::error!("unable to load all system fonts: {:?}", e),
+            },
+            SettingsMsg::ChangeLoggingFont(family) => {
+                if let Family::Name(s) = family {
+                    self.settings.set_logging_font(Some(s.to_owned()));
+                }
+            }
+            SettingsMsg::Delete(dmsg) => match dmsg {
                 DeleteSomething::Settings => {
                     return Task::perform(
                         async {
@@ -81,7 +96,7 @@ impl App {
                                 .show()
                                 .await
                         },
-                        |r| SettingsMsg::DeleteThings(DeleteSomething::SettingsCallback(r)),
+                        |r| SettingsMsg::Delete(DeleteSomething::SettingsCallback(r)),
                     );
                 }
                 DeleteSomething::SettingsCallback(MessageDialogResult::Yes) => {
@@ -107,7 +122,7 @@ impl App {
                                 .show()
                                 .await
                         },
-                        |r| SettingsMsg::DeleteThings(DeleteSomething::AccountDataCallback(r)),
+                        |r| SettingsMsg::Delete(DeleteSomething::AccountDataCallback(r)),
                     );
                 }
                 DeleteSomething::AccountDataCallback(MessageDialogResult::Yes) => {
@@ -118,18 +133,56 @@ impl App {
                 DeleteSomething::AccountDataCallback(_) => {
                     spdlog::info!("user declined account data reset dialog");
                 }
-            },
-            SettingsMsg::LinkDialogToggle(t) => self.settings.no_link_dialog = t,
-            SettingsMsg::PageSwitch(page) => self.menu = Menu::Settings { page },
-            SettingsMsg::FontsLoaded(r) => match r {
-                Ok(fonts) => self.fonts = Some(combo_box::State::new(fonts)),
-                Err(e) => spdlog::error!("unable to load all system fonts: {:?}", e),
-            },
-            SettingsMsg::ChangeLoggingFont(family) => {
-                if let Family::Name(s) = family {
-                    self.settings.set_logging_font(Some(s.to_owned()));
+                DeleteSomething::ModrinthCache => {
+                    return Task::perform(
+                        async {
+                            AsyncMessageDialog::new()
+                                .set_level(MessageLevel::Warning)
+                                .set_description(fl!("dialogs-modrinth-cache-clear-confirm"))
+                                .set_title("RustyLauncher")
+                                .set_buttons(MessageButtons::YesNo)
+                                .show()
+                                .await
+                        },
+                        |r| SettingsMsg::Delete(DeleteSomething::ModrinthCacheCallback(r)),
+                    );
                 }
-            }
+                DeleteSomething::ModrinthCacheCallback(MessageDialogResult::Yes) => {
+                    let cache_dir = self.data_path.join("cache/modrinth");
+                    return Task::perform(
+                        async move {
+                            ModrinthIconCache::evict_all(&cache_dir)
+                                .await
+                                .map_err(Arc::new)
+                        },
+                        |r| {
+                            SettingsMsg::Delete(
+                                DeleteSomething::ModrinthCacheDeleteOperationCallback(r),
+                            )
+                        },
+                    );
+                }
+                DeleteSomething::ModrinthCacheCallback(_) => {
+                    spdlog::info!("user declined modrinth cache wipe dialog");
+                }
+                DeleteSomething::ModrinthCacheDeleteOperationCallback(result) => match result {
+                    Ok(_) => {
+                        self.modrinth_icon_cache.0.clear();
+                        self.toaster
+                            .push(success_toast!(fl!("dialogs-modrinth-cache-clear")));
+                    }
+                    Err(e) => {
+                        let cache_dir = self.data_path.join("cache/modrinth");
+
+                        if !cache_dir.exists() {
+                            self.modrinth_icon_cache.0.clear();
+                        }
+
+                        self.dialog_errors
+                            .push(DialogError::ModrinthIconCacheClear(e));
+                    }
+                },
+            },
         }
         Task::none()
     }

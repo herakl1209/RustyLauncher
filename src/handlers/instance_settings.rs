@@ -114,11 +114,13 @@ impl InstanceSettingsMenu {
                 JavaMsg::MemChange(kind) => match kind {
                     JavaRam::Min(count) => {
                         inst.settings.java_settings.min_mb = count;
-                        inst.settings.java_settings.max_mb = s.max_mb.max(count);
+                        inst.settings.java_settings.max_mb =
+                            inst.settings.java_settings.max_mb.max(count);
                     }
                     JavaRam::Max(count) => {
                         inst.settings.java_settings.max_mb = count;
-                        inst.settings.java_settings.min_mb = s.min_mb.min(count);
+                        inst.settings.java_settings.min_mb =
+                            inst.settings.java_settings.min_mb.min(count);
                     }
                 },
                 JavaMsg::OptimizedDefaults(t) => inst.settings.java_settings.optimized_defaults = t,

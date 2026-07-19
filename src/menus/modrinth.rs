@@ -93,7 +93,7 @@ impl ModrinthState {
         &'a self,
         error: &'a Arc<reqwest::Error>,
         mono_font: Font,
-        retry: Option<RetryMsg>,
+        retry: RetryMsg,
     ) -> Element<'a, ModrinthMsg> {
         center(
             column![
@@ -101,7 +101,7 @@ impl ModrinthState {
                     .font(mono_font)
                     .size(SUB_TITLE_SIZE)
                     .wrapping(text::Wrapping::WordOrGlyph),
-                retry.map(|m| button(crate::icons::refresh()).on_press(ModrinthMsg::Retry(m)))
+                button(crate::icons::refresh()).on_press(ModrinthMsg::Retry(retry))
             ]
             .spacing(TIGHT_SPACING)
             .align_x(Center),
@@ -129,7 +129,7 @@ impl ModrinthState {
             )
             .height(Fill)
             .into(),
-            Loadable::Failed(e) => self.error_view(e, mono_font, Some(RetryMsg::Categories)),
+            Loadable::Failed(e) => self.error_view(e, mono_font, RetryMsg::Categories),
             Loadable::Loaded(categories) => column![
                 text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
                 scrollable(
@@ -366,7 +366,7 @@ impl ModrinthState {
             )
             .height(Fill)
             .into(),
-            Loadable::Failed(e) => self.error_view(e, mono_font, Some(RetryMsg::Search)),
+            Loadable::Failed(e) => self.error_view(e, mono_font, RetryMsg::Search),
             Loadable::Loaded(list) if list.is_empty() => center(
                 column![
                     crate::icons::search_x(),
@@ -480,7 +480,7 @@ impl ModrinthState {
                     .align_x(Center),
                 ))
             }
-            Some(Loadable::Failed(e)) => self.error_view(e, mono_font, None),
+            Some(Loadable::Failed(e)) => self.error_view(e, mono_font, RetryMsg::Project),
             Some(Loadable::Loaded(project)) => column![
                 right(
                     button(crate::icons::x())

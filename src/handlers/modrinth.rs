@@ -71,6 +71,7 @@ pub enum LinkMsg {
 pub enum RetryMsg {
     Search,
     Categories,
+    Project,
 }
 
 #[derive(Debug, Clone)]
@@ -232,6 +233,23 @@ impl ModrinthState {
         self.search_handle = Some(handle);
 
         task
+    }
+
+    fn project_task(&mut self, id: String) -> Task<ModrinthMsg> {
+        let client = self.reqwest_client.clone();
+
+        self.cached_projects.insert(id.clone(), Loadable::Loading);
+
+        Task::perform(
+            async move {
+                let r = modrinth::fetch_project(&id, &client)
+                    .await
+                    .map_err(Arc::new);
+
+                (r, id)
+            },
+            |(data, id)| ModrinthMsg::ProjectLoaded { id, data },
+        )
     }
 
     fn project_version_task(&mut self, held_instance: &Instance, id: String) -> Task<ModrinthMsg> {
@@ -460,25 +478,11 @@ impl ModrinthState {
             }
             ModrinthMsg::ProjectSelected(opt) => {
                 if let Some(id) = opt {
-                    let project_task: Task<ModrinthMsg> = match self.cached_projects.get(&id) {
-                        None | Some(Loadable::Failed(_)) => {
-                            let client = self.reqwest_client.clone();
-                            let id_clone = id.clone();
-
-                            self.cached_projects.insert(id.clone(), Loadable::Loading);
-
-                            Task::perform(
-                                async move {
-                                    let r = modrinth::fetch_project(&id_clone, &client)
-                                        .await
-                                        .map_err(Arc::new);
-
-                                    (r, id_clone)
-                                },
-                                |(data, id)| ModrinthMsg::ProjectLoaded { id, data },
-                            )
-                        }
-                        _ => Task::none(),
+                    let project_task: Task<ModrinthMsg> = if self.cached_projects.get(&id).is_none()
+                    {
+                        self.project_task(id.clone())
+                    } else {
+                        Task::none()
                     };
 
                     let (project_version_task, chosen_version): (
@@ -613,6 +617,19 @@ impl ModrinthState {
                     };
 
                     return Action::task(self.category_task(category_cache));
+                }
+                RetryMsg::Project => {
+                    let Some(project) = self.selected_project.as_ref() else {
+                        return Action::none();
+                    };
+
+                    if let Entry::Occupied(e) = self.cached_projects.entry(project.id.clone()) {
+                        if e.get().error().is_none() {
+                            return Action::none();
+                        };
+
+                        return Action::task(self.project_task(project.id.clone()));
+                    }
                 }
             },
         };

@@ -28,7 +28,7 @@ pub struct Locale {
 
 impl std::fmt::Display for Locale {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.name)
+        self.name.fmt(f)
     }
 }
 
@@ -87,6 +87,7 @@ impl App {
                 pick_list(current_locale, Locale::all(), Locale::to_string)
                     .on_select(|l| SettingsMsg::LocaleSwitch(l.code))
             ),
+            text("Modrinth").size(SECTION_HEADER_SIZE),
             settings_with_info(
                 toggler(!self.settings.no_link_dialog)
                     .on_toggle(|t| SettingsMsg::LinkDialogToggle(!t))
@@ -94,13 +95,21 @@ impl App {
                     .label(fl!("settings-link-dialog")),
                 fl!("settings-link-dialog", "info")
             ),
+            settings_with_info(
+                settings_row(
+                    fl!("settings-clear-modrinth-cache"),
+                    button(text(fl!("clear")))
+                        .on_press(SettingsMsg::Delete(DeleteSomething::ModrinthCache))
+                ),
+                fl!("settings-clear-modrinth-cache", "info")
+            ),
             rule::horizontal(1),
             text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),
             settings_with_info(
                 settings_row(
                     fl!("settings-reset"),
                     button(text(fl!("reset")).width(64).center())
-                        .on_press(SettingsMsg::DeleteThings(DeleteSomething::Settings))
+                        .on_press(SettingsMsg::Delete(DeleteSomething::Settings))
                         .style(button::danger)
                 ),
                 fl!("settings-reset", "info")
@@ -109,7 +118,7 @@ impl App {
                 settings_row(
                     fl!("settings-reset-accounts"),
                     button(text(fl!("delete")).width(64).center())
-                        .on_press(SettingsMsg::DeleteThings(DeleteSomething::AccountData))
+                        .on_press(SettingsMsg::Delete(DeleteSomething::AccountData))
                         .style(button::danger)
                 ),
                 fl!("settings-reset-accounts", "info")

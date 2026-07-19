@@ -3,6 +3,7 @@ create = Создать
 cancel = Отменить
 loading = Загрузка...
 close = Закрыть
+clear = Очистить
 show-details = Подробнее
 delete = Удалить
 reset = Сбросить
@@ -234,6 +235,9 @@ settings-link-dialog = Подтверждать открытие внешних 
 settings-logging = Шрифт логов
 settings-logging-picker = Выберите свой любимый шрифт для логов...
 
+settings-clear-modrinth-cache = Очистить кэш иконок Modrinth
+    .info = Это очистит кэш иконок Modrinth. Может освободить чуть-чуть места на диске.
+
 settings-danger = Опасная зона
 settings-reset = Сбросить настройки до заводских
     .info = Это сбросит все настройки лаунчера до заводских (кроме языка).
@@ -250,10 +254,12 @@ acc-oauth-title = Войти
 
 dialogs-setting-reset-confirm = Это сбросит все настройки до заводских. Вы уверены?
 dialogs-account-reset-confirm = Это удалит все данные об аккаунтах. Вы уверены?
+dialogs-modrinth-cache-clear-confirm = Это очистит кэш иконок Modrinth. Вы уверены?
 dialogs-inst-kill-confirm = Это ОСТАНОВИТ Профиль, и возможно ПОВРЕДИТ сохранению миров. Используйте это только, когда Профиль ЗАВИС!
 
 dialogs-setting-reset = Успешно сбросили настройки до заводских.
 dialogs-account-reset = Успешно удалили все данные об аккаунтах.
+dialogs-modrinth-cache-clear = Успешно очистили кэш иконок Modrinth.
 
 auth-toast-success = Успешно зашли в аккаунт { $user }!
 auth-toast-already-exists = Аккаунт { $user } уже добавлен!
@@ -266,6 +272,7 @@ dialog-error-modrinth-icon-cache-title = Не удалось загрузить 
 dialog-error-inst-settings-title = Не удалось сохранить настройки { -profile(case: "genetive") }
 dialog-error-inst-creation-title = Не удалось создать { -profile }
 dialog-error-account-title = Не удалось войти в аккаунт
+dialog-error-modrinth-icon-cache-clear-title = Не удалось очистить кэш иконок Modrinth
 
 try-save-settings = Не удалось сохранить настройки, ошибка: { $error }.
 try-save-account-data = Не удалось сохранить данные об аккаунтах, ошибка: { $error }.
@@ -307,6 +314,9 @@ mc-mod = { $number ->
     [one] { -mod }
    *[other] { -mod(case: "plural", form: "uppercase") } 
 }
+
+settings-clear-modrinth-cache = Очистить кэш иконок Modrinth
+    .info = Это очистит кэш иконок Modrinth. Может освободить чуть-чуть места на диске.
 mc-resourcepack = { $number ->
     [one] { -resourcepack }
    *[other] { -resourcepack(case: "plural", form: "uppercase") } 

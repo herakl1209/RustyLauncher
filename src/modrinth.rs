@@ -468,6 +468,8 @@ impl ModrinthIconCache {
             .get(reqwest::header::ETAG)
             .and_then(|v| v.to_str().ok())
             && let Some(max_age) = ModrinthIconCache::get_max_age(&headers)
+            && path.parent().is_none_or(|p| p.exists())
+        // failsafe against potential wipe failures
         {
             tokio::fs::write(&path, bytes).await.context(IoSnafu)?;
 

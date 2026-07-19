@@ -1,7 +1,8 @@
 use std::{io::ErrorKind, sync::Arc};
 
 use crate::{
-    App, Message, accounts::OAuthError, fl, io, stylefns::dialog, themes, utils::SUB_TITLE_SIZE,
+    App, Message, accounts::OAuthError, fl, io, modrinth::ModrinthIconCacheError, stylefns::dialog,
+    themes, utils::SUB_TITLE_SIZE,
 };
 use iced::{Element, Font, Length::Fit, widget::text};
 use zip::result::ZipError;
@@ -68,6 +69,7 @@ pub enum DialogError {
     InstanceCreation(Arc<io::IoError>),
     Theme(Arc<themes::ThemeError>),
     Account(Arc<OAuthError>),
+    ModrinthIconCacheClear(Arc<ModrinthIconCacheError>),
 }
 
 impl DialogError {
@@ -80,6 +82,7 @@ impl DialogError {
             | Self::InstanceCreation(e) => e.to_string(),
             Self::Theme(e) => e.to_string(),
             Self::Account(e) => e.to_string(),
+            Self::ModrinthIconCacheClear(e) => e.to_string(),
         })
         .font(mono_font)
         .size(SUB_TITLE_SIZE)
@@ -97,6 +100,7 @@ impl DialogError {
             Self::InstanceSettings(_) => fl!("dialog-error-inst-settings-title"),
             Self::InstanceCreation(_) => fl!("dialog-error-inst-creation-title"),
             Self::Account(_) => fl!("dialog-error-account-title"),
+            Self::ModrinthIconCacheClear(_) => fl!("dialog-error-modrinth-icon-cache-clear-title"),
         }
     }
 }
