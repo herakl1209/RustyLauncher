@@ -148,6 +148,8 @@ impl App {
                     );
                 }
                 DeleteSomething::ModrinthCacheCallback(MessageDialogResult::Yes) => {
+                    self.modrinth_cache_clear_dialog = true;
+
                     let cache_dir = self.data_path.join("cache/modrinth");
                     return Task::perform(
                         async move {
@@ -165,23 +167,27 @@ impl App {
                 DeleteSomething::ModrinthCacheCallback(_) => {
                     spdlog::info!("user declined modrinth cache wipe dialog");
                 }
-                DeleteSomething::ModrinthCacheDeleteOperationCallback(result) => match result {
-                    Ok(_) => {
-                        self.modrinth_icon_cache.0.clear();
-                        self.toaster
-                            .push(success_toast!(fl!("dialogs-modrinth-cache-clear")));
-                    }
-                    Err(e) => {
-                        let cache_dir = self.data_path.join("cache/modrinth");
+                DeleteSomething::ModrinthCacheDeleteOperationCallback(result) => {
+                    self.modrinth_cache_clear_dialog = false;
 
-                        if !cache_dir.exists() {
+                    match result {
+                        Ok(_) => {
                             self.modrinth_icon_cache.0.clear();
+                            self.toaster
+                                .push(success_toast!(fl!("dialogs-modrinth-cache-clear")));
                         }
+                        Err(e) => {
+                            let cache_dir = self.data_path.join("cache/modrinth");
 
-                        self.dialog_errors
-                            .push(DialogError::ModrinthIconCacheClear(e));
+                            if !cache_dir.exists() {
+                                self.modrinth_icon_cache.0.clear();
+                            }
+
+                            self.dialog_errors
+                                .push(DialogError::ModrinthIconCacheClear(e));
+                        }
                     }
-                },
+                }
             },
         }
         Task::none()

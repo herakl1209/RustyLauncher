@@ -206,7 +206,7 @@ pub(crate) struct App {
     ferry_anim: iced::Animation<f32>,
     forge_popup: ForgeInstallProgress,
     forge_error_popup: ForgeErrors,
-    modrinth_cache_wipe_dialog: bool,
+    modrinth_cache_clear_dialog: bool,
     fonts: Option<combo_box::State<Family>>,
     gamemode_available: bool,
     mangohud_available: bool,
@@ -394,7 +394,7 @@ impl App {
             ferry_anim,
             forge_popup: ForgeInstallProgress::default(),
             forge_error_popup: ForgeErrors::default(),
-            modrinth_cache_wipe_dialog: false,
+            modrinth_cache_clear_dialog: false,
             fonts: None,
             mangohud_available,
             gamemode_available,
@@ -656,8 +656,9 @@ impl App {
         .width(Fill);
         let main = column![navbar, content].height(Fill);
 
-        let dialog_err_view = self.view_dialog_errors(main);
-        let view = self.overlay_download_dialogs(dialog_err_view);
+        let error_dialog_view = self.view_dialog_errors(main);
+        let download_dialog_view = self.overlay_download_dialogs(error_dialog_view);
+        let view = self.view_modrinth_cache_clear_dialog(download_dialog_view);
 
         self.toaster
             .view(view, Message::DismissToast, Message::HoverToast)

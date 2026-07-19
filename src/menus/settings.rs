@@ -1,7 +1,7 @@
 use crate::{
     App, DEFAULT_THEME, Message, SettingsMsg, SettingsPage, fl,
     handlers::settings::DeleteSomething,
-    stylefns::{settings_row, settings_with_info, sidebar, sidebar_button},
+    stylefns::{dialog, settings_row, settings_with_info, sidebar, sidebar_button},
     themes::SillyIcon,
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
@@ -289,5 +289,20 @@ impl App {
             ]
             .spacing(FORM_SPACING),
         )
+    }
+
+    pub(crate) fn view_modrinth_cache_clear_dialog<'a>(
+        &'a self,
+        base: impl Into<Element<'a, Message>>,
+    ) -> Element<'a, Message> {
+        dialog(
+            self.modrinth_cache_clear_dialog,
+            base,
+            text(fl!("modrinth-cache-clear-dialog-text")),
+        )
+        .title(fl!("please-wait"))
+        .width(300)
+        .max_height(150)
+        .into()
     }
 }

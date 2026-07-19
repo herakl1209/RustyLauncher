@@ -202,6 +202,8 @@ modrinth-index-follows = Подписчики
 
 modrinth-icon-error-toast = Не удалось взять иконку в Modrinth. Ошибка: { $error }.
 
+modrinth-cache-clear-dialog-text = Очищаем кэш иконок Modrinth. Это не должно длиться долго.
+
 offline-acc-title = Создание оффлайн аккаунта
 offline-acc-user = Ник
 offline-acc-user-input = Введите свой ник здесь...

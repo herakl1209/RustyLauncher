@@ -185,6 +185,8 @@ modrinth-index-follows = Follows
 
 modrinth-icon-error-toast = Failed to grab Modrinth icon. Error: { $error }.
 
+modrinth-cache-clear-dialog-text = Clearing Modrinth icon cache. This shouldn't take too long.
+
 offline-acc-title = Offline account creation
 offline-acc-user = Username
 offline-acc-user-input = Enter your username here...
