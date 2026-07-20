@@ -3,8 +3,9 @@
 use crate::{
     App, Menu,
     error::DialogError,
-    fl, localize,
-    modrinth::{ModrinthIconCache, ModrinthIconCacheError},
+    fl,
+    http_cache::{self, HttpIconCacheError},
+    localize,
     settings::{AccountStore, Settings},
     themes::{self, SillyIcon, ThemeError},
 };
@@ -46,7 +47,7 @@ pub(crate) enum DeleteSomething {
     AccountDataCallback(MessageDialogResult),
     SettingsCallback(MessageDialogResult),
     ModrinthCacheCallback(MessageDialogResult),
-    ModrinthCacheDeleteOperationCallback(Result<(), Arc<ModrinthIconCacheError>>),
+    ModrinthCacheDeleteOperationCallback(Result<(), Arc<HttpIconCacheError>>),
 }
 
 impl App {
@@ -150,13 +151,9 @@ impl App {
                 DeleteSomething::ModrinthCacheCallback(MessageDialogResult::Yes) => {
                     self.modrinth_cache_clear_dialog = true;
 
-                    let cache_dir = self.data_path.join("cache/modrinth");
+                    let cache_dir = self.cache_path.join("modrinth");
                     return Task::perform(
-                        async move {
-                            ModrinthIconCache::evict_all(&cache_dir)
-                                .await
-                                .map_err(Arc::new)
-                        },
+                        async move { http_cache::evict_all(&cache_dir).await.map_err(Arc::new) },
                         |r| {
                             SettingsMsg::Delete(
                                 DeleteSomething::ModrinthCacheDeleteOperationCallback(r),

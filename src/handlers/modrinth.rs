@@ -3,12 +3,12 @@ use crate::{
     action::Action,
     download_streamer, fl,
     handlers::{download_prep::PrepMessage, instance_settings::InstanceConfMsg},
-    instances::{Instance, Loader},
+    http_cache::{self, HttpIconCache, HttpIconCacheData, HttpIconCacheError, HttpIconCacheItem},
+    instances::Instance,
     modrinth::{
-        self, ModrinthCachedIcon, ModrinthCategoryUnit, ModrinthIconCache, ModrinthIconCacheError,
-        ModrinthIconCacheItem, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
-        ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion, ModrinthVersionType,
-        SearchConfig,
+        self, ModrinthCachedIcon, ModrinthCategoryUnit, ModrinthIconCache, ModrinthProject,
+        ModrinthProjectType, ModrinthSearchHit, ModrinthSearchIndex, ModrinthSearchResult,
+        ModrinthVersion, ModrinthVersionType, SearchConfig,
     },
     utils::GenericLoadable,
 };
@@ -89,10 +89,7 @@ pub(crate) enum ModrinthMsg {
     ImageLoaded {
         url: String,
         hash: String,
-        data: Result<
-            (ModrinthCachedIcon, Option<ModrinthIconCacheItem>),
-            Arc<ModrinthIconCacheError>,
-        >,
+        data: Result<(ModrinthCachedIcon, Option<HttpIconCacheItem>), Arc<HttpIconCacheError>>,
     },
     ProjectPoppedIn(usize), // by item in Vec
     ProjectPoppedOut(usize),
@@ -281,9 +278,9 @@ impl ModrinthState {
         msg: ModrinthMsg,
         held_instance: &Instance,
         category_cache: &mut Loadable<Vec<ModrinthCategoryUnit>>,
-        disk_icon_cache: &mut ModrinthIconCache,
+        disk_icon_cache: &mut HttpIconCacheData,
         toaster: &mut iced_toaster::Toaster<Message>,
-        data_path: &Path,
+        cache_path: &Path,
         no_link_dialog: &mut bool,
     ) -> Action<Event, ModrinthMsg> {
         match msg {
@@ -416,16 +413,22 @@ impl ModrinthState {
 
                     let hash = ModrinthIconCache::hash(&icon_url);
                     let entry = disk_icon_cache.0.get(&hash).cloned();
-                    let path = data_path.join(format!("cache/modrinth/{hash}"));
+                    let path = cache_path.join(format!("modrinth/{hash}"));
 
                     self.loading_icons.insert(icon_url.clone());
 
                     // task is no longer abortable, because with the new cache system that would possibly mean half written files on disk
                     return Action::task(Task::perform(
                         async move {
-                            let r = ModrinthIconCache::get_icon(entry, &path, &client, &icon_url)
-                                .await
-                                .map_err(Arc::new);
+                            let r = ModrinthIconCache::get_icon(
+                                http_cache::now(),
+                                entry,
+                                &path,
+                                &client,
+                                &icon_url,
+                            )
+                            .await
+                            .map_err(Arc::new);
                             (r, hash, icon_url)
                         },
                         |(data, hash, url)| ModrinthMsg::ImageLoaded { url, hash, data },
@@ -662,7 +665,7 @@ impl App {
             &mut self.cached_modrinth_categories,
             &mut self.modrinth_icon_cache,
             &mut self.toaster,
-            &self.data_path,
+            &self.cache_path,
             &mut self.settings.no_link_dialog,
         );
 

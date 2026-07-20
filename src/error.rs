@@ -1,7 +1,7 @@
 use std::{io::ErrorKind, sync::Arc};
 
 use crate::{
-    App, Message, accounts::OAuthError, fl, io, modrinth::ModrinthIconCacheError, stylefns::dialog,
+    App, Message, accounts::OAuthError, fl, http_cache::HttpIconCacheError, io, stylefns::dialog,
     themes, utils::SUB_TITLE_SIZE,
 };
 use iced::{Element, Font, Length::Fit, widget::text};
@@ -69,7 +69,7 @@ pub enum DialogError {
     InstanceCreation(Arc<io::IoError>),
     Theme(Arc<themes::ThemeError>),
     Account(Arc<OAuthError>),
-    ModrinthIconCacheClear(Arc<ModrinthIconCacheError>),
+    ModrinthIconCacheClear(Arc<HttpIconCacheError>),
 }
 
 impl DialogError {

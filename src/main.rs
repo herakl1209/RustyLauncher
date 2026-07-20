@@ -4,6 +4,7 @@ mod accounts;
 mod action;
 mod download_streamer;
 mod error;
+mod http_cache;
 mod icons;
 mod instances;
 mod io;
@@ -33,6 +34,7 @@ use crate::{
         modrinth::{ModrinthMsg, ModrinthState},
         settings::{SettingsMsg, SettingsPage},
     },
+    http_cache::{HttpIconCache, HttpIconCacheData},
     icons::PHOSPHOR_BYTES,
     instances::{Instance, find_instances},
     io::IoError,
@@ -175,8 +177,9 @@ fn main() -> iced::Result {
 pub(crate) struct App {
     menu: Menu,
     data_path: PathBuf,
+    cache_path: PathBuf,
     settings: Settings,
-    modrinth_icon_cache: ModrinthIconCache,
+    modrinth_icon_cache: HttpIconCacheData,
     cached_javas: Option<Vec<JavaInstall>>,
     cached_instances: InstanceLoadable,
     cached_vm: ManifestLoadable<VersionManifest>,
@@ -222,7 +225,10 @@ impl Drop for App {
             error!("failed to save settings on exit: {:?}", e);
         }
 
-        if let Err(e) = self.modrinth_icon_cache.save(&self.data_path) {
+        if let Err(e) = self
+            .modrinth_icon_cache
+            .save(&self.cache_path, ModrinthIconCache::FILENAME)
+        {
             error!("failed to save modrinth disk cache on exit: {:?}", e);
         }
 
@@ -281,10 +287,11 @@ pub(crate) enum Menu {
 }
 
 impl App {
-    fn new(data_dir: PathBuf, root_existed: bool) -> (Self, Task<Message>) {
+    fn new(data_path: PathBuf, root_existed: bool) -> (Self, Task<Message>) {
         let mut errors: Vec<DialogError> = Vec::new();
+        let cache_path = data_path.join("cache");
 
-        let settings = match Settings::load(data_dir.as_path()).map_err(Arc::new) {
+        let settings = match Settings::load(&data_path).map_err(Arc::new) {
             Ok(settings) => settings,
             Err(e) => {
                 if root_existed {
@@ -294,7 +301,7 @@ impl App {
             }
         };
 
-        let account_store = match AccountStore::load(data_dir.as_path()).map_err(Arc::new) {
+        let account_store = match AccountStore::load(&data_path).map_err(Arc::new) {
             Ok(account_store) => account_store,
             Err(e) => {
                 if root_existed {
@@ -305,13 +312,15 @@ impl App {
         };
 
         let modrinth_icon_cache =
-            match ModrinthIconCache::load(data_dir.as_path()).map_err(Arc::new) {
+            match HttpIconCacheData::load(&cache_path, ModrinthIconCache::FILENAME)
+                .map_err(Arc::new)
+            {
                 Ok(modrinth_icon_cache) => modrinth_icon_cache,
                 Err(e) => {
                     if root_existed {
                         errors.push(DialogError::ModrinthIconCache(e));
                     }
-                    ModrinthIconCache::default()
+                    HttpIconCacheData::default()
                 }
             };
 
@@ -320,7 +329,7 @@ impl App {
 
         let toaster = toaster().max_toasts(10);
 
-        let instances_dir = data_dir.clone().join("instances");
+        let instances_dir = data_path.join("instances");
 
         let (id, open) = window::open(window::Settings {
             min_size: Some(iced::Size::new(700.0, 600.0)),
@@ -354,7 +363,7 @@ impl App {
         let (mangohud_available, gamemode_available) = check_mangohud_gamemode();
 
         let mut theme_vec = Theme::ALL.to_vec();
-        match themes::load_custom_themes(&data_dir).map_err(Arc::new) {
+        match themes::load_custom_themes(&data_path).map_err(Arc::new) {
             Ok(custom_themes) => theme_vec.extend(custom_themes),
             Err(e) => {
                 errors.push(DialogError::Theme(e));
@@ -363,7 +372,8 @@ impl App {
 
         let app = Self {
             menu: Menu::Instance,
-            data_path: data_dir.clone(),
+            data_path,
+            cache_path,
             settings,
             modrinth_icon_cache,
             cached_javas: None,
