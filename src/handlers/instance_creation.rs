@@ -7,9 +7,7 @@ use crate::{
     error::DialogError,
     fl,
     handlers::instances::InstanceLoadable,
-    instances::{
-        Instance, InstanceMetadata, Loader, LoaderInstall, create_instance, find_instances,
-    },
+    instances::{Instance, InstanceMetadata, Loader, LoaderInstall, create_instance},
     io::IoError,
     loaders::{
         fabric_quilt::{self, FabricCache},
@@ -17,12 +15,12 @@ use crate::{
     },
     moyang::{self, VersionManifest, VersionType, VersionVM},
     utils::GenericLoadable,
+    widgets::toast::Toast,
 };
 use iced::{
     Task,
     widget::{Id, combo_box},
 };
-use iced_toaster::{error_toast, success_toast};
 use sweeten::{scrollable::AbsoluteOffset, widget::operation::position};
 
 pub type ManifestLoadable<T, E = String> = GenericLoadable<T, E>;
@@ -467,10 +465,8 @@ impl App {
                         spdlog::warn!("instances not loaded at the time of instance creation");
                     };
 
-                    self.toaster.push(
-                        success_toast!(fl!("inst-creation-toast-success"))
-                            .title(fl!("inst-creation-manager")),
-                    );
+                    self.toaster
+                        .push(Toast::success(fl!("inst-creation-toast-success")));
                 }
                 Err(e) => {
                     spdlog::error!("failed to create instance: {:?}", e);

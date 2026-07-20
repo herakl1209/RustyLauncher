@@ -1,6 +1,3 @@
-use iced::{Task, window};
-use iced_toaster::error_toast;
-
 use crate::{
     App, Message,
     accounts::AccountType,
@@ -14,8 +11,10 @@ use crate::{
     },
     modrinth::{self, ModrinthProjectType},
     moyang,
+    widgets::toast::Toast,
 };
 use anyhow::Context;
+use iced::{Task, window};
 
 #[derive(Debug, Clone)]
 pub(crate) enum PrepMessage {
@@ -339,7 +338,7 @@ impl App {
             PrepMessage::Failed(e) => {
                 self.download_prep = None;
                 spdlog::error!("failed to prep download: {:?}", e);
-                self.toaster.push(error_toast!(fl!(
+                self.toaster.push(Toast::error(fl!(
                     "download-prep-fail",
                     error = format!("{e:#}")
                 )));

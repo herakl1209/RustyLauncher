@@ -18,9 +18,9 @@ use crate::{
     loaders::forge,
     moyang::{VersionDetail, maven_to_path},
     utils::GenericLoadable,
+    widgets::toast::Toast,
 };
 use iced::{Task, futures::channel::oneshot};
-use iced_toaster::{error_toast, info_toast};
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use snafu::prelude::*;
 use std::{path::Path, sync::Arc};
@@ -153,19 +153,19 @@ impl App {
 
                 let Some(javas) = self.cached_javas.as_ref() else {
                     self.toaster
-                        .push(error_toast!(fl!("inst-launch-toast-nojvm")));
+                        .push(Toast::error(fl!("inst-launch-toast-nojvm")));
                     return Task::none();
                 };
 
                 let Some(java) = instance.settings.java_install.clone().or_else(|| {
-                    self.toaster.push(info_toast!(fl!(
+                    self.toaster.push(Toast::info(fl!(
                         "inst-launch-toast-autoselecting",
                         major = required_java
                     )));
                     javas.iter().find(|j| j.major == required_java).cloned()
                 }) else {
                     self.toaster
-                        .push(error_toast!(fl!("inst-launch-toast-nojvm")));
+                        .push(Toast::error(fl!("inst-launch-toast-nojvm")));
                     return Task::none();
                 };
 
@@ -207,7 +207,7 @@ impl App {
 
                 let Some(account) = self.active_account() else {
                     self.toaster
-                        .push(error_toast!(fl!("inst-launch-toast-noselectedacc")));
+                        .push(Toast::error(fl!("inst-launch-toast-noselectedacc")));
                     return Task::none();
                 };
 
@@ -216,7 +216,7 @@ impl App {
                         Ok(a) => a,
                         Err(e) => {
                             spdlog::error!("failed to build launch arguments: {:?}", e);
-                            self.toaster.push(error_toast!(fl!(
+                            self.toaster.push(Toast::error(fl!(
                                 "inst-launch-toast-internalerr",
                                 error = e.to_string()
                             )));
@@ -236,7 +236,7 @@ impl App {
                         Ok(s) => s,
                         Err(e) => {
                             spdlog::error!("failed to launch instance in logging mode: {:?}", e);
-                            self.toaster.push(error_toast!(fl!(
+                            self.toaster.push(Toast::error(fl!(
                                 "inst-launch-toast-internalerr",
                                 error = e.to_string()
                             )));
@@ -261,7 +261,7 @@ impl App {
                         Ok(s) => s,
                         Err(e) => {
                             spdlog::error!("failed to launch instance in regular mode: {:?}", e);
-                            self.toaster.push(error_toast!(fl!(
+                            self.toaster.push(Toast::error(fl!(
                                 "inst-launch-toast-internalerr",
                                 error = e.to_string()
                             )));
@@ -305,7 +305,7 @@ impl App {
                 )));
             }
             InstanceMsg::LaunchError(e) => {
-                self.toaster.push(error_toast!(fl!(
+                self.toaster.push(Toast::error(fl!(
                     "inst-launch-toast-internalerr",
                     error = e
                 )));

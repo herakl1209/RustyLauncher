@@ -6,10 +6,10 @@ use crate::{
     },
     fl,
     jarva::find_all_javas,
+    widgets::toast::Toast,
 };
 
 use iced::Task;
-use iced_toaster::{info_toast, success_toast};
 
 #[derive(Debug, Clone)]
 pub(crate) enum DownloadMessage {
@@ -104,7 +104,7 @@ impl App {
                 };
 
                 self.toaster
-                    .push(success_toast!(fl!("download-toast-success")));
+                    .push(Toast::success(fl!("download-toast-success")));
 
                 return task;
             }
@@ -122,7 +122,7 @@ impl App {
                 handle.abort();
 
                 self.download_progress = None;
-                self.toaster.push(info_toast!(fl!("download-cancel")));
+                self.toaster.push(Toast::info(fl!("download-cancel")));
             }
         }
         Task::none()

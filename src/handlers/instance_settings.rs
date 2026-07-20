@@ -1,8 +1,5 @@
 use std::{path::PathBuf, sync::Arc};
 
-use iced::{Animation, Task, animation::Easing, time, widget::text_editor};
-use iced_toaster::{error_toast, success_toast};
-
 use crate::{
     App, Menu, Message,
     action::Action,
@@ -13,7 +10,9 @@ use crate::{
     io::IoError,
     jarva::{JavaMsg, JavaPickerMsg, JavaRam},
     modrinth::ModrinthProjectType,
+    widgets::toast::Toast,
 };
+use iced::{Animation, Task, animation::Easing, time, widget::text_editor};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum InstConfPage {
@@ -228,11 +227,11 @@ impl App {
                     }
 
                     self.toaster
-                        .push(success_toast!(fl!("inst-delete-success")));
+                        .push(Toast::success(fl!("inst-delete-success")));
                 }
                 Err(err) => {
                     self.toaster
-                        .push(error_toast!(fl!("inst-delete-fail", error = err)));
+                        .push(Toast::error(fl!("inst-delete-fail", error = err)));
                 }
             },
             InstanceConfMsg::Delete(InstanceDeleteMsg::Open(target)) => {

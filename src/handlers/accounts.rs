@@ -1,7 +1,6 @@
 // Account & OAuth handling
 
 use iced::{Task, widget::qr_code};
-use iced_toaster::{error_toast, info_toast, success_toast};
 use std::sync::Arc;
 
 use crate::{
@@ -9,6 +8,7 @@ use crate::{
     accounts::{OAuthType, ely, msa},
     error::DialogError,
     fl,
+    widgets::toast::Toast,
 };
 
 #[derive(Debug, Clone)]
@@ -144,7 +144,7 @@ impl App {
                         .iter()
                         .any(|a| a.uuid == account.uuid && a.kind == account.kind)
                     {
-                        self.toaster.push(error_toast!(fl!(
+                        self.toaster.push(Toast::error(fl!(
                             "auth-toast-already-exists",
                             user = account.name.as_str()
                         )));
@@ -152,7 +152,7 @@ impl App {
                         return Task::none();
                     };
 
-                    self.toaster.push(success_toast!(fl!(
+                    self.toaster.push(Toast::success(fl!(
                         "auth-toast-success",
                         user = account.name.as_str()
                     )));
@@ -179,7 +179,7 @@ impl App {
                 self.oauth_popup = OAuthPopup::default();
                 handle.abort();
 
-                self.toaster.push(info_toast!(fl!("auth-toast-cancel")));
+                self.toaster.push(Toast::info(fl!("auth-toast-cancel")));
             }
         }
         Task::none()

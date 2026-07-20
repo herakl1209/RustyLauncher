@@ -11,12 +11,12 @@ use crate::{
         ModrinthVersion, ModrinthVersionType, SearchConfig,
     },
     utils::GenericLoadable,
+    widgets::toast::Toast,
 };
 use iced::{
     Task, task, time,
     widget::{combo_box, markdown},
 };
-use iced_toaster::error_toast;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
     collections::{HashMap, hash_map::Entry},
@@ -279,7 +279,7 @@ impl ModrinthState {
         held_instance: &Instance,
         category_cache: &mut Loadable<Vec<ModrinthCategoryUnit>>,
         disk_icon_cache: &mut HttpIconCacheData,
-        toaster: &mut iced_toaster::Toaster<Message>,
+        toaster: &mut Vec<Toast>,
         cache_path: &Path,
         no_link_dialog: &mut bool,
     ) -> Action<Event, ModrinthMsg> {
@@ -384,7 +384,7 @@ impl ModrinthState {
                     }
                     Err(e) => {
                         spdlog::error!("failed to grab modrinth image: {:?}", e);
-                        toaster.push(error_toast!(fl!(
+                        toaster.push(Toast::error(fl!(
                             "modrinth-icon-error-toast",
                             error = e.to_string()
                         )));

@@ -2,7 +2,8 @@
 
 use crate::accounts::offline::create_offline_account;
 use crate::accounts::types::{OAuthPopup, OfflinePopup};
-use crate::{App, Message, OfflinePopupMessage, fl, success_toast};
+use crate::widgets::toast::Toast;
+use crate::{App, Message, OfflinePopupMessage, fl};
 use iced::Task;
 
 impl App {
@@ -39,9 +40,8 @@ impl App {
 
                     self.try_save_accounts();
 
-                    self.toaster.push(
-                        success_toast!(fl!("offline-acc-toast-success")).title(fl!("acc-manager")),
-                    );
+                    self.toaster
+                        .push(Toast::success(fl!("offline-acc-toast-success")));
 
                     // reset values back to their defaults
                     self.offline_popup = OfflinePopup::default();

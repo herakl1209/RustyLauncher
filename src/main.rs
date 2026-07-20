@@ -35,7 +35,7 @@ use crate::{
         settings::{SettingsMsg, SettingsPage},
     },
     http_cache::{HttpIconCache, HttpIconCacheData},
-    icons::PHOSPHOR_BYTES,
+    icons::{PHOSPHOR_BYTES, PHOSPHOR_FONT},
     instances::{Instance, find_instances},
     io::IoError,
     jarva::{JavaInstall, find_all_javas},
@@ -48,18 +48,17 @@ use crate::{
     settings::{AccountStore, Settings},
     stylefns::weakest_button,
     utils::{PAGE_PADDING, PAGE_SPACING, TIGHT_SPACING},
+    widgets::toast::{self, Toast},
 };
 
 use iced::{
-    Center, Element, Fill, Subscription, Task, Theme, clipboard,
+    Center, Element, Fill, Font, Subscription, Task, Theme, clipboard,
     font::Family,
     futures::channel::oneshot,
     task, time,
     widget::{button, column, combo_box, container, image, row, space, text, void},
     window,
 };
-
-use iced_toaster::{ToastId, Toaster, info_toast, success_toast, toaster};
 
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
 
@@ -193,7 +192,7 @@ pub(crate) struct App {
     instance_popup: InstanceCreationPopup,
     loggers: HashMap<window::Id, MCLogger>,
     account_store: AccountStore,
-    toaster: Toaster<Message>,
+    toaster: Vec<Toast>,
     dialog_errors: Vec<DialogError>,
     themes: Vec<Theme>,
     hovered_instance: Option<Instance>,
@@ -248,9 +247,7 @@ pub(crate) enum Message {
     OfflinePopup(OfflinePopupMessage),
     ClipboardCopy(String),
     ClipboardResult(Result<(), clipboard::Error>),
-    DismissToast(ToastId),
-    HoverToast(ToastId, bool),
-    ToastTick,
+    DismissToast(usize),
     InstancesScanned(Result<Vec<Instance>, Arc<IoError>>),
     JavasRefreshed(Vec<JavaInstall>),
     Download(DownloadMessage),
@@ -327,8 +324,6 @@ impl App {
         localize::localize();
         localize::set_locale(&settings.locale);
 
-        let toaster = toaster().max_toasts(10);
-
         let instances_dir = data_path.join("instances");
 
         let (id, open) = window::open(window::Settings {
@@ -389,7 +384,7 @@ impl App {
             instance_popup: InstanceCreationPopup::new(),
             loggers: HashMap::new(),
             account_store,
-            toaster,
+            toaster: Vec::new(),
             dialog_errors: errors,
             themes: theme_vec,
             hovered_instance: None,
@@ -420,11 +415,6 @@ impl App {
         let window_close = window::close_events().map(Message::WindowCloseRequested);
 
         let mut subs = vec![window_close];
-
-        if !self.toaster.is_empty() {
-            let tick = time::every(time::Duration::from_millis(200)).map(|_| Message::ToastTick);
-            subs.push(tick);
-        };
 
         if self.ferry_anim.is_animating(now) {
             subs.push(
@@ -458,21 +448,15 @@ impl App {
             }
             Message::AnimationTick => {}
             Message::OfflinePopup(msg) => return self.offline_handler(msg),
-            Message::DismissToast(id) => {
-                self.toaster.dismiss(id);
-            }
-            Message::HoverToast(id, hovered) => {
-                self.toaster.set_hovered(id, hovered);
-            }
-            Message::ToastTick => {
-                self.toaster.dismiss_expired();
+            Message::DismissToast(idx) => {
+                self.toaster.remove(idx);
             }
             Message::ClipboardCopy(text) => {
                 return clipboard::write(text).map(Message::ClipboardResult);
             }
             Message::ClipboardResult(r) => match r {
                 Ok(_) => {
-                    self.toaster.push(success_toast!(fl!("clipboard-copied")));
+                    self.toaster.push(Toast::success(fl!("clipboard-copied")));
                 }
                 Err(e) => {
                     spdlog::error!("failed to copy text to clipboard: {:?}", e);
@@ -525,7 +509,7 @@ impl App {
             }
             Message::OpenLink(url) => {
                 let _ = open::that_in_background(&url);
-                self.toaster.push(info_toast!(fl!("open-link")));
+                self.toaster.push(Toast::info(fl!("open-link")));
             }
             Message::OpenPath(path) => {
                 let _ = open::that_in_background(&path);
@@ -685,8 +669,19 @@ impl App {
         let download_dialog_view = self.overlay_download_dialogs(error_dialog_view);
         let view = self.view_modrinth_cache_clear_dialog(download_dialog_view);
 
-        self.toaster
-            .view(view, Message::DismissToast, Message::HoverToast)
+        toast::Manager::new(
+            view,
+            &self.toaster,
+            Message::DismissToast,
+            toast::Settings {
+                close_icon: char::from_u32(0xE4F6).unwrap(),
+                close_size: 20.8,
+                close_font: PHOSPHOR_FONT,
+                text_size: 14.0,
+                text_font: Font::DEFAULT,
+            },
+        )
+        .into()
     }
 
     fn current_theme(&self) -> Theme {

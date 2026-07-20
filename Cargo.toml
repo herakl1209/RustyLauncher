@@ -31,7 +31,6 @@ sipper = "0.1" # used for reexports
 sweeten = "0.15.0-dev"
 iced_dialog = "0.15.0-dev"
 iced_palace = "0.15.0-dev"
-iced_toaster = "0.2.0"
 
 iced_persistent.version = "0.1.0"
 iced_persistent.git = "https://github.com/edwloef/iced_persistent"
@@ -111,8 +110,6 @@ iced_dialog.git = "git://git.pml68.dev/iced_dialog"
 iced_dialog.rev = "7a66942275fb6db4cb477cfc3e7d0acf312422b1"
 
 iced_palace.git = "https://github.com/hecrj/iced_palace"
-
-iced_toaster.git = "https://codeberg.org/herakl/iced_toaster"
 
 [profile.dev]
 opt-level = 1

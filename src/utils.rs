@@ -3,6 +3,7 @@
 use crate::fl;
 use crate::handlers::instances::InstanceLoadable;
 use crate::io::IoResult;
+use crate::widgets::toast::Toast;
 use std::path::Path;
 
 use crate::accounts::Account;
@@ -11,7 +12,6 @@ use crate::themes::{BLOBCAT, BLOBCAT_HISS, FERRIS, FERRIS_EYES, SillyIcon};
 use crate::{App, Message};
 use iced::widget::{Space, mouse_area, svg};
 use iced::{Element, Fill, Font, Theme, time};
-use iced_toaster::error_toast;
 
 pub const PAGE_TITLE_SIZE: f32 = 32.0;
 pub const SUB_TITLE_SIZE: f32 = 16.0;
@@ -74,7 +74,7 @@ impl App {
             Ok(_) => {}
             Err(e) => {
                 spdlog::error!("failed to save account store: {:?}", e);
-                self.toaster.push(error_toast!(fl!(
+                self.toaster.push(Toast::error(fl!(
                     "try-save-account-data",
                     error = format!("{e:#}")
                 )));
@@ -94,7 +94,7 @@ impl App {
                 Ok(_) => {}
                 Err(e) => {
                     spdlog::warn!("failed to update cached instance: {}", e);
-                    self.toaster.push(error_toast!(fl!(
+                    self.toaster.push(Toast::error(fl!(
                         "inst-cache-update-fail",
                         name = cached.metadata.display_name.as_str(),
                         error = e.to_string()

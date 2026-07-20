@@ -8,13 +8,13 @@ use crate::{
     localize,
     settings::{AccountStore, Settings},
     themes::{self, SillyIcon, ThemeError},
+    widgets::toast::Toast,
 };
 use iced::{
     Task, Theme,
     font::{self, Family},
     widget::combo_box,
 };
-use iced_toaster::success_toast;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use std::sync::Arc;
 
@@ -107,7 +107,7 @@ impl App {
                     self.settings.locale = locale;
 
                     self.toaster
-                        .push(success_toast!(fl!("dialogs-setting-reset")));
+                        .push(Toast::success(fl!("dialogs-setting-reset")));
                 }
                 DeleteSomething::SettingsCallback(_) => {
                     spdlog::info!("user declined settings reset dialog");
@@ -129,7 +129,7 @@ impl App {
                 DeleteSomething::AccountDataCallback(MessageDialogResult::Yes) => {
                     self.account_store = AccountStore::default();
                     self.toaster
-                        .push(success_toast!(fl!("dialogs-account-reset")));
+                        .push(Toast::success(fl!("dialogs-account-reset")));
                 }
                 DeleteSomething::AccountDataCallback(_) => {
                     spdlog::info!("user declined account data reset dialog");
@@ -171,7 +171,7 @@ impl App {
                         Ok(_) => {
                             self.modrinth_icon_cache.0.clear();
                             self.toaster
-                                .push(success_toast!(fl!("dialogs-modrinth-cache-clear")));
+                                .push(Toast::success(fl!("dialogs-modrinth-cache-clear")));
                         }
                         Err(e) => {
                             let cache_dir = self.data_path.join("cache/modrinth");

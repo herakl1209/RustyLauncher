@@ -1,7 +1,6 @@
 use iced::futures::SinkExt;
 use iced::stream::try_channel;
 use iced::{Task, futures};
-use iced_toaster::{info_toast, success_toast};
 use std::io::Read;
 use std::path::PathBuf;
 use std::{collections::HashMap, path::Path};
@@ -12,6 +11,7 @@ use serde::Deserialize;
 use crate::download_streamer::{Batch, Checksum, DownloadEntry};
 use crate::jarva::JavaInstall;
 use crate::moyang::{self, MojangArtifact, VersionDetail};
+use crate::widgets::toast::Toast;
 use crate::{App, Message, fl};
 
 const FORGE_VERSION_URL: &str =
@@ -486,7 +486,7 @@ impl App {
                 self.forge_popup.total = total;
             }
             InstallEvent::Done => {
-                self.toaster.push(success_toast!(fl!(
+                self.toaster.push(Toast::success(fl!(
                     "forge-complete",
                     name = self.forge_popup.title.as_str()
                 )));
@@ -519,7 +519,7 @@ impl App {
                 }
 
                 handle.abort();
-                self.toaster.push(info_toast!(fl!(
+                self.toaster.push(Toast::info(fl!(
                     "forge-cancel",
                     name = self.forge_popup.title.as_str()
                 )));
