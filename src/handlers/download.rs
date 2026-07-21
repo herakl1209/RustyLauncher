@@ -78,7 +78,7 @@ impl App {
 
                 let task = match progress.request {
                     DownloadRequest::Game(inst) => {
-                        self.update_cached_instance(&inst.path, |c| {
+                        self.update_cached_instance_path(&inst.path, |c| {
                             c.metadata.install = c.metadata.install.finish_download();
                             c.metadata.save(&c.path)
                         });
@@ -93,7 +93,7 @@ impl App {
                         versions,
                         project_type,
                     } => {
-                        self.update_cached_instance(&base_path, |c| {
+                        self.update_cached_instance_path(&base_path, |c| {
                             c.rinth_meta
                                 .resolve_downloads(&base_path, versions, project_type)?;
                             c.rinth_meta.save(&c.path)

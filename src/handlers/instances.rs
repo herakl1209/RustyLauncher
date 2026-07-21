@@ -1,8 +1,5 @@
-use std::path::PathBuf;
-
 use crate::{
-    App,
-    Message,
+    App, Message,
     accounts::AccountType,
     download_streamer::DownloadRequest,
     fl,
@@ -13,7 +10,6 @@ use crate::{
     },
     instances::{Instance, LoaderInstall},
     io::IoError,
-    // launch::{launch, llaunch},
     launch::{LaunchMessage, build_launch_args, launch},
     loaders::forge,
     moyang::{VersionDetail, maven_to_path},
@@ -21,7 +17,9 @@ use crate::{
     widgets::toast::Toast,
 };
 use iced::{Task, futures::channel::oneshot};
+use indexmap::IndexMap;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
+use rustc_hash::FxBuildHasher;
 use snafu::prelude::*;
 use std::{path::Path, sync::Arc};
 use sweeten::widget::drag::DragEvent;
@@ -45,18 +43,18 @@ pub(crate) enum InstanceMsg {
     // when the user presses the play button the play is triggered, and then the play performs an async Task. once that is done, launch is fired with the needed info
     Play,
     Launch {
-        instance: Instance,
+        id: usize,
         detail: VersionDetail,
     },
     LaunchError(String),
-    HoveredInstance(Option<Instance>),
+    HoveredInstance(Option<usize>),
     ReorderInstances(DragEvent),
-    InstanceFinished(PathBuf),
+    InstanceFinished(usize),
     OpenSettings,
     OpenDelete,
     KillRequest,
     Kill {
-        path: PathBuf,
+        id: usize,
         dialog_result: MessageDialogResult,
     },
 }
@@ -70,20 +68,27 @@ enum LaunchError {
 }
 
 type LaunchResult<T> = Result<T, LaunchError>;
-pub type InstanceLoadable = GenericLoadable<Vec<Instance>, Arc<IoError>>;
+pub type InstanceLoadable = GenericLoadable<IndexMap<usize, Instance, FxBuildHasher>, Arc<IoError>>;
 
 impl App {
     pub(crate) fn instance_msg_handler(&mut self, msg: InstanceMsg) -> Task<Message> {
         match msg {
             InstanceMsg::Play => {
-                let Some(inst) = self.hovered_instance.take() else {
+                let Some(id) = self.hovered_instance.take() else {
                     return Task::none();
                 };
 
-                let Some(prefix) = inst.metadata.install.version_prefix(&inst.metadata.version)
+                let Some(instance) = self.cached_instances.maybe_get().and_then(|c| c.get(&id))
                 else {
-                    self.hovered_instance = Some(inst.clone());
-                    return self.start_instance_install(&inst);
+                    return Task::none();
+                };
+
+                let Some(prefix) = instance
+                    .metadata
+                    .install
+                    .version_prefix(&instance.metadata.version)
+                else {
+                    return self.start_instance_install(instance.clone());
                 };
 
                 let needs_authlib = self
@@ -111,8 +116,8 @@ impl App {
 
                 let base_versions_folder = self.data_path.join("versions");
                 let vanilla_detail_path = base_versions_folder
-                    .join(&inst.metadata.version)
-                    .join(format!("{}.json", &inst.metadata.version));
+                    .join(&instance.metadata.version)
+                    .join(format!("{}.json", &instance.metadata.version));
                 let modded_detail_path = base_versions_folder
                     .join(&prefix)
                     .join(format!("{prefix}.json"));
@@ -134,17 +139,21 @@ impl App {
                             vanilla_detail
                         };
 
-                        Ok((inst, final_detail))
+                        Ok((id, final_detail))
                     },
-                    |r: LaunchResult<(Instance, VersionDetail)>| match r {
-                        Ok((instance, detail)) => {
-                            Message::InstanceMsg(InstanceMsg::Launch { instance, detail })
+                    |r: LaunchResult<(usize, VersionDetail)>| match r {
+                        Ok((id, detail)) => {
+                            Message::InstanceMsg(InstanceMsg::Launch { id, detail })
                         }
                         Err(e) => Message::InstanceMsg(InstanceMsg::LaunchError(e.to_string())),
                     },
                 );
             }
-            InstanceMsg::Launch { instance, detail } => {
+            InstanceMsg::Launch { id, detail } => {
+                let Some(instance) = self.cached_instances.maybe_get().and_then(|c| c.get(&id))
+                else {
+                    return Task::none();
+                };
                 let required_java = detail
                     .java_version
                     .as_ref()
@@ -226,11 +235,9 @@ impl App {
 
                 let (tx, rx) = oneshot::channel();
 
-                let path = instance.path.clone();
-
                 let task = if instance.settings.java_settings.spawn_term {
-                    let state = MCLogger::new(instance.path.clone(), detail.logging.is_none());
-                    let (id, open_task) = state.open();
+                    let state = MCLogger::new(id, detail.logging.is_none());
+                    let (window_id, open_task) = state.open();
 
                     let sip = match launch(launch_args, true, rx) {
                         Ok(s) => s,
@@ -244,17 +251,17 @@ impl App {
                         }
                     };
 
-                    self.loggers.insert(id, state);
+                    self.loggers.insert(window_id, state);
 
                     open_task.discard().chain(Task::sip(
                         sip,
                         move |m| match m {
                             LaunchMessage::Log(l) => Message::Logging {
-                                window: id,
+                                window: window_id,
                                 event: logging::Event::Line(l),
                             },
                         },
-                        move |_| Message::InstanceMsg(InstanceMsg::InstanceFinished(path)),
+                        move |_| Message::InstanceMsg(InstanceMsg::InstanceFinished(id)),
                     ))
                 } else {
                     let sip = match launch(launch_args, false, rx) {
@@ -274,13 +281,13 @@ impl App {
                         |m| match m {
                             LaunchMessage::Log(_) => unreachable!("logging not enabled"),
                         },
-                        move |_| Message::InstanceMsg(InstanceMsg::InstanceFinished(path)),
+                        move |_| Message::InstanceMsg(InstanceMsg::InstanceFinished(id)),
                     )
                 };
 
-                self.running_instances.insert(instance.path.clone(), tx);
+                self.running_instances.insert(id, tx);
 
-                self.update_cached_instance(&instance.path, |c| {
+                self.update_cached_instance(&id, |c| {
                     c.settings.java_install = Some(java.clone());
                     c.settings.save(&c.path)
                 });
@@ -288,20 +295,20 @@ impl App {
                 return task;
             }
             InstanceMsg::OpenSettings => {
-                let Some(inst) = self.hovered_instance.take() else {
+                let Some(id) = self.hovered_instance.take() else {
                     return Task::none();
                 };
 
                 // call raw update here directly instead of Task::done; no need to hand back another message to the runtime
-                return self.update(Message::InstanceConf(InstanceConfMsg::Open(inst.path)));
+                return self.update(Message::InstanceConf(InstanceConfMsg::Open(id)));
             }
             InstanceMsg::OpenDelete => {
-                let Some(inst) = self.hovered_instance.take() else {
+                let Some(id) = self.hovered_instance.take() else {
                     return Task::none();
                 };
 
                 return self.update(Message::InstanceConf(InstanceConfMsg::Delete(
-                    InstanceDeleteMsg::Open(inst.path),
+                    InstanceDeleteMsg::Open(id),
                 )));
             }
             InstanceMsg::LaunchError(e) => {
@@ -329,10 +336,9 @@ impl App {
                         && index < instances.len()
                         && target_index < instances.len()
                     {
-                        let item = instances.remove(index);
-                        instances.insert(target_index, item);
+                        instances.move_index(index, target_index);
 
-                        for (i, inst) in instances.iter_mut().enumerate() {
+                        for (i, (_, inst)) in instances.iter_mut().enumerate() {
                             inst.metadata.index = i as i32;
                             inst.metadata.save(&inst.path).ok();
                         }
@@ -343,11 +349,9 @@ impl App {
                 }
             },
             InstanceMsg::KillRequest => {
-                let Some(inst) = self.hovered_instance.as_ref() else {
+                let Some(id) = self.hovered_instance.take() else {
                     return Task::none();
                 };
-
-                let path = inst.path.clone();
 
                 return Task::perform(
                     async {
@@ -359,32 +363,32 @@ impl App {
                             .show()
                             .await
                     },
-                    |r| {
+                    move |r| {
                         Message::InstanceMsg(InstanceMsg::Kill {
-                            path,
+                            id,
                             dialog_result: r,
                         })
                     },
                 );
             }
             InstanceMsg::Kill {
-                path,
+                id,
                 dialog_result: MessageDialogResult::Yes,
             } => {
-                if let Some(sender) = self.running_instances.remove(&path) {
+                if let Some(sender) = self.running_instances.remove(&id) {
                     let _ = sender.send(());
                 };
             }
             InstanceMsg::Kill { .. } => {
                 spdlog::info!("user cancelled instance kill dialog");
             }
-            InstanceMsg::InstanceFinished(path) => {
-                self.running_instances.remove(&path);
+            InstanceMsg::InstanceFinished(id) => {
+                self.running_instances.remove(&id);
 
                 if let Some((_, logger_state)) = self
                     .loggers
                     .iter_mut()
-                    .find(|(_, state)| state.path == path)
+                    .find(|(_, state)| state.instance_id == id)
                 {
                     logger_state.is_alive = false;
                 };
@@ -393,8 +397,8 @@ impl App {
         Task::none()
     }
 
-    pub(crate) fn start_instance_install(&mut self, inst: &Instance) -> Task<Message> {
-        let (request, label) = (DownloadRequest::Game(inst.clone()), "manifest");
+    pub(crate) fn start_instance_install(&mut self, instance: Instance) -> Task<Message> {
+        let (request, label) = (DownloadRequest::Game(instance), "manifest");
 
         let (task, handle) = Task::abortable(Task::done(Message::PrepMessage(PrepMessage::Start(
             request,

@@ -67,12 +67,9 @@ impl App {
                 center(text(fl!("inst-zero")).size(PAGE_TITLE_SIZE)).into()
             }
             InstanceLoadable::Loaded(list) => scrollable(
-                sweeten::widget::Row::with_children(list.iter().map(|inst| {
-                    let hovered = self
-                        .hovered_instance
-                        .as_ref()
-                        .is_some_and(|h| h.path == inst.path);
-                    let running = self.running_instances.contains_key(&inst.path);
+                sweeten::widget::Row::with_children(list.iter().map(|(id, inst)| {
+                    let hovered = self.hovered_instance.as_ref().is_some_and(|h| h == id);
+                    let running = self.running_instances.contains_key(&id);
 
                     let card = container(if hovered {
                         Element::new(
@@ -142,7 +139,7 @@ impl App {
                     });
 
                     mouse_area(card)
-                        .on_enter(InstanceMsg::HoveredInstance(Some(inst.clone())))
+                        .on_enter(InstanceMsg::HoveredInstance(Some(*id)))
                         .on_exit(InstanceMsg::HoveredInstance(None))
                         .into()
                 }))

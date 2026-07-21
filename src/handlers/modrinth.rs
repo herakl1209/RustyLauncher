@@ -20,7 +20,7 @@ use iced::{
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
     collections::{HashMap, hash_map::Entry},
-    path::{Path, PathBuf},
+    path::Path,
     sync::Arc,
 };
 
@@ -48,7 +48,7 @@ pub(crate) struct ModrinthState {
     pub visible_projects: FxHashSet<usize>,
     pub show_amount: u8,
     pub index: ModrinthSearchIndex,
-    pub selected_instance: PathBuf,
+    pub instance_id: usize,
     pub show_unsupported: bool,
     pub list_scrollable_tree: iced_persistent::Tree, // to make sure that the scrollable doesn't reset with the project sidebar
     pub search_handle: Option<task::Handle>,
@@ -123,11 +123,10 @@ pub enum Event {
 impl ModrinthState {
     pub fn new(
         instance: &Instance,
+        instance_id: usize,
         project_type: ModrinthProjectType,
         category_cache: &mut Loadable<Vec<ModrinthCategoryUnit>>,
     ) -> (Self, Task<ModrinthMsg>) {
-        let path = instance.path.clone();
-
         let mut state = Self {
             page: 1,
             total_pages: None,
@@ -145,7 +144,7 @@ impl ModrinthState {
             visible_projects: FxHashSet::default(),
             show_amount: 10,
             index: ModrinthSearchIndex::Downloads,
-            selected_instance: path,
+            instance_id,
             show_unsupported: false,
             list_scrollable_tree: iced_persistent::Tree::default(),
             search_handle: None,
@@ -653,7 +652,7 @@ impl App {
         let Some(inst) = self
             .cached_instances
             .maybe_get()
-            .and_then(|cache| cache.iter().find(|a| a.path == state.selected_instance))
+            .and_then(|c| c.get(&state.instance_id))
         else {
             spdlog::warn!("instance selected in Modrinth state is missing :(");
             return Task::none();
@@ -671,9 +670,10 @@ impl App {
 
         if let Some(event) = action.instruction {
             let event_task = match event {
-                Event::Close => self.update(Message::InstanceConf(InstanceConfMsg::Open(
-                    inst.path.clone(),
-                ))),
+                Event::Close => {
+                    let id = state.instance_id;
+                    self.update(Message::InstanceConf(InstanceConfMsg::Open(id)))
+                }
                 Event::Download => {
                     let request = download_streamer::DownloadRequest::Modrinth {
                         base_path: inst.path.clone(),

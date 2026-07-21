@@ -629,7 +629,7 @@ impl App {
         let Some(inst) = self
             .cached_instances
             .maybe_get()
-            .and_then(|c| c.iter().find(|i| i.path == state.selected_instance))
+            .and_then(|c| c.get(&state.instance_id))
         else {
             return void().into();
         };

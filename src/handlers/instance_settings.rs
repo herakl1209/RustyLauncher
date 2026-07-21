@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc};
+use std::sync::Arc;
 
 use crate::{
     App, Menu, Message,
@@ -26,7 +26,7 @@ pub(crate) enum InstConfPage {
 
 #[derive(Debug, Clone)]
 pub(crate) enum InstanceDeleteMsg {
-    Open(PathBuf),
+    Open(usize),
     Confirm,
 }
 
@@ -43,7 +43,7 @@ pub(crate) enum LaunchOptions {
 
 #[derive(Debug, Clone)]
 pub(crate) enum InstanceConfMsg {
-    Open(PathBuf),
+    Open(usize),
     Java(JavaMsg),
     LaunchOptions(LaunchOptions),
     Page(InstConfPage),
@@ -52,7 +52,7 @@ pub(crate) enum InstanceConfMsg {
     OpenMinecraftFolder,
     Close,
     Saved(Result<(), Arc<IoError>>),
-    Deleted(Result<PathBuf, String>),
+    Deleted(Result<usize, String>),
 }
 
 #[derive(Default)]
@@ -62,7 +62,7 @@ pub struct JavaPickerDialog {
 }
 
 pub(crate) struct InstanceSettingsMenu {
-    pub target: PathBuf,
+    pub instance_id: usize,
     pub page: InstConfPage,
     pub delete: Animation<bool>,
     pub custom_java_args: text_editor::Content,
@@ -75,7 +75,7 @@ pub(crate) struct InstanceSettingsMenu {
 impl Default for InstanceSettingsMenu {
     fn default() -> Self {
         Self {
-            target: PathBuf::new(),
+            instance_id: 0,
             page: InstConfPage::Java,
             delete: Animation::new(false)
                 .duration(time::Duration::from_secs(3))
@@ -184,12 +184,12 @@ impl InstanceSettingsMenu {
 impl App {
     pub(crate) fn instance_settings_handler(&mut self, msg: InstanceConfMsg) -> Task<Message> {
         match msg {
-            InstanceConfMsg::Open(target) => {
+            InstanceConfMsg::Open(id) => {
                 // attempt to find the custom args text. the issue is that we need a text editor state, so we cant just... forward the instance stuff directly
                 let (java_arg_text, game_arg_text, width, height) = self
                     .cached_instances
                     .maybe_get()
-                    .and_then(|cache| cache.iter().find(|a| a.path == target))
+                    .and_then(|c| c.get(&id))
                     .map(|a| {
                         (
                             a.settings.java_settings.custom_args.clone(),
@@ -201,7 +201,7 @@ impl App {
                     .unwrap_or((String::new(), String::new(), String::new(), String::new()));
 
                 self.menu = Menu::InstanceSettings(InstanceSettingsMenu {
-                    target,
+                    instance_id: id,
                     custom_java_args: text_editor::Content::with_text(&java_arg_text),
                     custom_game_args: text_editor::Content::with_text(&game_arg_text),
                     window_width: width,
@@ -216,11 +216,11 @@ impl App {
                 }
             },
             InstanceConfMsg::Deleted(r) => match r {
-                Ok(path) => {
+                Ok(id) => {
                     if let InstanceLoadable::Loaded(ref mut cache) = self.cached_instances {
-                        cache.retain(|i| i.path != path);
+                        cache.shift_remove(&id);
 
-                        for (i, inst) in cache.iter_mut().enumerate() {
+                        for (i, (_, inst)) in cache.iter_mut().enumerate() {
                             inst.metadata.index = i as i32;
                             inst.metadata.save(&inst.path).ok();
                         }
@@ -234,9 +234,9 @@ impl App {
                         .push(Toast::error(fl!("inst-delete-fail", error = err)));
                 }
             },
-            InstanceConfMsg::Delete(InstanceDeleteMsg::Open(target)) => {
+            InstanceConfMsg::Delete(InstanceDeleteMsg::Open(id)) => {
                 self.menu = Menu::InstanceSettings(InstanceSettingsMenu {
-                    target,
+                    instance_id: id,
                     page: InstConfPage::Delete,
                     ..InstanceSettingsMenu::default()
                 })
@@ -246,24 +246,25 @@ impl App {
                     return Task::none();
                 };
 
-                let path = menu.target.clone();
-
-                let InstanceLoadable::Loaded(ref mut cache) = self.cached_instances else {
+                let Some(instance) = self
+                    .cached_instances
+                    .maybe_get_mut()
+                    .and_then(|c| c.get_mut(&menu.instance_id))
+                else {
                     return Task::none();
                 };
 
-                let Some(inst) = cache.iter_mut().find(|i| i.path == path) else {
-                    return Task::none();
-                };
+                let action = menu.update(msg, instance);
 
-                let action = menu.update(msg, inst);
+                let path = instance.path.clone();
 
                 if let Some(event) = action.instruction {
                     let event_task = match event {
                         Event::Close => {
-                            inst.settings.game_args = menu.custom_game_args.text();
-                            inst.settings.java_settings.custom_args = menu.custom_java_args.text();
-                            let settings = inst.settings.clone();
+                            instance.settings.game_args = menu.custom_game_args.text();
+                            instance.settings.java_settings.custom_args =
+                                menu.custom_java_args.text();
+                            let settings = instance.settings.clone();
 
                             self.menu = Menu::Instance;
                             Task::perform(
@@ -273,22 +274,23 @@ impl App {
                         }
                         Event::Delete => {
                             // first update cached instances then actually delete the instance
+                            let id = menu.instance_id;
                             self.menu = Menu::Instance;
 
                             Task::perform(
                                 async move {
                                     std::fs::remove_dir_all(&path)
-                                        .map(|()| path)
+                                        .map(|()| id)
                                         .map_err(|e| format!("{e:#}"))
                                 },
                                 |r| Message::InstanceConf(InstanceConfMsg::Deleted(r)),
                             )
                         }
                         Event::Modrinth(addon) => {
-                            let settings = inst.settings.clone();
-                            let path = inst.path.clone();
+                            let settings = instance.settings.clone();
                             let (state, task) = ModrinthState::new(
-                                inst,
+                                &instance,
+                                menu.instance_id,
                                 addon,
                                 &mut self.cached_modrinth_categories,
                             );

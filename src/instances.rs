@@ -3,6 +3,8 @@ use crate::jarva::{JavaInstall, JavaSettings};
 use crate::loaders::fabric_quilt::{FabricIcon, FabricModData};
 use crate::loaders::forge::{ForgeModData, LegacyForgeModData};
 use crate::modrinth::{ModrinthProjectType, ModrinthVersion};
+use indexmap::IndexMap;
+use rustc_hash::FxBuildHasher;
 use serde::{Deserialize, Serialize};
 use slug::slugify;
 use snafu::prelude::*;
@@ -532,10 +534,12 @@ impl Instance {
     }
 }
 
-pub fn find_instances(path: &Path) -> IoResult<Vec<Instance>> {
+pub fn find_instances(path: &Path) -> IoResult<IndexMap<usize, Instance, FxBuildHasher>> {
     let entries = std::fs::read_dir(path).context(IoSnafu)?;
 
-    let instances = entries
+    let mut next_id = 0;
+
+    Ok(entries
         .flat_map(|data| match data {
             Ok(entry) => {
                 let path = entry.path();
@@ -545,7 +549,10 @@ pub fn find_instances(path: &Path) -> IoResult<Vec<Instance>> {
                 };
 
                 match Instance::load(&path) {
-                    Ok(inst) => Some(inst),
+                    Ok(inst) => {
+                        next_id += 1;
+                        Some((next_id, inst))
+                    }
                     Err(e) => {
                         spdlog::error!("failure while loading instance: {:?}", e);
                         None
@@ -557,9 +564,7 @@ pub fn find_instances(path: &Path) -> IoResult<Vec<Instance>> {
                 None
             }
         })
-        .collect::<Vec<Instance>>();
-
-    Ok(instances)
+        .collect())
 }
 
 pub const MINECRAFT_DIR: &str = "minecraft";

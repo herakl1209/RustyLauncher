@@ -6,7 +6,6 @@ use crate::{
     App, Message,
     error::DialogError,
     fl,
-    handlers::instances::InstanceLoadable,
     instances::{Instance, InstanceMetadata, Loader, LoaderInstall, create_instance},
     io::IoError,
     loaders::{
@@ -435,7 +434,14 @@ impl App {
                 let next_index = self
                     .cached_instances
                     .maybe_get()
-                    .map(|insts| insts.iter().map(|i| i.metadata.index).max().unwrap_or(-1) + 1)
+                    .map(|insts| {
+                        insts
+                            .iter()
+                            .map(|(_, i)| i.metadata.index)
+                            .max()
+                            .unwrap_or(-1)
+                            + 1
+                    })
                     .unwrap_or(0);
                 self.instance_popup.meta.index = next_index;
 
@@ -458,9 +464,10 @@ impl App {
                 );
             }
             InstancePopupMessage::InstanceCreated(data) => match data {
-                Ok(inst) => {
-                    if let InstanceLoadable::Loaded(ref mut cache) = self.cached_instances {
-                        cache.push(inst);
+                Ok(instance) => {
+                    if let Some(cache) = self.cached_instances.maybe_get_mut() {
+                        let next_id = cache.len().saturating_add(1); // the saturating_add is VERY necessary here, trust
+                        cache.insert(next_id, instance);
                     } else {
                         spdlog::warn!("instances not loaded at the time of instance creation");
                     };

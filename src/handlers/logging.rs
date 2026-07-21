@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::LazyLock};
+use std::sync::LazyLock;
 
 use iced::{Size, Task, widget, window};
 use memchr::memmem;
@@ -9,7 +9,7 @@ use crate::{App, Message, SYSTEM_TIME_ZONE};
 #[derive(Debug)]
 pub(crate) struct MCLogger {
     pub content: list::Content<LogLine>,
-    pub path: PathBuf,
+    pub instance_id: usize,
     pub scrollable_id: widget::Id,
     pub legacy: bool,
     pub is_alive: bool,
@@ -140,10 +140,10 @@ pub fn parse_logs(log: &str) -> Option<LogLine> {
 }
 
 impl MCLogger {
-    pub fn new(path: PathBuf, legacy: bool) -> Self {
+    pub fn new(instance_id: usize, legacy: bool) -> Self {
         Self {
             content: list::Content::new(),
-            path,
+            instance_id,
             scrollable_id: widget::Id::unique(),
             legacy,
             is_alive: true,

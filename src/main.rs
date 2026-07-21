@@ -60,8 +60,10 @@ use iced::{
     window,
 };
 
+use indexmap::IndexMap;
 use rfd::{MessageButtons, MessageDialog, MessageLevel};
 
+use rustc_hash::FxBuildHasher;
 use spdlog::{
     prelude::*,
     sink::{RotatingFileSink, RotationPolicy},
@@ -195,7 +197,7 @@ pub(crate) struct App {
     toaster: Vec<Toast>,
     dialog_errors: Vec<DialogError>,
     themes: Vec<Theme>,
-    hovered_instance: Option<Instance>,
+    hovered_instance: Option<usize>,
     is_dragging_instances: bool,
     hovered_account: Option<String>,
     download_progress: Option<DownloadProgress>,
@@ -204,7 +206,7 @@ pub(crate) struct App {
     download_error_popup: DownloadErrorPopup,
     download_prep: Option<DownloadPrep>,
     main_window_id: Option<window::Id>,
-    running_instances: HashMap<PathBuf, oneshot::Sender<()>>,
+    running_instances: HashMap<usize, oneshot::Sender<()>>,
     ferry_anim: iced::Animation<f32>,
     forge_popup: ForgeInstallProgress,
     forge_error_popup: ForgeErrors,
@@ -248,7 +250,7 @@ pub(crate) enum Message {
     ClipboardCopy(String),
     ClipboardResult(Result<(), clipboard::Error>),
     DismissToast(usize),
-    InstancesScanned(Result<Vec<Instance>, Arc<IoError>>),
+    InstancesScanned(Result<IndexMap<usize, Instance, FxBuildHasher>, Arc<IoError>>),
     JavasRefreshed(Vec<JavaInstall>),
     Download(DownloadMessage),
     DownloadProgress(DownloadProgressMessage),
@@ -464,7 +466,7 @@ impl App {
             },
             Message::InstancesScanned(result) => match result {
                 Ok(mut list) => {
-                    list.sort_by_key(|i| i.metadata.index);
+                    list.sort_by_key(|_, i| i.metadata.index);
                     self.cached_instances = InstanceLoadable::Loaded(list);
                 }
                 Err(e) => {
@@ -576,9 +578,12 @@ impl App {
             let Some(inst) = self
                 .cached_instances
                 .maybe_get()
-                .and_then(|a| a.iter().find(|i| i.path == state.path))
+                .and_then(|c| c.get(&state.instance_id))
             else {
-                error!("failed to get instance for logging: path={:?}", state.path);
+                error!(
+                    "failed to get instance for logging: inst:{}",
+                    state.instance_id
+                );
                 return void().into();
             };
 
@@ -697,7 +702,7 @@ impl App {
             let Some(inst) = self
                 .cached_instances
                 .maybe_get()
-                .and_then(|cache| cache.iter().find(|a| a.path == state.path))
+                .and_then(|c| c.get(&state.instance_id))
             else {
                 return String::new();
             };

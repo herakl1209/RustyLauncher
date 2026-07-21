@@ -343,7 +343,7 @@ impl App {
         let Some(inst) = self
             .cached_instances
             .maybe_get()
-            .and_then(|cache| cache.iter().find(|i| i.path == menu.target))
+            .and_then(|c| c.get(&menu.instance_id))
         else {
             return void().into();
         };

@@ -1,10 +1,10 @@
 // UI utilities...
 
+use std::path::Path;
+
 use crate::fl;
-use crate::handlers::instances::InstanceLoadable;
 use crate::io::IoResult;
 use crate::widgets::toast::Toast;
-use std::path::Path;
 
 use crate::accounts::Account;
 use crate::instances::Instance;
@@ -65,6 +65,14 @@ impl<T, E> GenericLoadable<T, E> {
             None
         }
     }
+
+    pub fn maybe_get_mut(&mut self) -> Option<&mut T> {
+        if let GenericLoadable::Loaded(v) = self {
+            Some(v)
+        } else {
+            None
+        }
+    }
 }
 
 // App utils
@@ -84,22 +92,43 @@ impl App {
 
     pub(crate) fn update_cached_instance(
         &mut self,
+        id: &usize,
+        f: impl FnOnce(&mut Instance) -> IoResult<()>,
+    ) {
+        if let Some(instance) = self
+            .cached_instances
+            .maybe_get_mut()
+            .and_then(|c| c.get_mut(id))
+        {
+            if let Err(e) = f(instance) {
+                spdlog::warn!("failed to update cached instance: {:?}", e);
+                self.toaster.push(Toast::error(fl!(
+                    "inst-cache-update-fail",
+                    name = instance.metadata.display_name.as_str(),
+                    error = e.to_string()
+                )));
+            }
+        }
+    }
+
+    pub(crate) fn update_cached_instance_path(
+        &mut self,
         path: &Path,
         f: impl FnOnce(&mut Instance) -> IoResult<()>,
     ) {
-        if let InstanceLoadable::Loaded(ref mut instances) = self.cached_instances
-            && let Some(cached) = instances.iter_mut().find(|i| i.path == path)
+        if let Some((_, instance)) = self
+            .cached_instances
+            .maybe_get_mut()
+            .and_then(|c| c.iter_mut().find(|(_, i)| i.path == path))
         {
-            match f(cached) {
-                Ok(_) => {}
-                Err(e) => {
-                    spdlog::warn!("failed to update cached instance: {}", e);
-                    self.toaster.push(Toast::error(fl!(
-                        "inst-cache-update-fail",
-                        name = cached.metadata.display_name.as_str(),
-                        error = e.to_string()
-                    )));
-                }
+            if let Err(e) = f(instance) {
+                spdlog::warn!("failed to update cached instance: {:?}", e);
+
+                self.toaster.push(Toast::error(fl!(
+                    "inst-cache-update-fail",
+                    name = instance.metadata.display_name.as_str(),
+                    error = e.to_string()
+                )));
             }
         }
     }
