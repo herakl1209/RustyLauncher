@@ -340,7 +340,7 @@ impl App {
 
                         for (i, (_, inst)) in instances.iter_mut().enumerate() {
                             inst.metadata.index = i as i32;
-                            inst.metadata.save(&inst.path).ok();
+                            // instance metadata will be saved on app drop
                         }
                     }
                 }

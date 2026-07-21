@@ -233,6 +233,17 @@ impl Drop for App {
             error!("failed to save modrinth disk cache on exit: {:?}", e);
         }
 
+        if let Some(cache) = self.cached_instances.maybe_get() {
+            for (_, instance) in cache.iter() {
+                if let Err(e) = instance.metadata.save(&instance.path) {
+                    error!(
+                        "failed to save instance metadata for instance path: {:?}, err: {:?}",
+                        &instance.path, e
+                    );
+                }
+            }
+        }
+
         info!("Goodbye!");
     }
 }

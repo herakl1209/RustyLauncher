@@ -222,7 +222,7 @@ impl App {
 
                         for (i, (_, inst)) in cache.iter_mut().enumerate() {
                             inst.metadata.index = i as i32;
-                            inst.metadata.save(&inst.path).ok();
+                            // data will be saved on app drop
                         }
                     }
 
