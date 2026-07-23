@@ -685,7 +685,7 @@ impl App {
         let download_dialog_view = self.overlay_download_dialogs(error_dialog_view);
         let view = self.view_modrinth_cache_clear_dialog(download_dialog_view);
 
-        toast::Manager::new(
+        toast::manager(
             view,
             &self.toaster,
             Message::DismissToast,
