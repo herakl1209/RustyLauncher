@@ -732,7 +732,7 @@ impl App {
                 Menu::Settings { .. } => fl!("navbar-settings"),
                 Menu::Account => fl!("navbar-accounts"),
                 Menu::InstanceSettings(_) => fl!("dynamic-title-instance-settings"),
-                Menu::Rinth(_) => "Modrinth".to_string(),
+                Menu::Rinth(state) => state.title(),
             };
 
             format!("RustyLauncher • {suffix}")

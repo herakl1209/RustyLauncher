@@ -640,6 +640,16 @@ impl ModrinthState {
 
         Action::none()
     }
+
+    // this only returns the title suffix
+    pub fn title(&self) -> String {
+        match self.project_type {
+            ModrinthProjectType::Mod => fl!("dynamic-title-modrinth-mods"),
+            ModrinthProjectType::Resourcepack => fl!("dynamic-title-modrinth-resourcepacks"),
+            ModrinthProjectType::Shader => fl!("dynamic-title-modrinth-shaderpacks"),
+            _ => fl!("dynamic-title-modrinth"),
+        }
+    }
 }
 
 impl App {
