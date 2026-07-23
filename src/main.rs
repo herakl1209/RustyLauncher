@@ -207,7 +207,7 @@ pub(crate) struct App {
     download_prep: Option<DownloadPrep>,
     main_window_id: Option<window::Id>,
     running_instances: HashMap<usize, oneshot::Sender<()>>,
-    ferry_anim: iced::Animation<f32>,
+    ferry_anim: iced::Animation<bool>,
     forge_popup: ForgeInstallProgress,
     forge_error_popup: ForgeErrors,
     modrinth_cache_clear_dialog: bool,
@@ -364,7 +364,7 @@ impl App {
             iced::font::list().map(|r| Message::SettingsMsg(SettingsMsg::FontsLoaded(r))),
         ];
 
-        let ferry_anim = iced::Animation::new(1.0)
+        let ferry_anim = iced::Animation::new(false)
             .easing(iced::animation::Easing::EaseOut)
             .quick();
 
@@ -513,12 +513,8 @@ impl App {
             }
             Message::ForgeInstall(msg) => return self.handle_forge_install(msg),
             Message::Logging { window, event } => return self.handle_logging(window, event),
-            Message::FerryToggle(switch) => {
-                if switch {
-                    self.ferry_anim = self.ferry_anim.clone().go(0.0, time::Instant::now());
-                } else {
-                    self.ferry_anim = self.ferry_anim.clone().go(1.0, time::Instant::now());
-                }
+            Message::FerryToggle(hovered) => {
+                self.ferry_anim.go_mut(hovered, time::Instant::now());
             }
             Message::OpenLink(url) => {
                 let _ = open::that_in_background(&url);

@@ -139,7 +139,7 @@ impl App {
             SillyIcon::Blobcat => BLOBCAT.clone(),
             SillyIcon::None => return Space::new().height(100).width(Fill).into(),
         };
-        let val = self.ferry_anim.interpolate(time::Instant::now());
+        let val = self.ferry_anim.interpolate(1.0, 0.0, time::Instant::now());
 
         mouse_area(
             svg::Svg::new(chooser)
