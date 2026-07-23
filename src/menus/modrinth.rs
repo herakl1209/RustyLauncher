@@ -15,7 +15,7 @@ use iced_persistent::persistent;
 use sweeten::{checkbox, pick_list, scrollable};
 
 use crate::{
-    App, Message,
+    App, DEFAULT_FONT, Message,
     error::Localizable,
     fl,
     handlers::modrinth::{
@@ -510,6 +510,7 @@ impl ModrinthState {
                         markdown::Settings::with_style(markdown::Style {
                             inline_code_font: mono_font,
                             code_block_font: mono_font,
+                            font: DEFAULT_FONT,
                             ..markdown::Style::from_palette(theme.seed())
                         })
                     )

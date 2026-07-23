@@ -20,7 +20,6 @@ iced.features = [
   "sipper",
   "qr_code",
   "markdown",
-  "fira-sans",
   "wayland",
   "x11",
   "wgpu",

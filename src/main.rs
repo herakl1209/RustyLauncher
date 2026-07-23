@@ -53,7 +53,7 @@ use crate::{
 
 use iced::{
     Center, Element, Fill, Font, Subscription, Task, Theme, clipboard,
-    font::Family,
+    font::{self, Family},
     futures::channel::oneshot,
     task, time,
     widget::{button, column, combo_box, container, image, row, space, text, void},
@@ -130,6 +130,19 @@ pub static SYSTEM_TIME_ZONE: LazyLock<jiff::tz::TimeZone> =
 
 pub const DEFAULT_THEME: Theme = Theme::CatppuccinFrappe;
 
+pub static FIRAGO_REGULAR_BYTES: &[u8] = include_bytes!("../assets/fonts/FiraGO-Regular.ttf");
+pub static FIRAGO_MEDIUM_BYTES: &[u8] = include_bytes!("../assets/fonts/FiraGO-Medium.ttf");
+
+pub static DEFAULT_FONT: Font = Font {
+    family: Family::Name("FiraGO"),
+    ..Font::DEFAULT
+};
+pub static DEFAULT_FONT_MEDIUM: Font = Font {
+    family: Family::Name("FiraGO"),
+    weight: font::Weight::Medium,
+    ..Font::DEFAULT
+};
+
 fn main() -> iced::Result {
     // handle directories
     let data_dir = match dirs::data_dir() {
@@ -171,7 +184,10 @@ fn main() -> iced::Result {
     .theme(App::theme)
     .subscription(App::subscription)
     .antialiasing(true)
+    .font(FIRAGO_REGULAR_BYTES)
+    .font(FIRAGO_MEDIUM_BYTES)
     .font(PHOSPHOR_BYTES)
+    .default_font(DEFAULT_FONT)
     .run()
 }
 
