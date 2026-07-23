@@ -241,7 +241,7 @@ fn candidate_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-// No more adoptium. We need max compatibility so we're doing Mojang (pain)
+// No more adoptium. We need max compatibility so we're doing Mojang's java downloads (pain)
 
 #[derive(Deserialize)]
 pub struct JavaRuntimeClass {

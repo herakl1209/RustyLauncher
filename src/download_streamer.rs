@@ -1,6 +1,7 @@
+use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufWriter};
 
 use iced::futures::{StreamExt, stream};
 use iced::task::{Sipper, sipper};
@@ -158,16 +159,24 @@ async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
     Ok(file_hash == *expected)
 }
 
-struct PartFile(PathBuf);
+async fn load_file_into_hasher(path: &Path, hasher: &mut Hasher) -> DownloadResult<()> {
+    let mut file = tokio::fs::File::open(path).await.context(IoSnafu {
+        path: path.display().to_string(),
+    })?;
+    let mut buf = [0u8; 8192];
 
-impl Drop for PartFile {
-    fn drop(&mut self) {
-        if !self.0.exists() {
-            return;
+    loop {
+        let n = file.read(&mut buf).await.context(IoSnafu {
+            path: path.display().to_string(),
+        })?;
+        if n == 0 {
+            break;
         }
 
-        std::fs::remove_file(&self.0).ok();
+        hasher.update(&buf[..n]);
     }
+
+    Ok(())
 }
 
 async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> DownloadResult<()> {
@@ -186,19 +195,27 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         })?;
     }
 
-    let part_file = PartFile(
-        entry
-            .path
-            .with_added_extension(format!("part.{}", uuid::Uuid::new_v4())),
-    );
+    let part_path = entry.path.with_extension("part");
 
-    let file = tokio::fs::File::create(&part_file.0)
+    let part_file = tokio::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .open(&part_path)
         .await
         .context(IoSnafu {
-            path: &entry.path.display().to_string(),
+            path: entry.path.display().to_string(),
         })?;
 
-    let mut writer = BufWriter::new(file);
+    let part_size = part_file
+        .metadata()
+        .await
+        .context(IoSnafu {
+            path: entry.path.display().to_string(),
+        })?
+        .len();
+
+    let mut part_writer = BufWriter::new(part_file);
 
     let mut hasher: Option<Hasher> = match &entry.checksum {
         Some(Checksum::Sha1(_)) => Some(Hasher::Sha1(sha1_smol::Sha1::new())),
@@ -207,17 +224,45 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         None => None,
     };
 
+    if let Some(ref mut part_hash) = hasher {
+        load_file_into_hasher(&part_path, part_hash).await?;
+    };
+
     let mut response = client
         .get(&entry.url)
+        .header(reqwest::header::RANGE, format!("bytes={part_size}-"))
         .send()
         .await
-        .context(NetworkSnafu)?
-        .error_for_status()
         .context(NetworkSnafu)?;
 
+    let status = response.status();
+
+    // 200 means the server doesn't understand, and RANGE_NOT_SATISFIABLE means that we can't trust the part file
+    if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE || status == reqwest::StatusCode::OK {
+        part_writer.get_ref().set_len(0).await.context(IoSnafu {
+            path: part_path.display().to_string(),
+        })?;
+        part_writer
+            .seek(SeekFrom::Start(0))
+            .await
+            .context(IoSnafu {
+                path: part_path.display().to_string(),
+            })?;
+        // refresh the request without any sort of
+        response = client
+            .get(&entry.url)
+            .send()
+            .await
+            .context(NetworkSnafu)?
+            .error_for_status()
+            .context(NetworkSnafu)?;
+    } else {
+        response.error_for_status_ref().context(NetworkSnafu)?;
+    }
+
     while let Some(chunk) = response.chunk().await.context(NetworkSnafu)? {
-        writer.write_all(&chunk).await.context(IoSnafu {
-            path: &part_file.0.display().to_string(),
+        part_writer.write_all(&chunk).await.context(IoSnafu {
+            path: part_path.display().to_string(),
         })?;
 
         if let Some(ref mut h) = hasher {
@@ -225,8 +270,8 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         }
     }
 
-    writer.flush().await.context(IoSnafu {
-        path: part_file.0.display().to_string(),
+    part_writer.flush().await.context(IoSnafu {
+        path: part_path.display().to_string(),
     })?;
 
     if let Some(checksum) = &entry.checksum
@@ -237,15 +282,17 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
             Checksum::Sha1(h) | Checksum::Sha256(h) | Checksum::Sha512(h) => h,
         };
         if got != *expected {
-            // PartFile::drop will handle removing it!
+            tokio::fs::remove_file(&part_path).await.context(IoSnafu {
+                path: part_path.display().to_string(),
+            })?;
             return ChecksumMismatchSnafu { expected, got }.fail();
         }
     }
     // rename part file back to normal lol
-    tokio::fs::rename(&part_file.0, &entry.path)
+    tokio::fs::rename(&part_path, &entry.path)
         .await
         .context(IoSnafu {
-            path: part_file.0.display().to_string(),
+            path: part_path.display().to_string(),
         })?;
 
     #[cfg(unix)]
