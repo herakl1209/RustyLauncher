@@ -10,6 +10,7 @@ use crate::{
 };
 
 use iced::Task;
+use sweeten::widget::list;
 
 #[derive(Debug, Clone)]
 pub(crate) enum DownloadMessage {
@@ -21,21 +22,11 @@ pub(crate) enum DownloadMessage {
     Cancel,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct DownloadErrorPopup {
     pub open: bool,
-    pub failures: Vec<DownloadFailure>,
+    pub failures: list::Content<DownloadFailure>,
     pub show_details: bool,
-}
-
-impl DownloadErrorPopup {
-    pub fn new() -> Self {
-        Self {
-            open: false,
-            failures: Vec::new(),
-            show_details: false,
-        }
-    }
 }
 
 #[derive(Debug, Clone)]

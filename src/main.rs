@@ -406,7 +406,7 @@ impl App {
             download_progress: None,
             download_cancel: None,
             base64_cache: RefCell::new(HashMap::new()),
-            download_error_popup: DownloadErrorPopup::new(),
+            download_error_popup: DownloadErrorPopup::default(),
             download_prep: None,
             main_window_id: Some(id),
             running_instances: HashMap::new(),
@@ -492,7 +492,9 @@ impl App {
             Message::DownloadProgress(msg) => return self.download_progress_handler(msg),
             Message::DownloadErrors(msg) => match msg {
                 DownloadErrorMsg::ShowDetails(t) => self.download_error_popup.show_details = t,
-                DownloadErrorMsg::Cancel => self.download_error_popup = DownloadErrorPopup::new(),
+                DownloadErrorMsg::Cancel => {
+                    self.download_error_popup = DownloadErrorPopup::default()
+                }
             },
             Message::PrepMessage(msg) => return self.prep_message_handler(msg),
             Message::Account(msg) => return self.handle_account_msg(msg),
@@ -539,7 +541,7 @@ impl App {
             MenuInstances::Instance => {
                 self.menu = Menu::Instance;
                 if self.cached_instances.not_asked() {
-                    let instances_dir = self.data_path.clone().join("instances");
+                    let instances_dir = self.data_path.join("instances");
                     return Task::perform(
                         async move {
                             tokio::task::spawn_blocking(move || {

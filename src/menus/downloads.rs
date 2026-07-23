@@ -14,9 +14,9 @@ use crate::{
 
 use iced::{
     Center, Element, Fill,
-    widget::{Column, button, column, row, scrollable, space, text, void},
+    widget::{button, column, row, scrollable, space, text, void},
 };
-use sweeten::widget::progress_bar;
+use sweeten::widget::{list, progress_bar};
 
 impl App {
     pub(crate) fn view_download_popup(&self) -> Element<'_, Message> {
@@ -59,17 +59,14 @@ impl App {
     }
 
     pub(crate) fn view_download_errors_popup(&self) -> Element<'_, Message> {
-        let font = self.monospace_font();
+        let mono_font = self.monospace_font();
 
-        let details = self
-            .download_error_popup
-            .failures
-            .iter()
-            .fold(Column::new(), |col: Column<'_, Message>, f| {
-                col.push(text!("{}: {}", f.url, f.error).font(font))
-            });
-
-        let show_details = self.download_error_popup.show_details;
+        let details = list(&self.download_error_popup.failures, move |_, err| {
+            text!("{}: {}", err.url, err.error)
+                .font(mono_font)
+                .wrapping(text::Wrapping::Word)
+                .into()
+        });
 
         column![
             text(fl!(
@@ -79,24 +76,20 @@ impl App {
             .size(SUB_TITLE_SIZE),
             row![
                 text(fl!("show-details")),
-                button(if show_details {
+                button(if self.download_error_popup.show_details {
                     crate::icons::arrow_up()
                 } else {
                     crate::icons::arrow_down()
                 })
                 .on_press(Message::DownloadErrors(DownloadErrorMsg::ShowDetails(
-                    !show_details
+                    !self.download_error_popup.show_details
                 )))
             ]
             .spacing(TIGHT_SPACING)
             .align_y(Center),
-            show_details.then(|| scrollable(details)
-                .spacing(SCROLLABLE_SPACING)
-                .height(150)
-                .direction(scrollable::Direction::Both {
-                    vertical: scrollable::Scrollbar::default(),
-                    horizontal: scrollable::Scrollbar::default()
-                })),
+            self.download_error_popup
+                .show_details
+                .then(|| scrollable(details).spacing(SCROLLABLE_SPACING).height(150)),
             iced_dialog::button("OK", Message::DownloadErrors(DownloadErrorMsg::Cancel))
         ]
         .spacing(FORM_SPACING)

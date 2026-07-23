@@ -9,6 +9,8 @@ use crate::{error::Localizable, fl, instances::Instance, modrinth};
 use sha2::Digest;
 use snafu::prelude::*;
 
+use sweeten::widget::list;
+
 #[derive(Debug, Clone)]
 pub enum Checksum {
     Sha1(String),
@@ -54,7 +56,7 @@ pub struct DownloadFailure {
 pub struct DownloadProgress {
     pub files_done: usize,
     pub files_total: usize,
-    pub failed: Vec<DownloadFailure>,
+    pub failed: list::Content<DownloadFailure>,
     pub request: DownloadRequest,
 }
 
@@ -64,7 +66,7 @@ impl DownloadProgress {
             request,
             files_done: 0,
             files_total: 0,
-            failed: Vec::new(),
+            failed: list::Content::new(),
         }
     }
 }
