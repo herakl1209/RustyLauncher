@@ -258,6 +258,13 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
             .context(NetworkSnafu)?;
     } else {
         response.error_for_status_ref().context(NetworkSnafu)?;
+
+        part_writer
+            .seek(SeekFrom::Start(part_size))
+            .await
+            .context(IoSnafu {
+                path: part_path.display().to_string(),
+            })?;
     }
 
     while let Some(chunk) = response.chunk().await.context(NetworkSnafu)? {
