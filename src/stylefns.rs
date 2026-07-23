@@ -5,7 +5,13 @@ use iced::{
 };
 use sweeten::widget::progress_bar;
 
-use crate::utils::{FORM_SPACING, PAGE_PADDING, SMOL_TEXT_SIZE, TIGHT_SPACING};
+use crate::{
+    DEFAULT_FONT_MEDIUM,
+    utils::{
+        FORM_SPACING, PAGE_PADDING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE, SMOL_TEXT_SIZE,
+        TIGHT_SPACING,
+    },
+};
 
 pub fn weakest_container(t: &Theme) -> container::Style {
     let palette = t.palette();
@@ -196,4 +202,18 @@ where
             snap: false,
         }
     })
+}
+
+pub fn page_title<'a, Message>(title: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+    text(title)
+        .size(PAGE_TITLE_SIZE)
+        .font(DEFAULT_FONT_MEDIUM)
+        .into()
+}
+
+pub fn section_title<'a, Message>(title: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+    text(title)
+        .size(SECTION_HEADER_SIZE)
+        .font(DEFAULT_FONT_MEDIUM)
+        .into()
 }

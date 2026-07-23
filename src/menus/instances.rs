@@ -3,10 +3,10 @@ use crate::{
     handlers::instances::{InstanceLoadable, InstanceMsg},
     instances::LoaderInstall,
     loaders::forge::InstallEvent,
-    stylefns::{dialog, progress_bar_style, sidebar, sidebar_button},
+    stylefns::{dialog, page_title, progress_bar_style, sidebar, sidebar_button},
     utils::{
-        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
+        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, SCROLLABLE_SPACING, SPINNER_LG_BAR,
+        SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
     },
     widgets::Circular,
 };
@@ -64,7 +64,7 @@ impl App {
             )
             .into(),
             InstanceLoadable::Loaded(list) if list.is_empty() => {
-                center(text(fl!("inst-zero")).size(PAGE_TITLE_SIZE)).into()
+                center(page_title(fl!("inst-zero"))).into()
             }
             InstanceLoadable::Loaded(list) => scrollable(
                 sweeten::widget::Row::with_children(list.iter().map(|(id, inst)| {

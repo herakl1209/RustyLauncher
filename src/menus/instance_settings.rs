@@ -1,16 +1,20 @@
 use std::ops::RangeInclusive;
 
 use crate::{
+    DEFAULT_FONT_MEDIUM,
     handlers::instance_settings::{
         InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
     },
     instances::InstanceAddon,
     jarva::JavaPickerMsg,
     modrinth::ModrinthProjectType,
-    stylefns::{dialog, settings_row, settings_with_info, sidebar, sidebar_button},
+    stylefns::{
+        dialog, page_title, section_title, settings_row, settings_with_info, sidebar,
+        sidebar_button,
+    },
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SECTION_HEADER_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
+        SUB_TITLE_SIZE, TIGHT_SPACING,
     },
 };
 use iced::{
@@ -143,8 +147,8 @@ impl InstanceSettingsMenu {
         );
 
         column![
-            text("Java").size(PAGE_TITLE_SIZE),
-            text(fl!("inst-settings-mem-title")).size(SECTION_HEADER_SIZE),
+            page_title("Java"),
+            section_title(fl!("inst-settings-mem-title")),
             labeled_slider(
                 fl!("inst-settings-mem-min"),
                 MEMORY_SLIDER_LIMITS,
@@ -175,7 +179,7 @@ impl InstanceSettingsMenu {
                 .on_toggle(JavaMsg::Term)
                 .interaction(mouse::Interaction::Pointer)
                 .label(fl!("inst-settings-jvm-term")),
-            text(fl!("inst-settings-jvm-arg-title")).size(SECTION_HEADER_SIZE),
+            section_title(fl!("inst-settings-jvm-arg-title")),
             text_editor(&self.custom_java_args)
                 .font(mono_font)
                 .on_action(JavaMsg::JavaArgEditor)
@@ -196,7 +200,7 @@ impl InstanceSettingsMenu {
 
     fn mod_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
-            text(fl!("mc-mod", number = 2)).size(PAGE_TITLE_SIZE),
+            page_title(fl!("mc-mod", number = 2)),
             button("browse modrinth")
                 .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Mod)),
             Column::with_children(
@@ -213,7 +217,7 @@ impl InstanceSettingsMenu {
 
     fn resourcepack_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
-            text(fl!("mc-resourcepack", number = 2)).size(PAGE_TITLE_SIZE),
+            page_title(fl!("mc-resourcepack", number = 2)),
             button("browse modrinth").on_press(InstanceConfMsg::OpenModrinth(
                 ModrinthProjectType::Resourcepack
             )),
@@ -231,7 +235,7 @@ impl InstanceSettingsMenu {
 
     fn shader_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
-            text(fl!("mc-shader", number = 2)).size(PAGE_TITLE_SIZE),
+            page_title(fl!("mc-shader", number = 2)),
             button("browse modrinth")
                 .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Shader)),
             Column::with_children(
@@ -254,8 +258,8 @@ impl InstanceSettingsMenu {
         mangohud_installed: bool,
     ) -> Element<'a, LaunchOptions> {
         let mut view = column![
-            text(fl!("inst-settings-launch-options-title")).size(PAGE_TITLE_SIZE),
-            text(fl!("inst-settings-launch-options-window-size")).size(SECTION_HEADER_SIZE),
+            page_title(fl!("inst-settings-launch-options-title")),
+            section_title(fl!("inst-settings-launch-options-window-size")),
             toggler(inst.settings.window_settings.enabled)
                 .label(fl!("enabled"))
                 .on_toggle(LaunchOptions::WindowSizeEnabled)
@@ -269,7 +273,7 @@ impl InstanceSettingsMenu {
             .padding([5, 10])
             .align_y(Center)
             .spacing(FORM_SPACING)),
-            text(fl!("inst-settings-launch-options-arg-title")).size(SECTION_HEADER_SIZE),
+            section_title(fl!("inst-settings-launch-options-arg-title")),
             text_editor(&self.custom_game_args)
                 .font(mono_font)
                 .on_action(LaunchOptions::GameArgAction),
@@ -284,7 +288,7 @@ impl InstanceSettingsMenu {
             };
 
             let performance_view: [Element<'_, LaunchOptions>; 3] = [
-                text(fl!("performance")).size(SECTION_HEADER_SIZE).into(),
+                section_title(fl!("performance")).into(),
                 settings_with_info(
                     toggler(linux_settings.mangohud)
                         .on_toggle_maybe(mangohud_installed.then_some(LaunchOptions::MangoHud))
@@ -313,7 +317,7 @@ impl InstanceSettingsMenu {
         let progress = self.delete.remaining(now).as_secs();
 
         column![
-            text(fl!("inst-delete-title")).size(PAGE_TITLE_SIZE),
+            page_title(fl!("inst-delete-title")),
             text(fl!("inst-delete-msg")).wrapping(text::Wrapping::WordOrGlyph),
             row![
                 button(text(fl!("cancel"))).on_press(InstanceConfMsg::Close),
@@ -411,6 +415,7 @@ impl App {
                     version = inst.metadata.version.as_str()
                 ))
                 .size(PAGE_TITLE_SIZE)
+                .font(DEFAULT_FONT_MEDIUM)
                 .width(Fill)
                 .ellipsis(text::Ellipsis::End)
                 .wrapping(text::Wrapping::None),

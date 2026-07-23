@@ -26,11 +26,10 @@ use crate::{
         ModrinthCachedIcon, ModrinthCategoryUnit, ModrinthProjectType, ModrinthSearchHit,
         ModrinthSearchIndex,
     },
-    stylefns::{dialog, weakest_container},
+    stylefns::{dialog, page_title, section_title, weakest_container},
     utils::{
-        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SECTION_HEADER_SIZE, SMOL_TEXT_SIZE, SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE,
-        TIGHT_SPACING,
+        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, SCROLLABLE_SPACING, SMOL_TEXT_SIZE,
+        SPINNER_LG_BAR, SPINNER_LG_SIZE, SUB_TITLE_SIZE, TIGHT_SPACING,
     },
     widgets::{Circular, Linear},
 };
@@ -124,7 +123,7 @@ impl ModrinthState {
             ),
             Loadable::Failed(e) => self.error_view(e, mono_font, RetryMsg::Categories),
             Loadable::Loaded(categories) => column![
-                text(fl!("modrinth-category-title")).size(SECTION_HEADER_SIZE),
+                section_title(fl!("modrinth-category-title")),
                 scrollable(
                     Column::with_children(
                         categories
@@ -538,7 +537,7 @@ impl ModrinthState {
         categories: &'a Loadable<Vec<ModrinthCategoryUnit>>,
     ) -> Element<'a, ModrinthMsg> {
         column![
-            text("Modrinth").size(PAGE_TITLE_SIZE),
+            page_title("Modrinth"),
             row![
                 self.project_picker_column(categories, mono_font),
                 column![

@@ -2,11 +2,8 @@ use crate::{
     AccountMsg, App, Message, OAuthMessage, OfflinePopupMessage,
     accounts::{Account, AccountType, OAuthType},
     fl,
-    stylefns::{dialog, sidebar, sidebar_button},
-    utils::{
-        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        TIGHT_SPACING,
-    },
+    stylefns::{dialog, page_title, sidebar, sidebar_button},
+    utils::{FORM_SPACING, PAGE_PADDING, PAGE_SPACING, SCROLLABLE_SPACING, TIGHT_SPACING},
 };
 use iced::{
     Center, Element, Fill,
@@ -163,9 +160,9 @@ impl App {
         column![
             self.oauth_popup.qr_code.as_ref().map(qr_code),
             match &self.oauth_popup.user_code {
-                None => Element::new(text(fl!("loading")).size(PAGE_TITLE_SIZE)),
+                None => page_title(fl!("loading")),
                 Some(c) => column![
-                    text(c).size(PAGE_TITLE_SIZE),
+                    page_title(c),
                     button(crate::icons::clipboard())
                         .on_press_with(|| Message::ClipboardCopy(c.clone()))
                 ]

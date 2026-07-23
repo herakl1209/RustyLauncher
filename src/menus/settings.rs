@@ -1,11 +1,14 @@
 use crate::{
-    App, DEFAULT_THEME, Message, SettingsMsg, SettingsPage, fl,
+    App, DEFAULT_FONT_MEDIUM, DEFAULT_THEME, Message, SettingsMsg, SettingsPage, fl,
     handlers::settings::DeleteSomething,
-    stylefns::{dialog, settings_row, settings_with_info, sidebar, sidebar_button},
+    stylefns::{
+        dialog, page_title, section_title, settings_row, settings_with_info, sidebar,
+        sidebar_button,
+    },
     themes::SillyIcon,
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SECTION_HEADER_SIZE, TIGHT_SPACING,
+        TIGHT_SPACING,
     },
 };
 use i18n_embed::LanguageLoader;
@@ -81,13 +84,13 @@ impl App {
             .find(|l| l.code == self.settings.locale);
 
         column![
-            text(fl!("settings-general")).size(PAGE_TITLE_SIZE),
+            page_title(fl!("settings-general")),
             settings_row(
                 fl!("settings-language"),
                 pick_list(current_locale, Locale::all(), Locale::to_string)
                     .on_select(|l| SettingsMsg::LocaleSwitch(l.code))
             ),
-            text("Modrinth").size(SECTION_HEADER_SIZE),
+            section_title("Modrinth"),
             settings_with_info(
                 toggler(!self.settings.no_link_dialog)
                     .on_toggle(|t| SettingsMsg::LinkDialogToggle(!t))
@@ -104,7 +107,7 @@ impl App {
                 fl!("settings-clear-modrinth-cache", "info")
             ),
             rule::horizontal(1),
-            text(fl!("settings-danger")).size(SECTION_HEADER_SIZE),
+            section_title(fl!("settings-danger")),
             settings_with_info(
                 settings_row(
                     fl!("settings-reset"),
@@ -130,12 +133,13 @@ impl App {
 
     fn settings_appearance(&self) -> Element<'_, SettingsMsg> {
         column![
-            text(fl!("settings-appearance")).size(PAGE_TITLE_SIZE),
+            page_title(fl!("settings-appearance")),
             row![
-                text(fl!("settings-themes")).size(SECTION_HEADER_SIZE).width(Fill),
+                section_title(fl!("settings-themes")),
                 button(text(fl!("settings-theme-import"))).on_press(SettingsMsg::ImportTheme)
             ]
-            .align_y(Center),
+            .align_y(Center)
+            .spacing(FORM_SPACING),
             self.theming_buttons(),
             settings_with_info(
                 settings_row(
@@ -149,7 +153,7 @@ impl App {
                 ),
                 fl!("settings-mascot", "info")
             ),
-            text(fl!("settings-logging")).size(SECTION_HEADER_SIZE),
+            section_title(fl!("settings-logging")),
             match self.fonts.as_ref() {
                 Some(families) => Element::from(
                     column![

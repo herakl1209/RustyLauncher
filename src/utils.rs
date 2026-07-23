@@ -15,7 +15,7 @@ use iced::{Element, Fill, Font, Theme, time};
 
 pub const PAGE_TITLE_SIZE: f32 = 32.0;
 pub const SUB_TITLE_SIZE: f32 = 16.0;
-pub const SECTION_HEADER_SIZE: f32 = 24.0;
+pub const SECTION_HEADER_SIZE: f32 = 18.0;
 pub const SMOL_TEXT_SIZE: f32 = 12.0;
 
 pub const PAGE_PADDING: f32 = 10.0;
