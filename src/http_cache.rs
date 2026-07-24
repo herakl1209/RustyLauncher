@@ -3,8 +3,8 @@ use crate::{
     io::{IoResult, load_json, save_json},
 };
 use serde::{Deserialize, Serialize};
-use snafu::prelude::*;
 use std::{collections::HashMap, path::Path};
+use thiserror::Error;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct HttpIconCacheItem {
@@ -26,15 +26,14 @@ impl HttpIconCacheData {
     }
 }
 
-#[derive(Debug, Snafu)]
-#[snafu(visibility(pub))]
+#[derive(Error, Debug)]
 pub enum HttpIconCacheError {
-    #[snafu(display("{}", source.localize()))]
-    NetworkError { source: reqwest::Error },
-    #[snafu(display("{}", source.localize()))]
-    IoError { source: std::io::Error },
-    #[snafu(whatever, display("{message}"))]
-    Whatever { message: String },
+    #[error("{}", .0.localize())]
+    Network(#[from] reqwest::Error),
+    #[error("{}", .0.localize())]
+    Io(#[from] std::io::Error),
+    #[error("{0}")]
+    Whatever(String),
 }
 
 pub type HttpIconCacheResult<T, E = HttpIconCacheError> = Result<T, E>;
@@ -59,12 +58,8 @@ pub fn get_max_age(headers: &reqwest::header::HeaderMap) -> Option<i64> {
 }
 
 pub async fn evict_all(cache_dir: &Path) -> HttpIconCacheResult<()> {
-    tokio::fs::remove_dir_all(&cache_dir)
-        .await
-        .context(IoSnafu)?;
-    tokio::fs::create_dir_all(&cache_dir)
-        .await
-        .context(IoSnafu)?;
+    tokio::fs::remove_dir_all(&cache_dir).await?;
+    tokio::fs::create_dir_all(&cache_dir).await?;
 
     Ok(())
 }

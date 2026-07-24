@@ -3,10 +3,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     download_streamer,
-    http_cache::{self, HttpIconCache, HttpIconCacheItem, HttpIconCacheResult},
+    http_cache::{self, HttpIconCache, HttpIconCacheError, HttpIconCacheItem, HttpIconCacheResult},
     instances::Loader,
 };
-use snafu::prelude::*;
 use std::path::Path;
 
 const CATEGORY_URL: &str = "https://api.modrinth.com/v2/tag/category";
@@ -366,38 +365,27 @@ impl HttpIconCache<ModrinthCachedIcon> for ModrinthIconCache {
         url: &str,
     ) -> HttpIconCacheResult<(ModrinthCachedIcon, Option<HttpIconCacheItem>)> {
         let Some(ext) = url.split('.').last() else {
-            whatever!("failed to get url extension. this shouldn't happen")
+            return Err(HttpIconCacheError::Whatever(
+                "failed to get url extension. this shouldn't happen".into(),
+            ));
         };
 
         if let Some(mut cached) = entry
             && path.exists()
         {
             if (now - cached.received_at) >= cached.max_age {
-                let mut headers = reqwest::header::HeaderMap::new();
-
-                let Ok(etag) = cached.etag.parse::<reqwest::header::HeaderValue>() else {
-                    whatever!("failed to parse etag into HeaderValue")
-                };
-
-                headers.insert(reqwest::header::IF_NONE_MATCH, etag);
-
                 let refresh_request = client
                     .get(url)
-                    .headers(headers)
+                    .header(reqwest::header::IF_NONE_MATCH, cached.etag.clone())
                     .send()
-                    .await
-                    .context(http_cache::NetworkSnafu)?
-                    .error_for_status()
-                    .context(http_cache::NetworkSnafu)?;
+                    .await?
+                    .error_for_status()?;
                 let received_headers = refresh_request.headers().clone();
 
                 cached.received_at = now;
 
                 if refresh_request.status() != reqwest::StatusCode::NOT_MODIFIED {
-                    let bytes = refresh_request
-                        .bytes()
-                        .await
-                        .context(http_cache::NetworkSnafu)?;
+                    let bytes = refresh_request.bytes().await?;
 
                     if let Some(etag) = received_headers
                         .get(reqwest::header::ETAG)
@@ -407,9 +395,7 @@ impl HttpIconCache<ModrinthCachedIcon> for ModrinthIconCache {
                         cached.etag = etag.to_string();
                         cached.max_age = max_age;
 
-                        tokio::fs::write(&path, bytes)
-                            .await
-                            .context(http_cache::IoSnafu)?;
+                        tokio::fs::write(&path, bytes).await?;
                     }
                 }
             }
@@ -424,15 +410,9 @@ impl HttpIconCache<ModrinthCachedIcon> for ModrinthIconCache {
             ));
         }
 
-        let request = client
-            .get(url)
-            .send()
-            .await
-            .context(http_cache::NetworkSnafu)?
-            .error_for_status()
-            .context(http_cache::NetworkSnafu)?;
+        let request = client.get(url).send().await?.error_for_status()?;
         let headers = request.headers().clone();
-        let bytes = request.bytes().await.context(http_cache::NetworkSnafu)?;
+        let bytes = request.bytes().await?;
 
         if let Some(etag) = headers
             .get(reqwest::header::ETAG)
@@ -441,9 +421,7 @@ impl HttpIconCache<ModrinthCachedIcon> for ModrinthIconCache {
             && path.parent().is_none_or(|p| p.exists())
         // failsafe against potential wipe failures
         {
-            tokio::fs::write(&path, bytes)
-                .await
-                .context(http_cache::IoSnafu)?;
+            tokio::fs::write(&path, bytes).await?;
 
             return Ok((
                 if ext == "svg" {
