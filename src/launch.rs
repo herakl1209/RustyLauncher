@@ -45,11 +45,11 @@ const MINECRAFT_DEFAULT_MAIN_CLASS: &str = "net.minecraft.client.main.Main";
 #[derive(Error, Debug)]
 pub enum LaunchError {
     #[error("{}", .0.localize())]
-    IoError(#[from] std::io::Error),
+    Io(#[from] std::io::Error),
     #[error("{}", .0.localize())]
-    ZipError(#[from] zip::result::ZipError),
+    Zip(#[from] zip::result::ZipError),
     #[error("{}", fl!("join-paths-error", error = .0.to_string()))]
-    JoinPathsError(#[from] std::env::JoinPathsError),
+    JoinPaths(#[from] std::env::JoinPathsError),
     #[error("{0}")]
     Whatever(String),
 }

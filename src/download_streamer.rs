@@ -75,9 +75,9 @@ impl DownloadProgress {
 #[derive(Error, Debug)]
 pub(crate) enum DownloadError {
     #[error("{}", .0.localize())]
-    IoError(#[from] std::io::Error),
+    Io(#[from] std::io::Error),
     #[error("{}", .0.localize())]
-    NetworkError(#[from] reqwest::Error),
+    Network(#[from] reqwest::Error),
     #[error("{}", fl!("download-error-checksum", expected = expected, got = got))]
     ChecksumMismatch { expected: String, got: String },
 }

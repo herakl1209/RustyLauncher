@@ -32,13 +32,13 @@ pub fn color_map(color: &FileColor) -> Color {
 #[derive(Error, Debug)]
 pub enum ThemeError {
     #[error("{}", fl!("no-file-picked-error"))]
-    NoHandleError,
+    NoHandle,
     #[error("{}", .0.localize())]
-    IoError(#[from] std::io::Error),
+    Io(#[from] std::io::Error),
     #[error("{}", fl!("toml-de-error", error = .0.message()))]
-    TomlError(#[from] toml::de::Error),
+    Toml(#[from] toml::de::Error),
     #[error("utf8 error: {0}")]
-    Utf8Error(#[from] std::string::FromUtf8Error),
+    Utf8(#[from] std::string::FromUtf8Error),
 }
 
 type ThemeResult<T> = Result<T, ThemeError>;
@@ -86,7 +86,7 @@ pub async fn import_theme(data_path: &Path) -> ThemeResult<Theme> {
         .add_filter("Theme", &["ron"])
         .pick_file()
         .await
-        .ok_or(ThemeError::NoHandleError)?;
+        .ok_or(ThemeError::NoHandle)?;
 
     let read = String::from_utf8(path.read().await)?;
 

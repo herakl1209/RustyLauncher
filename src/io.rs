@@ -8,13 +8,13 @@ use thiserror::Error;
 #[derive(Error, Debug)]
 pub enum IoError {
     #[error("{}", .0.localize())]
-    IoError(#[from] std::io::Error),
+    Io(#[from] std::io::Error),
     #[error("{}", fl!("json-error", error = .0.to_string()))]
-    JsonError(#[from] serde_json::Error),
+    Json(#[from] serde_json::Error),
     #[error("{}", fl!("toml-de-error", error = .0.message()))]
-    TomlDeError(#[from] toml::de::Error),
+    TomlDe(#[from] toml::de::Error),
     #[error("{}", fl!("toml-ser-error", error = .0.to_string()))]
-    TomlSerError(#[from] toml::ser::Error),
+    TomlSer(#[from] toml::ser::Error),
 }
 
 pub type IoResult<T> = Result<T, IoError>;
