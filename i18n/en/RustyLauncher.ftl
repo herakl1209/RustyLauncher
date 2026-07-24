@@ -351,7 +351,7 @@ join-paths-error = Error while joining paths. This is a really rare error and sh
 
 no-file-picked-error = No file picked!
 
-dynamic-title-instance-settings = { -profile(form: "uppercase") } settings
+dynamic-title-instance-settings = { $name } settings
 
 dynamic-title-modrinth-mods = Modrinth { -mod } browser
 dynamic-title-modrinth-resourcepacks = Modrinth { -resourcepack } browser

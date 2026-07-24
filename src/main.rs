@@ -745,7 +745,17 @@ impl App {
                 Menu::Instance => fl!("navbar-instances"),
                 Menu::Settings { .. } => fl!("navbar-settings"),
                 Menu::Account => fl!("navbar-accounts"),
-                Menu::InstanceSettings(_) => fl!("dynamic-title-instance-settings"),
+                Menu::InstanceSettings(state) => {
+                    if let Some(inst) = self
+                        .cached_instances
+                        .maybe_get()
+                        .and_then(|c| c.get(&state.instance_id))
+                    {
+                        state.title(&inst)
+                    } else {
+                        return String::new();
+                    }
+                }
                 Menu::Rinth(state) => state.title(),
             };
 

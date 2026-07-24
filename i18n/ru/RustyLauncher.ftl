@@ -371,7 +371,7 @@ join-paths-error = Ошибка при соединении путей к фай
 
 no-file-picked-error = Не выбран файл!
 
-dynamic-title-instance-settings = Настройки { -profile(case: "genetive") }
+dynamic-title-instance-settings = Настройки { $name }
 
 dynamic-title-modrinth-mods = Браузер { -mod(case: "genetive-plural") } Modrinth
 dynamic-title-modrinth-resourcepacks = Браузер { -resourcepack(case: "genetive-plural") } Modrinth

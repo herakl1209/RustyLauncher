@@ -179,6 +179,13 @@ impl InstanceSettingsMenu {
         }
         Action::none()
     }
+
+    pub fn title(&self, inst: &Instance) -> String {
+        fl!(
+            "dynamic-title-instance-settings",
+            name = inst.metadata.display_name.as_str()
+        )
+    }
 }
 
 impl App {
