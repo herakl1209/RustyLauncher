@@ -172,6 +172,7 @@ impl InstanceSettingsMenu {
             section_title(fl!("inst-settings-jvm-arg-title")),
             text_editor(&self.custom_java_args)
                 .font(mono_font)
+                .wrapping(text::Wrapping::WordOrGlyph)
                 .on_action(JavaMsg::JavaArgEditor)
         ]
         .spacing(PAGE_SPACING)
@@ -262,6 +263,7 @@ impl InstanceSettingsMenu {
             section_title(fl!("inst-settings-launch-options-arg-title")),
             text_editor(&self.custom_game_args)
                 .font(mono_font)
+                .wrapping(text::Wrapping::WordOrGlyph)
                 .on_action(LaunchOptions::GameArgAction),
         ]
         .spacing(PAGE_SPACING)
