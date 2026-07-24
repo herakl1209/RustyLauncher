@@ -88,7 +88,7 @@ impl App {
             ),
             section_title("Modrinth"),
             settings_with_info(
-                toggler(!self.settings.no_link_dialog)
+                toggler(!self.settings.modrinth.no_link_dialog)
                     .on_toggle(|t| SettingsMsg::LinkDialogToggle(!t))
                     .interaction(mouse::Interaction::Pointer)
                     .label(fl!("settings-link-dialog")),
@@ -140,7 +140,7 @@ impl App {
                 settings_row(
                     fl!("settings-mascot"),
                     pick_list(
-                        Some(self.settings.icon),
+                        Some(self.settings.appearance.icon),
                         SillyIcon::ALL,
                         SillyIcon::to_string
                     )

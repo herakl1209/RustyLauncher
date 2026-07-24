@@ -675,7 +675,7 @@ impl App {
             &mut self.modrinth_icon_cache,
             &mut self.toaster,
             &self.cache_path,
-            &mut self.settings.no_link_dialog,
+            &mut self.settings.modrinth.no_link_dialog,
         );
 
         if let Some(event) = action.instruction {

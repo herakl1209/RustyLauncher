@@ -638,7 +638,7 @@ impl App {
             .view(
                 self.monospace_font(),
                 self.current_theme(),
-                self.settings.no_link_dialog,
+                self.settings.modrinth.no_link_dialog,
                 &inst.rinth_meta,
                 &self.cached_modrinth_categories,
             )

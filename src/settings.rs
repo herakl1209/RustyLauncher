@@ -12,21 +12,30 @@ use crate::themes::SillyIcon;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub theme: String,
-    pub icon: SillyIcon,
     pub locale: String,
-    pub logging_font: Option<String>,
-    pub no_link_dialog: bool,
+    pub appearance: Appearance,
+    pub modrinth: Modrinth,
     #[serde(skip)]
     family_cache: OnceLock<Family>,
 }
 
-// Theming
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Appearance {
+    pub theme: String,
+    pub icon: SillyIcon,
+    pub logging_font: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Modrinth {
+    pub no_link_dialog: bool,
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            theme: String::new(),
-            icon: SillyIcon::None,
             locale: i18n_embed::DesktopLanguageRequester::requested_languages()
                 .first()
                 .map(|l| l.to_string())
@@ -34,9 +43,9 @@ impl Default for Settings {
                 .split_once('-')
                 .map(|(main, _)| main.to_string())
                 .unwrap_or_else(|| "en".to_string()),
-            logging_font: None,
-            no_link_dialog: false,
             family_cache: OnceLock::new(),
+            appearance: Appearance::default(),
+            modrinth: Modrinth::default(),
         }
     }
 }
@@ -54,18 +63,18 @@ impl Settings {
     pub fn resolve_theme(&self, themes: &[Theme], fallback: &Theme) -> Theme {
         themes
             .iter()
-            .find(|t| t.to_string() == self.theme)
+            .find(|t| t.to_string() == self.appearance.theme)
             .cloned()
             .unwrap_or_else(|| fallback.clone())
     }
 
     pub fn logging_family(&self) -> Option<&Family> {
-        let name = self.logging_font.as_deref()?;
+        let name = self.appearance.logging_font.as_deref()?;
         Some(self.family_cache.get_or_init(|| Family::name(name)))
     }
 
     pub fn set_logging_font(&mut self, name: Option<String>) {
-        self.logging_font = name;
+        self.appearance.logging_font = name;
         self.family_cache = OnceLock::new();
     }
 }

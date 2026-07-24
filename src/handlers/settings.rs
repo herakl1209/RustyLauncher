@@ -53,8 +53,8 @@ pub(crate) enum DeleteSomething {
 impl App {
     pub(crate) fn settings_msg_handler(&mut self, msg: SettingsMsg) -> Task<SettingsMsg> {
         match msg {
-            SettingsMsg::ThemeSwitch(theme) => self.settings.theme = theme.to_string(),
-            SettingsMsg::IconSwitch(icon) => self.settings.icon = icon,
+            SettingsMsg::ThemeSwitch(theme) => self.settings.appearance.theme = theme.to_string(),
+            SettingsMsg::IconSwitch(icon) => self.settings.appearance.icon = icon,
             SettingsMsg::LocaleSwitch(locale) => {
                 localize::set_locale(&locale);
                 self.settings.locale = locale;
@@ -68,13 +68,13 @@ impl App {
                 );
             }
             SettingsMsg::ImportThemeResult(Ok(theme)) => {
-                self.settings.theme = theme.to_string();
+                self.settings.appearance.theme = theme.to_string();
                 self.themes.push(theme);
             }
             SettingsMsg::ImportThemeResult(Err(e)) => {
                 self.dialog_errors.push(DialogError::Theme(e));
             }
-            SettingsMsg::LinkDialogToggle(t) => self.settings.no_link_dialog = t,
+            SettingsMsg::LinkDialogToggle(t) => self.settings.modrinth.no_link_dialog = t,
             SettingsMsg::PageSwitch(page) => self.menu = Menu::Settings { page },
             SettingsMsg::FontsLoaded(r) => match r {
                 Ok(fonts) => self.fonts = Some(combo_box::State::new(fonts)),

@@ -116,10 +116,11 @@ pub static FERRIS: LazyLock<svg::Handle> =
 pub static FERRIS_EYES: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/ferris_eyes.svg")));
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Default)]
 pub enum SillyIcon {
     Ferris,
     Blobcat,
+    #[default]
     None,
 }
 
