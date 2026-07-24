@@ -38,12 +38,6 @@ pub struct JavaInstall {
     pub vendor: String,
 }
 
-impl std::fmt::Display for JavaInstall {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Java {} ({})", self.major, self.home.display())
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct JavaSettings {
