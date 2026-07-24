@@ -2,20 +2,19 @@ use crate::error::Localizable;
 use crate::fl;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use snafu::prelude::*;
 use std::path::Path;
+use thiserror::Error;
 
-#[derive(Debug, Snafu)]
+#[derive(Error, Debug)]
 pub enum IoError {
-    #[snafu(display("{}", source.localize()))]
-    #[snafu(visibility(pub))]
-    IoError { source: std::io::Error },
-    #[snafu(display("{}", fl!("json-error", error = source.to_string())))]
-    JsonError { source: serde_json::Error },
-    #[snafu(display("{}", fl!("toml-de-error", error = source.message())))]
-    TomlDeError { source: toml::de::Error },
-    #[snafu(display("{}", fl!("toml-ser-error", error = source.to_string())))]
-    TomlSerError { source: toml::ser::Error },
+    #[error("{}", .0.localize())]
+    IoError(#[from] std::io::Error),
+    #[error("{}", fl!("json-error", error = .0.to_string()))]
+    JsonError(#[from] serde_json::Error),
+    #[error("{}", fl!("toml-de-error", error = .0.message()))]
+    TomlDeError(#[from] toml::de::Error),
+    #[error("{}", fl!("toml-ser-error", error = .0.to_string()))]
+    TomlSerError(#[from] toml::ser::Error),
 }
 
 pub type IoResult<T> = Result<T, IoError>;
@@ -25,9 +24,9 @@ pub type IoResult<T> = Result<T, IoError>;
 pub(crate) fn load_json<T: DeserializeOwned>(path: &Path, filename: &str) -> IoResult<T> {
     let file_path = path.join(filename);
 
-    let content = std::fs::read_to_string(&file_path).context(IoSnafu)?;
+    let content = std::fs::read_to_string(&file_path)?;
 
-    let value = serde_json::from_str::<T>(&content).context(JsonSnafu)?;
+    let value = serde_json::from_str::<T>(&content)?;
 
     Ok(value)
 }
@@ -35,9 +34,9 @@ pub(crate) fn load_json<T: DeserializeOwned>(path: &Path, filename: &str) -> IoR
 pub(crate) fn load_toml<T: DeserializeOwned>(path: &Path, filename: &str) -> IoResult<T> {
     let file_path = path.join(filename);
 
-    let content = std::fs::read_to_string(&file_path).context(IoSnafu)?;
+    let content = std::fs::read_to_string(&file_path)?;
 
-    let value = toml::from_str::<T>(&content).context(TomlDeSnafu)?;
+    let value = toml::from_str::<T>(&content)?;
 
     Ok(value)
 }
@@ -47,9 +46,9 @@ pub(crate) fn load_toml<T: DeserializeOwned>(path: &Path, filename: &str) -> IoR
 pub(crate) fn save_json<T: Serialize>(value: &T, path: &Path, filename: &str) -> IoResult<()> {
     let file_path = path.join(filename);
 
-    let json = serde_json::to_string_pretty(value).context(JsonSnafu)?;
+    let json = serde_json::to_string_pretty(value)?;
 
-    std::fs::write(&file_path, json).context(IoSnafu)?;
+    std::fs::write(&file_path, json)?;
 
     Ok(())
 }
@@ -57,9 +56,9 @@ pub(crate) fn save_json<T: Serialize>(value: &T, path: &Path, filename: &str) ->
 pub(crate) fn save_toml<T: Serialize>(value: &T, path: &Path, filename: &str) -> IoResult<()> {
     let file_path = path.join(filename);
 
-    let toml = toml::to_string_pretty(value).context(TomlSerSnafu)?;
+    let toml = toml::to_string_pretty(value)?;
 
-    std::fs::write(&file_path, toml).context(IoSnafu)?;
+    std::fs::write(&file_path, toml)?;
 
     Ok(())
 }

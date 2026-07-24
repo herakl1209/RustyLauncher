@@ -1,16 +1,19 @@
-use crate::io::{IoResult, IoSnafu, load_json, load_toml, save_json, save_toml};
-use crate::jarva::{JavaInstall, JavaSettings};
-use crate::loaders::fabric_quilt::{FabricIcon, FabricModData};
-use crate::loaders::forge::{ForgeModData, LegacyForgeModData};
-use crate::modrinth::{ModrinthProjectType, ModrinthVersion};
+use crate::{
+    io::{IoResult, load_json, load_toml, save_json, save_toml},
+    jarva::{JavaInstall, JavaSettings},
+    loaders::fabric_quilt::{FabricIcon, FabricModData},
+    loaders::forge::{ForgeModData, LegacyForgeModData},
+    modrinth::{ModrinthProjectType, ModrinthVersion},
+};
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
 use serde::{Deserialize, Serialize};
 use slug::slugify;
-use snafu::prelude::*;
-use std::collections::HashMap;
-use std::fmt::Debug;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    fmt::Debug,
+    path::{Path, PathBuf},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Loader {
@@ -259,7 +262,7 @@ impl InstanceModrinthData {
                 let old_path = item_folder.join(&old_data.filename);
 
                 if old_path.exists() {
-                    std::fs::remove_file(old_path).context(IoSnafu)?;
+                    std::fs::remove_file(old_path)?;
                 } else {
                     spdlog::warn!(
                         "found nonexistent path while trying to cleanup old modrinth downloads: {:?}",
@@ -309,7 +312,7 @@ impl InstanceAddonCache {
             && mod_dir.is_dir()
             && loader != Loader::Vanilla
         {
-            let entries = std::fs::read_dir(mod_dir).context(IoSnafu)?;
+            let entries = std::fs::read_dir(mod_dir)?;
 
             entries
                 .flat_map(|data| match data {
@@ -424,7 +427,7 @@ impl InstanceAddonCache {
         let resourcepack_dir = minecraft_dir.join("resourcepacks");
         let resourcepacks: Vec<InstanceAddon> =
             if resourcepack_dir.exists() && resourcepack_dir.is_dir() {
-                let entries = std::fs::read_dir(resourcepack_dir).context(IoSnafu)?;
+                let entries = std::fs::read_dir(resourcepack_dir)?;
 
                 entries
                 .flat_map(|data| match data {
@@ -478,7 +481,7 @@ impl InstanceAddonCache {
 
         let shaderpack_dir = minecraft_dir.join("shaderpacks");
         let shaderpacks = if shaderpack_dir.exists() && shaderpack_dir.is_dir() {
-            let entries = std::fs::read_dir(shaderpack_dir).context(IoSnafu)?;
+            let entries = std::fs::read_dir(shaderpack_dir)?;
 
             entries
                 .flat_map(|data| match data {
@@ -535,7 +538,7 @@ impl Instance {
 }
 
 pub fn find_instances(path: &Path) -> IoResult<IndexMap<usize, Instance, FxBuildHasher>> {
-    let entries = std::fs::read_dir(path).context(IoSnafu)?;
+    let entries = std::fs::read_dir(path)?;
 
     let mut next_id = 0;
 
@@ -584,7 +587,7 @@ pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) -> IoRe
         .find(|p| !p.exists())
         .unwrap();
 
-    std::fs::create_dir(&dir).context(IoSnafu)?;
+    std::fs::create_dir(&dir)?;
 
     let settings = InstanceSettings::default();
     let rinth_meta = InstanceModrinthData::default();
@@ -593,7 +596,7 @@ pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) -> IoRe
     settings.save(&dir)?;
     rinth_meta.save(&dir)?;
 
-    std::fs::create_dir(dir.join(MINECRAFT_DIR)).context(IoSnafu)?;
+    std::fs::create_dir(dir.join(MINECRAFT_DIR))?;
 
     Ok(Instance {
         metadata,
