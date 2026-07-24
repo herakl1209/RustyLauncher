@@ -2,7 +2,7 @@ use std::{path::Path, sync::LazyLock};
 
 use crate::{error::Localizable, fl};
 use serde::{Deserialize, Serialize};
-use snafu::prelude::*;
+use thiserror::Error;
 
 use iced::{Color, Theme, theme::palette::Seed, widget::svg};
 
@@ -29,16 +29,16 @@ pub fn color_map(color: &FileColor) -> Color {
     Color::from_rgba(color.r, color.g, color.b, color.a)
 }
 
-#[derive(Debug, Snafu)]
+#[derive(Error, Debug)]
 pub enum ThemeError {
-    #[snafu(display("{}", fl!("no-file-picked-error")))]
+    #[error("{}", fl!("no-file-picked-error"))]
     NoHandleError,
-    #[snafu(display("{}", source.localize()))]
-    IoError { source: std::io::Error },
-    #[snafu(display("{}", fl!("toml-de-error", error = source.message())))]
-    TomlError { source: toml::de::Error },
-    #[snafu(display("utf8 error: {source}"))]
-    Utf8Error { source: std::string::FromUtf8Error },
+    #[error("{}", .0.localize())]
+    IoError(#[from] std::io::Error),
+    #[error("{}", fl!("toml-de-error", error = .0.message()))]
+    TomlError(#[from] toml::de::Error),
+    #[error("utf8 error: {0}")]
+    Utf8Error(#[from] std::string::FromUtf8Error),
 }
 
 type ThemeResult<T> = Result<T, ThemeError>;
@@ -62,7 +62,7 @@ pub fn load_custom_themes(data_path: &Path) -> ThemeResult<Vec<Theme>> {
     let themes_dir = data_path.join("themes");
     let mut themes = Vec::new();
 
-    let entries = std::fs::read_dir(themes_dir).context(IoSnafu)?;
+    let entries = std::fs::read_dir(themes_dir)?;
 
     for entry in entries.flatten() {
         let path = entry.path();
@@ -72,12 +72,8 @@ pub fn load_custom_themes(data_path: &Path) -> ThemeResult<Vec<Theme>> {
             continue;
         }
 
-        let read = std::fs::read_to_string(&path).context(IoSnafu)?;
-        themes.push(
-            toml::from_str::<ThemeFile>(&read)
-                .context(TomlSnafu)?
-                .convert(),
-        );
+        let read = std::fs::read_to_string(&path)?;
+        themes.push(toml::from_str::<ThemeFile>(&read)?.convert());
     }
 
     Ok(themes)
@@ -90,17 +86,17 @@ pub async fn import_theme(data_path: &Path) -> ThemeResult<Theme> {
         .add_filter("Theme", &["ron"])
         .pick_file()
         .await
-        .context(NoHandleSnafu)?;
+        .ok_or(ThemeError::NoHandleError)?;
 
-    let read = String::from_utf8(path.read().await).context(Utf8Snafu)?;
+    let read = String::from_utf8(path.read().await)?;
 
-    let theme_file: ThemeFile = toml::from_str(&read).context(TomlSnafu)?;
+    let theme_file: ThemeFile = toml::from_str(&read)?;
 
     let theme = theme_file.convert();
 
     let dest = data_path.join("themes").join(path.file_name());
 
-    std::fs::copy(path.path(), &dest).context(IoSnafu)?;
+    std::fs::copy(path.path(), &dest)?;
 
     Ok(theme)
 }
