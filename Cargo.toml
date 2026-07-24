@@ -70,6 +70,7 @@ jiff = "0.2"
 
 anyhow = "1"
 snafu = "0.9"
+thiserror = "2"
 tempfile = "3"
 open = "5"
 slug = "0.1"

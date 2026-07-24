@@ -8,7 +8,7 @@ use iced::task::{Sipper, sipper};
 
 use crate::{error::Localizable, fl, instances::Instance, modrinth};
 use sha2::Digest;
-use snafu::prelude::*;
+use thiserror::Error;
 
 use sweeten::widget::list;
 
@@ -72,16 +72,13 @@ impl DownloadProgress {
     }
 }
 
-#[derive(Debug, Snafu)]
+#[derive(Error, Debug)]
 pub(crate) enum DownloadError {
-    #[snafu(display("{} ({path})", source.localize()))]
-    IoError {
-        path: String,
-        source: std::io::Error,
-    },
-    #[snafu(display("{}", source.localize()))]
-    NetworkError { source: reqwest::Error },
-    #[snafu(display("{}", fl!("download-error-checksum", expected = expected, got = got)))]
+    #[error("{}", .0.localize())]
+    IoError(#[from] std::io::Error),
+    #[error("{}", .0.localize())]
+    NetworkError(#[from] reqwest::Error),
+    #[error("{}", fl!("download-error-checksum", expected = expected, got = got))]
     ChecksumMismatch { expected: String, got: String },
 }
 
@@ -128,9 +125,7 @@ pub enum DownloadProgressMessage {
 }
 
 async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
-    let mut file = tokio::fs::File::open(path).await.context(IoSnafu {
-        path: path.display().to_string(),
-    })?;
+    let mut file = tokio::fs::File::open(path).await?;
     let mut buf = [0u8; 8192];
 
     let mut hasher: Hasher = match checksum {
@@ -140,9 +135,7 @@ async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
     };
 
     loop {
-        let n = file.read(&mut buf).await.context(IoSnafu {
-            path: path.display().to_string(),
-        })?;
+        let n = file.read(&mut buf).await?;
         if n == 0 {
             break;
         }
@@ -160,15 +153,11 @@ async fn hash_check(path: &Path, checksum: &Checksum) -> DownloadResult<bool> {
 }
 
 async fn load_file_into_hasher(path: &Path, hasher: &mut Hasher) -> DownloadResult<()> {
-    let mut file = tokio::fs::File::open(path).await.context(IoSnafu {
-        path: path.display().to_string(),
-    })?;
+    let mut file = tokio::fs::File::open(path).await?;
     let mut buf = [0u8; 8192];
 
     loop {
-        let n = file.read(&mut buf).await.context(IoSnafu {
-            path: path.display().to_string(),
-        })?;
+        let n = file.read(&mut buf).await?;
         if n == 0 {
             break;
         }
@@ -190,9 +179,7 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
     }
 
     if let Some(parent) = entry.path.parent() {
-        tokio::fs::create_dir_all(parent).await.context(IoSnafu {
-            path: parent.display().to_string(),
-        })?;
+        tokio::fs::create_dir_all(parent).await?;
     }
 
     let part_path = entry.path.with_extension("part");
@@ -202,18 +189,9 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         .write(true)
         .create(true)
         .open(&part_path)
-        .await
-        .context(IoSnafu {
-            path: entry.path.display().to_string(),
-        })?;
+        .await?;
 
-    let part_size = part_file
-        .metadata()
-        .await
-        .context(IoSnafu {
-            path: entry.path.display().to_string(),
-        })?
-        .len();
+    let part_size = part_file.metadata().await?.len();
 
     let mut part_writer = BufWriter::new(part_file);
 
@@ -232,54 +210,31 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
         .get(&entry.url)
         .header(reqwest::header::RANGE, format!("bytes={part_size}-"))
         .send()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     let status = response.status();
 
     // 200 means the server doesn't understand, and RANGE_NOT_SATISFIABLE means that we can't trust the part file
     if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE || status == reqwest::StatusCode::OK {
-        part_writer.get_ref().set_len(0).await.context(IoSnafu {
-            path: part_path.display().to_string(),
-        })?;
-        part_writer
-            .seek(SeekFrom::Start(0))
-            .await
-            .context(IoSnafu {
-                path: part_path.display().to_string(),
-            })?;
+        part_writer.get_ref().set_len(0).await?;
+        part_writer.seek(SeekFrom::Start(0)).await?;
         // refresh the request without any sort of
-        response = client
-            .get(&entry.url)
-            .send()
-            .await
-            .context(NetworkSnafu)?
-            .error_for_status()
-            .context(NetworkSnafu)?;
+        response = client.get(&entry.url).send().await?.error_for_status()?;
     } else {
-        response.error_for_status_ref().context(NetworkSnafu)?;
+        response.error_for_status_ref()?;
 
-        part_writer
-            .seek(SeekFrom::Start(part_size))
-            .await
-            .context(IoSnafu {
-                path: part_path.display().to_string(),
-            })?;
+        part_writer.seek(SeekFrom::Start(part_size)).await?;
     }
 
-    while let Some(chunk) = response.chunk().await.context(NetworkSnafu)? {
-        part_writer.write_all(&chunk).await.context(IoSnafu {
-            path: part_path.display().to_string(),
-        })?;
+    while let Some(chunk) = response.chunk().await? {
+        part_writer.write_all(&chunk).await?;
 
         if let Some(ref mut h) = hasher {
             h.update(&chunk);
         }
     }
 
-    part_writer.flush().await.context(IoSnafu {
-        path: part_path.display().to_string(),
-    })?;
+    part_writer.flush().await?;
 
     if let Some(checksum) = &entry.checksum
         && let Some(hasher) = hasher
@@ -289,27 +244,19 @@ async fn try_download_once(client: &reqwest::Client, entry: &DownloadEntry) -> D
             Checksum::Sha1(h) | Checksum::Sha256(h) | Checksum::Sha512(h) => h,
         };
         if got != *expected {
-            tokio::fs::remove_file(&part_path).await.context(IoSnafu {
-                path: part_path.display().to_string(),
-            })?;
-            return ChecksumMismatchSnafu { expected, got }.fail();
+            tokio::fs::remove_file(&part_path).await?;
+            return Err(DownloadError::ChecksumMismatch {
+                expected: expected.to_string(),
+                got,
+            });
         }
     }
-    // rename part file back to normal lol
-    tokio::fs::rename(&part_path, &entry.path)
-        .await
-        .context(IoSnafu {
-            path: part_path.display().to_string(),
-        })?;
+    tokio::fs::rename(&part_path, &entry.path).await?;
 
     #[cfg(unix)]
     if entry.executable {
         use std::os::unix::fs::PermissionsExt;
-        tokio::fs::set_permissions(&entry.path, std::fs::Permissions::from_mode(0o755))
-            .await
-            .context(IoSnafu {
-                path: &entry.path.display().to_string(),
-            })?;
+        tokio::fs::set_permissions(&entry.path, std::fs::Permissions::from_mode(0o755)).await?;
     }
 
     Ok(())
