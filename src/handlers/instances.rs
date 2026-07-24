@@ -2,6 +2,7 @@ use crate::{
     App, Message,
     accounts::AccountType,
     download_streamer::DownloadRequest,
+    error::Localizable,
     fl,
     handlers::{
         download_prep::{DownloadPrep, PrepMessage},
@@ -20,9 +21,9 @@ use iced::{Task, futures::channel::oneshot};
 use indexmap::IndexMap;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
 use rustc_hash::FxBuildHasher;
-use snafu::prelude::*;
 use std::{path::Path, sync::Arc};
 use sweeten::widget::drag::DragEvent;
+use thiserror::Error;
 
 fn get_installer_path(libraries_dir: &Path, install: &LoaderInstall) -> Option<std::path::PathBuf> {
     match install {
@@ -59,15 +60,15 @@ pub(crate) enum InstanceMsg {
     },
 }
 
-#[derive(Debug, Snafu)]
-enum LaunchError {
-    #[snafu(display("io error: {source}"))]
-    IoError { source: std::io::Error },
-    #[snafu(display("json parsing error: {source}"))]
-    JsonError { source: serde_json::Error },
+#[derive(Error, Debug)]
+enum LaunchPrepError {
+    #[error("{}", .0.localize())]
+    Io(#[from] std::io::Error),
+    #[error("{}", fl!("json-error", error = .0.to_string()))]
+    Json(#[from] serde_json::Error),
 }
 
-type LaunchResult<T> = Result<T, LaunchError>;
+type LaunchPrepResult<T, E = LaunchPrepError> = Result<T, E>;
 pub type InstanceLoadable = GenericLoadable<IndexMap<usize, Instance, FxBuildHasher>, Arc<IoError>>;
 
 impl App {
@@ -124,16 +125,14 @@ impl App {
 
                 return Task::perform(
                     async move {
-                        let vanilla_detail: VersionDetail = serde_json::from_str(
-                            &std::fs::read_to_string(&vanilla_detail_path).context(IoSnafu)?,
-                        )
-                        .context(JsonSnafu)?;
+                        let vanilla_detail_raw = std::fs::read_to_string(&vanilla_detail_path)?;
+                        let vanilla_detail: VersionDetail =
+                            serde_json::from_str(&vanilla_detail_raw)?;
 
                         let final_detail = if vanilla_detail_path != modded_detail_path {
-                            let modded_detail: VersionDetail = serde_json::from_str(
-                                &std::fs::read_to_string(&modded_detail_path).context(IoSnafu)?,
-                            )
-                            .context(JsonSnafu)?;
+                            let modded_detail_raw = std::fs::read_to_string(&modded_detail_path)?;
+                            let modded_detail: VersionDetail =
+                                serde_json::from_str(&modded_detail_raw)?;
                             modded_detail.merge_with_base(vanilla_detail)
                         } else {
                             vanilla_detail
@@ -141,7 +140,7 @@ impl App {
 
                         Ok((id, final_detail))
                     },
-                    |r: LaunchResult<(usize, VersionDetail)>| match r {
+                    |r: LaunchPrepResult<(usize, VersionDetail)>| match r {
                         Ok((id, detail)) => {
                             Message::InstanceMsg(InstanceMsg::Launch { id, detail })
                         }
