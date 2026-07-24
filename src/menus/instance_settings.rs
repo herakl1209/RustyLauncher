@@ -1,7 +1,6 @@
 use std::ops::RangeInclusive;
 
 use crate::{
-    DEFAULT_FONT_MEDIUM,
     handlers::instance_settings::{
         InstConfPage, InstanceDeleteMsg, InstanceSettingsMenu, LaunchOptions,
     },
@@ -12,10 +11,7 @@ use crate::{
         dialog, page_title, section_title, settings_row, settings_with_info, sidebar,
         sidebar_button,
     },
-    utils::{
-        FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
-        SUB_TITLE_SIZE, TIGHT_SPACING,
-    },
+    utils::{FORM_SPACING, PAGE_PADDING, PAGE_SPACING, SCROLLABLE_SPACING, SUB_TITLE_SIZE},
 };
 use iced::{
     Center, Fill, Font, mouse, time,
@@ -147,7 +143,6 @@ impl InstanceSettingsMenu {
         );
 
         column![
-            page_title("Java"),
             section_title(fl!("inst-settings-mem-title")),
             labeled_slider(
                 fl!("inst-settings-mem-min"),
@@ -200,7 +195,6 @@ impl InstanceSettingsMenu {
 
     fn mod_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
-            page_title(fl!("mc-mod", number = 2)),
             button("browse modrinth")
                 .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Mod)),
             Column::with_children(
@@ -217,7 +211,6 @@ impl InstanceSettingsMenu {
 
     fn resourcepack_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
-            page_title(fl!("mc-resourcepack", number = 2)),
             button("browse modrinth").on_press(InstanceConfMsg::OpenModrinth(
                 ModrinthProjectType::Resourcepack
             )),
@@ -235,7 +228,6 @@ impl InstanceSettingsMenu {
 
     fn shader_view<'a>(&'a self, inst: &'a Instance) -> Element<'a, InstanceConfMsg> {
         column![
-            page_title(fl!("mc-shader", number = 2)),
             button("browse modrinth")
                 .on_press(InstanceConfMsg::OpenModrinth(ModrinthProjectType::Shader)),
             Column::with_children(
@@ -258,7 +250,6 @@ impl InstanceSettingsMenu {
         mangohud_installed: bool,
     ) -> Element<'a, LaunchOptions> {
         let mut view = column![
-            page_title(fl!("inst-settings-launch-options-title")),
             section_title(fl!("inst-settings-launch-options-window-size")),
             toggler(inst.settings.window_settings.enabled)
                 .label(fl!("enabled"))
@@ -408,26 +399,13 @@ impl App {
                 ]
                 .spacing(PAGE_SPACING)
             ),
-            column![
-                text(fl!(
-                    "inst-settings-title",
-                    name = inst.metadata.display_name.as_str(),
-                    version = inst.metadata.version.as_str()
-                ))
-                .size(PAGE_TITLE_SIZE)
-                .font(DEFAULT_FONT_MEDIUM)
-                .width(Fill)
-                .ellipsis(text::Ellipsis::End)
-                .wrapping(text::Wrapping::None),
-                menu.view(
-                    inst,
-                    self.monospace_font(),
-                    self.gamemode_available,
-                    self.mangohud_available,
-                )
-                .map(Message::InstanceConf)
-            ]
-            .spacing(TIGHT_SPACING)
+            menu.view(
+                inst,
+                self.monospace_font(),
+                self.gamemode_available,
+                self.mangohud_available,
+            )
+            .map(Message::InstanceConf)
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING);

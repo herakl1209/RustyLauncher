@@ -1,10 +1,7 @@
 use crate::{
-    App, DEFAULT_FONT_MEDIUM, DEFAULT_THEME, Message, SettingsMsg, SettingsPage, fl,
+    App, DEFAULT_THEME, Message, SettingsMsg, SettingsPage, fl,
     handlers::settings::DeleteSomething,
-    stylefns::{
-        dialog, page_title, section_title, settings_row, settings_with_info, sidebar,
-        sidebar_button,
-    },
+    stylefns::{dialog, section_title, settings_row, settings_with_info, sidebar, sidebar_button},
     themes::SillyIcon,
     utils::{
         FORM_SPACING, PAGE_PADDING, PAGE_SPACING, PAGE_TITLE_SIZE, SCROLLABLE_SPACING,
@@ -84,7 +81,6 @@ impl App {
             .find(|l| l.code == self.settings.locale);
 
         column![
-            page_title(fl!("settings-general")),
             settings_row(
                 fl!("settings-language"),
                 pick_list(current_locale, Locale::all(), Locale::to_string)
@@ -133,7 +129,6 @@ impl App {
 
     fn settings_appearance(&self) -> Element<'_, SettingsMsg> {
         column![
-            page_title(fl!("settings-appearance")),
             row![
                 section_title(fl!("settings-themes")),
                 button(text(fl!("settings-theme-import"))).on_press(SettingsMsg::ImportTheme)
