@@ -1,15 +1,13 @@
 // i hate this
 
 use super::{
-    Account, AccountToken, AccountType, DeviceCode, NetworkSnafu, OAuthResult,
+    Account, AccountToken, AccountType, DeviceCode, OAuthError, OAuthResult,
     TOKEN_INTERVAL_DURATION, TokenPollResult, skin::Skin,
 };
 
 use serde::Deserialize;
 
 use crate::crash;
-
-use snafu::{ResultExt, whatever};
 
 #[derive(Deserialize)]
 struct MinecraftToken {
@@ -37,23 +35,20 @@ pub async fn msa_chain(msa_token: &str) -> OAuthResult<AccountToken> {
         .post("https://user.auth.xboxlive.com/user/authenticate")
         .json(&xbl_body)
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     let Some(xbl_token) = xbl_json.get("Token").and_then(|v| v.as_str()) else {
-        whatever!("xbl_json has no token value")
+        return Err(OAuthError::Whatever("xbl_json has no token value".into()));
     };
 
     let Some(uhs) = xbl_json
         .pointer("/DisplayClaims/xui/0/uhs")
         .and_then(|v| v.as_str())
     else {
-        whatever!("xbl_json has no uhs value")
+        return Err(OAuthError::Whatever("xbl_json has no uhs value".into()));
     };
 
     // XBL -> XSTS
@@ -70,16 +65,13 @@ pub async fn msa_chain(msa_token: &str) -> OAuthResult<AccountToken> {
         .post("https://xsts.auth.xboxlive.com/xsts/authorize")
         .json(&xsts_body)
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     let Some(xsts_token) = xsts_json.get("Token").and_then(|v| v.as_str()) else {
-        whatever!("xsts_json has no token")
+        return Err(OAuthError::Whatever("xsts_json has no token".into()));
     };
 
     // XSTS -> Minecraft
@@ -91,13 +83,10 @@ pub async fn msa_chain(msa_token: &str) -> OAuthResult<AccountToken> {
         .post("https://api.minecraftservices.com/authentication/login_with_xbox")
         .json(&mc_body)
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     Ok(AccountToken {
         access_token: mc_token.access_token,
@@ -122,13 +111,10 @@ pub async fn device_code() -> OAuthResult<DeviceCode> {
             ("scope", "XboxLive.signin offline_access"),
         ])
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     Ok(response)
 }
@@ -153,11 +139,9 @@ pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
                 ("device_code", device_code),
             ])
             .send()
-            .await
-            .context(NetworkSnafu)?
+            .await?
             .json()
-            .await
-            .context(NetworkSnafu)?;
+            .await?;
 
         match result {
             TokenPollResult::Success {
@@ -167,7 +151,9 @@ pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
                 if let Some(refresh_token) = refresh_token {
                     break (access_token, refresh_token);
                 } else {
-                    whatever!("msa token has no refresh token")
+                    return Err(OAuthError::Whatever(
+                        "msa token has no refresh token".into(),
+                    ));
                 }
             }
             TokenPollResult::Error { error, message } => match error.as_str() {
@@ -177,7 +163,10 @@ pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
                 }
                 other => {
                     spdlog::error!("token polling error. error:{other}, message:{:?}", message);
-                    whatever!("Token polling error: {other}, message: {:?}", message);
+                    return Err(OAuthError::Whatever(format!(
+                        "Token polling error: {other}, message: {:?}",
+                        message
+                    )));
                 }
             },
         }
@@ -206,13 +195,10 @@ pub async fn fetch_account(token: AccountToken) -> OAuthResult<Account> {
         .get("https://api.minecraftservices.com/minecraft/profile")
         .bearer_auth(&token.access_token)
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     let skin = match Skin::from_mojang(&profile).await {
         Ok(skin) => skin,
@@ -246,11 +232,9 @@ pub async fn msa_refresh(old_refresh_token: &str) -> OAuthResult<Account> {
             ("scope", "XboxLive.signin offline_access"),
         ])
         .send()
-        .await
-        .context(NetworkSnafu)?
+        .await?
         .json()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     match result {
         TokenPollResult::Success {
@@ -263,7 +247,9 @@ pub async fn msa_refresh(old_refresh_token: &str) -> OAuthResult<Account> {
 
                 Ok(fetch_account(token).await?)
             } else {
-                whatever!("MSA token refresh has no refresh_token")
+                return Err(OAuthError::Whatever(
+                    "MSA token refresh has no refresh token".into(),
+                ));
             }
         }
         TokenPollResult::Error { error, message } => {
@@ -271,7 +257,10 @@ pub async fn msa_refresh(old_refresh_token: &str) -> OAuthResult<Account> {
                 "failure while refreshing MSA account. error:{error}, message:{:?}",
                 message
             );
-            whatever!("MSA token refresh error: {error}, message: {:?}", message);
+            return Err(OAuthError::Whatever(format!(
+                "MSA token refresh error: {error}, message: {:?}",
+                message
+            )));
         }
     }
 }

@@ -1,11 +1,9 @@
-use super::{ImageSnafu, NetworkSnafu, OAuthResult, msa::MsaProfile};
+use super::{OAuthError, OAuthResult, msa::MsaProfile};
 use base64::{Engine, engine::general_purpose};
 use serde::{Deserialize, Serialize};
-use snafu::prelude::*;
 
 pub fn crop_head(skin_bytes: &[u8]) -> OAuthResult<String> {
-    let img = image::load_from_memory_with_format(skin_bytes, image::ImageFormat::Png)
-        .context(ImageSnafu)?;
+    let img = image::load_from_memory_with_format(skin_bytes, image::ImageFormat::Png)?;
 
     let face = img.crop_imm(8, 8, 8, 8);
     let hat = img.crop_imm(40, 8, 8, 8);
@@ -16,9 +14,7 @@ pub fn crop_head(skin_bytes: &[u8]) -> OAuthResult<String> {
     let resized = image::imageops::resize(&head, 64, 64, image::imageops::FilterType::Nearest);
 
     let mut buf = Vec::new();
-    resized
-        .write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)
-        .context(ImageSnafu)?;
+    resized.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png)?;
 
     Ok(general_purpose::STANDARD.encode(&buf))
 }
@@ -34,13 +30,10 @@ const ELY_SKIN_URL: &str = "https://skinsystem.ely.by/skins";
 impl Skin {
     pub async fn from_ely(username: &str) -> OAuthResult<Self> {
         let skin_bytes = reqwest::get(format!("{ELY_SKIN_URL}/{username}.png"))
-            .await
-            .context(NetworkSnafu)?
-            .error_for_status()
-            .context(NetworkSnafu)?
+            .await?
+            .error_for_status()?
             .bytes()
-            .await
-            .context(NetworkSnafu)?;
+            .await?;
 
         let head = crop_head(&skin_bytes)?;
 
@@ -50,17 +43,14 @@ impl Skin {
     // we require the profile from mojang
     pub async fn from_mojang(profile: &MsaProfile) -> OAuthResult<Self> {
         let Some(skin) = profile.skins.first() else {
-            whatever!("no skins available")
+            return Err(OAuthError::Whatever("no skins available".into()));
         };
 
         let skin_bytes = reqwest::get(&skin.url)
-            .await
-            .context(NetworkSnafu)?
-            .error_for_status()
-            .context(NetworkSnafu)?
+            .await?
+            .error_for_status()?
             .bytes()
-            .await
-            .context(NetworkSnafu)?;
+            .await?;
 
         let head = crop_head(&skin_bytes)?;
 

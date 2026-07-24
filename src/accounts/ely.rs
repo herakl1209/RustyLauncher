@@ -3,12 +3,11 @@
 use serde::Deserialize;
 
 use super::{
-    Account, AccountToken, AccountType, DeviceCode, NetworkSnafu, OAuthResult,
-    TOKEN_INTERVAL_DURATION, TokenPollResult, skin::Skin,
+    Account, AccountToken, AccountType, DeviceCode, OAuthResult, TOKEN_INTERVAL_DURATION,
+    TokenPollResult, skin::Skin,
 };
 
-use crate::crash;
-use snafu::{ResultExt, whatever};
+use crate::{accounts::OAuthError, crash};
 
 pub async fn device_code() -> OAuthResult<DeviceCode> {
     let Some(client_id) = option_env!("ELYBY_CLIENT_ID") else {
@@ -22,13 +21,10 @@ pub async fn device_code() -> OAuthResult<DeviceCode> {
             ("scope", "minecraft_server_session account_info"),
         ])
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     Ok(response)
 }
@@ -53,11 +49,9 @@ pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
                 ("device_code", device_code),
             ])
             .send()
-            .await
-            .context(NetworkSnafu)?
+            .await?
             .json()
-            .await
-            .context(NetworkSnafu)?;
+            .await?;
 
         match result {
             TokenPollResult::Success { access_token, .. } => break access_token,
@@ -68,7 +62,10 @@ pub async fn token_poll(device_code: &str) -> OAuthResult<AccountToken> {
                 }
                 other => {
                     spdlog::error!("token polling error. error:{other}, message:{:?}", message);
-                    whatever!("Token polling error: {other}, message: {:?}", message);
+                    return Err(OAuthError::Whatever(format!(
+                        "Token polling error: {other}, message: {:?}",
+                        message
+                    )));
                 }
             },
         }
@@ -92,13 +89,10 @@ pub async fn fetch_account(token: AccountToken) -> OAuthResult<Account> {
         .post("https://account.ely.by/api/account/v1/info")
         .bearer_auth(&token.access_token)
         .send()
-        .await
-        .context(NetworkSnafu)?
-        .error_for_status()
-        .context(NetworkSnafu)?
+        .await?
+        .error_for_status()?
         .json()
-        .await
-        .context(NetworkSnafu)?;
+        .await?;
 
     let skin = match Skin::from_ely(&account.username).await {
         Ok(skin) => skin,

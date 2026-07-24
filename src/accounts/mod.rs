@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use skin::Skin;
 
 use crate::error::Localizable;
-use snafu::prelude::*;
+use thiserror::Error;
 
 // define base types
 #[derive(Debug, Clone, Deserialize)]
@@ -63,14 +63,14 @@ pub enum TokenPollResult {
 
 const TOKEN_INTERVAL_DURATION: std::time::Duration = std::time::Duration::from_secs(5);
 
-#[derive(Debug, Snafu)]
+#[derive(Error, Debug)]
 pub enum OAuthError {
-    #[snafu(display("{}", source.localize()))]
-    NetworkError { source: reqwest::Error },
-    #[snafu(display("image parsing error: {source}"))] // this really shouldn't happen too often
-    ImageError { source: image::ImageError },
-    #[snafu(whatever, display("{message}"))]
-    Whatever { message: String },
+    #[error("{}", .0.localize())]
+    Network(#[from] reqwest::Error),
+    #[error("image parsing error: {0}")] // this really shouldn't happen too often
+    Image(#[from] image::ImageError),
+    #[error("{0}")]
+    Whatever(String),
 }
 
 pub type OAuthResult<T> = Result<T, OAuthError>;

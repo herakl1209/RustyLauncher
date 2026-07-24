@@ -117,8 +117,8 @@ impl App {
         dialog(true, base, error.view(self.monospace_font()))
             .title(error.title())
             .push_button(iced_dialog::button("OK", Message::DismissDialogError))
-            .max_height(300)
-            .width(350)
+            .max_height(350)
+            .width(400)
             .into()
     }
 }
