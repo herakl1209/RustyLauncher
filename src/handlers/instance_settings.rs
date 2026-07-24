@@ -112,18 +112,16 @@ impl InstanceSettingsMenu {
                 }
                 JavaMsg::MemChange(kind) => match kind {
                     JavaRam::Min(count) => {
-                        inst.settings.java_settings.min_mb = count;
-                        inst.settings.java_settings.max_mb =
-                            inst.settings.java_settings.max_mb.max(count);
+                        inst.settings.java.min_mb = count;
+                        inst.settings.java.max_mb = inst.settings.java.max_mb.max(count);
                     }
                     JavaRam::Max(count) => {
-                        inst.settings.java_settings.max_mb = count;
-                        inst.settings.java_settings.min_mb =
-                            inst.settings.java_settings.min_mb.min(count);
+                        inst.settings.java.max_mb = count;
+                        inst.settings.java.min_mb = inst.settings.java.min_mb.min(count);
                     }
                 },
-                JavaMsg::OptimizedDefaults(t) => inst.settings.java_settings.optimized_defaults = t,
-                JavaMsg::Term(t) => inst.settings.java_settings.spawn_term = t,
+                JavaMsg::OptimizedDefaults(t) => inst.settings.java.optimized_defaults = t,
+                JavaMsg::LoggingEnabled(t) => inst.settings.java.logging_enabled = t,
                 JavaMsg::JavaArgEditor(action) => self.custom_java_args.perform(action),
                 JavaMsg::JavaPicker(JavaPickerMsg::Visible(t)) => self.java_picker.open = t,
                 JavaMsg::JavaPicker(JavaPickerMsg::Input(s)) => self.java_picker.search = s,
@@ -131,27 +129,27 @@ impl InstanceSettingsMenu {
             InstanceConfMsg::LaunchOptions(lmsg) => match lmsg {
                 LaunchOptions::Width(w) => {
                     if let Ok(parsed) = w.parse::<u16>() {
-                        inst.settings.window_settings.width = parsed;
+                        inst.settings.window.width = parsed;
                     }
 
                     self.window_width = w;
                 }
                 LaunchOptions::Height(h) => {
                     if let Ok(parsed) = h.parse::<u16>() {
-                        inst.settings.window_settings.height = parsed;
+                        inst.settings.window.height = parsed;
                     }
 
                     self.window_height = h;
                 }
-                LaunchOptions::WindowSizeEnabled(t) => inst.settings.window_settings.enabled = t,
+                LaunchOptions::WindowSizeEnabled(t) => inst.settings.window.enabled = t,
                 LaunchOptions::GameArgAction(action) => self.custom_game_args.perform(action),
                 LaunchOptions::MangoHud(t) => {
-                    if let Some(settings) = inst.settings.linux_settings.as_mut() {
+                    if let Some(settings) = inst.settings.linux.as_mut() {
                         settings.mangohud = t;
                     }
                 }
                 LaunchOptions::Gamemode(t) => {
-                    if let Some(settings) = inst.settings.linux_settings.as_mut() {
+                    if let Some(settings) = inst.settings.linux.as_mut() {
                         settings.gamemode = t;
                     }
                 }
@@ -199,10 +197,10 @@ impl App {
                     .and_then(|c| c.get(&id))
                     .map(|a| {
                         (
-                            a.settings.java_settings.custom_args.clone(),
+                            a.settings.java.custom_args.clone(),
                             a.settings.game_args.clone(),
-                            a.settings.window_settings.width.to_string(),
-                            a.settings.window_settings.height.to_string(),
+                            a.settings.window.width.to_string(),
+                            a.settings.window.height.to_string(),
                         )
                     })
                     .unwrap_or((String::new(), String::new(), String::new(), String::new()));
@@ -269,8 +267,7 @@ impl App {
                     let event_task = match event {
                         Event::Close => {
                             instance.settings.game_args = menu.custom_game_args.text();
-                            instance.settings.java_settings.custom_args =
-                                menu.custom_java_args.text();
+                            instance.settings.java.custom_args = menu.custom_java_args.text();
                             let settings = instance.settings.clone();
 
                             self.menu = Menu::Instance;

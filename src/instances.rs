@@ -178,21 +178,21 @@ pub struct WindowSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstanceSettings {
-    pub java_settings: JavaSettings,
+    pub java: JavaSettings,
     pub java_install: Option<JavaInstall>,
-    pub window_settings: WindowSettings,
+    pub window: WindowSettings,
     pub game_args: String,
-    pub linux_settings: Option<LinuxSettings>, // just unused everywhere other than Linux
+    pub linux: Option<LinuxSettings>, // just unused everywhere other than Linux
 }
 
 impl InstanceSettings {
     pub fn default() -> Self {
         Self {
-            java_settings: JavaSettings::default(),
+            java: JavaSettings::default(),
             java_install: None,
-            window_settings: WindowSettings::default(),
+            window: WindowSettings::default(),
             game_args: String::new(),
-            linux_settings: cfg!(target_os = "linux").then(LinuxSettings::default),
+            linux: cfg!(target_os = "linux").then(LinuxSettings::default),
         }
     }
 

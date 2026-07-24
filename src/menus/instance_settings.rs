@@ -137,24 +137,19 @@ impl InstanceSettingsMenu {
     }
 
     fn java<'a>(&'a self, inst: &'a Instance, mono_font: Font) -> Element<'a, JavaMsg> {
-        let (min, max) = (
-            inst.settings.java_settings.min_mb,
-            inst.settings.java_settings.max_mb,
-        );
-
         column![
             section_title(fl!("inst-settings-mem-title")),
             labeled_slider(
                 fl!("inst-settings-mem-min"),
                 MEMORY_SLIDER_LIMITS,
-                min,
+                inst.settings.java.min_mb,
                 |v| JavaMsg::MemChange(JavaRam::Min(v)),
                 |v| format!("{v} MB")
             ),
             labeled_slider(
                 fl!("inst-settings-mem-max"),
                 MEMORY_SLIDER_LIMITS,
-                max,
+                inst.settings.java.max_mb,
                 |v| JavaMsg::MemChange(JavaRam::Max(v)),
                 |v| format!("{v} MB")
             ),
@@ -164,14 +159,14 @@ impl InstanceSettingsMenu {
                     .on_press(JavaMsg::JavaPicker(JavaPickerMsg::Visible(true)))
             ),
             settings_with_info(
-                toggler(inst.settings.java_settings.optimized_defaults)
+                toggler(inst.settings.java.optimized_defaults)
                     .on_toggle(JavaMsg::OptimizedDefaults)
                     .interaction(mouse::Interaction::Pointer)
                     .label(fl!("inst-settings-jvm-defaults")),
                 fl!("inst-settings-jvm-defaults", "tooltip")
             ),
-            toggler(inst.settings.java_settings.spawn_term)
-                .on_toggle(JavaMsg::Term)
+            toggler(inst.settings.java.logging_enabled)
+                .on_toggle(JavaMsg::LoggingEnabled)
                 .interaction(mouse::Interaction::Pointer)
                 .label(fl!("inst-settings-jvm-term")),
             section_title(fl!("inst-settings-jvm-arg-title")),
@@ -251,11 +246,11 @@ impl InstanceSettingsMenu {
     ) -> Element<'a, LaunchOptions> {
         let mut view = column![
             section_title(fl!("inst-settings-launch-options-window-size")),
-            toggler(inst.settings.window_settings.enabled)
+            toggler(inst.settings.window.enabled)
                 .label(fl!("enabled"))
                 .on_toggle(LaunchOptions::WindowSizeEnabled)
                 .interaction(mouse::Interaction::Pointer),
-            inst.settings.window_settings.enabled.then(|| row![
+            inst.settings.window.enabled.then(|| row![
                 text(fl!("width")),
                 text_input("x", &self.window_width).on_input(LaunchOptions::Width),
                 text(fl!("height")),
@@ -274,7 +269,7 @@ impl InstanceSettingsMenu {
 
         #[cfg(target_os = "linux")]
         {
-            let Some(linux_settings) = inst.settings.linux_settings.as_ref() else {
+            let Some(linux_settings) = inst.settings.linux.as_ref() else {
                 return view.into();
             };
 

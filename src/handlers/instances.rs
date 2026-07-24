@@ -235,7 +235,7 @@ impl App {
 
                 let (tx, rx) = oneshot::channel();
 
-                let task = if instance.settings.java_settings.spawn_term {
+                let task = if instance.settings.java.logging_enabled {
                     let state = MCLogger::new(id, detail.logging.is_none());
                     let (window_id, open_task) = state.open();
 

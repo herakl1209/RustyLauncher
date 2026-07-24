@@ -11,7 +11,7 @@ use crate::download_streamer::{Batch, Checksum, DownloadEntry};
 pub(crate) enum JavaMsg {
     MemChange(JavaRam),
     JavaChange(JavaInstall),
-    Term(bool),
+    LoggingEnabled(bool),
     OptimizedDefaults(bool),
     JavaArgEditor(iced::widget::text_editor::Action),
     JavaPicker(JavaPickerMsg),
@@ -49,7 +49,7 @@ impl std::fmt::Display for JavaInstall {
 pub struct JavaSettings {
     pub min_mb: u32,
     pub max_mb: u32,
-    pub spawn_term: bool,
+    pub logging_enabled: bool,
     pub optimized_defaults: bool,
     pub custom_args: String,
 }
@@ -59,7 +59,7 @@ impl Default for JavaSettings {
         Self {
             min_mb: 4096,
             max_mb: 4096,
-            spawn_term: false,
+            logging_enabled: false,
             optimized_defaults: true,
             custom_args: String::new(),
         }

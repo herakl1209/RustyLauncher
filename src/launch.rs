@@ -289,7 +289,7 @@ pub fn build_launch_args(
             .filter(|lib| {
                 lib.rules
                     .as_ref()
-                    .is_none_or(|r| matches_rules(r, inst.settings.window_settings.enabled))
+                    .is_none_or(|r| matches_rules(r, inst.settings.window.enabled))
             })
             .map(|lib| {
                 if let Some(artifact) = lib
@@ -354,15 +354,15 @@ pub fn build_launch_args(
     ];
 
     // I really don't know how much these condition checks save, but I guess it's more explicit and nicer
-    if inst.settings.window_settings.enabled {
+    if inst.settings.window.enabled {
         replacement_vars.extend([
             (
                 "${resolution_width}",
-                inst.settings.window_settings.width.to_string().into(),
+                inst.settings.window.width.to_string().into(),
             ),
             (
                 "${resolution_height}",
-                inst.settings.window_settings.height.to_string().into(),
+                inst.settings.window.height.to_string().into(),
             ),
         ]);
     }
@@ -379,25 +379,25 @@ pub fn build_launch_args(
 
     // Collect all JVM/game/default JVM arguments. Give jvm its own vec early to add custom args
     let mut jvm_args: Vec<String> = vec![
-        format!("-Xms{}M", inst.settings.java_settings.min_mb),
-        format!("-Xmx{}M", inst.settings.java_settings.max_mb),
+        format!("-Xms{}M", inst.settings.java.min_mb),
+        format!("-Xmx{}M", inst.settings.java.max_mb),
     ];
 
     let (mut game_args, default_jvm_args): (Vec<String>, Option<Vec<String>>) =
         if let Some(arguments) = detail.arguments.as_ref() {
             let game: Vec<String> =
-                collect_arguments(&arguments.game, inst.settings.window_settings.enabled)
+                collect_arguments(&arguments.game, inst.settings.window.enabled)
                     .iter()
                     .map(|a| replace_placeholders(&replacement_vars, a))
                     .collect();
             jvm_args.extend(
-                collect_arguments(&arguments.jvm, inst.settings.window_settings.enabled)
+                collect_arguments(&arguments.jvm, inst.settings.window.enabled)
                     .iter()
                     .map(|a| replace_placeholders(&replacement_vars, a)),
             );
             let default_jvm: Option<Vec<String>> =
                 arguments.default_user_jvm.as_ref().map(|default| {
-                    collect_arguments(&default, inst.settings.window_settings.enabled)
+                    collect_arguments(&default, inst.settings.window.enabled)
                         .iter()
                         .map(|a| replace_placeholders(&replacement_vars, a))
                         .collect()
@@ -424,7 +424,7 @@ pub fn build_launch_args(
         };
 
     // Add more to the JVM args according to user settings and the version detail
-    if inst.settings.java_settings.optimized_defaults {
+    if inst.settings.java.optimized_defaults {
         if let Some(default_jvm_args) = default_jvm_args {
             jvm_args.extend(default_jvm_args);
         } else {
@@ -466,8 +466,8 @@ pub fn build_launch_args(
     }
 
     // Extend JVM & game args with user's custom args
-    if !inst.settings.java_settings.custom_args.trim().is_empty() {
-        let replaced = inst.settings.java_settings.custom_args.replace('\n', " ");
+    if !inst.settings.java.custom_args.trim().is_empty() {
+        let replaced = inst.settings.java.custom_args.replace('\n', " ");
 
         jvm_args.extend(replaced.split_whitespace().map(|s| s.to_string()))
     }
@@ -494,7 +494,7 @@ pub fn build_launch_args(
         main_class,
         game_path,
         java_bin: java.java_bin.clone(),
-        linux_settings: inst.settings.linux_settings.clone(),
+        linux_settings: inst.settings.linux.clone(),
         legacy_logging: detail.logging.is_none(),
     })
 }
