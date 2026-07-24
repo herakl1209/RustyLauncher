@@ -15,13 +15,13 @@ use iced::{
     futures::{StreamExt, channel::oneshot, pin_mut, stream},
     task::{Sipper, sipper},
 };
-use snafu::prelude::*;
 use std::{
     borrow::Cow,
     path::{Path, PathBuf},
     process::Stdio,
     sync::LazyLock,
 };
+use thiserror::Error;
 use tokio::process::{ChildStderr, ChildStdout};
 
 static OS_INFO: LazyLock<os_info::Info> = LazyLock::new(os_info::get);
@@ -42,16 +42,16 @@ const ZGC: [&str; 1] = ["-XX:+UseZGC"];
 
 const MINECRAFT_DEFAULT_MAIN_CLASS: &str = "net.minecraft.client.main.Main";
 
-#[derive(Debug, Snafu)]
+#[derive(Error, Debug)]
 pub enum LaunchError {
-    #[snafu(display("{}", source.localize()))]
-    IoError { source: std::io::Error },
-    #[snafu(display("{}", source.localize()))]
-    ZipError { source: zip::result::ZipError },
-    #[snafu(display("{}", fl!("join-paths-error", error = source.to_string())))]
-    JoinPathsError { source: std::env::JoinPathsError },
-    #[snafu(whatever, display("{message}"))]
-    Whatever { message: String },
+    #[error("{}", .0.localize())]
+    IoError(#[from] std::io::Error),
+    #[error("{}", .0.localize())]
+    ZipError(#[from] zip::result::ZipError),
+    #[error("{}", fl!("join-paths-error", error = .0.to_string()))]
+    JoinPathsError(#[from] std::env::JoinPathsError),
+    #[error("{0}")]
+    Whatever(String),
 }
 
 pub type LaunchResult<T, E = LaunchError> = Result<T, E>;
@@ -182,7 +182,7 @@ fn extract_natives(
     library_path: &Path,
     natives_path: &Path,
 ) -> LaunchResult<()> {
-    std::fs::create_dir_all(natives_path).context(IoSnafu)?;
+    std::fs::create_dir_all(natives_path)?;
 
     let os_classifier = if cfg!(target_os = "macos") {
         "osx"
@@ -222,11 +222,11 @@ fn extract_natives(
             .map(|e| e.exclude.clone())
             .unwrap_or_default();
 
-        let jar_file = std::fs::File::open(jar_path).context(IoSnafu)?;
-        let mut archive = zip::ZipArchive::new(jar_file).context(ZipSnafu)?;
+        let jar_file = std::fs::File::open(jar_path)?;
+        let mut archive = zip::ZipArchive::new(jar_file)?;
 
         for i in 0..archive.len() {
-            let mut file = archive.by_index(i).context(ZipSnafu)?;
+            let mut file = archive.by_index(i)?;
             let name = file.name().to_string();
 
             if file.is_dir() || excludes.contains(&name) {
@@ -235,14 +235,10 @@ fn extract_natives(
 
             let out_path = natives_path.join(&name);
             if let Some(parent) = out_path.parent() {
-                std::fs::create_dir_all(parent).context(IoSnafu)?;
+                std::fs::create_dir_all(parent)?;
             };
 
-            std::io::copy(
-                &mut file,
-                &mut std::fs::File::create(&out_path).context(IoSnafu)?,
-            )
-            .context(IoSnafu)?;
+            std::io::copy(&mut file, &mut std::fs::File::create(&out_path)?)?;
         }
     }
 
@@ -313,13 +309,8 @@ pub fn build_launch_args(
     let assets_path = data_path.join("assets");
     let natives_path = game_path.join("natives");
 
-    let Ok(constructed_classpath) = std::env::join_paths(classpath)
-        .context(JoinPathsSnafu)?
-        .into_string()
-    else {
-        whatever!(
-            "failed to turn classpath joined paths into string. this is a really spooky error that shouldn't happen"
-        );
+    let Ok(constructed_classpath) = std::env::join_paths(classpath)?.into_string() else {
+        return Err(LaunchError::Whatever("failed to turn classpath joined paths into string. this is a really spooky error and shouldn't happen".into()));
     };
 
     let mut replacement_vars: Vec<(&str, Cow<'_, str>)> = vec![
@@ -420,7 +411,10 @@ pub fn build_launch_args(
                 .collect();
             (game, None)
         } else {
-            whatever!("detail has no arguments nor minecraftArguments.")
+            return Err(LaunchError::Whatever(
+                "detail has no arguments nor minecraftArguments. again, this shouldn't happen"
+                    .into(),
+            ));
         };
 
     // Add more to the JVM args according to user settings and the version detail
@@ -670,7 +664,7 @@ pub fn launch(
         command.stderr(Stdio::piped());
     };
 
-    let mut child = command.spawn().context(IoSnafu)?;
+    let mut child = command.spawn()?;
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
