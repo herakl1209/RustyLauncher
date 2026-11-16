@@ -1,27 +1,21 @@
-use memchr::memmem;
 use regex::Regex;
 use tokio_util::codec::{BytesCodec, FramedRead};
+use zip::ZipArchive;
 
 use crate::{
-    accounts::{Account, AccountType},
-    error::Localizable,
-    fl,
-    handlers::logging,
-    instances::{Instance, LinuxSettings, Loader, MINECRAFT_DIR},
-    jarva::JavaInstall,
-    moyang,
+    ASSETS_DIR, LIBRARIES_DIR, VERSIONS_DIR,
+    accounts::{Account, SigninMethod},
+    ely_patch::{AUTHLIB_INJECTOR_SERVER, authlib_injector_path, ely_authlib_path},
+    error::Error,
+    instances::{Instance, Loader, LoaderInstall, MINECRAFT_DIR, UseElyPatch},
+    mojang::{self, MOJANG_AUTHLIB_NAME, find_authlib_version},
 };
 use iced::{
+    Task,
     futures::{StreamExt, channel::oneshot, pin_mut, stream},
     task::{Sipper, sipper},
 };
-use std::{
-    borrow::Cow,
-    path::{Path, PathBuf},
-    process::Stdio,
-    sync::LazyLock,
-};
-use thiserror::Error;
+use std::{borrow::Cow, io::BufReader, path::PathBuf, process::Stdio, sync::LazyLock};
 use tokio::process::{ChildStderr, ChildStdout};
 
 static OS_INFO: LazyLock<os_info::Info> = LazyLock::new(os_info::get);
@@ -42,21 +36,7 @@ const ZGC: [&str; 1] = ["-XX:+UseZGC"];
 
 const MINECRAFT_DEFAULT_MAIN_CLASS: &str = "net.minecraft.client.main.Main";
 
-#[derive(Error, Debug)]
-pub enum LaunchError {
-    #[error("{}", .0.localize())]
-    Io(#[from] std::io::Error),
-    #[error("{}", .0.localize())]
-    Zip(#[from] zip::result::ZipError),
-    #[error("{}", fl!("join-paths-error", error = .0.to_string()))]
-    JoinPaths(#[from] std::env::JoinPathsError),
-    #[error("{0}")]
-    Whatever(String),
-}
-
-pub type LaunchResult<T, E = LaunchError> = Result<T, E>;
-
-fn matches_rules(rules: &[moyang::Rule], has_custom_resolution: bool) -> bool {
+pub fn matches_rules(rules: &[mojang::Rule]) -> bool {
     if rules.is_empty() {
         return true;
     };
@@ -64,23 +44,7 @@ fn matches_rules(rules: &[moyang::Rule], has_custom_resolution: bool) -> bool {
     // Check all rules, set a bool and break upon mismatch
     let mut passed = true;
     for rule in rules.iter() {
-        let feature_check = if let Some(features) = rule.features.as_ref() {
-            // I will eventually add more of these feature checks, but for now there's only one. Skip rules containing anything else
-            let resolution_check = features
-                .has_custom_resolution
-                .is_none_or(|v| v == has_custom_resolution);
-
-            // Check all remaining values, skip if they are present!
-            let remaining_check = features.is_demo_user.is_none()
-                && features.is_quick_play_singleplayer.is_none()
-                && features.is_quick_play_multiplayer.is_none()
-                && features.is_quick_play_realms.is_none()
-                && features.has_quick_plays_support.is_none();
-
-            resolution_check && remaining_check
-        } else {
-            true
-        };
+        let feature_check = rule.features.is_none();
 
         let os_check = if let Some(os) = rule.os.as_ref() {
             let os_match = os.name.as_ref().is_none_or(|name| {
@@ -126,11 +90,11 @@ fn matches_rules(rules: &[moyang::Rule], has_custom_resolution: bool) -> bool {
         let rule_passed = feature_check && os_check;
 
         match rule.action {
-            moyang::RuleAction::Allow if !rule_passed => {
+            mojang::RuleAction::Allow if !rule_passed => {
                 passed = false;
                 break;
             }
-            moyang::RuleAction::Disallow if rule_passed => {
+            mojang::RuleAction::Disallow if rule_passed => {
                 passed = false;
                 break;
             }
@@ -151,24 +115,22 @@ fn replace_placeholders(replacements: &[(&str, Cow<'_, str>)], arg: &str) -> Str
     result
 }
 
-fn collect_arguments(args: &[moyang::Argument], has_custom_resolution: bool) -> Vec<String> {
-    args.iter()
+fn collect_arguments(args: &[mojang::Argument]) -> Vec<String> {
+    args.into_iter()
         .flat_map(|arg| match arg {
-            moyang::Argument::Plain(value) => vec![value.clone()],
-            moyang::Argument::Conditional { rules, value }
-                if matches_rules(&rules, has_custom_resolution) =>
-            {
+            mojang::Argument::Plain(value) => vec![value.clone()],
+            mojang::Argument::Conditional { rules, value } if matches_rules(&rules) => {
                 match value {
-                    moyang::ArgumentValue::Single(value) => vec![value.clone()],
-                    moyang::ArgumentValue::Multiple(value_list) => value_list.clone(),
+                    mojang::ArgumentValue::Single(value) => vec![value.clone()],
+                    mojang::ArgumentValue::Multiple(value_list) => value_list.clone(),
                 }
             }
-            moyang::Argument::DefaultValue { value } => match value {
-                moyang::ArgumentValue::Single(value) => vec![value.clone()],
-                moyang::ArgumentValue::Multiple(value_list) => value_list.clone(),
+            mojang::Argument::DefaultValue { value } => match value {
+                mojang::ArgumentValue::Single(value) => vec![value.clone()],
+                mojang::ArgumentValue::Multiple(value_list) => value_list.clone(),
             },
-            moyang::Argument::Unknown(v) => {
-                spdlog::warn!("found unknown launch argument: {:?}", v);
+            mojang::Argument::Unknown(v) => {
+                log::warn!("found unknown launch argument: {:?}", v);
                 vec![]
             }
             _ => vec![],
@@ -177,13 +139,10 @@ fn collect_arguments(args: &[moyang::Argument], has_custom_resolution: bool) -> 
         .collect()
 }
 
-fn extract_natives(
-    libraries: &[moyang::Library],
-    library_path: &Path,
-    natives_path: &Path,
-) -> LaunchResult<()> {
-    std::fs::create_dir_all(natives_path)?;
-
+pub fn extract_natives(
+    libraries: &[mojang::Library],
+    natives_path: PathBuf,
+) -> Task<Result<(), Error>> {
     let os_classifier = if cfg!(target_os = "macos") {
         "osx"
     } else {
@@ -196,514 +155,510 @@ fn extract_natives(
         "32"
     };
 
-    for library in libraries.iter() {
-        let Some(natives) = library.natives.as_ref() else {
-            continue;
-        };
-
-        let Some(classifier_key) = natives.get(os_classifier) else {
-            continue;
-        };
-
-        let classifier_key = classifier_key.replace("${arch}", arch_bits);
-
-        let Some(jar_path) = library
-            .downloads
-            .as_ref()
-            .and_then(|downloads| downloads.classifiers.as_ref()?.get(&classifier_key))
-            .map(|n| library_path.join(&n.path))
-        else {
-            continue;
-        };
-
-        let excludes = library
-            .extract
-            .as_ref()
-            .map(|e| e.exclude.clone())
-            .unwrap_or_default();
-
-        let jar_file = std::fs::File::open(jar_path)?;
-        let mut archive = zip::ZipArchive::new(jar_file)?;
-
-        for i in 0..archive.len() {
-            let mut file = archive.by_index(i)?;
-            let name = file.name().to_string();
-
-            if file.is_dir() || excludes.contains(&name) {
-                continue;
+    let libraries_to_extract: Vec<(PathBuf, Vec<String>)> = libraries
+        .iter()
+        .filter_map(|library| {
+            if library
+                .rules
+                .as_ref()
+                .is_some_and(|rules| !matches_rules(rules))
+            {
+                return None;
             };
 
-            let out_path = natives_path.join(&name);
-            if let Some(parent) = out_path.parent() {
-                std::fs::create_dir_all(parent)?;
+            let Some(natives) = library.natives.as_ref() else {
+                return None;
             };
 
-            std::io::copy(&mut file, &mut std::fs::File::create(&out_path)?)?;
-        }
-    }
+            let Some(classifier_key) = natives.get(os_classifier) else {
+                return None;
+            };
 
-    Ok(())
+            let classifier_key = classifier_key.replace("${arch}", arch_bits);
+
+            let Some(jar_path) = library
+                .downloads
+                .as_ref()
+                .and_then(|downloads| downloads.classifiers.as_ref()?.get(&classifier_key))
+                .map(|f| match f.path.as_ref() {
+                    Some(path) => LIBRARIES_DIR.join(path),
+                    None => LIBRARIES_DIR.join(mojang::maven_to_path(&library.name)),
+                })
+            else {
+                return None;
+            };
+
+            let excludes = library
+                .extract
+                .as_ref()
+                .map(|extract| extract.exclude.clone())
+                .unwrap_or_default();
+
+            Some((jar_path, excludes))
+        })
+        .collect();
+
+    Task::future(async move {
+        tokio::fs::create_dir_all(&natives_path).await?;
+
+        tokio::task::spawn_blocking(move || -> Result<(), Error> {
+            for (jar_path, excludes) in libraries_to_extract.into_iter() {
+                let jar_file = BufReader::new(std::fs::File::open(jar_path)?);
+                let mut archive = ZipArchive::new(jar_file)?;
+
+                for file_index in 0..archive.len() {
+                    let mut file = archive.by_index(file_index)?;
+                    let name = file.name()?.to_string();
+
+                    if file.is_dir() || excludes.contains(&name) {
+                        continue;
+                    };
+
+                    let extracted_path = natives_path.join(&name);
+
+                    if let Some(parent) = extracted_path.parent() {
+                        std::fs::create_dir_all(parent)?;
+                    };
+
+                    let mut extracted_file = std::fs::File::create(&extracted_path)?;
+                    std::io::copy(&mut file, &mut extracted_file)?;
+                }
+            }
+
+            Ok(())
+        })
+        .await
+        .unwrap()
+    })
 }
 
 #[derive(Debug)]
 pub struct LaunchArgs {
     pub game_args: Vec<String>,
     pub jvm_args: Vec<String>,
+    pub wrapper_args: Vec<String>,
     pub main_class: String,
     pub game_path: PathBuf,
     pub java_bin: PathBuf,
-    pub linux_settings: Option<LinuxSettings>,
-    pub legacy_logging: bool,
+    pub logging_enabled: bool,
 }
 
-pub fn build_launch_args(
-    detail: &moyang::VersionDetail,
-    chosen_account: &Account,
-    inst: &Instance,
-    java: &JavaInstall,
-    data_path: &Path,
-) -> LaunchResult<LaunchArgs> {
-    let game_path = inst.path.join(MINECRAFT_DIR);
+const FORGE_WRAPPER_MAIN_CLASS: &str = "io.github.zekerzhayard.forgewrapper.installer.Main";
+pub const NATIVES_DIR: &str = "natives";
 
-    let classpath_separator = if cfg!(windows) { ";" } else { ":" };
+impl LaunchArgs {
+    pub fn build(
+        version_detail: mojang::VersionDetail,
+        chosen_account: &Account,
+        profile: &Instance,
+        java_bin: PathBuf,
+        java_major: u16,
+    ) -> Result<Self, Error> {
+        let mojang::VersionDetail {
+            arguments,
+            minecraft_arguments,
+            libraries,
+            asset_index,
+            main_class: set_main_class,
+            ..
+        } = version_detail;
 
-    let library_path = data_path.join("libraries");
+        let game_path = profile.path.join(MINECRAFT_DIR);
 
-    let client_classpath = data_path.join(format!(
-        "versions/{}/{}.jar",
-        inst.metadata.version, inst.metadata.version
-    ));
+        let classpath_separator = if cfg!(windows) { ";" } else { ":" };
 
-    let mut classpath: Vec<PathBuf> = vec![client_classpath];
+        let client_classpath = VERSIONS_DIR
+            .join(&profile.metadata.version)
+            .join(format!("{}.jar", &profile.metadata.version));
 
-    // add the libraries to the classpath
-    classpath.extend(
-        detail
-            .libraries
-            .iter()
-            .filter(|lib| lib.natives.is_none())
-            .filter(|lib| {
-                lib.rules
-                    .as_ref()
-                    .is_none_or(|r| matches_rules(r, inst.settings.window.enabled))
-            })
-            .map(|lib| {
-                if let Some(artifact) = lib
-                    .downloads
-                    .as_ref()
-                    .and_then(|downloads| downloads.artifact.as_ref())
-                {
-                    library_path.join(&artifact.path)
-                } else {
-                    library_path.join(moyang::maven_to_path(&lib.name))
-                }
-            }),
-    );
+        let mut classpath: Vec<PathBuf> = vec![client_classpath];
 
-    let asset_index = detail
-        .asset_index
-        .as_ref()
-        .map(|v| v.id.as_str())
-        .unwrap_or("legacy");
+        #[derive(PartialEq)]
+        enum SkinPatchMethod {
+            AuthlibPatch,
+            AuthlibInjector,
+            Skip,
+        }
 
-    let assets_path = data_path.join("assets");
-    let natives_path = game_path.join("natives");
+        let prefer_skin_patch = profile.settings.use_ely_patch == UseElyPatch::Always
+            || (profile.settings.use_ely_patch == UseElyPatch::WithElyAccount
+                && chosen_account.method == SigninMethod::Ely);
 
-    let Ok(constructed_classpath) = std::env::join_paths(classpath)?.into_string() else {
-        return Err(LaunchError::Whatever("failed to turn classpath joined paths into string. this is a really spooky error and shouldn't happen".into()));
-    };
-
-    let mut replacement_vars: Vec<(&str, Cow<'_, str>)> = vec![
-        ("${classpath}", Cow::Borrowed(&constructed_classpath)),
-        ("${auth_player_name}", Cow::Borrowed(&chosen_account.name)),
-        ("${version_name}", Cow::Borrowed(&inst.metadata.version)),
-        ("${game_directory}", game_path.to_string_lossy()),
-        ("${assets_root}", assets_path.to_string_lossy()),
-        ("${assets_index_name}", asset_index.into()),
-        ("${natives_directory}", natives_path.to_string_lossy()),
-        ("${auth_uuid}", Cow::Borrowed(&chosen_account.uuid)),
-        (
-            "${auth_access_token}",
-            chosen_account
-                .token
-                .as_ref()
-                .map(|t| t.access_token.as_str())
-                .unwrap_or("0")
-                .into(),
-        ),
-        (
-            "${version_type}",
-            detail
-                .version_type
-                .map(moyang::VersionType::as_str)
-                .unwrap_or("release")
-                .into(),
-        ),
-        ("${launcher_name}", "RustyLauncher".into()), // Launcher version is ignored by the game, so it isn't included here.
-        // Legacy arguments
-        ("${user_properties}", "{}".into()),
-    ];
-
-    // I really don't know how much these condition checks save, but I guess it's more explicit and nicer
-    if inst.settings.window.enabled {
-        replacement_vars.extend([
-            (
-                "${resolution_width}",
-                inst.settings.window.width.to_string().into(),
-            ),
-            (
-                "${resolution_height}",
-                inst.settings.window.height.to_string().into(),
-            ),
-        ]);
-    }
-
-    if matches!(
-        inst.metadata.install.loader(),
-        Loader::Forge | Loader::NeoForge
-    ) {
-        replacement_vars.extend([
-            ("${library_directory}", library_path.to_string_lossy()),
-            ("${classpath_separator}", classpath_separator.into()),
-        ]);
-    };
-
-    // Collect all JVM/game/default JVM arguments. Give jvm its own vec early to add custom args
-    let mut jvm_args: Vec<String> = vec![
-        format!("-Xms{}M", inst.settings.java.min_mb),
-        format!("-Xmx{}M", inst.settings.java.max_mb),
-    ];
-
-    let (mut game_args, default_jvm_args): (Vec<String>, Option<Vec<String>>) =
-        if let Some(arguments) = detail.arguments.as_ref() {
-            let game: Vec<String> =
-                collect_arguments(&arguments.game, inst.settings.window.enabled)
-                    .iter()
-                    .map(|a| replace_placeholders(&replacement_vars, a))
-                    .collect();
-            jvm_args.extend(
-                collect_arguments(&arguments.jvm, inst.settings.window.enabled)
-                    .iter()
-                    .map(|a| replace_placeholders(&replacement_vars, a)),
-            );
-            let default_jvm: Option<Vec<String>> =
-                arguments.default_user_jvm.as_ref().map(|default| {
-                    collect_arguments(&default, inst.settings.window.enabled)
-                        .iter()
-                        .map(|a| replace_placeholders(&replacement_vars, a))
-                        .collect()
-                });
-
-            (game, default_jvm)
-        } else if let Some(legacy_arguments) = detail.minecraft_arguments.as_ref() {
-            jvm_args.extend([
-                format!(
-                    "-Djava.library.path={}",
-                    natives_path.to_string_lossy().as_ref()
-                ),
-                String::from("-cp"),
-                constructed_classpath.clone(),
-            ]);
-
-            let game: Vec<String> = legacy_arguments
-                .split_whitespace()
-                .map(|a| replace_placeholders(&replacement_vars, a))
-                .collect();
-            (game, None)
+        let skin_patch_method = if prefer_skin_patch
+            && let Some(version) = find_authlib_version(&libraries)
+        {
+            if LIBRARIES_DIR.join(ely_authlib_path(&version)).exists() {
+                SkinPatchMethod::AuthlibPatch
+            } else if LIBRARIES_DIR.join(authlib_injector_path()).exists() {
+                SkinPatchMethod::AuthlibInjector
+            } else {
+                return Err(Error::Whatever("authlib patch and authlib injector don't exist as files, with Ely.by patch being preferred. this shouldn't happen".into()));
+            }
         } else {
-            return Err(LaunchError::Whatever(
-                "detail has no arguments nor minecraftArguments. again, this shouldn't happen"
-                    .into(),
-            ));
+            SkinPatchMethod::Skip
         };
 
-    // Add more to the JVM args according to user settings and the version detail
-    if inst.settings.java.optimized_defaults {
-        if let Some(default_jvm_args) = default_jvm_args {
-            jvm_args.extend(default_jvm_args);
-        } else {
-            // use prebuilt args
-            let gc_args: &[&str] = match java.major {
-                8..=16 => &G1GC_FLAGS,
-                21..=23 => &GENERATIONAL_ZGC,
-                17..=20 | 24.. => &ZGC,
-                _ => &[],
+        // add the libraries to the classpath
+        itertools::process_results(
+            libraries
+                .iter()
+                .filter(|lib| lib.natives.is_none())
+                .filter(|lib| lib.rules.as_ref().is_none_or(|r| matches_rules(r)))
+                .map(|lib| {
+                    if let Some(authlib_version) = lib.name.strip_prefix(MOJANG_AUTHLIB_NAME)
+                        && skin_patch_method == SkinPatchMethod::AuthlibPatch
+                    {
+                        return Ok(LIBRARIES_DIR.join(ely_authlib_path(authlib_version)));
+                    };
+
+                    let path = if let Some(artifact_path) = lib
+                        .downloads
+                        .as_ref()
+                        .and_then(|downloads| downloads.artifact.as_ref()?.path.as_ref())
+                    {
+                        LIBRARIES_DIR.join(artifact_path)
+                    } else {
+                        LIBRARIES_DIR.join(mojang::maven_to_path(&lib.name))
+                    };
+
+                    if !path.exists() {
+                        return Err(Error::Whatever(format!(
+                            "REQUIRED library doesn't exist. name: {}, path: {}",
+                            lib.name,
+                            path.display(),
+                        )));
+                    };
+
+                    Ok(path)
+                }),
+            |path| classpath.extend(path),
+        )?;
+
+        let asset_index = asset_index
+            .as_ref()
+            .map(|v| v.id.as_str())
+            .unwrap_or("legacy");
+
+        let natives_path = game_path.join(NATIVES_DIR);
+
+        let Ok(constructed_classpath) = std::env::join_paths(classpath)?.into_string() else {
+            return Err(Error::Whatever("failed to turn classpath joined paths into string. this is a really spooky error and shouldn't happen".into()));
+        };
+
+        let mut replacement_vars: Vec<(&str, Cow<'_, str>)> = vec![
+            ("${classpath}", Cow::Borrowed(&constructed_classpath)),
+            (
+                "${auth_player_name}",
+                Cow::Borrowed(&chosen_account.username),
+            ),
+            ("${version_name}", Cow::Borrowed(&profile.metadata.version)),
+            ("${game_directory}", game_path.to_string_lossy()),
+            ("${assets_root}", ASSETS_DIR.to_string_lossy()),
+            ("${assets_index_name}", asset_index.into()),
+            ("${natives_directory}", natives_path.to_string_lossy()),
+            ("${auth_uuid}", Cow::Owned(chosen_account.uuid.to_string())),
+            (
+                "${auth_access_token}",
+                chosen_account.access_token.as_deref().unwrap_or("0").into(),
+            ),
+            (
+                "${version_type}",
+                version_detail
+                    .version_type
+                    .map(mojang::VersionType::as_str)
+                    .unwrap_or("release")
+                    .into(),
+            ),
+            ("${launcher_name}", "RustyLauncher".into()), // Launcher version is ignored by the game, so it isn't included here.
+            // Legacy arguments
+            ("${user_properties}", "{}".into()),
+        ];
+
+        if matches!(
+            profile.metadata.install.loader(),
+            Loader::Forge | Loader::NeoForge
+        ) {
+            replacement_vars.extend([
+                ("${library_directory}", LIBRARIES_DIR.to_string_lossy()),
+                ("${classpath_separator}", classpath_separator.into()),
+            ]);
+        };
+
+        let main_class = set_main_class
+            .as_deref()
+            .unwrap_or(MINECRAFT_DEFAULT_MAIN_CLASS)
+            .to_owned();
+
+        let (mut game_args, mut jvm_args, default_user_jvm_args): (
+            Vec<String>,
+            Vec<String>,
+            Option<Vec<String>>,
+        ) = {
+            let (vanilla_args, mut jvm_args, default_user_jvm) = if let Some(arguments) = arguments
+            {
+                (
+                    collect_arguments(&arguments.game)
+                        .iter()
+                        .map(|arg| replace_placeholders(&replacement_vars, arg))
+                        .collect(),
+                    collect_arguments(&arguments.jvm)
+                        .iter()
+                        .map(|arg| replace_placeholders(&replacement_vars, arg))
+                        .collect(),
+                    arguments.default_user_jvm.map(|args| {
+                        collect_arguments(&args)
+                            .iter()
+                            .map(|arg| replace_placeholders(&replacement_vars, arg))
+                            .collect()
+                    }),
+                )
+            } else if let Some(string_arguments) = minecraft_arguments {
+                (
+                    string_arguments
+                        .split_whitespace()
+                        .map(|arg| replace_placeholders(&replacement_vars, arg))
+                        .collect(),
+                    vec![
+                        format!("-Djava.library.path={}", natives_path.display()),
+                        String::from("-cp"),
+                        constructed_classpath.clone(),
+                    ],
+                    None,
+                )
+            } else {
+                return Err(Error::Whatever("version detail doesn't have arguments nor minecraftArguments. this definitely shouldn't happen".into()));
             };
 
-            jvm_args.extend(gc_args.iter().map(|s| s.to_string()));
-        }
-    }
+            if main_class == FORGE_WRAPPER_MAIN_CLASS
+                && let Some(prefix) = (match &profile.metadata.install {
+                    LoaderInstall::NeoForge { version } => {
+                        let standard_path = mojang::maven_to_path(&format!(
+                            "net.neoforged:neoforge:{version}:installer"
+                        ));
 
-    if let Some(logging) = detail.logging.as_ref()
-        && let Some(client) = logging.client.as_ref()
-    {
-        // properly handle the provided command here instead of hardcoding a value
+                        Some(if !LIBRARIES_DIR.join(&standard_path).exists() {
+                            mojang::maven_to_path(&format!(
+                                "net.neoforged:forge:{}-{version}:installer",
+                                &profile.metadata.version
+                            ))
+                        } else {
+                            standard_path
+                        })
+                    }
+                    LoaderInstall::Forge { version } => Some(mojang::maven_to_path(&format!(
+                        "net.minecraftforge:forge:{}-{version}:installer",
+                        &profile.metadata.version
+                    ))),
+                    _ => None,
+                })
+            {
+                jvm_args.extend([
+                    format!("-Dforgewrapper.librariesDir={}", LIBRARIES_DIR.display()),
+                    format!(
+                        "-Dforgewrapper.installer={}",
+                        LIBRARIES_DIR.join(prefix).display()
+                    ),
+                    format!(
+                        "-Dforgewrapper.minecraft={}",
+                        VERSIONS_DIR
+                            .join(&profile.metadata.version)
+                            .join(format!("{}.jar", &profile.metadata.version))
+                            .display()
+                    ),
+                ])
+            };
 
-        let path = data_path.join(format!("log4j_config/{}", &client.file.id));
-        let command = client
-            .argument
-            .replace("${path}", path.to_string_lossy().as_ref());
+            if skin_patch_method == SkinPatchMethod::AuthlibInjector {
+                log::info!("using authlib-injector fallback!");
+                jvm_args.push(format!(
+                    "-javaagent:{}={AUTHLIB_INJECTOR_SERVER}",
+                    LIBRARIES_DIR.join(authlib_injector_path()).display()
+                ));
+            }
 
-        jvm_args.extend([command]);
-    }
-
-    // Apply authlib-injector if user's account is Ely.by
-    if chosen_account.kind == AccountType::Ely {
-        let agent_path =
-            library_path.join(moyang::maven_to_path("moe.yushi:authlibinjector:0.0.0"));
-
-        jvm_args.push(format!(
-            "-javaagent:{}={}",
-            agent_path.to_string_lossy(),
-            "ely.by"
-        ))
-    }
-
-    // Extend JVM & game args with user's custom args
-    if !inst.settings.java.custom_args.trim().is_empty() {
-        let replaced = inst.settings.java.custom_args.replace('\n', " ");
-
-        jvm_args.extend(replaced.split_whitespace().map(|s| s.to_string()))
-    }
-
-    if !inst.settings.game_args.trim().is_empty() {
-        let replaced = inst.settings.game_args.replace('\n', " ");
-
-        game_args.extend(replaced.split_whitespace().map(|s| s.to_string()))
-    }
-
-    let main_class = detail
-        .main_class
-        .as_deref()
-        .unwrap_or(MINECRAFT_DEFAULT_MAIN_CLASS)
-        .to_owned();
-
-    if !natives_path.exists() {
-        extract_natives(&detail.libraries, &library_path, &natives_path)?;
-    };
-
-    Ok(LaunchArgs {
-        game_args,
-        jvm_args,
-        main_class,
-        game_path,
-        java_bin: java.java_bin.clone(),
-        linux_settings: inst.settings.linux.clone(),
-        legacy_logging: detail.logging.is_none(),
-    })
-}
-
-#[cfg(target_os = "linux")]
-fn build_launch_command(args: LaunchArgs) -> tokio::process::Command {
-    let Some(linux_settings) = args.linux_settings else {
-        let mut command = tokio::process::Command::new(args.java_bin);
-
-        command
-            .current_dir(args.game_path)
-            .args(args.jvm_args)
-            .arg(args.main_class)
-            .args(args.game_args);
-        return command;
-    };
-
-    let mut wrapped_command = if linux_settings.gamemode {
-        let mut command = tokio::process::Command::new("gamemoderun");
-
-        if linux_settings.mangohud {
-            command.args(["mangohud", "--dlsym"]);
+            (vanilla_args, jvm_args, default_user_jvm)
         };
 
-        command.arg(&args.java_bin);
+        jvm_args.extend([
+            format!("-Xms{}M", profile.settings.java.min_mb),
+            format!("-Xmx{}M", profile.settings.java.max_mb),
+        ]);
 
-        command
-    } else if linux_settings.mangohud {
-        let mut command = tokio::process::Command::new("mangohud");
-        command.arg("--dlsym");
-        command.arg(&args.java_bin);
+        // Add more to the JVM args according to user settings and the version detail
+        if profile.settings.java.optimized_defaults {
+            if let Some(default_user_jvm_args) = default_user_jvm_args {
+                jvm_args.extend(default_user_jvm_args);
+            } else {
+                // use prebuilt args
+                let gc_args: &[&str] = match java_major {
+                    8..=16 => &G1GC_FLAGS,
+                    21..=23 => &GENERATIONAL_ZGC,
+                    17..=20 | 24.. => &ZGC,
+                    _ => &[],
+                };
 
-        command
-    } else {
-        tokio::process::Command::new(&args.java_bin)
-    };
+                jvm_args.extend(gc_args.iter().map(|s| s.to_string()));
+            }
+        }
 
-    wrapped_command
-        .current_dir(args.game_path)
-        .args(args.jvm_args)
-        .arg(args.main_class)
-        .args(args.game_args);
-    wrapped_command
-}
+        // Extend JVM & game args with user's custom args
+        if !profile.settings.java.custom_args.trim().is_empty() {
+            let replaced = profile.settings.java.custom_args.replace('\n', " ");
 
-#[cfg(not(target_os = "linux"))]
-fn build_launch_command(args: LaunchArgs) -> tokio::process::Command {
-    let mut command = tokio::process::Command::new(args.java_bin);
+            jvm_args.extend(replaced.split_whitespace().map(|s| s.to_string()))
+        }
 
-    command
-        .current_dir(args.game_path)
-        .args(args.jvm_args)
-        .arg(args.main_class)
-        .args(args.game_args);
-    command
+        if !profile.settings.custom_game_args.trim().is_empty() {
+            let replaced = profile.settings.custom_game_args.replace('\n', " ");
+
+            game_args.extend(replaced.split_whitespace().map(|s| s.to_string()))
+        }
+
+        let wrapper_args = if !profile.settings.custom_wrapper_args.trim().is_empty() {
+            let replaced = profile.settings.custom_wrapper_args.replace('\n', " ");
+
+            replaced.split_whitespace().map(|s| s.to_string()).collect()
+        } else {
+            vec![]
+        };
+
+        Ok(Self {
+            game_args,
+            jvm_args,
+            main_class,
+            game_path,
+            java_bin,
+            wrapper_args,
+            logging_enabled: profile.settings.logging_enabled,
+        })
+    }
+
+    fn build_launch_command(self) -> tokio::process::Command {
+        let Self {
+            java_bin,
+            game_args,
+            jvm_args,
+            wrapper_args,
+            main_class,
+            game_path,
+            ..
+        } = self;
+
+        let mut wrapped_java_command = if let Some(primary_wrapper) = wrapper_args.first() {
+            let mut command = tokio::process::Command::new(primary_wrapper);
+            command.args(wrapper_args.into_iter().skip(1));
+            command.arg(java_bin);
+            command
+        } else {
+            tokio::process::Command::new(java_bin)
+        };
+
+        wrapped_java_command
+            .current_dir(game_path)
+            .args(jvm_args)
+            .arg(main_class)
+            .args(game_args);
+        wrapped_java_command
+    }
+
+    pub fn launch(
+        self,
+        receiver: oneshot::Receiver<()>,
+    ) -> Result<impl Sipper<(), Message>, Error> {
+        let logging_enabled = self.logging_enabled;
+        let mut command = self.build_launch_command();
+
+        if !logging_enabled {
+            command.stdout(Stdio::null());
+            command.stderr(Stdio::null());
+        } else {
+            command.stdout(Stdio::piped());
+            command.stderr(Stdio::piped());
+        };
+
+        let mut child = command.spawn()?;
+
+        let stdout = child.stdout.take();
+        let stderr = child.stderr.take();
+
+        Ok(sipper(async move |output| {
+            tokio::select! {
+                _ = async {
+                    if logging_enabled && let Some(stdout) = stdout && let Some(stderr) = stderr {
+                        let output_clone = output.clone();
+
+                        log_stream(stdout, stderr).run(output_clone).await;
+                    } else {
+                        match child.wait().await {
+                            Ok(_) => {},
+                            Err(e) => {
+                                log::error!("failed to wait till profile exit: {:?}", e);
+                            }
+                        }
+                    }
+                } => {
+                    log::info!("profile exited")
+                }
+                msg = receiver => {
+                    match msg {
+                        Ok(_) => {
+                            match child.kill().await {
+                                Ok(_) => {
+                                    log::info!("successfully killed profile!")
+                                }
+                                Err(e) => {
+                                    log::error!("failed to kill profile. error: {:?}", e);
+                                }
+                            }
+                        },
+                        Err(e) => {
+                            log::error!("error while receiving oneshot messages: {:?}", e);
+                        }
+                    }
+                }
+            }
+        }))
+    }
 }
 
 #[derive(Debug, Clone)]
-pub enum LaunchMessage {
-    Log(logging::LogLine),
+pub enum Message {
+    Log(String),
 }
 
-enum LogStream {
-    Stdout(String),
-    Stderr(String),
-}
-
-static LOG_END_FINDER: LazyLock<memmem::Finder> =
-    LazyLock::new(|| memmem::Finder::new("</log4j:Event>"));
-
-async fn log_stream(
-    output: &mut sipper::Sender<LaunchMessage>,
-    stdout: ChildStdout,
-    stderr: ChildStderr,
-    legacy_logging: bool,
-) {
-    // the logging code remains as its mostly good enough
-
-    let stdout_stream = FramedRead::new(stdout, BytesCodec::new()).filter_map(|l| async move {
-        match l {
-            Ok(bytes) => {
-                let s = String::from_utf8_lossy(&bytes).into_owned();
-                Some(LogStream::Stdout(s))
-            }
-            Err(e) => {
-                spdlog::warn!("failed to get log from stdout: {:?}", e);
-                None
-            }
-        }
-    });
-
-    let stderr_stream = FramedRead::new(stderr, BytesCodec::new()).filter_map(|l| async move {
-        match l {
-            Ok(bytes) => {
-                let s = String::from_utf8_lossy(&bytes).into_owned();
-                Some(LogStream::Stderr(s))
-            }
-            Err(e) => {
-                spdlog::warn!("failed to get log from stderr: {:?}", e);
-                None
-            }
-        }
-    });
-
-    let log_stream = stream::select(stdout_stream, stderr_stream);
-    pin_mut!(log_stream);
-
-    let mut xml_buffer = String::with_capacity(16384);
-
-    while let Some(log) = log_stream.next().await {
-        if legacy_logging {
-            let log_content = match log {
-                LogStream::Stdout(l) | LogStream::Stderr(l) => l,
-            }; // Old minecraft used stderr alot
-
-            let kind = logging::parse_legacy_line(&log_content);
-
-            output
-                .send(LaunchMessage::Log(logging::LogLine {
-                    line: log_content,
-                    kind,
-                    timestamp_str: String::new(),
-                    thread: String::new(),
-                }))
-                .await;
-        } else {
-            // Modern log4j with xml
-
-            match log {
-                LogStream::Stderr(log_content) => {
-                    output
-                        .send(LaunchMessage::Log(logging::LogLine {
-                            line: log_content,
-                            kind: logging::LogKind::Stderr,
-                            timestamp_str: String::new(),
-                            thread: String::new(),
-                        }))
-                        .await;
+fn log_stream(stdout: ChildStdout, stderr: ChildStderr) -> impl Sipper<(), Message> {
+    sipper(async move |mut output| {
+        let stdout_stream = FramedRead::new(stdout, BytesCodec::new()).filter_map(|l| async move {
+            match l {
+                Ok(bytes) => {
+                    let s = String::from_utf8_lossy(&bytes).into_owned();
+                    Some(s)
                 }
-                LogStream::Stdout(log_content) => {
-                    xml_buffer.push_str(&log_content);
-                    xml_buffer.push('\n');
-
-                    if let Some(end) = LOG_END_FINDER.find(xml_buffer.as_bytes()) {
-                        let event_len = end + "</log4j:Event>".len();
-
-                        if let Some(parsed_log) = logging::parse_logs(&xml_buffer) {
-                            output.send(LaunchMessage::Log(parsed_log)).await;
-                        }
-
-                        xml_buffer.drain(..event_len);
-                    }
+                Err(e) => {
+                    log::warn!("failed to get log from stdout: {:?}", e);
+                    None
                 }
             }
-        }
-    }
-}
+        });
 
-pub fn launch(
-    args: LaunchArgs,
-    logging_enabled: bool,
-    receiver: oneshot::Receiver<()>,
-) -> LaunchResult<impl Sipper<(), LaunchMessage>> {
-    let legacy_logging = args.legacy_logging;
-
-    let mut command = build_launch_command(args);
-
-    if !logging_enabled {
-        command.stdout(Stdio::null());
-        command.stderr(Stdio::null());
-    } else {
-        command.stdout(Stdio::piped());
-        command.stderr(Stdio::piped());
-    };
-
-    let mut child = command.spawn()?;
-
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
-
-    Ok(sipper(move |output| async move {
-        tokio::select! {
-            _ = async {
-                if logging_enabled && let Some(stdout) = stdout && let Some(stderr) = stderr {
-                    let mut output2 = output.clone();
-
-                    log_stream(&mut output2, stdout, stderr, legacy_logging).await;
-                } else {
-                    match child.wait().await {
-                        Ok(_) => {},
-                        Err(e) => {
-                            spdlog::error!("failed to wait till instance exit: {:?}", e);
-                        }
-                    }
+        let stderr_stream = FramedRead::new(stderr, BytesCodec::new()).filter_map(|l| async move {
+            match l {
+                Ok(bytes) => {
+                    let s = String::from_utf8_lossy(&bytes).into_owned();
+                    Some(s)
                 }
-            } => {
-                spdlog::info!("instance finished working safely :)")
-            }
-            msg = receiver => {
-                match msg {
-                    Ok(_) => {
-                        match child.kill().await {
-                            Ok(_) => {
-                                spdlog::info!("successfully killed instance!")
-                            }
-                            Err(e) => {
-                                spdlog::error!("failed to kill instance. error: {:?}", e);
-                            }
-                        }
-                    },
-                    Err(e) => {
-                        spdlog::error!("error while receiving oneshot messages: {:?}", e);
-                    }
+                Err(e) => {
+                    log::warn!("failed to get log from stderr: {:?}", e);
+                    None
                 }
             }
+        });
+
+        let log_stream = stream::select(stdout_stream, stderr_stream);
+        pin_mut!(log_stream);
+
+        while let Some(text) = log_stream.next().await {
+            output.send(Message::Log(text)).await;
         }
-    }))
+    })
 }

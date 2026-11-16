@@ -1,16 +1,19 @@
-use std::{path::Path, sync::LazyLock};
+use std::sync::LazyLock;
 
-use crate::{error::Localizable, fl};
+use crate::{THEMES_DIR, error::Error};
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 
-use iced::{Color, Theme, theme::palette::Seed, widget::svg};
+use iced::{
+    Color, Fill, Theme, Widget,
+    theme::palette::Seed,
+    widget::{space, svg},
+};
 
 #[derive(Debug, Deserialize)]
 pub struct FileColor {
-    pub r: f32,
-    pub g: f32,
-    pub b: f32,
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
     pub a: f32,
 }
 
@@ -26,22 +29,8 @@ pub struct ThemeFile {
 }
 
 pub fn color_map(color: &FileColor) -> Color {
-    Color::from_rgba(color.r, color.g, color.b, color.a)
+    Color::from_rgba8(color.r, color.g, color.b, color.a)
 }
-
-#[derive(Error, Debug)]
-pub enum ThemeError {
-    #[error("{}", fl!("no-file-picked-error"))]
-    NoHandle,
-    #[error("{}", .0.localize())]
-    Io(#[from] std::io::Error),
-    #[error("{}", fl!("toml-de-error", error = .0.message()))]
-    Toml(#[from] toml::de::Error),
-    #[error("utf8 error: {0}")]
-    Utf8(#[from] std::string::FromUtf8Error),
-}
-
-type ThemeResult<T> = Result<T, ThemeError>;
 
 impl ThemeFile {
     pub fn convert(&self) -> Theme {
@@ -58,17 +47,16 @@ impl ThemeFile {
     }
 }
 
-pub fn load_custom_themes(data_path: &Path) -> ThemeResult<Vec<Theme>> {
-    let themes_dir = data_path.join("themes");
+pub fn load_custom_themes() -> Result<Vec<Theme>, Error> {
     let mut themes = Vec::new();
 
-    let entries = std::fs::read_dir(themes_dir)?;
+    let entries = std::fs::read_dir(&*THEMES_DIR)?;
 
     for entry in entries.flatten() {
         let path = entry.path();
 
         if path.extension().is_none_or(|ext| ext != "toml") {
-            spdlog::warn!("wrong file extension detected in themes folder: {:?}", path);
+            log::warn!("wrong file extension detected in themes folder: {:?}", path);
             continue;
         }
 
@@ -79,53 +67,45 @@ pub fn load_custom_themes(data_path: &Path) -> ThemeResult<Vec<Theme>> {
     Ok(themes)
 }
 
-pub async fn import_theme(data_path: &Path) -> ThemeResult<Theme> {
-    use rfd::AsyncFileDialog;
-
-    let path = AsyncFileDialog::new()
-        .add_filter("Theme", &["ron"])
-        .pick_file()
-        .await
-        .ok_or(ThemeError::NoHandle)?;
-
-    let read = String::from_utf8(path.read().await)?;
-
-    let theme_file: ThemeFile = toml::from_str(&read)?;
-
-    let theme = theme_file.convert();
-
-    let dest = data_path.join("themes").join(path.file_name());
-
-    std::fs::copy(path.path(), &dest)?;
-
-    Ok(theme)
-}
-
 // ferris and stuff idk
 
 pub static BLOBCAT: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/blobcat.svg")));
-pub static BLOBCAT_HISS: LazyLock<svg::Handle> =
-    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/blobcat_hiss.svg")));
 pub static FERRIS: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/ferris.svg")));
-pub static FERRIS_EYES: LazyLock<svg::Handle> =
-    LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/ferris_eyes.svg")));
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 pub enum SillyIcon {
     Ferris,
     Blobcat,
-    #[default]
-    None,
 }
 
 impl SillyIcon {
-    pub const ALL: [SillyIcon; 3] = [SillyIcon::Ferris, SillyIcon::Blobcat, SillyIcon::None];
+    pub const ALL: [SillyIcon; 2] = [SillyIcon::Ferris, SillyIcon::Blobcat];
 }
 
 impl std::fmt::Display for SillyIcon {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}", self)
+    }
+}
+
+pub fn display_silly_icon<'a, Message>(icon: &Option<SillyIcon>) -> impl Widget<Message>
+where
+    Message: 'a + Clone,
+{
+    if let Some(icon) = icon {
+        svg(match icon {
+            SillyIcon::Ferris => FERRIS.clone(),
+            SillyIcon::Blobcat => BLOBCAT.clone(),
+        })
+        .height(100)
+        .width(Fill)
+        .style(|theme: &Theme, _: svg::Status| svg::Style {
+            color: Some(theme.palette().background.stronger.color),
+        })
+        .boxed()
+    } else {
+        space().height(100).width(Fill).boxed()
     }
 }

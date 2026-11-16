@@ -1,96 +1,200 @@
-use crate::io::{IoResult, load_json, load_toml, save_json, save_toml};
-use iced::font::Family;
+use crate::{DATA_DIR, error::Error, themes::SillyIcon};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
-use std::sync::OnceLock;
+use std::fs;
+use std::path::PathBuf;
 
-use iced::Theme;
-
-use crate::accounts::Account;
-use crate::themes::SillyIcon;
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Settings {
+    pub locale: Option<String>,
+    pub window_size: WindowSize,
+    pub appearance: Appearance,
+    pub java: Java,
+    pub modrinth: Modrinth,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Settings {
-    pub locale: String,
-    pub appearance: Appearance,
-    pub modrinth: Modrinth,
-    #[serde(skip)]
-    family_cache: OnceLock<Family>,
+pub struct WindowSize {
+    pub width: f32,
+    pub height: f32,
+}
+
+impl Default for WindowSize {
+    fn default() -> Self {
+        Self {
+            width: 800.0,
+            height: 650.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Appearance {
+    pub theme: Theme,
+    pub icon: Option<SillyIcon>,
+    pub monospace_font: Option<String>,
+    pub scale_factor: f32,
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            theme: Theme::default(),
+            icon: None,
+            monospace_font: None,
+            scale_factor: 1.0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
-pub struct Appearance {
-    pub theme: String,
-    pub icon: SillyIcon,
-    pub logging_font: Option<String>,
+pub struct Java {
+    pub download_java: DownloadJava,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub enum DownloadJava {
+    Always,
+    #[default]
+    RequiredIsMissing,
+    Never,
+}
+
+impl DownloadJava {
+    pub const ALL: [DownloadJava; 3] = [Self::Always, Self::RequiredIsMissing, Self::Never];
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Modrinth {
     pub no_link_dialog: bool,
+    pub show_amount: u8,
 }
 
-impl Default for Settings {
+impl Default for Modrinth {
     fn default() -> Self {
         Self {
-            locale: i18n_embed::DesktopLanguageRequester::requested_languages()
-                .first()
-                .map(|l| l.to_string())
-                .unwrap_or_else(|| "en".to_string())
-                .split_once('-')
-                .map(|(main, _)| main.to_string())
-                .unwrap_or_else(|| "en".to_string()),
-            family_cache: OnceLock::new(),
-            appearance: Appearance::default(),
-            modrinth: Modrinth::default(),
+            no_link_dialog: false,
+            show_amount: 20,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub enum Theme {
+    Light,
+    Dark,
+    Dracula,
+    Nord,
+    SolarizedLight,
+    SolarizedDark,
+    GruvboxLight,
+    GruvboxDark,
+    CatppuccinLatte,
+    #[default]
+    CatppuccinFrappe,
+    CatppuccinMacchiato,
+    CatppuccinMocha,
+    TokyoNight,
+    TokyoNightStorm,
+    TokyoNightLight,
+    KanagawaWave,
+    KanagawaDragon,
+    KanagawaLotus,
+    Moonfly,
+    Nightfly,
+    Oxocarbon,
+    Ferra,
+    Custom(String),
+}
+
+impl Theme {
+    pub fn from_iced_theme(theme: &iced::Theme) -> Self {
+        match theme {
+            iced::Theme::Light => Self::Light,
+            iced::Theme::Dark => Self::Dark,
+            iced::Theme::Dracula => Self::Dracula,
+            iced::Theme::Nord => Self::Nord,
+            iced::Theme::SolarizedLight => Self::SolarizedLight,
+            iced::Theme::SolarizedDark => Self::SolarizedDark,
+            iced::Theme::GruvboxLight => Self::GruvboxLight,
+            iced::Theme::GruvboxDark => Self::GruvboxDark,
+            iced::Theme::CatppuccinLatte => Self::CatppuccinLatte,
+            iced::Theme::CatppuccinFrappe => Self::CatppuccinFrappe,
+            iced::Theme::CatppuccinMacchiato => Self::CatppuccinMacchiato,
+            iced::Theme::CatppuccinMocha => Self::CatppuccinMocha,
+            iced::Theme::TokyoNight => Self::TokyoNight,
+            iced::Theme::TokyoNightStorm => Self::TokyoNightStorm,
+            iced::Theme::TokyoNightLight => Self::TokyoNightLight,
+            iced::Theme::KanagawaWave => Self::KanagawaWave,
+            iced::Theme::KanagawaDragon => Self::KanagawaDragon,
+            iced::Theme::KanagawaLotus => Self::KanagawaLotus,
+            iced::Theme::Moonfly => Self::Moonfly,
+            iced::Theme::Nightfly => Self::Nightfly,
+            iced::Theme::Oxocarbon => Self::Oxocarbon,
+            iced::Theme::Ferra => Self::Ferra,
+            iced::Theme::Custom(custom) => Self::Custom(custom.to_string()),
+        }
+    }
+
+    pub fn to_iced_theme(&self, custom_themes: &[iced::Theme]) -> iced::Theme {
+        match self {
+            Self::Light => iced::Theme::Light,
+            Self::Dark => iced::Theme::Dark,
+            Self::Dracula => iced::Theme::Dracula,
+            Self::Nord => iced::Theme::Nord,
+            Self::SolarizedLight => iced::Theme::SolarizedLight,
+            Self::SolarizedDark => iced::Theme::SolarizedDark,
+            Self::GruvboxLight => iced::Theme::GruvboxLight,
+            Self::GruvboxDark => iced::Theme::GruvboxDark,
+            Self::CatppuccinLatte => iced::Theme::CatppuccinLatte,
+            Self::CatppuccinFrappe => iced::Theme::CatppuccinFrappe,
+            Self::CatppuccinMacchiato => iced::Theme::CatppuccinMacchiato,
+            Self::CatppuccinMocha => iced::Theme::CatppuccinMocha,
+            Self::TokyoNight => iced::Theme::TokyoNight,
+            Self::TokyoNightStorm => iced::Theme::TokyoNightStorm,
+            Self::TokyoNightLight => iced::Theme::TokyoNightLight,
+            Self::KanagawaWave => iced::Theme::KanagawaWave,
+            Self::KanagawaDragon => iced::Theme::KanagawaDragon,
+            Self::KanagawaLotus => iced::Theme::KanagawaLotus,
+            Self::Moonfly => iced::Theme::Moonfly,
+            Self::Nightfly => iced::Theme::Nightfly,
+            Self::Oxocarbon => iced::Theme::Oxocarbon,
+            Self::Ferra => iced::Theme::Ferra,
+            Self::Custom(custom_theme_name) => custom_themes
+                .iter()
+                .find(|t| t.to_string() == *custom_theme_name)
+                .cloned()
+                .unwrap_or(iced::Theme::CatppuccinFrappe),
         }
     }
 }
 
 // Loading and saving Settings. Before, this had code but now this has been replaced by the functions from misc/io.rs
 impl Settings {
-    pub fn load(data_path: &Path) -> IoResult<Settings> {
-        load_toml(data_path, "settings.toml")
+    pub fn fetch() -> Result<Self, Error> {
+        if !Self::path().exists() {
+            return Ok(Self::default());
+        };
+
+        let settings = fs::read_to_string(Self::path())?;
+        let settings: Self = toml::from_str(&settings)?;
+
+        Ok(settings)
     }
 
-    pub fn save(&self, data_path: &Path) -> IoResult<()> {
-        save_toml(&self, data_path, "settings.toml")
+    pub fn save(&self) -> Result<(), Error> {
+        let settings = toml::to_string_pretty(&self)?;
+
+        fs::write(Self::path(), settings)?;
+
+        Ok(())
     }
 
-    pub fn resolve_theme(&self, themes: &[Theme], fallback: &Theme) -> Theme {
-        themes
-            .iter()
-            .find(|t| t.to_string() == self.appearance.theme)
-            .cloned()
-            .unwrap_or_else(|| fallback.clone())
-    }
-
-    pub fn logging_family(&self) -> Option<&Family> {
-        let name = self.appearance.logging_font.as_deref()?;
-        Some(self.family_cache.get_or_init(|| Family::name(name)))
-    }
-
-    pub fn set_logging_font(&mut self, name: Option<String>) {
-        self.appearance.logging_font = name;
-        self.family_cache = OnceLock::new();
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
-pub struct AccountStore {
-    pub accounts: Vec<Account>,
-    pub active_account: Option<String>,
-}
-
-impl AccountStore {
-    pub fn load(data_path: &Path) -> IoResult<AccountStore> {
-        load_json::<AccountStore>(data_path, "accounts.json")
-    }
-
-    pub fn save(&self, data_path: &Path) -> IoResult<()> {
-        save_json(&self, data_path, "accounts.json")
+    fn path() -> PathBuf {
+        DATA_DIR.join("settings.toml")
     }
 }

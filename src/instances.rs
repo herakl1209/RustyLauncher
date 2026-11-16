@@ -1,9 +1,8 @@
 use crate::{
-    io::{IoResult, load_json, load_toml, save_json, save_toml},
-    jarva::{JavaInstall, JavaSettings},
-    loaders::fabric_quilt::{FabricIcon, FabricModData},
-    loaders::forge::{ForgeModData, LegacyForgeModData},
-    modrinth::{ModrinthProjectType, ModrinthVersion},
+    PROFILES_DIR,
+    content_reader::{self, Content, ContentType},
+    error::Error,
+    modrinth::ModrinthVersion,
 };
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
@@ -46,8 +45,9 @@ impl Loader {
     ];
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub enum LoaderInstall {
+    #[default]
     Vanilla,
     Fabric {
         version: String,
@@ -63,7 +63,7 @@ pub enum LoaderInstall {
     },
     Pending {
         loader: Loader,
-        loader_version: String,
+        loader_version: Option<String>,
     },
 }
 
@@ -85,7 +85,7 @@ impl LoaderInstall {
             | Self::Quilt { version }
             | Self::Fabric { version }
             | Self::NeoForge { version } => Some(version),
-            Self::Pending { loader_version, .. } => Some(loader_version),
+            Self::Pending { loader_version, .. } => loader_version.as_ref().map(|v| v.as_str()),
             _ => None,
         }
     }
@@ -101,29 +101,37 @@ impl LoaderInstall {
         }
     }
 
+    pub fn pending_default() -> Self {
+        Self::Pending {
+            loader: Loader::Vanilla,
+            loader_version: None,
+        }
+    }
+
     pub fn finish_download(&self) -> Self {
         match self.clone() {
             Self::Pending {
                 loader: Loader::Fabric,
-                loader_version,
+                loader_version: Some(loader_version),
             } => LoaderInstall::Fabric {
                 version: loader_version,
             },
             Self::Pending {
                 loader: Loader::Quilt,
-                loader_version,
+                loader_version: Some(loader_version),
             } => LoaderInstall::Quilt {
                 version: loader_version,
             },
             Self::Pending {
                 loader: Loader::NeoForge,
-                loader_version,
+                loader_version: Some(loader_version),
             } => LoaderInstall::NeoForge {
                 version: loader_version,
             },
             Self::Pending {
                 loader: Loader::Forge,
-                loader_version,
+
+                loader_version: Some(loader_version),
             } => LoaderInstall::Forge {
                 version: loader_version,
             },
@@ -136,75 +144,138 @@ impl LoaderInstall {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct InstanceMetadata {
-    pub display_name: String,
     pub version: String,
     pub install: LoaderInstall,
-    pub index: i32,
+    pub index: usize,
 }
 
 impl InstanceMetadata {
-    pub fn default() -> Self {
-        Self {
-            display_name: String::new(),
-            version: String::new(),
-            install: LoaderInstall::Pending {
-                loader: Loader::Vanilla,
-                loader_version: String::new(),
-            },
-            index: -1,
-        }
+    pub fn load(file_path: &Path) -> Result<Self, Error> {
+        let metadata = std::fs::read_to_string(file_path)?;
+        let metadata: InstanceMetadata = serde_json::from_str(&metadata)?;
+
+        Ok(metadata)
     }
 
-    pub fn load(base_path: &Path) -> IoResult<Self> {
-        load_json(base_path, "instance.json")
+    pub fn save(&self, file_path: &Path) -> Result<(), Error> {
+        let encoded = self.encode()?;
+
+        std::fs::write(file_path, encoded)?;
+        Ok(())
     }
 
-    pub fn save(&self, base_path: &Path) -> IoResult<()> {
-        save_json(&self, base_path, "instance.json")
+    pub fn encode(&self) -> Result<String, Error> {
+        Ok(serde_json::to_string(&self)?)
     }
-}
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct LinuxSettings {
-    pub mangohud: bool,
-    pub gamemode: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct WindowSettings {
-    pub height: u16,
-    pub width: u16,
-    pub enabled: bool,
+    pub fn path(instance_path: &Path) -> PathBuf {
+        instance_path.join("instance.json")
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JavaSettings {
+    pub min_mb: u32,
+    pub max_mb: u32,
+    pub optimized_defaults: bool,
+    pub custom_args: String,
+}
+
+impl Default for JavaSettings {
+    fn default() -> Self {
+        Self {
+            min_mb: 4096,
+            max_mb: 4096,
+            optimized_defaults: true,
+            custom_args: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, Copy, PartialEq)]
+pub enum UseElyPatch {
+    Always,
+    #[default]
+    WithElyAccount,
+    Never,
+}
+
+impl UseElyPatch {
+    pub const ALL: [Self; 3] = [Self::Always, Self::WithElyAccount, Self::Never];
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct InstanceSettings {
+    pub display_name: String,
+    pub logging_enabled: bool,
+    pub use_ely_patch: UseElyPatch,
     pub java: JavaSettings,
-    pub java_install: Option<JavaInstall>,
-    pub window: WindowSettings,
-    pub game_args: String,
-    pub linux: Option<LinuxSettings>, // just unused everywhere other than Linux
+    pub java_bin: Option<PathBuf>,
+    pub custom_game_args: String,
+    pub custom_wrapper_args: String,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+pub enum ArgumentKind {
+    Java,
+    Game,
+    Wrapper,
 }
 
 impl InstanceSettings {
-    pub fn default() -> Self {
+    pub fn new(display_name: String) -> Self {
         Self {
-            java: JavaSettings::default(),
-            java_install: None,
-            window: WindowSettings::default(),
-            game_args: String::new(),
-            linux: cfg!(target_os = "linux").then(LinuxSettings::default),
+            display_name,
+            ..Self::default()
         }
     }
 
-    pub fn load(base_path: &Path) -> IoResult<Self> {
-        load_toml(base_path, "settings.toml")
+    pub fn default() -> Self {
+        Self {
+            display_name: String::new(),
+            logging_enabled: false,
+            use_ely_patch: UseElyPatch::default(),
+            java: JavaSettings::default(),
+            java_bin: None,
+            custom_game_args: String::new(),
+            custom_wrapper_args: String::new(),
+        }
     }
 
-    pub fn save(&self, base_path: &Path) -> IoResult<()> {
-        save_toml(&self, base_path, "settings.toml")
+    pub fn add_arguments(&mut self, argument_kind: ArgumentKind, new_arguments: String) {
+        let arguments_needed = match argument_kind {
+            ArgumentKind::Java => &mut self.java.custom_args,
+            ArgumentKind::Game => &mut self.custom_game_args,
+            ArgumentKind::Wrapper => &mut self.custom_wrapper_args,
+        };
+
+        if !arguments_needed.is_empty() && !arguments_needed.ends_with(" ") {
+            arguments_needed.push_str(" ");
+        };
+
+        arguments_needed.push_str(&new_arguments);
+    }
+
+    pub fn load(file_path: &Path) -> Result<Self, Error> {
+        let settings = std::fs::read_to_string(file_path)?;
+        let settings: InstanceSettings = toml::from_str(&settings)?;
+
+        Ok(settings)
+    }
+
+    pub fn save(&self, file_path: &Path) -> Result<(), Error> {
+        let encoded = toml::to_string_pretty(&self)?;
+
+        std::fs::write(file_path, encoded)?;
+
+        Ok(())
+    }
+
+    pub fn path(instance_path: &Path) -> PathBuf {
+        instance_path.join("settings.toml")
     }
 }
 
@@ -218,21 +289,33 @@ pub struct InstanceModrinthItem {
 pub struct InstanceModrinthData(pub HashMap<String, InstanceModrinthItem>);
 
 impl InstanceModrinthData {
-    pub fn load(base_path: &Path) -> IoResult<Self> {
-        load_json(base_path, "modrinth-meta.json")
+    pub fn load(file_path: &Path) -> Result<Self, Error> {
+        let modrinth_data = std::fs::read_to_string(file_path)?;
+        let modrinth_data: InstanceModrinthData = serde_json::from_str(&modrinth_data)?;
+
+        Ok(modrinth_data)
     }
 
-    pub fn save(&self, base_path: &Path) -> IoResult<()> {
-        save_json(&self, base_path, "modrinth-meta.json")
+    pub fn save(&self, file_path: &Path) -> Result<(), Error> {
+        let encoded = self.encode()?;
+
+        std::fs::write(file_path, encoded)?;
+
+        Ok(())
+    }
+
+    pub fn encode(&self) -> Result<String, Error> {
+        Ok(serde_json::to_string(&self)?)
+    }
+
+    pub fn path(instance_path: &Path) -> PathBuf {
+        instance_path.join("modrinth-meta.json")
     }
 
     pub fn resolve_downloads(
-        &mut self,
-        base_path: &Path,
         versions: Vec<ModrinthVersion>,
-        project_type: ModrinthProjectType,
-    ) -> IoResult<()> {
-        let generated_metadata: HashMap<String, InstanceModrinthItem> = versions
+    ) -> HashMap<String, InstanceModrinthItem> {
+        versions
             .into_iter()
             .map(|v| {
                 let filename = v
@@ -248,32 +331,7 @@ impl InstanceModrinthData {
                     },
                 )
             })
-            .collect();
-
-        let item_folder = base_path.join(MINECRAFT_DIR).join(match project_type {
-            ModrinthProjectType::Mod => "mods",
-            ModrinthProjectType::Resourcepack => "resourcepacks",
-            ModrinthProjectType::Shader => "shaderpacks",
-            _ => todo!(),
-        });
-
-        for (id, _) in generated_metadata.iter() {
-            if let Some(old_data) = self.0.get(id) {
-                let old_path = item_folder.join(&old_data.filename);
-
-                if old_path.exists() {
-                    std::fs::remove_file(old_path)?;
-                } else {
-                    spdlog::warn!(
-                        "found nonexistent path while trying to cleanup old modrinth downloads: {:?}",
-                        old_path
-                    );
-                }
-            }
-        }
-
-        self.0.extend(generated_metadata);
-        Ok(())
+            .collect()
     }
 }
 
@@ -284,31 +342,23 @@ pub struct Instance {
     pub rinth_meta: InstanceModrinthData,
     pub path: PathBuf,
     #[serde(skip)]
-    pub addon_cache: InstanceAddonCache,
-}
-
-#[derive(Debug, Clone)]
-pub struct InstanceAddon {
-    pub name: String,
-    pub path: PathBuf,
-    pub description: Option<String>,
-    pub icon_path: Option<String>, // path directly inside of the ZIP/folder
+    pub content_cache: ContentCache,
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct InstanceAddonCache {
-    pub mods: Vec<InstanceAddon>,
-    pub resourcepacks: Vec<InstanceAddon>,
-    pub shaderpacks: Vec<InstanceAddon>,
+pub struct ContentCache {
+    pub mods: Vec<Content>,
+    pub resourcepacks: Vec<Content>,
+    pub shaderpacks: Vec<Content>,
 }
 
-impl InstanceAddonCache {
-    pub fn load(path: &Path, loader: Loader) -> IoResult<Self> {
+impl ContentCache {
+    pub fn load(path: &Path, loader: Loader) -> Result<Self, Error> {
         let minecraft_dir = path.join(MINECRAFT_DIR);
 
         // load mods
         let mod_dir = minecraft_dir.join("mods");
-        let mods: Vec<InstanceAddon> = if mod_dir.exists()
+        let mods: Vec<Content> = if mod_dir.exists()
             && mod_dir.is_dir()
             && loader != Loader::Vanilla
         {
@@ -318,103 +368,17 @@ impl InstanceAddonCache {
                 .flat_map(|data| match data {
                     Ok(entry) => {
                         let path = entry.path();
-                        if path.extension().is_none_or(|ext| ext != "jar") {
-                            spdlog::warn!(
-                                "wrong file extension detected in mods folder: {:?}",
-                                path
-                            );
-                            return None;
-                        };
 
-                        let file = std::fs::File::open(&path).ok()?;
-                        let mut archive = zip::ZipArchive::new(file).ok()?;
-
-                        match loader {
-                            Loader::Fabric | Loader::Quilt => {
-                                let mut data_file = archive.by_name("fabric.mod.json").ok()?;
-                                let raw_data = std::io::read_to_string(&mut data_file).ok()?;
-                                let data: FabricModData = serde_json::from_str(&raw_data).ok()?;
-
-                                let icon_path = match data.icon {
-                                    FabricIcon::Single(p) => Some(p),
-                                    FabricIcon::Multiple(paths) => paths
-                                        .get("32")
-                                        .or_else(|| paths.get("64"))
-                                        .or_else(|| paths.get("16"))
-                                        .or_else(|| paths.values().next())
-                                        .cloned(),
-                                };
-
-                                Some(vec![InstanceAddon {
-                                    name: data.name.unwrap_or(data.id),
-                                    description: data.description,
-                                    icon_path,
-                                    path,
-                                }])
+                        match content_reader::scan_mod(path) {
+                            Ok(mods) => Some(mods),
+                            Err(e) => {
+                                log::error!("content reader failed to scan mod, error: {:?}", e);
+                                None
                             }
-                            Loader::NeoForge => {
-                                let mut data_file =
-                                    if let Ok(f) = archive.by_path("META-INF/neoforge.mods.toml") {
-                                        Some(f)
-                                    } else {
-                                        archive.by_name("META-INF/mods.toml").ok()
-                                    }?;
-
-                                let raw_data = std::io::read_to_string(&mut data_file).ok()?;
-                                let data: ForgeModData = toml::from_str(&raw_data).ok()?;
-
-                                Some(
-                                    data.mods
-                                        .into_iter()
-                                        .map(|info| InstanceAddon {
-                                            name: info.display_name.unwrap_or(info.mod_id),
-                                            description: info.description,
-                                            icon_path: info.logo_file,
-                                            path: path.clone(),
-                                        })
-                                        .collect(),
-                                )
-                            }
-                            Loader::Forge => {
-                                if let Ok(mut data_file) = archive.by_path("META-INF/mods.toml") {
-                                    let raw_data = std::io::read_to_string(&mut data_file).ok()?;
-                                    let data: ForgeModData = toml::from_str(&raw_data).ok()?;
-
-                                    Some(
-                                        data.mods
-                                            .into_iter()
-                                            .map(|info| InstanceAddon {
-                                                name: info.display_name.unwrap_or(info.mod_id),
-                                                description: info.description,
-                                                icon_path: info.logo_file,
-                                                path: path.clone(),
-                                            })
-                                            .collect(),
-                                    )
-                                } else {
-                                    let mut data_file = archive.by_path("mcmod.info").ok()?;
-                                    let raw_data = std::io::read_to_string(&mut data_file).ok()?;
-                                    let data: LegacyForgeModData =
-                                        serde_json::from_str(&raw_data).ok()?;
-
-                                    Some(
-                                        data.0
-                                            .into_iter()
-                                            .map(|info| InstanceAddon {
-                                                name: info.name.unwrap_or(info.mod_id),
-                                                description: info.description,
-                                                icon_path: info.logo_file,
-                                                path: path.clone(),
-                                            })
-                                            .collect(),
-                                    )
-                                }
-                            }
-                            Loader::Vanilla => unreachable!(),
                         }
                     }
                     Err(e) => {
-                        spdlog::error!("failure while loading entry in mods folder: {:?}", e);
+                        log::error!("failure while loading entry in mods folder: {:?}", e);
                         None
                     }
                 })
@@ -425,80 +389,29 @@ impl InstanceAddonCache {
         };
 
         let resourcepack_dir = minecraft_dir.join("resourcepacks");
-        let resourcepacks: Vec<InstanceAddon> =
-            if resourcepack_dir.exists() && resourcepack_dir.is_dir() {
-                let entries = std::fs::read_dir(resourcepack_dir)?;
-
-                entries
-                .flat_map(|data| match data {
-                    Ok(entry) => {
-                        // this is so much simpler than loading mods. very thankful for that
-                        let path = entry.path();
-                        let name = entry.file_name().to_string_lossy().to_string();
-                        let icon_path = if path.is_dir() {
-                            let pack_path = path.join("pack,png");
-
-                            if !pack_path.exists() {
-                                None
-                            } else {
-                                Some(String::from("pack.png"))
-                            }
-                        } else {
-                            if path.extension().is_none_or(|ext| ext != "zip") {
-                                spdlog::error!(
-                                    "wrong file extension detected in resourcepacks folder: {:?}",
-                                    path
-                                );
-                            };
-
-                            let file = std::fs::File::open(&path).ok()?;
-                            let mut archive = zip::ZipArchive::new(file).ok()?;
-
-                            let pack_exists = archive.by_name("pack.png").is_ok();
-
-                            if !pack_exists { None } else { Some(String::from("pack.png")) }
-                        };
-
-                        Some(InstanceAddon {
-                            name,
-                            description: None,
-                            icon_path,
-                            path,
-                        })
-                    }
-                    Err(e) => {
-                        spdlog::error!(
-                            "failure while loading entry in resourcepacks folder: {:?}",
-                            e
-                        );
-                        None
-                    }
-                })
-                .collect()
-            } else {
-                Vec::new()
-            };
-
-        let shaderpack_dir = minecraft_dir.join("shaderpacks");
-        let shaderpacks = if shaderpack_dir.exists() && shaderpack_dir.is_dir() {
-            let entries = std::fs::read_dir(shaderpack_dir)?;
+        let resourcepacks: Vec<Content> = if resourcepack_dir.exists() && resourcepack_dir.is_dir()
+        {
+            let entries = std::fs::read_dir(resourcepack_dir)?;
 
             entries
                 .flat_map(|data| match data {
                     Ok(entry) => {
                         let path = entry.path();
-                        let name = entry.file_name().to_string_lossy().to_string();
 
-                        Some(InstanceAddon {
-                            name,
-                            description: None,
-                            icon_path: None,
-                            path,
-                        })
+                        match content_reader::scan_resourcepack(path) {
+                            Ok(resourcepack) => Some(resourcepack),
+                            Err(e) => {
+                                log::error!(
+                                    "content_reader failed to scan resourcepack, error: {:?}",
+                                    e
+                                );
+                                None
+                            }
+                        }
                     }
                     Err(e) => {
-                        spdlog::error!(
-                            "failure while loading entry in shaderpacks folder: {:?}",
+                        log::error!(
+                            "failure while loading entry in resourcepacks folder: {:?}",
                             e
                         );
                         None
@@ -509,36 +422,73 @@ impl InstanceAddonCache {
             Vec::new()
         };
 
-        Ok(InstanceAddonCache {
+        let shaderpack_dir = minecraft_dir.join("shaderpacks");
+        let shaderpacks = if shaderpack_dir.exists() && shaderpack_dir.is_dir() {
+            let entries = std::fs::read_dir(shaderpack_dir)?;
+
+            entries
+                .flat_map(|data| match data {
+                    Ok(entry) => {
+                        let path = entry.path();
+
+                        Some(content_reader::scan_shaderpack(path))
+                    }
+                    Err(e) => {
+                        log::error!("failure while loading entry in shaderpacks folder: {:?}", e);
+                        None
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+
+        Ok(ContentCache {
             mods,
             resourcepacks,
             shaderpacks,
         })
+    }
+
+    pub fn list(&self, content_type: ContentType) -> &Vec<Content> {
+        match content_type {
+            ContentType::Mod => &self.mods,
+            ContentType::Resourcepack => &self.resourcepacks,
+            ContentType::Shaderpack => &self.shaderpacks,
+        }
+    }
+
+    pub fn list_mut(&mut self, content_type: ContentType) -> &mut Vec<Content> {
+        match content_type {
+            ContentType::Mod => &mut self.mods,
+            ContentType::Resourcepack => &mut self.resourcepacks,
+            ContentType::Shaderpack => &mut self.shaderpacks,
+        }
     }
 }
 
 impl Instance {
     // convenience method
 
-    pub fn load(path: &Path) -> IoResult<Self> {
-        let metadata = InstanceMetadata::load(path)?;
-        let settings = InstanceSettings::load(path)?;
-        let rinth_meta = InstanceModrinthData::load(path)?;
+    pub fn load(instance_path: &Path) -> Result<Self, Error> {
+        let metadata = InstanceMetadata::load(&InstanceMetadata::path(instance_path))?;
+        let settings = InstanceSettings::load(&InstanceSettings::path(instance_path))?;
+        let rinth_meta = InstanceModrinthData::load(&InstanceModrinthData::path(instance_path))?;
 
-        let addon_cache = InstanceAddonCache::load(path, metadata.install.loader())?;
+        let content_cache = ContentCache::load(instance_path, metadata.install.loader())?;
 
         Ok(Instance {
             metadata,
             settings,
             rinth_meta,
-            path: path.to_owned(),
-            addon_cache,
+            path: instance_path.to_owned(),
+            content_cache,
         })
     }
 }
 
-pub fn find_instances(path: &Path) -> IoResult<IndexMap<usize, Instance, FxBuildHasher>> {
-    let entries = std::fs::read_dir(path)?;
+pub fn find_instances() -> Result<Cache, Error> {
+    let entries = std::fs::read_dir(&*PROFILES_DIR)?;
 
     let mut next_id = 0;
 
@@ -547,7 +497,7 @@ pub fn find_instances(path: &Path) -> IoResult<IndexMap<usize, Instance, FxBuild
             Ok(entry) => {
                 let path = entry.path();
                 if !path.is_dir() {
-                    spdlog::warn!("found illegal file in instances folder: {}", path.display());
+                    log::warn!("found illegal file in instances folder: {}", path.display());
                     return None;
                 };
 
@@ -557,13 +507,13 @@ pub fn find_instances(path: &Path) -> IoResult<IndexMap<usize, Instance, FxBuild
                         Some((next_id, inst))
                     }
                     Err(e) => {
-                        spdlog::error!("failure while loading instance: {:?}", e);
+                        log::error!("failure while loading instance: {:?}", e);
                         None
                     }
                 }
             }
             Err(e) => {
-                spdlog::error!("failed to load entry in instance folder: {:?}", e);
+                log::error!("failed to load entry in instance folder: {:?}", e);
                 None
             }
         })
@@ -571,17 +521,23 @@ pub fn find_instances(path: &Path) -> IoResult<IndexMap<usize, Instance, FxBuild
 }
 
 pub const MINECRAFT_DIR: &str = "minecraft";
+pub const MAX_DISPLAY_NAME_CHARS: usize = 128;
 
-pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) -> IoResult<Instance> {
-    let slug = slugify(&metadata.display_name);
+pub fn create_instance(
+    display_name: String,
+    install: LoaderInstall,
+    version: String,
+    index: usize,
+) -> Result<Instance, Error> {
+    let slug = slugify(&display_name);
 
     // THIS WILL ALWAYS RETURN
     let dir = (0..)
         .map(|i| {
             if i == 0 {
-                instances_dir.join(&slug)
+                PROFILES_DIR.join(&slug)
             } else {
-                instances_dir.join(format!("{slug}({i})"))
+                PROFILES_DIR.join(format!("{slug}({i})"))
             }
         })
         .find(|p| !p.exists())
@@ -589,12 +545,17 @@ pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) -> IoRe
 
     std::fs::create_dir(&dir)?;
 
-    let settings = InstanceSettings::default();
+    let metadata = InstanceMetadata {
+        install,
+        version,
+        index,
+    };
+    let settings = InstanceSettings::new(display_name);
     let rinth_meta = InstanceModrinthData::default();
 
-    metadata.save(&dir)?;
-    settings.save(&dir)?;
-    rinth_meta.save(&dir)?;
+    metadata.save(&InstanceMetadata::path(&dir))?;
+    settings.save(&InstanceSettings::path(&dir))?;
+    rinth_meta.save(&InstanceModrinthData::path(&dir))?;
 
     std::fs::create_dir(dir.join(MINECRAFT_DIR))?;
 
@@ -602,7 +563,9 @@ pub fn create_instance(instances_dir: &Path, metadata: InstanceMetadata) -> IoRe
         metadata,
         settings,
         rinth_meta,
-        addon_cache: InstanceAddonCache::default(),
+        content_cache: ContentCache::default(),
         path: dir,
     })
 }
+
+pub type Cache = IndexMap<usize, Instance, FxBuildHasher>;

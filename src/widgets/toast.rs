@@ -5,16 +5,17 @@ use std::fmt::Display;
 use iced::{
     Element, Length, Point, Rectangle, Renderer, Size, Vector,
     advanced::{
-        Layout, Shell, layout, overlay, renderer,
+        Layout, Shell, layout, overlay, renderer, shell,
         widget::{self, Operation, Tree},
     },
     alignment::{Alignment, Vertical},
     event::Event,
     mouse,
     time::{self, Duration, Instant},
-    widget::{button, container, row, space, text},
+    widget::{container, row, space, text},
     window,
 };
+use sweeten::widget::button;
 
 use iced::advanced::Widget;
 
@@ -130,6 +131,9 @@ where
                     .height(Length::Fill);
 
                 let content = text(toast.message.as_str())
+                    .ellipsis(text::Ellipsis::End)
+                    .width(Length::Fit.max(400))
+                    .height(Length::Shrink.max(1.75 * settings.text_size))
                     .size(settings.text_size)
                     .font(settings.text_font);
 
@@ -143,14 +147,13 @@ where
                 .class(class);
 
                 container(
-                    row!(side, content, space::horizontal(), close)
+                    row!(side, content, close)
                         .width(Length::Shrink)
                         .align_y(Vertical::Center)
                         .spacing(5),
                 )
                 .class(Theme::container_rounded())
                 .clip(true)
-                .width(Length::Fit.max(500))
                 .height(Length::Shrink)
                 .padding([5.0, 5.0])
                 .into()
@@ -233,14 +236,16 @@ where
         &mut self,
         state: &mut Tree,
         layout: Layout<'_>,
+        viewport: &Rectangle,
         renderer: &Renderer,
         operation: &mut dyn Operation,
     ) {
-        operation.container(None, layout.bounds());
+        operation.container(None, layout.bounds(), viewport);
         operation.traverse(&mut |operation| {
             self.content.as_widget_mut().operate(
                 &mut state.children[0],
                 layout,
+                viewport,
                 renderer,
                 operation,
             );
@@ -313,7 +318,7 @@ where
         renderer: &Renderer,
         viewport: &Rectangle,
         translation: Vector,
-    ) -> Option<overlay::Element<'b, Message, Theme, Renderer>> {
+    ) -> Vec<overlay::Element<'b, Message, Theme, Renderer>> {
         let instants = state.state.downcast_mut::<Vec<Option<Instant>>>();
 
         let (content_state, toasts_state) = state.children.split_at_mut(1);
@@ -337,9 +342,8 @@ where
                 timeout_secs: self.timeout,
             }))
         });
-        let overlays = content.into_iter().chain(toasts).collect::<Vec<_>>();
 
-        (!overlays.is_empty()).then(|| overlay::Group::with_children(overlays).overlay())
+        content.into_iter().chain(toasts).collect()
     }
 }
 
@@ -369,22 +373,19 @@ impl<Message, Theme> overlay::Overlay<Message, Theme, Renderer>
     fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
         let limits = layout::Limits::new(Size::ZERO, bounds);
 
-        let node = layout::flex::resolve(
+        layout::flex::resolve(
             layout::flex::Axis::Vertical,
             renderer,
             &limits,
             Length::Fill,
-            Length::Shrink,
+            Length::Fill,
             10.into(),
             10.0,
             Alignment::End,
             self.toasts,
             self.state,
-        );
-
-        let offset_y = (bounds.height - node.size().height).max(0.0);
-
-        node.translate(Vector::new(self.position.x, self.position.y + offset_y))
+        )
+        .translate(Vector::new(self.position.x, self.position.y))
     }
 
     fn update(
@@ -425,7 +426,7 @@ impl<Message, Theme> overlay::Overlay<Message, Theme, Renderer>
             .zip(layout.children())
             .zip(self.instants.iter_mut())
         {
-            let mut local_messages = vec![];
+            let mut local_messages = shell::Bus::new();
             let mut local_shell = shell.local(&mut local_messages);
 
             child.as_widget_mut().update(
@@ -474,16 +475,20 @@ impl<Message, Theme> overlay::Overlay<Message, Theme, Renderer>
         renderer: &Renderer,
         operation: &mut dyn widget::Operation,
     ) {
-        operation.container(None, layout.bounds());
+        operation.container(None, layout.bounds(), &self.viewport);
         operation.traverse(&mut |operation| {
             self.toasts
                 .iter_mut()
                 .zip(self.state.iter_mut())
                 .zip(layout.children())
                 .for_each(|((child, state), layout)| {
-                    child
-                        .as_widget_mut()
-                        .operate(state, layout, renderer, operation);
+                    child.as_widget_mut().operate(
+                        state,
+                        layout,
+                        &self.viewport,
+                        renderer,
+                        operation,
+                    );
                 });
         });
     }

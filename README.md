@@ -16,7 +16,7 @@ hi. minecraft launcher. rust. iced. cool! download... sometime?
 the latest stable rust toolchain is used for RustyLauncher development. get it using [rustup](https://rustup.rs/).
 then install just using your preferred installation method and:
 ```bash
-just run-release
+cargo run --release
 ```
 
 #### License

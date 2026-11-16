@@ -1,118 +1,83 @@
 [package]
-name = "RustyLauncher"
+name = "rustylauncher"
 authors = ["herakl"]
 version = "0.0.0"
 edition = "2024"
 license = "GPL-3.0-only"
-description = "A Minecraft launcher built with the iced toolkit."
-rust-version = "1.92.0"
+description = "An Ely.by-based Minecraft launcher made with the iced toolkit."
+rust-version = "1.93.0"
 
 [dependencies]
-iced.version = "0.15.0-dev"
-iced.default-features = false
-
-# God forbid I expose anyone to the horrors of tiny-skia
-iced.features = [
+iced = { version = "0.15.0-dev", features = [
   "advanced",
   "svg",
   "image",
   "tokio",
   "sipper",
+  "sysinfo",
   "qr_code",
   "markdown",
-  "wayland",
-  "x11",
-  "wgpu",
-  "crisp",
-]
-sipper = "0.1" # used for reexports
+]}
 
 sweeten = "0.15.0-dev"
-iced_dialog = "0.15.0-dev"
 iced_palace = "0.15.0-dev"
 
-iced_persistent.version = "0.1.0"
-iced_persistent.git = "https://github.com/edwloef/iced_persistent"
-iced_persistent.branch = "main"
-
-serde.version = "1"
-serde.features = ["derive"]
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml.version = "1"
-toml.features = ["serde"]
+toml = { version = "1", features = ["serde"] }
 
-reqwest.version = "0.13"
-reqwest.default-features = false
-reqwest.features = ["json", "rustls", "form", "http2", "query"]
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "form", "json", "query"] }
 
-sha1_smol = "1"
+sha1 = "0.11"
 sha2 = "0.11"
+md5 = "0.8"
 
-zip.version = "8"
-zip.default-features = false
-zip.features = ["deflate"]
-flate2 = "1"
-tar = "0.4"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
-tokio.version = "1"
-tokio.features = ["fs", "time", "process", "macros"]
-tokio-util.version = "0.7"
-tokio-util.features = ["io"]
+tokio = { version = "1", features = ["fs", "time", "process", "macros"] }
+tokio-util = { version = "0.7", features = ["io"] }
 
-i18n-embed.version = "0.16"
-i18n-embed.features = ["fluent-system", "desktop-requester"]
+i18n-embed = { version = "0.16", features = ["fluent-system", "desktop-requester"] }
 i18n-embed-fl = "0.10"
 rust-embed = "8"
+icu = { version = "2", features = ["experimental"] }
 
-spdlog-rs = "0.5"
+log = "0.4"
+fern = { version = "0.7", features = ["colored", "date-based"] }
+humantime = "2"
+owo-colors = "4"
 
-jiff = "0.2"
-
-anyhow = "1"
 thiserror = "2"
-tempfile = "3"
-open = "5"
 slug = "0.1"
-rfd = "0.17"
-base64 = "0.22"
-dirs = "6"
-uuid.version = "1"
-uuid.features = ["v3", "v4"]
-image.version = "0.25"
-image.features = ["png"]
+opener = { version = "0.9", features = ["reveal"] }
+dirs = "7"
+uuid = { version = "1", features = ["v4", "serde"] }
+image = { version = "0.25", features = ["png"] }
 lyon_algorithms = "1"
-memchr = "2"
 regex = "1"
 rustc-hash = "2"
-indexmap = "2"
+indexmap = { version = "2", features = ["serde"] }
 os_info = "3"
+itertools = "0.15"
+notify = "8"
+which = "8"
+httpdate = "1"
+bytes = "1"
 
-[target.'cfg(target_os = "linux")'.dependencies]
-which = "8" # for finding MangoHud and gamemode
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.56"
 
 [patch.crates-io]
-iced.git = "https://github.com/iced-rs/iced"
-iced.rev = "23604ff22ab0aad9e00b9327cb7b8546ed84db39"
+iced = { git = "https://github.com/iced-rs/iced", rev = "b2fbd3cb6289603f8cbbb2387a5242231f509d13" }
+iced_core = { git = "https://github.com/iced-rs/iced", rev = "b2fbd3cb6289603f8cbbb2387a5242231f509d13" }
+iced_widget = { git = "https://github.com/iced-rs/iced", rev = "b2fbd3cb6289603f8cbbb2387a5242231f509d13" }
+iced_runtime = { git = "https://github.com/iced-rs/iced", rev = "b2fbd3cb6289603f8cbbb2387a5242231f509d13" }
 
-iced_core.git = "https://github.com/iced-rs/iced"
-iced_core.rev = "23604ff22ab0aad9e00b9327cb7b8546ed84db39"
-
-iced_widget.git = "https://github.com/iced-rs/iced"
-iced_widget.rev = "23604ff22ab0aad9e00b9327cb7b8546ed84db39"
-
-iced_runtime.git = "https://github.com/iced-rs/iced"
-iced_runtime.rev = "23604ff22ab0aad9e00b9327cb7b8546ed84db39"
-
-sweeten.git = "https://github.com/herakl1209/sweeten"
-sweeten.rev = "83db68f5dd889cb8a2fadf3e375ba898f774ba8e"
-
-iced_dialog.git = "git://git.pml68.dev/iced_dialog"
-iced_dialog.rev = "7a66942275fb6db4cb477cfc3e7d0acf312422b1"
-
-iced_palace.git = "https://github.com/hecrj/iced_palace"
+sweeten = { git = "https://github.com/tsuza/sweeten", rev = "e4cc82746ab46d18de08cd2938f99456cedb5a5c" }
+iced_palace = { git = "https://github.com/herakl1209/iced_palace", rev = "f597d60cf0d43daf4377fb287918ff91297c7aa8" }
 
 [profile.dev]
-opt-level = 1
+opt-level = 0
 
 [profile.dev.package."*"]
 opt-level = 3

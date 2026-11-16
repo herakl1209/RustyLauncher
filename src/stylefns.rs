@@ -1,33 +1,33 @@
 use iced::{
-    Background, Border, Center, Element, Fill, Shadow, Shrink, Theme, border,
+    Background, Border, Center, Fill,
+    Length::Shrink,
+    Theme, Widget, border, color, mouse,
     theme::palette,
-    widget::{button, column, container, row, text, text_input},
+    widget::{column, container, mouse_area, rich_text, row, span, text},
 };
-use sweeten::widget::progress_bar;
+use iced_palace::widget::capsule;
+use sweeten::widget::{Button, button, progress_bar};
 
-use crate::{
-    DEFAULT_FONT_MEDIUM,
-    utils::{
-        FORM_SPACING, PAGE_PADDING, PAGE_TITLE_SIZE, SECTION_HEADER_SIZE, SMOL_TEXT_SIZE,
-        TIGHT_SPACING,
-    },
-};
+use crate::icons::Icon;
+
+pub const PAIR_SPACING: u32 = 4;
+pub const ITEM_SPACING: u32 = 8;
+pub const PAGE_SPACING: u32 = 12;
+
+pub const ITEM_PADDING: u16 = 12;
+pub const PAGE_PADDING: u16 = 16;
+pub const DIALOG_PADDING: u16 = 24;
+
+pub const SCROLLABLE_SPACING: u32 = 4;
+
+pub const SECONDARY_TEXT_SIZE: u32 = 12;
+
+pub const TOOLTIP_PADDING: u16 = 4;
+pub const TOOLTIP_GAP: u32 = 8;
 
 pub fn weakest_container(t: &Theme) -> container::Style {
     let palette = t.palette();
     container::background(Background::Color(palette.background.weakest.color))
-}
-
-pub fn button_with_radius(
-    f: impl Fn(&Theme, button::Status) -> button::Style,
-    r: impl Into<border::Radius>,
-) -> impl Fn(&Theme, button::Status) -> button::Style {
-    let r = r.into();
-    move |t, s| {
-        let mut style = f(t, s);
-        style.border.radius = r;
-        style
-    }
 }
 
 fn styled_button(pair: palette::Pair) -> button::Style {
@@ -59,6 +59,19 @@ pub fn weak_button(theme: &Theme, status: button::Status) -> button::Style {
             background: Some(Background::Color(palette.background.neutral.color)),
             ..base
         },
+        button::Status::Focused { is_hovered } => button::Style {
+            border: Border {
+                color: palette.background.strong.color,
+                width: 2.0,
+                ..base.border
+            },
+            background: if is_hovered {
+                Some(Background::Color(palette.background.neutral.color))
+            } else {
+                base.background
+            },
+            ..base
+        },
         button::Status::Disabled => disabled_button(base),
     }
 }
@@ -73,14 +86,44 @@ pub fn weakest_button(theme: &Theme, status: button::Status) -> button::Style {
             background: Some(Background::Color(palette.background.weaker.color)),
             ..base
         },
+        button::Status::Focused { is_hovered } => button::Style {
+            border: Border {
+                color: palette.background.strongest.color,
+                width: 2.0,
+                ..base.border
+            },
+            background: if is_hovered {
+                Some(Background::Color(palette.background.weaker.color))
+            } else {
+                base.background
+            },
+            ..base
+        },
         button::Status::Disabled => disabled_button(base),
     }
 }
 
-pub fn text_input_with_radius(
-    f: impl Fn(&Theme, text_input::Status) -> text_input::Style,
+pub fn link_button<Message>(text: String, on_press: Message) -> impl Widget<Message>
+where
+    Message: 'static + Clone,
+{
+    capsule(move |hovered: bool| {
+        mouse_area(
+            rich_text![span(text.clone()).underline(hovered),]
+                .on_link_click(iced::never)
+                .style(text::primary),
+        )
+        .on_enter(capsule::Event::Set(true))
+        .on_exit(capsule::Event::Set(false))
+        .on_press(capsule::Event::Message(on_press.clone()))
+        .interaction(mouse::Interaction::Pointer)
+    })
+}
+
+pub fn button_with_radius(
+    f: impl Fn(&Theme, button::Status) -> button::Style,
     r: impl Into<border::Radius>,
-) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
+) -> impl Fn(&Theme, button::Status) -> button::Style {
     let r = r.into();
     move |t, s| {
         let mut style = f(t, s);
@@ -102,7 +145,7 @@ fn sidebar_button_style(theme: &Theme, status: button::Status, is_active: bool) 
     }
 
     match status {
-        button::Status::Hovered | button::Status::Pressed => {
+        button::Status::Hovered | button::Status::Pressed | button::Status::Focused { .. } => {
             style.background = Some(Background::Color(palette.background.weaker.color));
             style.text_color = palette.background.weaker.text;
         }
@@ -113,107 +156,105 @@ fn sidebar_button_style(theme: &Theme, status: button::Status, is_active: bool) 
 }
 
 pub fn sidebar_button<'a, Message: 'a>(
-    icon: crate::icons::Icon,
+    icon: Icon,
     label: impl text::IntoFragment<'a>,
     is_active: bool,
-) -> button::Button<'a, Message> {
+) -> Button<'a, Message, impl Widget<Message>>
+where
+    Message: 'a + Clone,
+{
     button(
         row![
-            icon,
+            icon.view(),
             text(label)
                 .ellipsis(text::Ellipsis::End)
                 .width(Fill)
                 .center()
         ]
-        .spacing(FORM_SPACING)
+        .spacing(PAIR_SPACING)
         .align_y(Center)
         .width(Fill)
         .height(Fill),
     )
     .width(Fill)
     .height(Shrink)
-    .style(move |theme: &Theme, status: button::Status| {
+    .style(move |theme: &iced::Theme, status: button::Status| {
         sidebar_button_style(theme, status, is_active)
     })
 }
 
-pub fn sidebar<'a, Message: 'a>(elements: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
-    container(elements.into())
-        .padding(PAGE_PADDING)
-        .width(200)
-        .style(weakest_container)
-        .into()
-}
-
-pub fn progress_bar_style(theme: &Theme) -> progress_bar::Style {
-    let mut style = progress_bar::primary(theme);
-    style.border = border::rounded(6.0);
-    style
+pub fn progress_bar_with_radius(
+    f: impl Fn(&Theme) -> progress_bar::Style,
+    r: impl Into<border::Radius>,
+) -> impl Fn(&Theme) -> progress_bar::Style {
+    let r = r.into();
+    move |t| {
+        let mut style = f(t);
+        style.border.radius = r;
+        style
+    }
 }
 
 pub fn settings_row<'a, Message>(
     title: String,
-    action: impl Into<Element<'a, Message>>,
-) -> Element<'a, Message>
+    action: impl Widget<Message> + 'a,
+) -> impl Widget<Message>
 where
-    Message: 'a + Clone,
+    Message: Clone,
 {
-    row![text(title).width(Fill), action.into()]
-        .align_y(Center)
-        .into()
+    row![text(title).width(Fill), action].align_y(Center)
 }
 
 pub fn settings_with_info<'a, Message>(
-    setting: impl Into<Element<'a, Message>>,
+    setting: impl Widget<Message> + 'a,
     info_text: String,
-) -> Element<'a, Message>
+) -> impl Widget<Message>
 where
     Message: 'a + Clone,
 {
     column![
-        setting.into(),
-        text(info_text).size(SMOL_TEXT_SIZE).style(text::secondary)
+        setting,
+        text(info_text)
+            .size(SECONDARY_TEXT_SIZE)
+            .style(text::secondary)
     ]
-    .spacing(TIGHT_SPACING)
-    .into()
+    .spacing(PAIR_SPACING)
 }
 
-// this isnt exactly a "stylefn", but rather a helper function to style dialog without any headaches from the caller's site
-pub fn dialog<'a, Message>(
-    is_open: bool,
-    base: impl Into<Element<'a, Message>>,
-    content: impl Into<Element<'a, Message>>,
-) -> iced_dialog::Dialog<'a, Message>
-where
-    Message: 'a + Clone,
-{
-    iced_dialog::dialog(is_open, base, content).container_style(|theme: &Theme| {
-        let palette = theme.palette();
+pub fn modal_style(theme: &Theme) -> container::Style {
+    let palette = theme.palette();
 
-        container::Style {
-            text_color: None,
-            background: Some(Background::Color(palette.background.base.color)),
-            border: Border {
-                color: palette.background.neutral.color,
-                width: 1.0,
-                radius: border::radius(4.0),
-            },
-            shadow: Shadow::default(),
-            snap: false,
-        }
-    })
+    container::Style {
+        border: Border {
+            color: palette.background.neutral.color,
+            width: 1.0,
+            radius: border::radius(4.0),
+        },
+        ..container::background(Background::Color(palette.background.base.color))
+    }
 }
 
-pub fn page_title<'a, Message>(title: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+pub fn backdrop(_: &Theme) -> container::Style {
+    container::background(Background::Color(color!(0x111111).scale_alpha(0.4)))
+}
+
+pub fn page_title<'a, Message>(title: impl text::IntoFragment<'a>) -> impl Widget<Message> {
     text(title)
-        .size(PAGE_TITLE_SIZE)
-        .font(DEFAULT_FONT_MEDIUM)
-        .into()
+        .size(20)
+        .wrapping(text::Wrapping::None)
+        .ellipsis(text::Ellipsis::End)
 }
 
-pub fn section_title<'a, Message>(title: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+pub fn dialog_title<'a, Message>(title: impl text::IntoFragment<'a>) -> impl Widget<Message> {
     text(title)
-        .size(SECTION_HEADER_SIZE)
-        .font(DEFAULT_FONT_MEDIUM)
-        .into()
+        .size(24)
+        .wrapping(text::Wrapping::None)
+        .ellipsis(text::Ellipsis::End)
+}
+
+pub fn section_title<'a, Message>(title: impl text::IntoFragment<'a>) -> impl Widget<Message> {
+    text(title)
+        .size(16)
+        .wrapping(text::Wrapping::None)
+        .ellipsis(text::Ellipsis::End)
 }

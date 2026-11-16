@@ -1,6 +1,7 @@
 use i18n_embed::{
     DefaultLocalizer, LanguageLoader, Localizer,
     fluent::{FluentLanguageLoader, fluent_language_loader},
+    unic_langid::LanguageIdentifier,
 };
 use rust_embed::RustEmbed;
 use std::sync::LazyLock;
@@ -21,20 +22,32 @@ pub fn localizer() -> Box<dyn Localizer> {
     Box::from(DefaultLocalizer::new(&*LANGUAGE_LOADER, &Localizations))
 }
 
-pub fn localize() {
+pub fn localize() -> LanguageIdentifier {
     let localizer = localizer();
     let requested = i18n_embed::DesktopLanguageRequester::requested_languages();
     if let Err(e) = localizer.select(&requested) {
-        spdlog::error!("failed to load language: {:?}", e);
+        log::error!("failed to load language: {:?}", e);
     }
+    LANGUAGE_LOADER.current_language()
 }
 
 pub fn set_locale(locale: &str) {
     let localizer = localizer();
     let lang = locale.parse().expect("invalid locale");
     if let Err(e) = localizer.select(&[lang]) {
-        spdlog::error!("failed to switch language: {:?}", e);
+        log::error!("failed to switch language: {:?}", e);
     }
+}
+
+pub const LOCALE_NAMES: [(&str, &str); 2] = [("en", "English"), ("ru", "Русский")];
+
+pub fn all_locales() -> Vec<String> {
+    LANGUAGE_LOADER
+        .available_languages(&Localizations)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|locale| locale.to_string())
+        .collect()
 }
 
 #[macro_export]

@@ -1,10 +1,7 @@
-use std::{io::ErrorKind, sync::Arc};
+use std::{io::ErrorKind, sync::Arc, time::SystemTimeError};
 
-use crate::{
-    App, Message, accounts::OAuthError, fl, http_cache::HttpIconCacheError, io, stylefns::dialog,
-    themes, utils::SUB_TITLE_SIZE,
-};
-use iced::{Element, Font, Length::Fit, widget::text};
+use crate::fl;
+use thiserror::Error;
 use zip::result::ZipError;
 
 // i18n for errors
@@ -60,65 +57,88 @@ impl Localizable for ZipError {
     }
 }
 
-// dialog error handling
-pub enum DialogError {
-    Settings(Arc<io::IoError>),
-    AccountData(Arc<io::IoError>),
-    ModrinthIconCache(Arc<io::IoError>),
-    InstanceSettings(Arc<io::IoError>),
-    InstanceCreation(Arc<io::IoError>),
-    Theme(Arc<themes::ThemeError>),
-    Account(Arc<OAuthError>),
-    ModrinthIconCacheClear(Arc<HttpIconCacheError>),
+#[derive(Error, Debug, Clone)]
+pub enum Error {
+    #[error("{}", .0.localize())]
+    RequestFailed(Arc<reqwest::Error>),
+    #[error("{}", .0.localize())]
+    IOFailed(Arc<std::io::Error>),
+    #[error("{}", fl!("json-error", error = .0.to_string()))]
+    InvalidJson(Arc<serde_json::Error>),
+    #[error("{}", fl!("toml-de-error", error = .0.message()))]
+    InvalidToml(Arc<toml::de::Error>),
+    #[error("{}", fl!("toml-ser-error", error = .0.to_string()))]
+    ImpossibleToml(Arc<toml::ser::Error>),
+    #[error("{}", .0.localize())]
+    ZipUnpackFailed(Arc<ZipError>),
+    #[error("{}", fl!("join-paths-error", error = .0.to_string()))]
+    JoinPathsFailed(Arc<std::env::JoinPathsError>),
+    #[error("{}", fl!("image-operation-error", error = .0.to_string()))]
+    ImageOperationFailed(Arc<image::ImageError>),
+    #[error("http date error: {0}")]
+    HttpDateParseFailed(Arc<httpdate::Error>),
+    #[error("system time error: {0}")]
+    SystemTimeError(Arc<SystemTimeError>),
+    #[error("{0}")]
+    Whatever(String), // for error messages that are so rare but could occur
 }
 
-impl DialogError {
-    pub fn view(&self, mono_font: Font) -> Element<'_, Message> {
-        text(match self {
-            Self::Settings(e)
-            | Self::AccountData(e)
-            | Self::ModrinthIconCache(e)
-            | Self::InstanceSettings(e)
-            | Self::InstanceCreation(e) => e.to_string(),
-            Self::Theme(e) => e.to_string(),
-            Self::Account(e) => e.to_string(),
-            Self::ModrinthIconCacheClear(e) => e.to_string(),
-        })
-        .font(mono_font)
-        .size(SUB_TITLE_SIZE)
-        .ellipsis(text::Ellipsis::End)
-        .height(Fit.max(250))
-        .into()
-    }
-
-    pub fn title(&self) -> String {
-        match self {
-            Self::Settings(_) => fl!("dialog-error-settings-title"),
-            Self::AccountData(_) => fl!("dialog-error-account-store-title"),
-            Self::ModrinthIconCache(_) => fl!("dialog-error-modrinth-icon-cache-title"),
-            Self::Theme(_) => fl!("dialog-error-themes-title"),
-            Self::InstanceSettings(_) => fl!("dialog-error-inst-settings-title"),
-            Self::InstanceCreation(_) => fl!("dialog-error-inst-creation-title"),
-            Self::Account(_) => fl!("dialog-error-account-title"),
-            Self::ModrinthIconCacheClear(_) => fl!("dialog-error-modrinth-icon-cache-clear-title"),
-        }
+impl From<reqwest::Error> for Error {
+    fn from(error: reqwest::Error) -> Self {
+        Self::RequestFailed(Arc::new(error))
     }
 }
 
-impl App {
-    pub(crate) fn view_dialog_errors<'a>(
-        &'a self,
-        base: impl Into<Element<'a, Message>>,
-    ) -> Element<'a, Message> {
-        let Some(error) = self.dialog_errors.first() else {
-            return base.into();
-        };
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self::IOFailed(Arc::new(error))
+    }
+}
 
-        dialog(true, base, error.view(self.monospace_font()))
-            .title(error.title())
-            .push_button(iced_dialog::button("OK", Message::DismissDialogError))
-            .max_height(350)
-            .width(400)
-            .into()
+impl From<serde_json::Error> for Error {
+    fn from(error: serde_json::Error) -> Self {
+        Self::InvalidJson(Arc::new(error))
+    }
+}
+
+impl From<toml::de::Error> for Error {
+    fn from(error: toml::de::Error) -> Self {
+        Self::InvalidToml(Arc::new(error))
+    }
+}
+
+impl From<toml::ser::Error> for Error {
+    fn from(error: toml::ser::Error) -> Self {
+        Self::ImpossibleToml(Arc::new(error))
+    }
+}
+
+impl From<ZipError> for Error {
+    fn from(error: ZipError) -> Self {
+        Self::ZipUnpackFailed(Arc::new(error))
+    }
+}
+
+impl From<std::env::JoinPathsError> for Error {
+    fn from(error: std::env::JoinPathsError) -> Self {
+        Self::JoinPathsFailed(Arc::new(error))
+    }
+}
+
+impl From<image::ImageError> for Error {
+    fn from(error: image::ImageError) -> Self {
+        Self::ImageOperationFailed(Arc::new(error))
+    }
+}
+
+impl From<httpdate::Error> for Error {
+    fn from(error: httpdate::Error) -> Self {
+        Self::HttpDateParseFailed(Arc::new(error))
+    }
+}
+
+impl From<SystemTimeError> for Error {
+    fn from(error: SystemTimeError) -> Self {
+        Self::SystemTimeError(Arc::new(error))
     }
 }
