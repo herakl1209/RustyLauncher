@@ -1,4 +1,4 @@
-![Made with iced](https://iced.rs/badge.svg)
+![Made with iced](https://img.shields.io/badge/0.15-white?style=for-the-badge&logo=iced&logoColor=black)
 ![License](https://img.shields.io/badge/GPLv3-white?style=for-the-badge&label=License&labelColor=black)
 
 # RustyLauncher - Minecraft Launcher
