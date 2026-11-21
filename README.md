@@ -3,7 +3,9 @@
 
 # RustyLauncher - Minecraft Launcher
 <div align-y="center">
+
 ![RustyLauncher](./assets/animation.gif)
+
 </div>
 
 RustyLauncher is an **Ely.by**-based **Minecraft launcher** focused on being convenient and fast.
