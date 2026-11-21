@@ -19,7 +19,7 @@ use crate::{
     },
 };
 use crate::{icons, loadable::Loadable};
-use crate::{instances::ArgumentKind, stylefns::ITEM_PADDING};
+use crate::{profiles::ArgumentKind, stylefns::ITEM_PADDING};
 use sweeten::button;
 
 pub struct ArgumentPresets {

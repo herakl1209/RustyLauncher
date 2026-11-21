@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use crate::fl;
 use crate::{DATA_DIR, Error};
 use bytes::Bytes;
+use iced::widget::qr_code;
 use image::{DynamicImage, ImageFormat, imageops};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -131,6 +132,12 @@ pub async fn get_account(access_token: String, client: &reqwest::Client) -> Resu
         method: SigninMethod::Ely,
         access_token: Some(access_token),
     })
+}
+
+pub const DEVICE_CODE_USER_URL: &str = "https://account.ely.by/code";
+
+pub fn generate_qr_code_data() -> Option<qr_code::Data> {
+    qr_code::Data::new(DEVICE_CODE_USER_URL).ok()
 }
 
 pub fn create_offline_account(username: String) -> Account {

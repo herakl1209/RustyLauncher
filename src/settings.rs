@@ -3,14 +3,28 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub locale: Option<String>,
+    pub use_hardware_acceleration: bool,
     pub window_size: WindowSize,
     pub appearance: Appearance,
     pub java: Java,
     pub modrinth: Modrinth,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            locale: None,
+            use_hardware_acceleration: false,
+            window_size: WindowSize::default(),
+            appearance: Appearance::default(),
+            java: Java::default(),
+            modrinth: Modrinth::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -94,7 +108,6 @@ pub enum Theme {
     GruvboxLight,
     GruvboxDark,
     CatppuccinLatte,
-    #[default]
     CatppuccinFrappe,
     CatppuccinMacchiato,
     CatppuccinMocha,
@@ -106,6 +119,7 @@ pub enum Theme {
     KanagawaLotus,
     Moonfly,
     Nightfly,
+    #[default]
     Oxocarbon,
     Ferra,
     Custom(String),

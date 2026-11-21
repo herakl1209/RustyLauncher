@@ -1,8 +1,7 @@
 use iced::{
     Background, Center, Fill, Font, Theme, Widget, border, font,
     widget::{
-        column, combo_box, container, iced, right_center, row, scrollable, slider, space, text,
-        void,
+        center_y, column, combo_box, container, iced, row, scrollable, slider, space, text, void,
     },
 };
 use sweeten::{button, checkbox, pick_list};
@@ -43,6 +42,7 @@ pub enum Message {
     SwitchIcon(SillyIcon),
     ClearIcon,
     SwitchLanguage(String),
+    ToggleHardwareAcceleration(bool),
     SwitchJavaDownload(settings::DownloadJava),
     LinkDialogToggle(bool),
     ChangeMonospaceFont(font::Family),
@@ -82,6 +82,7 @@ impl Settings {
             scale_factor,
             themes: Theme::ALL
                 .iter()
+                .chain(custom_themes.iter())
                 .sorted_by_key(|t| sort_by_luminance(t))
                 .rev()
                 .cloned()
@@ -114,6 +115,9 @@ impl Settings {
                 settings.locale = Some(locale);
 
                 return Action::instruction(Instruction::SwitchLocale);
+            }
+            Message::ToggleHardwareAcceleration(t) => {
+                settings.use_hardware_acceleration = t;
             }
             Message::LinkDialogToggle(t) => settings.modrinth.no_link_dialog = t,
             Message::SwitchJavaDownload(download_java) => {
@@ -172,7 +176,19 @@ impl Settings {
                     locale_name(&locale)
                 })
                 .on_select(Message::SwitchLanguage)
-                .typeahead(|locale| locale_name(&locale))
+            ),
+            settings_with_info(
+                checkbox(settings.use_hardware_acceleration)
+                    .on_toggle(Message::ToggleHardwareAcceleration)
+                    .label(fl!("settings-hardware-acceleration")),
+                fl!("settings-hardware-acceleration", "info")
+            ),
+            settings_with_info(
+                settings_row(
+                    fl!("settings-clear-cache"),
+                    button(text(fl!("clear"))).on_press(Message::ClearHttpCache)
+                ),
+                fl!("settings-clear-cache", "info")
             ),
             section_title("Java"),
             settings_row(
@@ -198,13 +214,6 @@ impl Settings {
                     .label(fl!("settings-link-dialog"),),
                 fl!("settings-link-dialog", "info")
             ),
-            settings_with_info(
-                settings_row(
-                    fl!("settings-clear-cache"),
-                    button(text(fl!("clear"))).on_press(Message::ClearHttpCache)
-                ),
-                fl!("settings-clear-cache", "info")
-            )
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -218,17 +227,7 @@ impl Settings {
         fonts: &'a Option<combo_box::State<font::Family>>,
     ) -> impl Widget<Message> {
         column![
-            section_title(fl!("settings-themes")),
-            self.themers(selected_theme, ThemerMode::Default),
-            row![
-                section_title(fl!("settings-custom-themes")),
-                button(icons::folder().view())
-                    .on_press(Message::OpenThemesFolder)
-                    .style(button::text)
-            ]
-            .align_y(Center)
-            .spacing(PAIR_SPACING),
-            self.themers(selected_theme, ThemerMode::Custom),
+            settings_row(fl!("settings-themes"), self.themers(selected_theme)),
             settings_with_info(
                 settings_row(
                     fl!("settings-scale-factor"),
@@ -275,12 +274,7 @@ impl Settings {
         .padding(PAGE_PADDING)
     }
 
-    fn themers<'a>(&'a self, selected_theme: &'a Theme, mode: ThemerMode) -> impl Widget<Message> {
-        let themes = match mode {
-            ThemerMode::Default => &self.themes,
-            ThemerMode::Custom => &self.custom_themes,
-        };
-
+    fn themers<'a>(&'a self, selected_theme: &'a Theme) -> impl Widget<Message> {
         let swatch = |color| {
             container(void())
                 .width(16)
@@ -291,29 +285,35 @@ impl Settings {
                 })
         };
 
-        if themes.is_empty() {
-            return text(fl!("settings-no-themes-found")).boxed();
-        }
-
-        pick_list(Some(selected_theme), themes, move |theme| {
-            let seed = theme.seed();
-            pick_list::Content::Element(
-                row![
-                    text(theme.to_string()),
-                    right_center(
-                        row([seed.primary, seed.success, seed.danger,]
-                            .into_iter()
-                            .map(swatch))
-                        .spacing(ITEM_SPACING)
-                    )
-                ]
-                .spacing(PAIR_SPACING)
-                .align_y(Center)
-                .height(24)
-                .boxed(),
-            )
-        })
-        .on_select(Message::SwitchTheme)
+        pick_list(
+            Some(selected_theme),
+            pick_list::options![
+                pick_list::group(fl!("settings-themes"), &self.themes),
+                pick_list::group(fl!("settings-custom-themes"), &self.custom_themes)
+            ],
+            move |theme| {
+                let seed = theme.seed();
+                pick_list::Content::Element(
+                    row![
+                        text(theme.to_string())
+                            .ellipsis(text::Ellipsis::Middle)
+                            .width(Fill),
+                        center_y(
+                            row([seed.primary, seed.success, seed.danger,]
+                                .into_iter()
+                                .map(swatch))
+                            .spacing(ITEM_SPACING)
+                        )
+                    ]
+                    .spacing(PAIR_SPACING)
+                    .align_y(Center)
+                    .height(32)
+                    .width(160)
+                    .boxed(),
+                )
+            },
+        )
+        .on_select(|theme| Message::SwitchTheme(theme.clone()))
         .boxed()
     }
 
@@ -328,8 +328,8 @@ impl Settings {
                 "settings-about-made-by",
                 authors = env!("CARGO_PKG_AUTHORS")
             )),
-            row![text(fl!("settings-about-made-with")), iced(16.0)].spacing(PAIR_SPACING),
-            button(text(fl!("settings-about-open-logs-folder"))).on_press(Message::OpenLogFolder)
+            iced(12.0),
+            button(text(fl!("settings-about-open-logs-folder"))).on_press(Message::OpenLogFolder),
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -360,10 +360,4 @@ impl Settings {
         ]
         .spacing(ITEM_SPACING)
     }
-}
-
-#[derive(PartialEq)]
-enum ThemerMode {
-    Default,
-    Custom,
 }

@@ -4,6 +4,10 @@ use crate::{
     error::Error,
     modrinth::ModrinthVersion,
 };
+use iced::{
+    futures::{SinkExt, Stream, channel::mpsc},
+    stream,
+};
 use indexmap::IndexMap;
 use rustc_hash::FxBuildHasher;
 use serde::{Deserialize, Serialize};
@@ -145,16 +149,16 @@ impl LoaderInstall {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct InstanceMetadata {
+pub struct Metadata {
     pub version: String,
     pub install: LoaderInstall,
     pub index: usize,
 }
 
-impl InstanceMetadata {
+impl Metadata {
     pub fn load(file_path: &Path) -> Result<Self, Error> {
         let metadata = std::fs::read_to_string(file_path)?;
-        let metadata: InstanceMetadata = serde_json::from_str(&metadata)?;
+        let metadata: Metadata = serde_json::from_str(&metadata)?;
 
         Ok(metadata)
     }
@@ -170,8 +174,8 @@ impl InstanceMetadata {
         Ok(serde_json::to_string(&self)?)
     }
 
-    pub fn path(instance_path: &Path) -> PathBuf {
-        instance_path.join("instance.json")
+    pub fn path(profile_path: &Path) -> PathBuf {
+        profile_path.join("profile.json")
     }
 }
 
@@ -208,7 +212,7 @@ impl UseElyPatch {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
-pub struct InstanceSettings {
+pub struct Settings {
     pub display_name: String,
     pub logging_enabled: bool,
     pub use_ely_patch: UseElyPatch,
@@ -225,7 +229,7 @@ pub enum ArgumentKind {
     Wrapper,
 }
 
-impl InstanceSettings {
+impl Settings {
     pub fn new(display_name: String) -> Self {
         Self {
             display_name,
@@ -261,7 +265,7 @@ impl InstanceSettings {
 
     pub fn load(file_path: &Path) -> Result<Self, Error> {
         let settings = std::fs::read_to_string(file_path)?;
-        let settings: InstanceSettings = toml::from_str(&settings)?;
+        let settings: Settings = toml::from_str(&settings)?;
 
         Ok(settings)
     }
@@ -274,24 +278,24 @@ impl InstanceSettings {
         Ok(())
     }
 
-    pub fn path(instance_path: &Path) -> PathBuf {
-        instance_path.join("settings.toml")
+    pub fn path(profile_path: &Path) -> PathBuf {
+        profile_path.join("settings.toml")
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct InstanceModrinthItem {
+pub struct ModrinthItem {
     pub version_id: String,
     pub filename: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct InstanceModrinthData(pub HashMap<String, InstanceModrinthItem>);
+pub struct ModrinthData(pub HashMap<String, ModrinthItem>);
 
-impl InstanceModrinthData {
+impl ModrinthData {
     pub fn load(file_path: &Path) -> Result<Self, Error> {
         let modrinth_data = std::fs::read_to_string(file_path)?;
-        let modrinth_data: InstanceModrinthData = serde_json::from_str(&modrinth_data)?;
+        let modrinth_data: ModrinthData = serde_json::from_str(&modrinth_data)?;
 
         Ok(modrinth_data)
     }
@@ -308,13 +312,11 @@ impl InstanceModrinthData {
         Ok(serde_json::to_string(&self)?)
     }
 
-    pub fn path(instance_path: &Path) -> PathBuf {
-        instance_path.join("modrinth-meta.json")
+    pub fn path(profile_path: &Path) -> PathBuf {
+        profile_path.join("modrinth-meta.json")
     }
 
-    pub fn resolve_downloads(
-        versions: Vec<ModrinthVersion>,
-    ) -> HashMap<String, InstanceModrinthItem> {
+    pub fn resolve_downloads(versions: Vec<ModrinthVersion>) -> HashMap<String, ModrinthItem> {
         versions
             .into_iter()
             .map(|v| {
@@ -325,7 +327,7 @@ impl InstanceModrinthData {
 
                 (
                     v.project_id,
-                    InstanceModrinthItem {
+                    ModrinthItem {
                         version_id: v.id,
                         filename,
                     },
@@ -336,10 +338,10 @@ impl InstanceModrinthData {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Instance {
-    pub metadata: InstanceMetadata,
-    pub settings: InstanceSettings,
-    pub rinth_meta: InstanceModrinthData,
+pub struct Profile {
+    pub metadata: Metadata,
+    pub settings: Settings,
+    pub rinth_meta: ModrinthData,
     pub path: PathBuf,
     #[serde(skip)]
     pub content_cache: ContentCache,
@@ -467,27 +469,27 @@ impl ContentCache {
     }
 }
 
-impl Instance {
+impl Profile {
     // convenience method
 
-    pub fn load(instance_path: &Path) -> Result<Self, Error> {
-        let metadata = InstanceMetadata::load(&InstanceMetadata::path(instance_path))?;
-        let settings = InstanceSettings::load(&InstanceSettings::path(instance_path))?;
-        let rinth_meta = InstanceModrinthData::load(&InstanceModrinthData::path(instance_path))?;
+    pub fn load(profile_path: &Path) -> Result<Self, Error> {
+        let metadata = Metadata::load(&Metadata::path(profile_path))?;
+        let settings = Settings::load(&Settings::path(profile_path))?;
+        let rinth_meta = ModrinthData::load(&ModrinthData::path(profile_path))?;
 
-        let content_cache = ContentCache::load(instance_path, metadata.install.loader())?;
+        let content_cache = ContentCache::load(profile_path, metadata.install.loader())?;
 
-        Ok(Instance {
+        Ok(Profile {
             metadata,
             settings,
             rinth_meta,
-            path: instance_path.to_owned(),
+            path: profile_path.to_owned(),
             content_cache,
         })
     }
 }
 
-pub fn find_instances() -> Result<Cache, Error> {
+pub fn find_profiles() -> Result<Cache, Error> {
     let entries = std::fs::read_dir(&*PROFILES_DIR)?;
 
     let mut next_id = 0;
@@ -497,23 +499,23 @@ pub fn find_instances() -> Result<Cache, Error> {
             Ok(entry) => {
                 let path = entry.path();
                 if !path.is_dir() {
-                    log::warn!("found illegal file in instances folder: {}", path.display());
+                    log::warn!("found illegal file in profiles folder: {}", path.display());
                     return None;
                 };
 
-                match Instance::load(&path) {
+                match Profile::load(&path) {
                     Ok(inst) => {
                         next_id += 1;
                         Some((next_id, inst))
                     }
                     Err(e) => {
-                        log::error!("failure while loading instance: {:?}", e);
+                        log::error!("failure while loading profile: {:?}", e);
                         None
                     }
                 }
             }
             Err(e) => {
-                log::error!("failed to load entry in instance folder: {:?}", e);
+                log::error!("failed to load entry in profile folder: {:?}", e);
                 None
             }
         })
@@ -523,12 +525,12 @@ pub fn find_instances() -> Result<Cache, Error> {
 pub const MINECRAFT_DIR: &str = "minecraft";
 pub const MAX_DISPLAY_NAME_CHARS: usize = 128;
 
-pub fn create_instance(
+pub fn create_profile(
     display_name: String,
     install: LoaderInstall,
     version: String,
     index: usize,
-) -> Result<Instance, Error> {
+) -> Result<Profile, Error> {
     let slug = slugify(&display_name);
 
     // THIS WILL ALWAYS RETURN
@@ -545,21 +547,21 @@ pub fn create_instance(
 
     std::fs::create_dir(&dir)?;
 
-    let metadata = InstanceMetadata {
+    let metadata = Metadata {
         install,
         version,
         index,
     };
-    let settings = InstanceSettings::new(display_name);
-    let rinth_meta = InstanceModrinthData::default();
+    let settings = Settings::new(display_name);
+    let rinth_meta = ModrinthData::default();
 
-    metadata.save(&InstanceMetadata::path(&dir))?;
-    settings.save(&InstanceSettings::path(&dir))?;
-    rinth_meta.save(&InstanceModrinthData::path(&dir))?;
+    metadata.save(&Metadata::path(&dir))?;
+    settings.save(&Settings::path(&dir))?;
+    rinth_meta.save(&ModrinthData::path(&dir))?;
 
     std::fs::create_dir(dir.join(MINECRAFT_DIR))?;
 
-    Ok(Instance {
+    Ok(Profile {
         metadata,
         settings,
         rinth_meta,
@@ -568,4 +570,79 @@ pub fn create_instance(
     })
 }
 
-pub type Cache = IndexMap<usize, Instance, FxBuildHasher>;
+pub type Cache = IndexMap<usize, Profile, FxBuildHasher>;
+
+pub fn watch_profile_content(minecraft_dir: PathBuf) -> impl Stream<Item = notify::Event> {
+    stream::channel(2, async move |mut output| {
+        use notify::{Event, RecursiveMode, Watcher};
+
+        let (tx, mut rx) = mpsc::unbounded::<notify::Result<Event>>();
+
+        let mut watcher = match notify::recommended_watcher(move |event_result| {
+            let _ = tx.unbounded_send(event_result);
+        }) {
+            Ok(watcher) => watcher,
+            Err(e) => {
+                log::error!("failed to get recommended_watcher, error: {:?}", e);
+                return;
+            }
+        };
+
+        let (mod_dir, resourcepack_dir, shaderpack_dir) = (
+            minecraft_dir.join("mods"),
+            minecraft_dir.join("resourcepacks"),
+            minecraft_dir.join("shaderpacks"),
+        );
+
+        let mut paths = watcher.paths_mut();
+
+        for path in [minecraft_dir, mod_dir, resourcepack_dir, shaderpack_dir].into_iter() {
+            if !path.exists() {
+                continue;
+            };
+
+            if let Err(e) = paths.add(&path, RecursiveMode::NonRecursive) {
+                log::error!(
+                    "failed to add watcher path, path: {}, error: {:?}",
+                    path.display(),
+                    e
+                );
+                return;
+            }
+        }
+
+        if let Err(e) = paths.commit() {
+            log::error!("failed to commit watcher paths: {:?}", e);
+            return;
+        };
+
+        while let Ok(Ok(event)) = rx.recv().await {
+            // handle new folder creations
+            if matches!(event.kind, notify::EventKind::Create(_)) {
+                for path in event.paths.iter() {
+                    if path.is_dir()
+                        && ["mods", "resourcepacks", "shaderpacks"]
+                            .into_iter()
+                            .any(|folder| path.ends_with(folder))
+                    {
+                        if let Err(e) = watcher.watch(&path, RecursiveMode::NonRecursive) {
+                            log::error!(
+                                "failed to add new watcher path, path: {}, error: {:?}",
+                                path.display(),
+                                e
+                            );
+                            return;
+                        }
+                    }
+                }
+
+                continue;
+            };
+
+            if let Err(e) = output.send(event).await {
+                log::error!("failed to output profile folder event: {:?}", e);
+                break;
+            }
+        }
+    })
+}

@@ -7,6 +7,7 @@ pub mod java_picker;
 pub mod kill_profile;
 pub mod minecraft_logs_upload;
 pub mod modrinth_link;
+pub mod move_profile_to_trash;
 pub mod oauth;
 pub mod offline_account_creation;
 pub mod profile_creation;
@@ -30,7 +31,7 @@ use crate::{
     accounts::Account,
     download_streamer::DownloadFailure,
     error::Error,
-    instances::{Loader, LoaderInstall},
+    profiles::{Loader, LoaderInstall},
 };
 
 pub enum Modal {
@@ -53,6 +54,7 @@ pub enum Modal {
     HttpCacheClearing,
     KillProfile(usize),
     UpdateCheck(UpdateCheck),
+    MoveProfileToTrash(usize),
 }
 
 #[derive(Debug, Clone)]
@@ -67,6 +69,7 @@ pub enum Message {
     ArgumentPresets(argument_presets::Message),
     KillProfile(kill_profile::Message),
     UpdateCheck(update_check::Message),
+    MoveProfileToTrash(move_profile_to_trash::Message),
     Close,
 }
 
@@ -85,7 +88,8 @@ pub enum Instruction {
     CopyLogLink,
     CopyOAuthCode,
     RefreshJavaInstallations,
-    KillProfile(usize),
+    KillProfile,
+    MoveProfileToTrash,
     UpdateContent,
 }
 

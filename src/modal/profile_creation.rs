@@ -2,10 +2,10 @@ use super::Instruction;
 use crate::{
     action::Action,
     fl, icons,
-    instances::{Loader, LoaderInstall, MAX_DISPLAY_NAME_CHARS},
     loadable::Loadable,
     loaders,
     mojang::{Version, VersionManifest, VersionType},
+    profiles::{Loader, LoaderInstall, MAX_DISPLAY_NAME_CHARS},
     stylefns::{
         DIALOG_PADDING, ITEM_SPACING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
         SECONDARY_TEXT_SIZE, TOOLTIP_GAP, TOOLTIP_PADDING, dialog_title, weak_button,

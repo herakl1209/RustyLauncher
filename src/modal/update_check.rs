@@ -8,8 +8,8 @@ use crate::{
     action::Action,
     error::Error,
     fl, icons,
-    instances::InstanceModrinthData,
     modrinth::{ModrinthProjectType, ModrinthVersion},
+    profiles,
     stylefns::{
         DIALOG_PADDING, ITEM_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING, dialog_title,
         weakest_button,
@@ -74,7 +74,11 @@ impl UpdateCheck {
         Action::none()
     }
 
-    pub fn view(&self, rinth_meta: &InstanceModrinthData, mono_font: Font) -> impl Widget<Message> {
+    pub fn view(
+        &self,
+        rinth_meta: &profiles::ModrinthData,
+        mono_font: Font,
+    ) -> impl Widget<Message> {
         column![
             dialog_title(fl!("update-checker")),
             match &self.check_state {

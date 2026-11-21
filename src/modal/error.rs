@@ -23,6 +23,7 @@ pub enum ErrorTitle {
     BuildDownloadEntries,
     LaunchingProfile,
     DeleteContent,
+    MoveToTrash,
 }
 
 pub fn view<'a>(
@@ -42,6 +43,7 @@ pub fn view<'a>(
             ErrorTitle::BuildDownloadEntries => fl!("dialog-error-download-entries-title"),
             ErrorTitle::LaunchingProfile => fl!("dialog-error-launching-profile-title"),
             ErrorTitle::DeleteContent => fl!("dialog-error-delete-title"),
+            ErrorTitle::MoveToTrash => fl!("dialog-error-move-to-trash-title"),
         }),
         text(error.to_string())
             .font(mono_font)

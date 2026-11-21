@@ -2,6 +2,10 @@
 ![License](https://img.shields.io/badge/GPLv3-white?style=for-the-badge&label=License&labelColor=black)
 
 # RustyLauncher - Minecraft Launcher
+<div align-y="center">
+![RustyLauncher](./assets/animation.gif)
+</div>
+
 RustyLauncher is an **Ely.by**-based **Minecraft launcher** focused on being convenient and fast.
 
 ## Core features
@@ -12,9 +16,11 @@ RustyLauncher is an **Ely.by**-based **Minecraft launcher** focused on being con
 - Integration with Modrinth
   <small>Download mods & packs from Modrinth directly in the launcher, including a built-in updater</small>
 - Theming
-  <small>Change themes, switch monospace fonts and more coming soon</small>
+  <small>Make custom themes, switch monospace fonts</small>
 - Official Ely.by patches
   <small>Official Ely.by patches allow you to see Ely.by skins everywhere</small>
+- Hardware acceleration
+  <small>Hardware accelerated GUI with a software rendering fallback, so the launcher works on a potato</small>
 
 ## Installation
 No prebuilt binaries yet! Compile using the latest stable Rust toolchain (get it from [rustup](https://rustup.rs)) and install:

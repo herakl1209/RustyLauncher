@@ -5,16 +5,16 @@ use crate::{
     content_reader::{Content, ContentType},
     error::Error,
     fl, icons,
-    instances::{ArgumentKind, Instance, MINECRAFT_DIR, UseElyPatch},
     modrinth::ModrinthProjectType,
+    profiles::{ArgumentKind, MINECRAFT_DIR, Profile, UseElyPatch},
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
-        page_title, section_title, settings_row, settings_with_info, sidebar_button,
+        section_title, settings_row, settings_with_info, sidebar_button,
     },
     themes::{SillyIcon, display_silly_icon},
 };
 use iced::{
-    Animation, Center, Fill, Font, Padding, Task, Widget, animation, keyboard, time,
+    Center, Fill, Font, Padding, Task, Widget, keyboard,
     widget::{
         column, container, right, row, rule, scrollable, space, stack, sticky, text, text_input,
     },
@@ -33,9 +33,6 @@ pub enum Page {
         search: String,
         selected: HashSet<usize>,
     },
-    Delete {
-        animation: Animation<bool>,
-    },
 }
 
 #[derive(Debug, Clone)]
@@ -47,7 +44,6 @@ pub enum MemVariant {
 #[derive(Debug, Clone)]
 pub enum Message {
     SidebarPage(SidebarPage),
-    Delete,
     OpenMinecraftFolder,
     Close,
     // general
@@ -103,7 +99,6 @@ impl Default for ProfileSettings {
 
 pub enum Instruction {
     Close,
-    Delete,
     Modrinth(ModrinthProjectType),
     OpenJavaPicker,
     ChangeProfileName,
@@ -123,7 +118,7 @@ impl ProfileSettings {
         }
     }
 
-    pub fn update(&mut self, msg: Message, profile: &mut Instance) -> Action<Instruction, Message> {
+    pub fn update(&mut self, msg: Message, profile: &mut Profile) -> Action<Instruction, Message> {
         match msg {
             Message::SidebarPage(sidebar_page) => {
                 self.page = match sidebar_page {
@@ -247,20 +242,6 @@ impl ProfileSettings {
                     return Action::instruction(Instruction::FailedToDelete(error));
                 }
             }
-            Message::Delete => {
-                let Page::Delete { animation } = &mut self.page else {
-                    return Action::none();
-                };
-
-                let now = time::Instant::now();
-
-                if !animation.is_animating(now) && !animation.value() {
-                    animation.go_mut(true, now);
-                    return Action::none();
-                };
-
-                return Action::instruction(Instruction::Delete);
-            }
         }
         Action::none()
     }
@@ -279,7 +260,7 @@ impl ProfileSettings {
 
     pub fn view<'a>(
         &'a self,
-        profile: &'a Instance,
+        profile: &'a Profile,
         mono_font: Font,
         memory_available: Option<u32>,
     ) -> impl Widget<Message> {
@@ -297,13 +278,12 @@ impl ProfileSettings {
                 .view_content(profile, content_type, search, selected)
                 .map(Message::Content)
                 .boxed(),
-            Page::Delete { animation } => self.view_delete_page(animation).boxed(),
         })
         .spacing(SCROLLABLE_SPACING)
         .width(Fill)
     }
 
-    fn view_general_page<'a>(&'a self, profile: &'a Instance) -> impl Widget<Message> {
+    fn view_general_page<'a>(&'a self, profile: &'a Profile) -> impl Widget<Message> {
         column![
             settings_row(
                 fl!("inst-settings-change-profile-name"),
@@ -333,7 +313,7 @@ impl ProfileSettings {
 
     fn view_java_page<'a>(
         &'a self,
-        profile: &'a Instance,
+        profile: &'a Profile,
         memory_available: Option<u32>,
         mono_font: Font,
     ) -> impl Widget<Message> {
@@ -385,7 +365,7 @@ impl ProfileSettings {
 
     fn view_content<'a>(
         &'a self,
-        profile: &'a Instance,
+        profile: &'a Profile,
         content_type: &'a ContentType,
         search: &'a str,
         selected: &HashSet<usize>,
@@ -498,7 +478,7 @@ impl ProfileSettings {
 
     fn view_launch_options_page<'a>(
         &'a self,
-        profile: &'a Instance,
+        profile: &'a Profile,
         mono_font: Font,
     ) -> impl Widget<Message> {
         column![
@@ -521,31 +501,6 @@ impl ProfileSettings {
                 "inst-settings-launch-options-wrapper-args-presets"
             )))
             .on_press(Message::OpenArgumentPresets(ArgumentKind::Wrapper))
-        ]
-        .spacing(PAGE_SPACING)
-        .padding(PAGE_PADDING)
-    }
-
-    fn view_delete_page(&self, animation: &Animation<bool>) -> impl Widget<Message> {
-        let now = time::Instant::now();
-
-        let animating = animation.is_animating(now);
-        let progress = animation.remaining(now).as_secs();
-
-        column![
-            page_title(fl!("inst-delete-title")),
-            text(fl!("inst-delete-msg")).wrapping(text::Wrapping::WordOrGlyph),
-            row![
-                button(text(fl!("cancel"))).on_press(Message::Close),
-                button(text(if animating {
-                    fl!("inst-delete-btn", seconds = progress)
-                } else {
-                    fl!("delete")
-                }))
-                .on_press_maybe((!animating).then_some(Message::Delete))
-                .style(button::danger),
-            ]
-            .spacing(PAIR_SPACING)
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)
@@ -618,12 +573,6 @@ impl ProfileSettings {
         .spacing(ITEM_SPACING)
         .align_x(Center)
     }
-}
-
-pub fn delete_animation() -> Animation<bool> {
-    Animation::new(false)
-        .easing(animation::Easing::Linear)
-        .duration(time::seconds(3))
 }
 
 pub const MEMORY_SLIDER_MIN: u32 = 1024;

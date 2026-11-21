@@ -4,8 +4,8 @@ use crate::{
     PROFILES_DIR,
     action::Action,
     fl, icons,
-    instances::{self, LoaderInstall},
     loadable::Loadable,
+    profiles::{self, LoaderInstall},
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAIR_SPACING, SCROLLABLE_SPACING, button_with_radius,
         sidebar_button,
@@ -58,7 +58,7 @@ pub enum Instruction {
 
 pub fn update(
     msg: Message,
-    profiles: &mut Loadable<instances::Cache>,
+    profiles: &mut Loadable<profiles::Cache>,
 ) -> Action<Instruction, Message> {
     match msg {
         Message::Reorder(drag_event) => match drag_event {
@@ -117,11 +117,11 @@ pub fn update(
 }
 
 pub fn title() -> String {
-    fl!("navbar-instances")
+    fl!("navbar-profiles")
 }
 
 pub fn view<'a>(
-    profiles: &'a Loadable<instances::Cache>,
+    profiles: &'a Loadable<profiles::Cache>,
     running_profiles: &'a HashMap<usize, oneshot::Sender<()>>,
     mono_font: Font,
 ) -> impl Widget<Message> {

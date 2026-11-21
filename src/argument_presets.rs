@@ -2,7 +2,7 @@ use std::ops::{RangeFrom, RangeInclusive};
 
 use serde::Deserialize;
 
-use crate::{error::Error, instances::ArgumentKind};
+use crate::{error::Error, profiles::ArgumentKind};
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ArgumentPreset {

@@ -81,7 +81,7 @@ update = Обновить
 
 search = Поиск...
 
-navbar-instances = { -profile(case: "plural", form: "uppercase") }
+navbar-profiles = { -profile(case: "plural", form: "uppercase") }
 navbar-settings = Настройки
 navbar-accounts = Аккаунты
 
@@ -131,12 +131,10 @@ inst-settings-launch-options-game-args-title = Кастомные аргумен
 inst-settings-launch-options-game-args-presets = Готовые аргументы Minecraft...
 inst-settings-launch-options-real-time-logging = Логи в реальном времени
 
-inst-delete-title = Удалить { -profile }
-inst-delete-msg = Это удалит все МИРЫ, { -mod(case: "screaming") }, { -resourcepack(case: "screaming") }, { -shaderpack(case: "screaming") } и ДРУГИЕ ДАННЫЕ. Вы уверены?
-inst-delete-success = Успешно удалён { -profile }!
-inst-delete-btn = Удалить (доступно через { $seconds })
+inst-move-to-trash-title = Переместить { -profile } в корзину
+inst-move-to-trash-warning = Это переместит { -profile } в корзину (в том числе и его миры и их достижения, сохранённые сервера и прочие данные). Вы уверены?
 
-inst-delete-fail = Не удалось удалить профиль, ошибка: { $error }
+inst-moved-to-trash = Успешно переместили { -profile } в корзину!
 
 inst-creation-title = Создание { -profile(case: "genetive") }
 inst-creation-manager = Менеджер { -profile(case: "genetive-plural") }
@@ -242,6 +240,9 @@ settings-mascot = Маскот
 
 settings-language = Язык
 
+settings-hardware-acceleration = Аппаратное ускорение
+    .info = Использует видеокарту для более плавной работы лаунчера. Требуется перезапуск!
+
 settings-automatic-java-download = Автоматически скачивать Java
 
 settings-automatic-java-download-missing = Когда нужная Java не скачана
@@ -258,7 +259,6 @@ settings-clear-cache = Очистить диск-кэш
 
 settings-about-version = Версия { $version }
 settings-about-made-by = Сделано { $authors }
-settings-about-made-with = Сделано с помощью
 settings-about-open-logs-folder = Открыть папку логов
 
 acc-add-offline = Добавить оффлайн аккаунт
@@ -284,6 +284,7 @@ dialog-error-account-title = Не удалось войти в аккаунт
 dialog-error-download-entries-title = Не удалось подготовить скачивание
 dialog-error-launching-profile-title = Не удалось запустить профиль
 dialog-error-delete-title = Не удалось удалить
+dialog-error-move-to-trash-title = Не удалось переместить { -profile } в корзину
 
 try-save-settings = Не удалось сохранить настройки, ошибка: { $error }.
 try-save-account-data = Не удалось сохранить данные об аккаунтах, ошибка: { $error }.

@@ -5,13 +5,13 @@ use crate::{
     fl,
     http_cache::{CachedToDisk, HttpCache},
     icons::{self, Icon},
-    instances::{Instance, InstanceModrinthData},
     loadable::Loadable,
     modrinth::{
         self, ModrinthCategory, ModrinthProject, ModrinthProjectType, ModrinthSearchHit,
         ModrinthSearchIndex, ModrinthSearchResult, ModrinthVersion, ModrinthVersionType,
         SearchConfig,
     },
+    profiles::{self, Profile},
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
         SECONDARY_TEXT_SIZE, TOOLTIP_GAP, TOOLTIP_PADDING, page_title, settings_row,
@@ -66,7 +66,7 @@ pub struct Modrinth {
 }
 
 pub enum ProjectIcon {
-    Image(image::Handle),
+    Image(image::Allocation),
     Svg(svg::Handle),
 }
 
@@ -85,10 +85,14 @@ pub enum Message {
     Search(String),
     SearchCooled,
     FocusSearchInput,
-    ImageLoaded {
+    IconLoaded {
         url: String,
         hash: String,
         data: Result<CachedToDisk, Error>,
+    },
+    IconAllocated {
+        url: String,
+        result: Result<image::Allocation, image::Error>,
     },
     ProjectPoppedIn(usize), // by item in Vec
     ProjectPoppedOut(usize),
@@ -140,7 +144,7 @@ pub enum Instruction {
 
 impl Modrinth {
     pub fn new(
-        profile: &Instance,
+        profile: &Profile,
         profile_id: usize,
         project_type: ModrinthProjectType,
         show_amount: u8,
@@ -177,7 +181,7 @@ impl Modrinth {
         (state, search_task)
     }
 
-    fn search(&mut self, profile: &Instance, show_amount: u8) -> Task<Message> {
+    fn search(&mut self, profile: &Profile, show_amount: u8) -> Task<Message> {
         let query = self.search.clone();
         let client_clone = self.http_client.clone();
         let page = self.page;
@@ -240,7 +244,7 @@ impl Modrinth {
         )
     }
 
-    fn get_project_versions(&mut self, profile: &Instance, id: String) -> Task<Message> {
+    fn get_project_versions(&mut self, profile: &Profile, id: String) -> Task<Message> {
         let client_clone = self.http_client.clone();
 
         let loader = (self.project_type == ModrinthProjectType::Mod)
@@ -262,7 +266,7 @@ impl Modrinth {
     pub fn update<'a>(
         &mut self,
         msg: Message,
-        profile: &Instance,
+        profile: &Profile,
         http_cache: &mut HttpCache,
         show_amount: &mut u8,
     ) -> Action<Instruction, Message> {
@@ -367,22 +371,39 @@ impl Modrinth {
                     }
                 }
             }
-            Message::ImageLoaded { url, hash, data } => match data {
+            Message::IconLoaded { url, hash, data } => match data {
                 Ok(cached_to_disk) => {
                     http_cache.0.insert(hash, cached_to_disk.new_entry);
 
-                    let project_icon = if let Some((_, ext)) = url.rsplit_once('=')
+                    if let Some((_, ext)) = url.rsplit_once('=')
                         && ext == "svg"
                     {
-                        ProjectIcon::Svg(svg::Handle::from_path(&cached_to_disk.path))
+                        self.icon_cache.insert(
+                            url,
+                            ProjectIcon::Svg(svg::Handle::from_path(cached_to_disk.path)),
+                        );
                     } else {
-                        ProjectIcon::Image(image::Handle::from_path(&cached_to_disk.path))
-                    };
-
-                    self.icon_cache.insert(url, project_icon);
+                        return Action::task(
+                            image::allocate(image::Handle::from_path(cached_to_disk.path)).map(
+                                move |result| Message::IconAllocated {
+                                    url: url.clone(),
+                                    result,
+                                },
+                            ),
+                        );
+                    }
                 }
                 Err(e) => {
-                    log::error!("failed to grab modrinth image: {:?}", e);
+                    log::error!("failed to grab modrinth icon: {:?}", e);
+                    return Action::instruction(Instruction::IconErrorToast(e.to_string()));
+                }
+            },
+            Message::IconAllocated { url, result } => match result {
+                Ok(allocation) => {
+                    self.icon_cache.insert(url, ProjectIcon::Image(allocation));
+                }
+                Err(e) => {
+                    log::error!("failed to allocate modrinth icon: {:?}", e);
                     return Action::instruction(Instruction::IconErrorToast(e.to_string()));
                 }
             },
@@ -417,7 +438,7 @@ impl Modrinth {
                             HttpCache::cache_to_disk(entry, &icon_url, |bytes| Ok(bytes), &client)
                                 .await
                         },
-                        move |data| Message::ImageLoaded {
+                        move |data| Message::IconLoaded {
                             url: icon_url_clone,
                             hash,
                             data,
@@ -674,7 +695,7 @@ impl Modrinth {
         } else {
             match self.icon_cache.get(url) {
                 Some(cached_icon) => match cached_icon {
-                    ProjectIcon::Image(handle) => image(handle)
+                    ProjectIcon::Image(allocation) => image(allocation.handle())
                         .height(64.0)
                         .width(64.0)
                         .content_fit(ContentFit::ScaleDown)
@@ -937,7 +958,7 @@ impl Modrinth {
     fn main_content<'a>(
         &'a self,
         mono_font: Font,
-        metadata: &'a InstanceModrinthData,
+        metadata: &'a profiles::ModrinthData,
         categories: &'a Loadable<Vec<ModrinthCategory>>,
         show_amount: &'a u8,
         formatter: &'a Option<CompactDecimalFormatter>,
@@ -1180,7 +1201,7 @@ impl Modrinth {
         &'a self,
         mono_font: Font,
         theme: Theme,
-        metadata: &'a InstanceModrinthData,
+        metadata: &'a profiles::ModrinthData,
         categories: &'a Loadable<Vec<ModrinthCategory>>,
         show_amount: &'a u8,
         formatter: &'a Option<CompactDecimalFormatter>,

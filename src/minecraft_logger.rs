@@ -1,5 +1,4 @@
 use crate::{
-    APP_ICON,
     action::Action,
     error::Error,
     fl,
@@ -36,7 +35,6 @@ impl Logger {
     pub fn new(profile_id: usize) -> (Self, Task<window::Id>, window::Id) {
         let (window_id, window_open_task) = window::open(window::Settings {
             size: Size::new(600.0, 400.0),
-            icon: APP_ICON.clone(),
             ..Default::default()
         });
 

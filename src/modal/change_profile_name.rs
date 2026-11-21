@@ -3,7 +3,7 @@ use super::Instruction;
 use crate::{
     action::Action,
     fl,
-    instances::MAX_DISPLAY_NAME_CHARS,
+    profiles::MAX_DISPLAY_NAME_CHARS,
     stylefns::{DIALOG_PADDING, PAGE_SPACING, PAIR_SPACING, dialog_title, weak_button},
 };
 use iced::{

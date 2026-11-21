@@ -79,6 +79,8 @@ pub enum Error {
     HttpDateParseFailed(Arc<httpdate::Error>),
     #[error("system time error: {0}")]
     SystemTimeError(Arc<SystemTimeError>),
+    #[error("move to trash error: {0}")]
+    FailedToMoveToTrash(Arc<trash::Error>),
     #[error("{0}")]
     Whatever(String), // for error messages that are so rare but could occur
 }
@@ -140,5 +142,11 @@ impl From<httpdate::Error> for Error {
 impl From<SystemTimeError> for Error {
     fn from(error: SystemTimeError) -> Self {
         Self::SystemTimeError(Arc::new(error))
+    }
+}
+
+impl From<trash::Error> for Error {
+    fn from(error: trash::Error) -> Self {
+        Self::FailedToMoveToTrash(Arc::new(error))
     }
 }

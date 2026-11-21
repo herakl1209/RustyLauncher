@@ -7,8 +7,8 @@ use crate::{
     accounts::{Account, SigninMethod},
     ely_patch::{AUTHLIB_INJECTOR_SERVER, authlib_injector_path, ely_authlib_path},
     error::Error,
-    instances::{Instance, Loader, LoaderInstall, MINECRAFT_DIR, UseElyPatch},
     mojang::{self, MOJANG_AUTHLIB_NAME, find_authlib_version},
+    profiles::{Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch},
 };
 use iced::{
     Task,
@@ -250,7 +250,7 @@ impl LaunchArgs {
     pub fn build(
         version_detail: mojang::VersionDetail,
         chosen_account: &Account,
-        profile: &Instance,
+        profile: &Profile,
         java_bin: PathBuf,
         java_major: u16,
     ) -> Result<Self, Error> {

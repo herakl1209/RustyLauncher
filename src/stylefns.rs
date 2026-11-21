@@ -1,7 +1,9 @@
 use iced::{
     Background, Border, Center, Fill,
     Length::Shrink,
-    Theme, Widget, border, color, mouse,
+    Theme, Widget, border, color,
+    font::Weight,
+    mouse,
     theme::palette,
     widget::{column, container, mouse_area, rich_text, row, span, text},
 };
@@ -240,21 +242,21 @@ pub fn backdrop(_: &Theme) -> container::Style {
 
 pub fn page_title<'a, Message>(title: impl text::IntoFragment<'a>) -> impl Widget<Message> {
     text(title)
-        .size(20)
+        .size(24)
         .wrapping(text::Wrapping::None)
         .ellipsis(text::Ellipsis::End)
 }
 
 pub fn dialog_title<'a, Message>(title: impl text::IntoFragment<'a>) -> impl Widget<Message> {
     text(title)
-        .size(24)
+        .size(28)
         .wrapping(text::Wrapping::None)
         .ellipsis(text::Ellipsis::End)
 }
 
 pub fn section_title<'a, Message>(title: impl text::IntoFragment<'a>) -> impl Widget<Message> {
     text(title)
-        .size(16)
+        .size(20)
         .wrapping(text::Wrapping::None)
         .ellipsis(text::Ellipsis::End)
 }

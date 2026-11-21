@@ -1,4 +1,4 @@
-use crate::{error::Error, instances::Loader, loadable::Loadable};
+use crate::{error::Error, loadable::Loadable, profiles::Loader};
 
 pub mod fabric_quilt;
 pub mod forge_neoforge;

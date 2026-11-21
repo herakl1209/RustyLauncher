@@ -8,7 +8,6 @@ mod ely_patch;
 mod error;
 mod http_cache;
 mod icons;
-mod instances;
 mod java;
 mod launch;
 mod loadable;
@@ -18,6 +17,7 @@ mod minecraft_logger;
 mod modal;
 mod modrinth;
 mod mojang;
+mod profiles;
 mod screen;
 mod settings;
 mod stylefns;
@@ -31,13 +31,9 @@ use crate::{
     content_reader::{Content, ContentType},
     download_streamer::{DownloadEntry, DownloadProgress, DownloadRequest, download_entries},
     ely_patch::{authlib_injector_path, ely_authlib_path},
-    error::{Error, Localizable},
+    error::Error,
     http_cache::{CachedToDisk, HttpCache},
     icons::LUCIDE_BYTES,
-    instances::{
-        Instance, InstanceMetadata, InstanceModrinthData, InstanceSettings, Loader, LoaderInstall,
-        MINECRAFT_DIR, UseElyPatch, create_instance, find_instances,
-    },
     launch::{LaunchArgs, NATIVES_DIR},
     loadable::Loadable,
     loaders::{
@@ -47,6 +43,10 @@ use crate::{
     modal::{Modal, ModalQueue, error::ErrorTitle},
     modrinth::{ModrinthCategory, ModrinthProjectType, ModrinthVersion, ModrinthVersionType},
     mojang::{VersionDetail, VersionManifest},
+    profiles::{
+        Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch, create_profile, find_profiles,
+        watch_profile_content,
+    },
     screen::Screen,
     settings::Settings,
     stylefns::{
@@ -58,17 +58,15 @@ use crate::{
 
 use fern::colors::{Color, ColoredLevelConfig};
 use iced::{
-    Center, Fill, Fit, Font, PowerPreference, Size, Subscription, Task, Theme, Widget, clipboard,
+    Backend, Center, Fill, Fit, Font, PowerPreference, Size, Subscription, Task, Theme, Widget,
+    backend, clipboard,
     font::{self, Family},
-    futures::{
-        SinkExt,
-        channel::{mpsc, oneshot},
-    },
-    keyboard, padding, stream, system, task, time,
+    futures::{StreamExt, channel::oneshot},
+    keyboard, padding, system, task, time,
     widget::{
         self, center, column, combo_box, container, image, opaque,
         operation::{focus_next, focus_previous},
-        qr_code, right, row, scrollable, space, stack, text, void,
+        right, row, scrollable, space, stack, text, void,
     },
     window,
 };
@@ -166,10 +164,6 @@ pub static GEIST_MONO_FONT: Font = Font {
     ..Font::MONOSPACE
 };
 
-pub static APP_ICON_BYTES: &[u8] = include_bytes!("../assets/icon.png");
-pub static APP_ICON: LazyLock<Option<window::Icon>> =
-    LazyLock::new(|| window::icon::from_file_data(APP_ICON_BYTES, None).ok());
-
 fn main() -> iced::Result {
     use owo_colors::OwoColorize;
 
@@ -212,13 +206,24 @@ fn main() -> iced::Result {
         .apply()
         .unwrap();
 
-    iced::daemon(App::new, App::update, App::view)
+    let settings = Settings::fetch();
+    let hardware_acceleration_enabled = settings
+        .as_ref()
+        .map(|settings| settings.use_hardware_acceleration)
+        .unwrap_or(true);
+
+    iced::daemon(move || App::new(settings.clone()), App::update, App::view)
         .title(App::title)
         .theme(App::theme)
         .subscription(App::subscription)
         .scale_factor(App::scale_factor)
         .settings(iced::Settings {
             power_preference: PowerPreference::HighPerformance,
+            backend: if hardware_acceleration_enabled {
+                Backend::Hardware(backend::Api::Best)
+            } else {
+                Backend::Software
+            },
             ..Default::default()
         })
         .fonts([GEIST_BYTES, GEIST_MONO_BYTES, LUCIDE_BYTES])
@@ -234,7 +239,7 @@ pub struct App {
     http_cache: HttpCache,
     http_client: reqwest::Client,
     cached_java_installations: Option<Vec<java::Install>>,
-    cached_instances: Loadable<instances::Cache>,
+    cached_profiles: Loadable<profiles::Cache>,
     cached_vm: Loadable<VersionManifest>,
     cached_loaders: loaders::Cache,
     cached_modrinth_categories: Loadable<Vec<ModrinthCategory>>,
@@ -288,13 +293,13 @@ impl Drop for App {
             Screen::Modrinth(screen::Modrinth { profile_id, .. }) => Some(profile_id),
             _ => None,
         }) && let Some(profile) = self
-            .cached_instances
+            .cached_profiles
             .maybe_get()
             .and_then(|c| c.get(settings_save_id))
         {
             if let Err(e) = profile
                 .settings
-                .save(&InstanceSettings::path(&profile.path))
+                .save(&profiles::Settings::path(&profile.path))
             {
                 log::error!(
                     "failed to save profile settings for profile path {:?}, error: {:?}",
@@ -304,11 +309,11 @@ impl Drop for App {
             }
         }
 
-        if let Some(cache) = self.cached_instances.maybe_get() {
+        if let Some(cache) = self.cached_profiles.maybe_get() {
             for (_, profile) in cache.iter() {
                 if let Err(e) = profile
                     .metadata
-                    .save(&InstanceMetadata::path(&profile.path))
+                    .save(&profiles::Metadata::path(&profile.path))
                 {
                     log::error!(
                         "failed to save instance metadata for profile path: {:?}, err: {:?}",
@@ -328,14 +333,14 @@ pub enum Message {
     NavbarScreen(NavbarScreen),
     ProfileSettings(screen::profile_settings::Message),
     ProfileSettingsSaved(Result<(), Error>),
-    ProfileDeleted {
+    MovedProfileToTrash {
         id: usize,
-        result: Result<(), Arc<std::io::Error>>,
+        result: Result<(), Error>,
     },
     Profiles(screen::profiles::Message),
     Settings(screen::settings::Message),
     Accounts(screen::accounts::Message),
-    ProfileCreated(Result<Instance, Error>),
+    ProfileCreated(Result<Profile, Error>),
     ProfileVersionDetailRead {
         id: usize,
         result: Result<VersionDetailRead, Error>,
@@ -347,7 +352,7 @@ pub enum Message {
     },
     ProfileExited(usize),
     AnimationTick,
-    InstancesScanned(Result<instances::Cache, Error>),
+    ProfilesScanned(Result<profiles::Cache, Error>),
     JavaInstallationsScanned(Vec<java::Install>),
     ManifestLoaded(mojang::ManifestLoaded),
     DownloadEntriesReceived {
@@ -442,13 +447,14 @@ enum Instruction {
 }
 
 impl App {
-    fn new() -> (Self, Task<Message>) {
+    fn new(settings: Result<Settings, Error>) -> (Self, Task<Message>) {
         let system_locale = localize::localize().language.as_str().to_owned();
 
         let icu_locale = system_locale.parse::<icu::locale::Locale>().ok();
 
         let mut modal_queue = ModalQueue::default();
-        let settings = match Settings::fetch() {
+
+        let settings = match settings {
             Ok(settings) => settings,
             Err(error) => {
                 log::error!("failed to load settings: {:?}", error);
@@ -494,7 +500,6 @@ impl App {
         let (main_window_id, open_main_window) = window::open(window::Settings {
             min_size: Some(Size::new(700.0, 600.0)),
             size: Size::new(settings.window_size.width, settings.window_size.height),
-            icon: APP_ICON.clone(),
             ..Default::default()
         });
 
@@ -533,7 +538,7 @@ impl App {
                 .unwrap(),
             http_cache,
             cached_java_installations: None,
-            cached_instances: Loadable::Loading,
+            cached_profiles: Loadable::Loading,
             cached_vm: Loadable::NotAsked,
             cached_loaders: loaders::Cache::new(),
             cached_modrinth_categories: Loadable::NotAsked,
@@ -574,11 +579,11 @@ impl App {
                 Task::batch([
                     Task::perform(
                         async move {
-                            tokio::task::spawn_blocking(move || find_instances())
+                            tokio::task::spawn_blocking(move || find_profiles())
                                 .await
                                 .unwrap()
                         },
-                        Message::InstancesScanned,
+                        Message::ProfilesScanned,
                     ),
                     Task::perform(java::scan_directories(), Message::JavaInstallationsScanned),
                     Task::perform(
@@ -594,8 +599,6 @@ impl App {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        let now = time::Instant::now();
-
         let window_close = window::close_events().map(Message::WindowCloseRequested);
 
         let window_resize =
@@ -636,117 +639,36 @@ impl App {
             _ => None,
         });
 
-        let delete_anim = if let Screen::ProfileSettings(screen) = &self.screen
-            && let screen::profile_settings::Page::Delete { animation } = &screen.page
-            && animation.is_animating(now)
-        {
-            time::every(time::Duration::from_secs_f32(0.5)).map(|_| Message::AnimationTick)
-        } else {
-            Subscription::none()
-        };
-
         let account_refresh_subscription =
             time::every(time::minutes(30)).map(|_| Message::RefreshAccounts);
 
-        let profile_content_subscriptions: Subscription<Message> = if let Some(profiles) =
-            self.cached_instances.maybe_get()
-        {
-            Subscription::batch(profiles.iter().map(|(id, profile)| {
-                let minecraft_dir = profile.path.join(MINECRAFT_DIR);
+        let profile_content_subscriptions: Subscription<Message> =
+            if let Some(profiles) = self.cached_profiles.maybe_get() {
+                Subscription::batch(profiles.iter().map(|(profile_id, profile)| {
+                    let minecraft_dir = profile.path.join(MINECRAFT_DIR);
+                    let profile_id = *profile_id;
 
-                Subscription::run_with(
-                    (
-                        *id,
-                        minecraft_dir,
-                    ),
-                    |(profile_id, minecraft_dir)| {
-                        let minecraft_dir = minecraft_dir.clone();
-                        let profile_id = *profile_id;
+                    Subscription::run_with(
+                        (profile_id, minecraft_dir),
+                        |(profile_id, minecraft_dir)| {
+                            let profile_id = profile_id.clone();
 
-                        stream::channel(1, async move |mut output| {
-                            use notify::{Event, RecursiveMode, Watcher};
-
-                            let (tx, mut rx) = mpsc::unbounded::<notify::Result<Event>>();
-
-                            let mut watcher =
-                                match notify::recommended_watcher(move |event_result| {
-                                    let _ = tx.unbounded_send(event_result);
-                                }) {
-                                    Ok(watcher) => watcher,
-                                    Err(e) => {
-                                        log::error!(
-                                            "failed to get recommended_watcher, error: {:?}",
-                                            e
-                                        );
-                                        return;
-                                    }
-                                };
-
-                            let (mod_dir, resourcepack_dir, shaderpack_dir) = (minecraft_dir.join("mods"), minecraft_dir.join("resourcepacks"), minecraft_dir.join("shaderpacks"));
-
-                            let mut paths = watcher.paths_mut();
-
-                            for path in
-                                [minecraft_dir, mod_dir, resourcepack_dir, shaderpack_dir]
-                                    .into_iter()
-                            {
-                                if !path.exists() {
-                                    continue;
-                                };
-
-                                if let Err(e) = paths.add(&path, RecursiveMode::NonRecursive) {
-                                    log::error!(
-                                        "failed to add watcher path, path: {}, error: {:?}",
-                                        path.display(),
-                                        e
-                                    );
-                                    return;
+                            watch_profile_content(minecraft_dir.clone()).map(move |event| {
+                                Message::ProfileFolderChanges {
+                                    profile_id: profile_id.clone(),
+                                    event,
                                 }
-                            }
-
-                            if let Err(e) = paths.commit() {
-                                log::error!("failed to commit watcher paths: {:?}", e);
-                                return;
-                            };
-
-                            while let Ok(Ok(event)) = rx.recv().await {
-                                // handle new folder creations
-                                if matches!(event.kind, notify::EventKind::Create(_)) {
-                                    for path in event.paths.iter() {
-                                        if path.is_dir() && ["mods", "resourcepacks", "shaderpacks"].into_iter().any(|folder| path.ends_with(folder)) {
-                                            if let Err(e) = watcher.watch(&path, RecursiveMode::NonRecursive) {
-                                                log::error!("failed to add new watcher path, path: {}, error: {:?}", path.display(), e);
-                                                return;
-                                            }
-                                        }
-                                    }
-
-                                    continue
-                                };
-
-                                if let Err(e) = output
-                                    .send(Message::ProfileFolderChanges { profile_id, event })
-                                    .await
-                                {
-                                    log::error!(
-                                        "failed to output profile folder event: {:?}",
-                                        e
-                                    );
-                                    break;
-                                }
-                            }
-                        })
-                    },
-                )
-            }))
-        } else {
-            Subscription::none()
-        };
+                            })
+                        },
+                    )
+                }))
+            } else {
+                Subscription::none()
+            };
 
         Subscription::batch([
             window_close,
             window_resize,
-            delete_anim,
             keybinds,
             tab_keybind,
             account_refresh_subscription,
@@ -774,7 +696,7 @@ impl App {
                 };
 
                 let Some(mut profile) = self
-                    .cached_instances
+                    .cached_profiles
                     .maybe_get_mut()
                     .and_then(|c| c.get_mut(&screen.profile_id))
                 else {
@@ -800,9 +722,9 @@ impl App {
                     });
                 }
             }
-            Message::ProfileDeleted { id, result } => match result {
+            Message::MovedProfileToTrash { id, result } => match result {
                 Ok(_) => {
-                    if let Some(cache) = self.cached_instances.maybe_get_mut() {
+                    if let Some(cache) = self.cached_profiles.maybe_get_mut() {
                         cache.shift_remove(&id);
 
                         for (i, (_, profile)) in cache.iter_mut().enumerate() {
@@ -810,14 +732,14 @@ impl App {
                             // data will be saved on app drop
                         }
 
-                        return self.show_toast(toaster::success(fl!("inst-delete-success")));
+                        return self.show_toast(toaster::success(fl!("inst-moved-to-trash")));
                     }
                 }
-                Err(e) => {
-                    return self.show_toast(toaster::danger(fl!(
-                        "inst-delete-fail",
-                        error = e.localize()
-                    )));
+                Err(error) => {
+                    self.queue_modal(Modal::Error {
+                        title: ErrorTitle::MoveToTrash,
+                        error,
+                    });
                 }
             },
             Message::Modrinth(modrinth_message) => {
@@ -826,7 +748,7 @@ impl App {
                 };
 
                 let Some(profile) = self
-                    .cached_instances
+                    .cached_profiles
                     .maybe_get()
                     .and_then(|c| c.get(&screen.profile_id))
                 else {
@@ -850,7 +772,7 @@ impl App {
                 return instruction_task.chain(action.task);
             }
             Message::Profiles(profile_message) => {
-                let action = screen::profiles::update(profile_message, &mut self.cached_instances)
+                let action = screen::profiles::update(profile_message, &mut self.cached_profiles)
                     .map_instruction(Instruction::Profiles)
                     .map(Message::Profiles);
 
@@ -894,7 +816,7 @@ impl App {
             }
             Message::ProfileCreated(result) => match result {
                 Ok(profile) => {
-                    let Some(profiles) = self.cached_instances.maybe_get_mut() else {
+                    let Some(profiles) = self.cached_profiles.maybe_get_mut() else {
                         // this effectively can't happen as the profile creation dialog is disabled before profiles load in
                         return Task::none();
                     };
@@ -933,8 +855,8 @@ impl App {
             Message::ProfileVersionDetailRead { id, result } => match result {
                 Ok(version_detail_read) => match version_detail_read {
                     VersionDetailRead::Continue(version_detail) => {
-                        let Some(Instance { path, .. }) =
-                            self.cached_instances.maybe_get().and_then(|c| c.get(&id))
+                        let Some(Profile { path, .. }) =
+                            self.cached_profiles.maybe_get().and_then(|c| c.get(&id))
                         else {
                             return Task::none();
                         };
@@ -981,7 +903,7 @@ impl App {
                     return Task::none();
                 };
 
-                let Some(profile) = self.cached_instances.maybe_get().and_then(|c| c.get(&id))
+                let Some(profile) = self.cached_profiles.maybe_get().and_then(|c| c.get(&id))
                 else {
                     return Task::none();
                 };
@@ -1103,14 +1025,14 @@ impl App {
                     self.toaster.remove(position);
                 }
             }
-            Message::InstancesScanned(result) => match result {
+            Message::ProfilesScanned(result) => match result {
                 Ok(mut list) => {
                     list.sort_by_key(|_, i| i.metadata.index);
-                    self.cached_instances = Loadable::Loaded(list);
+                    self.cached_profiles = Loadable::Loaded(list);
                 }
                 Err(e) => {
-                    log::error!("failed to scan instances: {:?}", e);
-                    self.cached_instances = Loadable::Failed(e);
+                    log::error!("failed to scan profiles: {:?}", e);
+                    self.cached_profiles = Loadable::Failed(e);
                 }
             },
             Message::JavaInstallationsScanned(installations) => {
@@ -1260,7 +1182,7 @@ impl App {
                 let task = match request {
                     DownloadRequest::Profile(id) => {
                         let Some(profile) = self
-                            .cached_instances
+                            .cached_profiles
                             .maybe_get_mut()
                             .and_then(|c| c.get_mut(&id))
                         else {
@@ -1277,7 +1199,7 @@ impl App {
                             }
                         };
 
-                        let path = InstanceMetadata::path(&profile.path);
+                        let path = profiles::Metadata::path(&profile.path);
 
                         Task::chain(Task::future(async move {
                             match tokio::fs::write(&path, encoded).await {
@@ -1293,14 +1215,14 @@ impl App {
                         project_type,
                     } => {
                         let Some(profile) = self
-                            .cached_instances
+                            .cached_profiles
                             .maybe_get_mut()
                             .and_then(|c| c.get_mut(&profile_id))
                         else {
                             return Task::none();
                         };
 
-                        let new_metadata = InstanceModrinthData::resolve_downloads(versions);
+                        let new_metadata = profiles::ModrinthData::resolve_downloads(versions);
 
                         let project_folder =
                             profile.path.join(MINECRAFT_DIR).join(match project_type {
@@ -1336,7 +1258,7 @@ impl App {
                             }
                         };
 
-                        let path = InstanceModrinthData::path(&profile.path);
+                        let path = profiles::ModrinthData::path(&profile.path);
 
                         Task::future(
                             async move {
@@ -1456,7 +1378,7 @@ impl App {
                     modal::Message::JavaPicker(java_picker_message) => {
                         if let Modal::JavaPicker(java_picker_modal) = modal
                             && let Some(profile) = self
-                                .cached_instances
+                                .cached_profiles
                                 .maybe_get_mut()
                                 .and_then(|c| c.get_mut(&java_picker_modal.profile_id))
                         {
@@ -1533,11 +1455,7 @@ impl App {
                     modal::Message::KillProfile(kill_profile_message) => match kill_profile_message
                     {
                         modal::kill_profile::Message::Kill => {
-                            if let Modal::KillProfile(id) = modal {
-                                Action::instruction(modal::Instruction::KillProfile(*id))
-                            } else {
-                                Action::none()
-                            }
+                            Action::instruction(modal::Instruction::KillProfile)
                         }
                         modal::kill_profile::Message::Cancel => {
                             Action::instruction(modal::Instruction::Close)
@@ -1550,6 +1468,16 @@ impl App {
                                 .map(modal::Message::UpdateCheck)
                         } else {
                             Action::none()
+                        }
+                    }
+                    modal::Message::MoveProfileToTrash(move_profile_to_trash_message) => {
+                        match move_profile_to_trash_message {
+                            modal::move_profile_to_trash::Message::Yes => {
+                                Action::instruction(modal::Instruction::MoveProfileToTrash)
+                            }
+                            modal::move_profile_to_trash::Message::No => {
+                                Action::instruction(modal::Instruction::Close)
+                            }
                         }
                     }
                     modal::Message::Close => Action::instruction(modal::Instruction::Close),
@@ -1587,9 +1515,8 @@ impl App {
                                 if let Some(Modal::OAuth(oauth_state)) = self.modal.as_mut() {
                                     *oauth_state = modal::OAuth::Loaded {
                                         user_code: device_code.user_code.clone(),
-                                        link: "https://account.ely.by/code".to_string(),
-                                        qr_data: qr_code::Data::new("https://account.ely.by/code")
-                                            .ok(),
+                                        link: accounts::DEVICE_CODE_USER_URL.to_string(),
+                                        qr_data: accounts::generate_qr_code_data(),
                                     }
                                 };
 
@@ -1748,12 +1675,12 @@ impl App {
                 }
             },
             Message::ProfileFolderChanges { profile_id, event } => {
-                let Some(Instance {
+                let Some(Profile {
                     content_cache,
                     rinth_meta,
                     ..
                 }) = self
-                    .cached_instances
+                    .cached_profiles
                     .maybe_get_mut()
                     .and_then(|c| c.get_mut(&profile_id))
                 else {
@@ -1850,8 +1777,8 @@ impl App {
 
                 match result {
                     Ok(content) => {
-                        let Some(Instance { content_cache, .. }) = self
-                            .cached_instances
+                        let Some(Profile { content_cache, .. }) = self
+                            .cached_profiles
                             .maybe_get_mut()
                             .and_then(|c| c.get_mut(&profile_id))
                         else {
@@ -1960,7 +1887,7 @@ impl App {
                     match hover_instruction.event {
                         screen::profiles::Event::Play => {
                             let Some(profile) = self
-                                .cached_instances
+                                .cached_profiles
                                 .maybe_get()
                                 .and_then(|c| c.get(&hover_instruction.id))
                             else {
@@ -2047,13 +1974,7 @@ impl App {
                             ));
                         }
                         screen::profiles::Event::Delete => {
-                            self.screen = Screen::ProfileSettings(screen::ProfileSettings {
-                                profile_id: hover_instruction.id,
-                                page: screen::profile_settings::Page::Delete {
-                                    animation: screen::profile_settings::delete_animation(),
-                                },
-                                ..Default::default()
-                            });
+                            self.queue_modal(Modal::MoveProfileToTrash(hover_instruction.id));
                         }
                         screen::profiles::Event::Kill => {
                             self.queue_modal(Modal::KillProfile(hover_instruction.id))
@@ -2153,7 +2074,7 @@ impl App {
                 };
 
                 let Some(profile) = self
-                    .cached_instances
+                    .cached_profiles
                     .maybe_get_mut()
                     .and_then(|c| c.get_mut(&profile_settings_screen.profile_id))
                 else {
@@ -2169,18 +2090,8 @@ impl App {
                         self.screen = Screen::Profiles;
 
                         return Task::perform(
-                            async move { settings.save(&InstanceSettings::path(&path)) },
+                            async move { settings.save(&profiles::Settings::path(&path)) },
                             Message::ProfileSettingsSaved,
-                        );
-                    }
-                    screen::profile_settings::Instruction::Delete => {
-                        let id = profile_settings_screen.profile_id;
-
-                        self.screen = Screen::Profiles;
-
-                        return Task::perform(
-                            async move { tokio::fs::remove_dir_all(&path).await.map_err(Arc::new) },
-                            move |result| Message::ProfileDeleted { id, result },
                         );
                     }
                     screen::profile_settings::Instruction::Modrinth(project_type) => {
@@ -2414,7 +2325,7 @@ impl App {
                     install,
                     version,
                 } => {
-                    let next_index = self.cached_instances.maybe_get().map_or(0, |c| {
+                    let next_index = self.cached_profiles.maybe_get().map_or(0, |c| {
                         c.iter().map(|(_, p)| p.metadata.index).max().unwrap_or(0) + 1
                     });
 
@@ -2423,7 +2334,7 @@ impl App {
                     return Task::perform(
                         async move {
                             tokio::task::spawn_blocking(move || {
-                                create_instance(name, install, version, next_index)
+                                create_profile(name, install, version, next_index)
                             })
                             .await
                             .unwrap()
@@ -2437,7 +2348,7 @@ impl App {
                         profile_id,
                     })) = self.modal.take()
                         && let Some(display_name) = self
-                            .cached_instances
+                            .cached_profiles
                             .maybe_get_mut()
                             .and_then(|c| c.get_mut(&profile_id))
                             .map(|profile| &mut profile.settings.display_name)
@@ -2454,7 +2365,7 @@ impl App {
                         ..
                     })) = self.modal.take()
                         && let Some(profile) = self
-                            .cached_instances
+                            .cached_profiles
                             .maybe_get_mut()
                             .and_then(|c| c.get_mut(&profile_id))
                     {
@@ -2498,18 +2409,34 @@ impl App {
                         Message::JavaInstallationsScanned,
                     );
                 }
-                modal::Instruction::KillProfile(id) => {
-                    if matches!(self.modal, Some(Modal::KillProfile(_))) {
-                        self.modal = self.modal_queue.next();
-                    };
-
-                    if let Some(sender) = self.running_profiles.remove(&id) {
+                modal::Instruction::KillProfile => {
+                    if let Some(Modal::KillProfile(id)) = self.modal.take()
+                        && let Some(sender) = self.running_profiles.remove(&id)
+                    {
                         if let Err(error) = sender.send(()) {
                             log::error!(
                                 "failed to send kill signal to profile via oneshot: {:?}",
                                 error
                             );
                         };
+                    }
+                }
+                modal::Instruction::MoveProfileToTrash => {
+                    if let Some(Modal::MoveProfileToTrash(id)) = self.modal.take()
+                        && let Some(Profile { path, .. }) =
+                            self.cached_profiles.maybe_get().and_then(|c| c.get(&id))
+                    {
+                        let path = path.clone();
+
+                        return Task::perform(
+                            async move {
+                                tokio::task::spawn_blocking(move || trash::delete(path))
+                                    .await
+                                    .unwrap()?;
+                                Ok(())
+                            },
+                            move |result| Message::MovedProfileToTrash { id, result },
+                        );
                     }
                 }
                 modal::Instruction::UpdateContent => {
@@ -2550,7 +2477,7 @@ impl App {
                     };
 
                     let Some(profile) = self
-                        .cached_instances
+                        .cached_profiles
                         .maybe_get()
                         .and_then(|c| c.get(&logger.profile_id))
                     else {
@@ -2631,7 +2558,7 @@ impl App {
     fn title(&self, id: window::Id) -> String {
         if let Some(logger) = self.minecraft_loggers.get(&id) {
             let Some(profile_name) = self
-                .cached_instances
+                .cached_profiles
                 .maybe_get()
                 .and_then(|c| c.get(&logger.profile_id))
                 .map(|profile| profile.settings.display_name.as_str())
@@ -2662,7 +2589,7 @@ impl App {
     fn view(&self, id: window::Id) -> impl Widget<Message> {
         if let Some(logger) = self.minecraft_loggers.get(&id) {
             let Some(profile_name) = self
-                .cached_instances
+                .cached_profiles
                 .maybe_get()
                 .and_then(|c| c.get(&logger.profile_id))
                 .map(|profile| profile.settings.display_name.as_str())
@@ -2681,7 +2608,7 @@ impl App {
 
         let screen_view = match &self.screen {
             Screen::Profiles => screen::profiles::view(
-                &self.cached_instances,
+                &self.cached_profiles,
                 &self.running_profiles,
                 self.monospace_font.clone(),
             )
@@ -2703,7 +2630,7 @@ impl App {
                 .boxed(),
             Screen::ProfileSettings(screen) => {
                 if let Some(inst) = self
-                    .cached_instances
+                    .cached_profiles
                     .maybe_get()
                     .and_then(|c| c.get(&screen.profile_id))
                 {
@@ -2717,7 +2644,7 @@ impl App {
             }
             Screen::Modrinth(screen) => {
                 if let Some(inst) = self
-                    .cached_instances
+                    .cached_profiles
                     .maybe_get()
                     .and_then(|c| c.get(&screen.profile_id))
                 {
@@ -2742,7 +2669,7 @@ impl App {
             Screen::Profiles => Some(
                 screen::profiles::sidebar(
                     &self.settings.appearance.icon,
-                    self.cached_instances.is_loading(),
+                    self.cached_profiles.is_loading(),
                 )
                 .map(Message::Profiles)
                 .boxed(),
@@ -2798,7 +2725,7 @@ impl App {
 
         let navbar = container(match &self.screen {
             Screen::ProfileSettings(_) => back_btn(
-                fl!("navbar-instances"),
+                fl!("navbar-profiles"),
                 Message::ProfileSettings(screen::profile_settings::Message::Close),
             )
             .boxed(),
@@ -2831,8 +2758,8 @@ impl App {
 
                 row![
                     nav_btn(
-                        icons::instances().view().boxed(),
-                        fl!("navbar-instances"),
+                        icons::profiles().view().boxed(),
+                        fl!("navbar-profiles"),
                         Message::NavbarScreen(NavbarScreen::Profiles),
                         matches!(self.screen, Screen::Profiles)
                     ),
@@ -2936,7 +2863,7 @@ impl App {
                                 .boxed(),
                             Modal::JavaPicker(modal) => {
                                 if let Some(profile) = self
-                                    .cached_instances
+                                    .cached_profiles
                                     .maybe_get()
                                     .and_then(|c| c.get(&modal.profile_id))
                                 {
@@ -2997,7 +2924,7 @@ impl App {
                                     if let Some(java_installations) =
                                         &self.cached_java_installations
                                     {
-                                        self.cached_instances
+                                        self.cached_profiles
                                             .maybe_get()
                                             .and_then(|c| {
                                                 let bin = c
@@ -3028,8 +2955,8 @@ impl App {
                                 .map(modal::Message::KillProfile)
                                 .boxed(),
                             Modal::UpdateCheck(update_check) => {
-                                if let Some(Instance { rinth_meta, .. }) = self
-                                    .cached_instances
+                                if let Some(Profile { rinth_meta, .. }) = self
+                                    .cached_profiles
                                     .maybe_get()
                                     .and_then(|c| c.get(&update_check.profile_id))
                                 {
@@ -3041,6 +2968,9 @@ impl App {
                                     void().boxed()
                                 }
                             }
+                            Modal::MoveProfileToTrash(_) => modal::move_profile_to_trash::view()
+                                .map(modal::Message::MoveProfileToTrash)
+                                .boxed(),
                         }
                         .map(Message::Modal),
                     )
@@ -3071,7 +3001,7 @@ impl App {
         let (task, handle) = Task::abortable(match &request {
             DownloadRequest::Profile(profile_id) => {
                 let Some(profile) = self
-                    .cached_instances
+                    .cached_profiles
                     .maybe_get()
                     .and_then(|c| c.get(profile_id))
                 else {
@@ -3355,8 +3285,8 @@ impl App {
                 project_type,
                 versions,
             } => {
-                let Some(Instance { path, .. }) = self
-                    .cached_instances
+                let Some(Profile { path, .. }) = self
+                    .cached_profiles
                     .maybe_get()
                     .and_then(|c| c.get(profile_id))
                 else {

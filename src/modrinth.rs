@@ -6,7 +6,7 @@ use tokio::{fs::File, io::AsyncReadExt};
 use crate::{
     download_streamer::{self, DownloadEntry},
     error::Error,
-    instances::Loader,
+    profiles::Loader,
 };
 use std::{
     collections::HashMap,

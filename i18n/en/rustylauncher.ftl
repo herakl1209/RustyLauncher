@@ -76,7 +76,7 @@ update = Update
 search = Search...
 watermelon = Watermelon.
 
-navbar-instances = { -profile(case: "plural") }
+navbar-profiles = { -profile(case: "plural") }
 navbar-settings = Settings
 navbar-accounts = Accounts
 
@@ -125,12 +125,10 @@ inst-settings-launch-options-game-args-title = Custom game arguments
 inst-settings-launch-options-game-args-presets = Game argument presets...
 inst-settings-launch-options-real-time-logging = Real time logging
 
-inst-delete-title = Delete profile
-inst-delete-msg = This will permanently delete all WORLDS,  { -mod(case: "screaming") }, { -resourcepack(case: "screaming") }, { -shaderpack(case: "screaming") } and OTHER DATA. Are you sure?
-inst-delete-success = Successfully deleted { -profile }!
-inst-delete-btn = Delete (available in { $seconds })
+inst-move-to-trash-title = Move { -profile } to trash
+inst-move-to-trash-warning = This will the { -profile } to trash (worlds & their achievements, saved servers and other data). Are you sure?
 
-inst-delete-fail = Failed to delete profile, error: { $error }
+inst-moved-to-trash = Successfully moved { -profile } to trash!
 
 inst-creation-title = { -profile(form: "uppercase") } creation
 inst-creation-manager = { -profile(form: "uppercase") } manager
@@ -235,6 +233,9 @@ settings-mascot = Mascot
 
 settings-language = Language
 
+settings-hardware-acceleration = Hardware acceleration
+    .info = Use the GPU for a smoother launcher experience. Requires restart!
+
 settings-automatic-java-download = Automatically download Java
 
 settings-automatic-java-download-missing = Required Java is missing
@@ -255,7 +256,6 @@ settings-reset = Reset settings to defaults
 
 settings-about-version = Version { $version }
 settings-about-made-by = Made by { $authors }
-settings-about-made-with = Made with
 settings-about-open-logs-folder = Open logs folder
 
 acc-add-offline = Add offline account
@@ -281,6 +281,7 @@ dialog-error-account-title = Failed to login
 dialog-error-download-entries-title = Failed to prepare download
 dialog-error-launching-profile-title = Failed to launch profile
 dialog-error-delete-title = Failed to delete
+dialog-error-move-to-trash-title = Failed to move to trash
 
 try-save-settings = Failed to save settings, error: { $error }.
 try-save-account-data = Failed to save account data, error: { $error }.
