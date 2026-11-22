@@ -2,7 +2,7 @@ use std::ops::{RangeFrom, RangeInclusive};
 
 use serde::Deserialize;
 
-use crate::{error::Error, profiles::ArgumentKind};
+use crate::{META_SERVER, error::Error, profiles::ArgumentKind};
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ArgumentPreset {
@@ -48,7 +48,7 @@ pub struct Preset {
 
 pub async fn get_argument_presets(client: &reqwest::Client) -> Result<Vec<ArgumentPreset>, Error> {
     Ok(client
-        .get(format!("{}/presets.json", env!("META_SERVER")))
+        .get(format!("{META_SERVER}/presets.json"))
         .send()
         .await?
         .error_for_status()?

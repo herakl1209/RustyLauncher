@@ -31,6 +31,8 @@ path = Путь
 name = Имя
 checking = Проверка...
 update = Обновить
+left = Лево
+right = Право
 
 -mod = { $case ->
    *[nominative] мод
@@ -229,7 +231,7 @@ settings-about = О приложении
 settings-themes = Темы
 settings-custom-themes = Кастомные темы
 
-settings-no-themes-found = Не найдено тем :(
+settings-sidebar-placement = Размещение боковой панели
 
 settings-scale-factor = Масштаб
     .info = Это управляет масштабом всех окон приложения.
@@ -279,11 +281,12 @@ dialog-error-themes-title = Не удалось загрузить тему
 dialog-error-account-store-title = Не удалось загрузить/сохранить данные об аккаунтах
 dialog-error-cache-title = Не удалось загрузить диск-кэш
 dialog-error-inst-settings-title = Не удалось сохранить настройки { -profile(case: "genetive") }
+dialog-error-inst-metadata-title = Не удалось сохранить метаданные { -profile(case: "genetive") }
+dialog-error-rinth-download-task-title = Не удалось сохранить метаданные { -content-store } { -profile(case: "genetive") }
 dialog-error-inst-creation-title = Не удалось создать { -profile }
 dialog-error-account-title = Не удалось войти в аккаунт
 dialog-error-download-entries-title = Не удалось подготовить скачивание
 dialog-error-launching-profile-title = Не удалось запустить профиль
-dialog-error-delete-title = Не удалось удалить
 dialog-error-move-to-trash-title = Не удалось переместить { -profile } в корзину
 
 try-save-settings = Не удалось сохранить настройки, ошибка: { $error }.
@@ -366,6 +369,10 @@ zip-error-unsupported-archive = Ошибка при работе с zip: неп�
 
 join-paths-error = Ошибка при соединении путей к файлам. Это очень редкая ошибка которая не должна происходить. Попробуйте переустановить { -profile }. Ошибка: { $error }.
 image-operation-error = Ошибка действия с картинкой: { $error }.
+http-date-error = Ошибка при парсинге даты http: { $error }.
+system-time-error = Ошибка Системного Времени!! { $error }.
+move-to-trash-error = Ошибка при передвижении в корзину: { $error }.
+tokio-join-error = Ошибка при соединении tokio: { $error }.
 
 no-file-picked-error = Не выбран файл!
 
@@ -397,3 +404,5 @@ kill-profile-text = Это преостановит { -profile } и возмож
 
 update-checker = Проверка обновлений
 update-checker-select-for-update = Выберите новые версии на скачивание
+
+moved-to-trash = Успешно переместили в корзину!

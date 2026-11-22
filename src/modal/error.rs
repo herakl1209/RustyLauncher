@@ -18,11 +18,12 @@ pub enum ErrorTitle {
     FetchCache,
     LoadThemes,
     SaveProfileSettings,
+    SaveProfileMetadata,
+    DoRinthDownloadTask,
     CreateProfile,
     AccountAuth,
     BuildDownloadEntries,
     LaunchingProfile,
-    DeleteContent,
     MoveToTrash,
 }
 
@@ -38,11 +39,12 @@ pub fn view<'a>(
             ErrorTitle::FetchCache => fl!("dialog-error-cache-title"),
             ErrorTitle::LoadThemes => fl!("dialog-error-themes-title"),
             ErrorTitle::SaveProfileSettings => fl!("dialog-error-inst-settings-title"),
+            ErrorTitle::SaveProfileMetadata => fl!("dialog-error-inst-metadata-title"),
+            ErrorTitle::DoRinthDownloadTask => fl!("dialog-error-rinth-download-task-title"),
             ErrorTitle::CreateProfile => fl!("dialog-error-inst-creation-title"),
             ErrorTitle::AccountAuth => fl!("dialog-error-account-title"),
             ErrorTitle::BuildDownloadEntries => fl!("dialog-error-download-entries-title"),
             ErrorTitle::LaunchingProfile => fl!("dialog-error-launching-profile-title"),
-            ErrorTitle::DeleteContent => fl!("dialog-error-delete-title"),
             ErrorTitle::MoveToTrash => fl!("dialog-error-move-to-trash-title"),
         }),
         text(error.to_string())

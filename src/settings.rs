@@ -47,6 +47,8 @@ impl Default for WindowSize {
 #[serde(default)]
 pub struct Appearance {
     pub theme: Theme,
+    pub sidebar_placement: SidebarPlacement,
+    pub sidebar_split: f32,
     pub icon: Option<SillyIcon>,
     pub monospace_font: Option<String>,
     pub scale_factor: f32,
@@ -56,11 +58,24 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             theme: Theme::default(),
+            sidebar_placement: SidebarPlacement::default(),
+            sidebar_split: 0.2,
             icon: None,
             monospace_font: None,
             scale_factor: 1.0,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Copy)]
+pub enum SidebarPlacement {
+    #[default]
+    Left,
+    Right,
+}
+
+impl SidebarPlacement {
+    pub const ALL: &'static [Self] = &[Self::Left, Self::Right];
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -182,7 +197,7 @@ impl Theme {
                 .iter()
                 .find(|t| t.to_string() == *custom_theme_name)
                 .cloned()
-                .unwrap_or(iced::Theme::CatppuccinFrappe),
+                .unwrap_or_else(|| Self::default().to_iced_theme(&[])),
         }
     }
 }

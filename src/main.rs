@@ -1,4 +1,4 @@
-#[cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod accounts;
 mod action;
 mod argument_presets;
@@ -48,7 +48,7 @@ use crate::{
         watch_profile_content,
     },
     screen::Screen,
-    settings::Settings,
+    settings::{DownloadJava, Settings, SidebarPlacement},
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
         backdrop, modal_style, weakest_button, weakest_container,
@@ -58,8 +58,8 @@ use crate::{
 
 use fern::colors::{Color, ColoredLevelConfig};
 use iced::{
-    Backend, Center, Fill, Fit, Font, PowerPreference, Size, Subscription, Task, Theme, Widget,
-    backend, clipboard,
+    Backend, Center, Fill, Font, PowerPreference, Size, Subscription, Task, Theme, Widget, backend,
+    border, clipboard,
     font::{self, Family},
     futures::{StreamExt, channel::oneshot},
     keyboard, padding, system, task, time,
@@ -71,6 +71,7 @@ use iced::{
     window,
 };
 
+use iced_split::vertical_split;
 use icu::experimental::compactdecimal::CompactDecimalFormatter;
 use rustc_hash::FxHashSet;
 use sweeten::{button, widget::list};
@@ -164,6 +165,13 @@ pub static GEIST_MONO_FONT: Font = Font {
     ..Font::MONOSPACE
 };
 
+const APP_ID: &str = "page.codeberg.rustylauncher.RustyLauncher";
+
+pub const META_SERVER: &str = match option_env!("META_SERVER") {
+    Some(server) => server,
+    None => "https://rustylauncher.codeberg.page/meta",
+};
+
 fn main() -> iced::Result {
     use owo_colors::OwoColorize;
 
@@ -224,6 +232,7 @@ fn main() -> iced::Result {
             } else {
                 Backend::Software
             },
+            id: Some(APP_ID.into()),
             ..Default::default()
         })
         .fonts([GEIST_BYTES, GEIST_MONO_BYTES, LUCIDE_BYTES])
@@ -417,6 +426,10 @@ pub enum Message {
     EvictedAllHttpCacheEntries,
     DismissToast(widget::Id),
     CheckedForUpdates(Result<Vec<ModrinthVersion>, Error>),
+    MovedContentToTrash(Result<(), Error>),
+    SidebarDrag(f32),
+    ProfileMetadataSaved(Result<(), Error>),
+    ProfileRinthDownloadTaskDone(Result<(), Error>),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -578,11 +591,7 @@ impl App {
                 open_main_window.discard(),
                 Task::batch([
                     Task::perform(
-                        async move {
-                            tokio::task::spawn_blocking(move || find_profiles())
-                                .await
-                                .unwrap()
-                        },
+                        async move { tokio::task::spawn_blocking(move || find_profiles()).await? },
                         Message::ProfilesScanned,
                     ),
                     Task::perform(java::scan_directories(), Message::JavaInstallationsScanned),
@@ -1191,23 +1200,27 @@ impl App {
 
                         profile.metadata.install = profile.metadata.install.finish_download();
 
-                        let encoded = match profile.metadata.encode() {
-                            Ok(encoded) => encoded,
-                            Err(e) => {
-                                log::error!("failed to encode profile metadata: {:?}", e);
-                                return Task::none();
-                            }
-                        };
+                        let metadata = profile.metadata.clone();
 
                         let path = profiles::Metadata::path(&profile.path);
 
-                        Task::chain(Task::future(async move {
-                            match tokio::fs::write(&path, encoded).await {
-                                Ok(_) => log::info!("saved profile metadata for path {:?} after download", path),
-                                Err(e) => log::error!("failed to save profile metadata for path {:?} after download, err: {:?}", path, e)
-                            }
-                        })
-                        .discard(), Task::perform(java::scan_directories(), Message::JavaInstallationsScanned))
+                        Task::chain(
+                            Task::perform(
+                                async move {
+                                    tokio::task::spawn_blocking(move || metadata.save(&path))
+                                        .await?
+                                },
+                                Message::ProfileMetadataSaved,
+                            ),
+                            (self.settings.java.download_java != DownloadJava::Never)
+                                .then(|| {
+                                    Task::perform(
+                                        java::scan_directories(),
+                                        Message::JavaInstallationsScanned,
+                                    )
+                                })
+                                .unwrap_or_default(),
+                        )
                     }
                     DownloadRequest::Modrinth {
                         profile_id,
@@ -1247,37 +1260,23 @@ impl App {
 
                         profile.rinth_meta.0.extend(new_metadata);
 
-                        let encoded = match profile.rinth_meta.encode() {
-                            Ok(encoded) => encoded,
-                            Err(e) => {
-                                log::error!(
-                                    "failed to encode new modrinth metadata after download: {:?}",
-                                    e
-                                );
-                                return Task::none();
-                            }
-                        };
+                        let rinth_meta = profile.rinth_meta.clone();
 
                         let path = profiles::ModrinthData::path(&profile.path);
 
-                        Task::future(
+                        Task::perform(
                             async move {
                                 for path in paths_for_deletion {
-                                    match tokio::fs::remove_file(&path).await {
-                                        Ok(_) => {},
-                                        Err(e) => {
-                                            log::warn!("failed to remove old modrinth file: error {:?}, path: {:?}", e, path);
-                                        }
-                                    }
-                                };
-
-                                match tokio::fs::write(&path, encoded).await {
-                                    Ok(_) => log::info!("saved modrinth metadata after download for path {:?}", path),
-                                    Err(e) => log::error!("failed to save modrinth metadata after download for path {:?}, err {:?}", path, e)
+                                    tokio::fs::remove_file(path).await?;
                                 }
-                            }
+
+                                tokio::task::spawn_blocking(move || rinth_meta.save(&path))
+                                    .await??;
+
+                                Ok(())
+                            },
+                            Message::ProfileRinthDownloadTaskDone,
                         )
-                        .discard()
                     }
                     DownloadRequest::Java(_)
                     | DownloadRequest::AuthlibPatch(_)
@@ -1559,7 +1558,8 @@ impl App {
                                     account.uuid == account.uuid && account.method == account.method
                                 }) {
                                     return self.show_toast(toaster::danger(fl!(
-                                        "auth-toast-already-exists"
+                                        "auth-toast-already-exists",
+                                        user = account.username
                                     )));
                                 };
 
@@ -1752,8 +1752,7 @@ impl App {
                                             Ok(vec![content_reader::scan_shaderpack(path)])
                                         }
                                     })
-                                    .await
-                                    .unwrap()
+                                    .await?
                                 },
                                 move |result| Message::ProfileContentScanned {
                                     profile_id,
@@ -1874,6 +1873,37 @@ impl App {
                             *check_state = modal::update_check::CheckState::Failed(error);
                         }
                     }
+                }
+            }
+            Message::MovedContentToTrash(result) => match result {
+                Ok(_) => {
+                    return self.show_toast(toaster::success(fl!("moved-to-trash")));
+                }
+                Err(error) => {
+                    log::error!("failed to move content to trash: {:?}", error);
+                    self.queue_modal(Modal::Error {
+                        title: ErrorTitle::MoveToTrash,
+                        error,
+                    });
+                }
+            },
+            Message::SidebarDrag(dragged) => self.settings.appearance.sidebar_split = dragged,
+            Message::ProfileMetadataSaved(result) => {
+                if let Err(error) = result {
+                    log::error!("failed to save profile metadata: {:?}", error);
+                    self.queue_modal(Modal::Error {
+                        title: ErrorTitle::SaveProfileMetadata,
+                        error,
+                    });
+                }
+            }
+            Message::ProfileRinthDownloadTaskDone(result) => {
+                if let Err(error) = result {
+                    log::error!("failed to do rinth after-download task: {:?}", error);
+                    self.queue_modal(Modal::Error {
+                        title: ErrorTitle::DoRinthDownloadTask,
+                        error,
+                    });
                 }
             }
         }
@@ -2148,6 +2178,17 @@ impl App {
 
                         return argument_task;
                     }
+                    screen::profile_settings::Instruction::MoveContentToTrash(paths) => {
+                        return Task::perform(
+                            async move {
+                                tokio::task::spawn_blocking(move || trash::delete_all(paths))
+                                    .await??;
+
+                                Ok(())
+                            },
+                            Message::MovedContentToTrash,
+                        );
+                    }
                     screen::profile_settings::Instruction::CheckForUpdates {
                         project_type,
                         paths,
@@ -2179,12 +2220,6 @@ impl App {
                         self.update_check_handle = Some(handle);
 
                         return task;
-                    }
-                    screen::profile_settings::Instruction::FailedToDelete(error) => {
-                        self.queue_modal(Modal::Error {
-                            title: ErrorTitle::DeleteContent,
-                            error,
-                        });
                     }
                 }
             }
@@ -2336,8 +2371,7 @@ impl App {
                             tokio::task::spawn_blocking(move || {
                                 create_profile(name, install, version, next_index)
                             })
-                            .await
-                            .unwrap()
+                            .await?
                         },
                         Message::ProfileCreated,
                     );
@@ -2430,9 +2464,7 @@ impl App {
 
                         return Task::perform(
                             async move {
-                                tokio::task::spawn_blocking(move || trash::delete(path))
-                                    .await
-                                    .unwrap()?;
+                                tokio::task::spawn_blocking(move || trash::delete(path)).await??;
                                 Ok(())
                             },
                             move |result| Message::MovedProfileToTrash { id, result },
@@ -2611,6 +2643,7 @@ impl App {
                 &self.cached_profiles,
                 &self.running_profiles,
                 self.monospace_font.clone(),
+                self.settings.appearance.sidebar_placement,
             )
             .map(Message::Profiles)
             .boxed(),
@@ -2625,7 +2658,11 @@ impl App {
                 .map(Message::Settings)
                 .boxed(),
             Screen::Accounts(screen) => screen
-                .view(&self.account_data, &self.cached_account_skins)
+                .view(
+                    &self.account_data,
+                    &self.cached_account_skins,
+                    self.settings.appearance.sidebar_placement,
+                )
                 .map(Message::Accounts)
                 .boxed(),
             Screen::ProfileSettings(screen) => {
@@ -2693,7 +2730,12 @@ impl App {
                     .boxed(),
             ),
             Screen::Modrinth(_) => None, // modrinth doesn't have a sidebar
-        };
+        }
+        .map(|sidebar| {
+            container(sidebar)
+                .style(weakest_container)
+                .padding(PAGE_PADDING)
+        });
 
         let nav_btn = |icon, txt, message, selected| {
             button(row![icon, text(txt)].spacing(PAIR_SPACING).align_y(Center))
@@ -2784,17 +2826,42 @@ impl App {
         .padding(ITEM_PADDING)
         .width(Fill);
 
-        let content = row![
-            screen_sidebar.map(|screen_sidebar| {
-                container(screen_sidebar)
-                    .style(weakest_container)
-                    .width(Fit.max(200))
-                    .padding(ITEM_PADDING)
-            }),
-            column![navbar, screen_view]
-        ]
-        .spacing(PAGE_SPACING)
-        .height(Fill);
+        let split_style = |_: &Theme| iced_split::Style {
+            unfocused: iced_split::StyleSheet {
+                color: iced::Color::TRANSPARENT,
+                width: 1.0,
+                radius: border::radius(0.0),
+            },
+            focused: iced_split::StyleSheet {
+                color: iced::Color::TRANSPARENT,
+                width: 1.0,
+                radius: border::radius(0.0),
+            },
+            snap: false,
+        };
+
+        let content = if let Some(sidebar) = screen_sidebar {
+            match self.settings.appearance.sidebar_placement {
+                SidebarPlacement::Left => vertical_split(
+                    sidebar,
+                    column![navbar, screen_view],
+                    self.settings.appearance.sidebar_split,
+                    Message::SidebarDrag,
+                )
+                .style(split_style)
+                .boxed(),
+                SidebarPlacement::Right => vertical_split(
+                    column![navbar, screen_view],
+                    sidebar,
+                    1.0 - self.settings.appearance.sidebar_split,
+                    |s| Message::SidebarDrag(1.0 - s),
+                )
+                .style(split_style)
+                .boxed(),
+            }
+        } else {
+            column![navbar, screen_view].boxed()
+        };
 
         let toasts = right(
             scrollable(

@@ -6,9 +6,10 @@ use crate::{
     fl, icons,
     loadable::Loadable,
     profiles::{self, LoaderInstall},
+    settings::SidebarPlacement,
     stylefns::{
-        ITEM_PADDING, ITEM_SPACING, PAIR_SPACING, SCROLLABLE_SPACING, button_with_radius,
-        sidebar_button,
+        ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAIR_SPACING, SCROLLABLE_SPACING,
+        button_with_radius, sidebar_button,
     },
     themes::{SillyIcon, display_silly_icon},
     widgets::Circular,
@@ -124,6 +125,7 @@ pub fn view<'a>(
     profiles: &'a Loadable<profiles::Cache>,
     running_profiles: &'a HashMap<usize, oneshot::Sender<()>>,
     mono_font: Font,
+    sidebar_placement: SidebarPlacement,
 ) -> impl Widget<Message> {
     match profiles {
         Loadable::NotAsked | Loadable::Loading => center(
@@ -230,6 +232,7 @@ pub fn view<'a>(
                     }))
                     .on_drag(Message::Reorder)
                     .spacing(ITEM_SPACING)
+                    .padding(PAGE_PADDING)
                     .style(|theme: &iced::Theme| sweeten::widget::row::Style {
                         scale: 1.1,
                         ..sweeten::widget::row::default(theme)
@@ -241,8 +244,11 @@ pub fn view<'a>(
             } else {
                 center(
                     row![
-                        icons::left_point().view_secondary(),
-                        text(fl!("inst-add-profiles")).style(text::secondary)
+                        (sidebar_placement == SidebarPlacement::Left)
+                            .then(|| icons::left_point().view_secondary()),
+                        text(fl!("inst-add-profiles")).style(text::secondary),
+                        (sidebar_placement == SidebarPlacement::Right)
+                            .then(|| icons::right_point().view_secondary())
                     ]
                     .align_y(Center)
                     .spacing(PAIR_SPACING),

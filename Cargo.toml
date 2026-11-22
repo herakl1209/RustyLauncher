@@ -22,6 +22,7 @@ iced = { version = "0.15.0-dev", features = [
 
 sweeten = "0.15.0-dev"
 iced_palace = "0.15.0-dev"
+iced_split = "0.2.0-dev"
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -77,6 +78,7 @@ iced_runtime = { git = "https://github.com/iced-rs/iced", rev = "98bd48fe011efc0
 
 sweeten = { git = "https://github.com/tsuza/sweeten", rev = "e4cc82746ab46d18de08cd2938f99456cedb5a5c" }
 iced_palace = { git = "https://github.com/herakl1209/iced_palace", rev = "f597d60cf0d43daf4377fb287918ff91297c7aa8" }
+iced_split = { git = "https://github.com/edwloef/iced_split", rev = "a8b7da03a0396b356143c3b2ea8b61aeb3a06fc1" }
 
 [profile.dev]
 opt-level = 0

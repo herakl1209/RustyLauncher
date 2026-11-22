@@ -164,14 +164,11 @@ impl Metadata {
     }
 
     pub fn save(&self, file_path: &Path) -> Result<(), Error> {
-        let encoded = self.encode()?;
+        let metadata = serde_json::to_string(&self)?;
 
-        std::fs::write(file_path, encoded)?;
+        std::fs::write(file_path, metadata)?;
+
         Ok(())
-    }
-
-    pub fn encode(&self) -> Result<String, Error> {
-        Ok(serde_json::to_string(&self)?)
     }
 
     pub fn path(profile_path: &Path) -> PathBuf {
@@ -301,15 +298,11 @@ impl ModrinthData {
     }
 
     pub fn save(&self, file_path: &Path) -> Result<(), Error> {
-        let encoded = self.encode()?;
+        let modrinth_data = serde_json::to_string(&self)?;
 
-        std::fs::write(file_path, encoded)?;
+        std::fs::write(file_path, modrinth_data)?;
 
         Ok(())
-    }
-
-    pub fn encode(&self) -> Result<String, Error> {
-        Ok(serde_json::to_string(&self)?)
     }
 
     pub fn path(profile_path: &Path) -> PathBuf {

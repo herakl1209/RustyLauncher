@@ -29,3 +29,22 @@ No prebuilt binaries yet! Compile using the latest stable Rust toolchain (get it
 ```bash
 cargo install --locked --git https://codeberg.org/RustyLauncher/RustyLauncher rustylauncher
 ```
+
+## Creating custom themes
+Each theme has a `name` and 6 colors: `background`, `text`, `primary`, `success`, `warning`, `danger`.
+Each color has their own `r`, `g`, `b` values (0-255) and an `a` value (0.0-1.0, where 1.0 is fully opaque).
+Example:
+```toml
+name = "my epic theme"
+
+[background]
+r = 27
+g = 30
+b = 32
+a = 1.0
+
+# ...and so on for text, primary, success, warning, danger
+```
+Then place your TOML file into the launcher's themes folder (can be found by clicking folder icon near the theme picker inside of the launcher) and place it inside. Restart the launcher and the theme will appear in the picker.
+
+Theme not showing up? Make sure it ends with the .toml extension, and all 6 colors are present, alongside the name.

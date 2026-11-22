@@ -3,7 +3,6 @@ use std::{collections::HashSet, path::PathBuf};
 use crate::{
     action::Action,
     content_reader::{Content, ContentType},
-    error::Error,
     fl, icons,
     modrinth::ModrinthProjectType,
     profiles::{ArgumentKind, MINECRAFT_DIR, Profile, UseElyPatch},
@@ -14,14 +13,13 @@ use crate::{
     themes::{SillyIcon, display_silly_icon},
 };
 use iced::{
-    Center, Fill, Font, Padding, Task, Widget, keyboard,
+    Center, Fill, Font, Padding, Widget, keyboard,
     widget::{
         column, container, right, row, rule, scrollable, space, stack, sticky, text, text_input,
     },
 };
 use iced_palace::widget::labeled_slider;
 use sweeten::{button, checkbox, widget::pick_list};
-use tokio::fs;
 
 #[derive(Debug, Clone)]
 pub enum Page {
@@ -61,7 +59,6 @@ pub enum Message {
     OpenArgumentPresets(ArgumentKind),
     // content
     Content(ContentMessage),
-    DeletedContent(Result<(), Error>),
 }
 
 #[derive(Debug, Clone)]
@@ -79,7 +76,7 @@ pub enum ContentMessage {
     DeselectContent(usize),
     PointAtContent(PathBuf),
     CheckForUpdates,
-    Delete,
+    MoveToTrash,
     OpenModrinth,
 }
 
@@ -107,7 +104,7 @@ pub enum Instruction {
         project_type: ModrinthProjectType,
         paths: Vec<PathBuf>,
     },
-    FailedToDelete(Error),
+    MoveContentToTrash(Vec<PathBuf>),
 }
 
 impl ProfileSettings {
@@ -203,12 +200,12 @@ impl ProfileSettings {
                             paths: update_paths,
                         });
                     }
-                    ContentMessage::Delete => {
+                    ContentMessage::MoveToTrash => {
                         if selected.is_empty() {
                             return Action::none();
                         };
 
-                        let deletion_paths: Vec<PathBuf> = selected
+                        let paths: Vec<PathBuf> = selected
                             .drain()
                             .flat_map(|idx| {
                                 profile
@@ -219,27 +216,13 @@ impl ProfileSettings {
                             })
                             .collect();
 
-                        return Action::task(Task::perform(
-                            async move {
-                                for path in deletion_paths.into_iter() {
-                                    fs::remove_file(path).await?
-                                }
-                                Ok(())
-                            },
-                            Message::DeletedContent,
-                        ));
+                        return Action::instruction(Instruction::MoveContentToTrash(paths));
                     }
                     ContentMessage::OpenModrinth => {
                         return Action::instruction(Instruction::Modrinth(
                             content_type.to_modrinth(),
                         ));
                     }
-                }
-            }
-            Message::DeletedContent(result) => {
-                if let Err(error) = result {
-                    log::error!("failed to delete some content: {:?}", error);
-                    return Action::instruction(Instruction::FailedToDelete(error));
                 }
             }
         }
@@ -411,7 +394,7 @@ impl ProfileSettings {
                                         button(text(fl!("inst-settings-check-for-updates")))
                                             .on_press(ContentMessage::CheckForUpdates),
                                         button(icons::delete().view())
-                                            .on_press(ContentMessage::Delete)
+                                            .on_press(ContentMessage::MoveToTrash)
                                             .style(button::danger)
                                     ]
                                     .spacing(PAIR_SPACING)

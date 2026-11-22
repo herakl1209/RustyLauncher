@@ -81,3 +81,4 @@ icon!(check = 57452);
 icon!(copy_to_clipboard = 58119);
 icon!(dots_vertical = 57527);
 icon!(left_point = 58511);
+icon!(right_point = 58512);

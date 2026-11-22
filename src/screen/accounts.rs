@@ -14,6 +14,7 @@ use crate::{
     action::Action,
     fl,
     icons::{self, Icon},
+    settings::SidebarPlacement,
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAIR_SPACING, SECONDARY_TEXT_SIZE, TOOLTIP_GAP,
         TOOLTIP_PADDING, sidebar_button,
@@ -117,6 +118,7 @@ impl Accounts {
         &self,
         account_data: &'a AccountData,
         account_skins: &'a HashMap<Uuid, image::Handle>,
+        sidebar_placement: SidebarPlacement,
     ) -> impl Widget<Message> {
         let popover_btn = |icon: Icon, txt: String| {
             button(
@@ -174,7 +176,11 @@ impl Accounts {
                                         popover_btn(icons::star(), fl!("acc-make-primary"))
                                             .on_press(AccountAction::MakePrimary),
                                         popover_btn(icons::image(), fl!("acc-view-skin"))
-                                            .on_press(AccountAction::ViewSkin),
+                                            .on_press_maybe(
+                                                account_skins
+                                                    .contains_key(&account.uuid)
+                                                    .then_some(AccountAction::ViewSkin)
+                                            ),
                                         popover_btn(icons::delete(), fl!("delete"))
                                             .on_press(AccountAction::Delete),
                                     ]
@@ -214,8 +220,11 @@ impl Accounts {
         } else {
             center(
                 row![
-                    icons::left_point().view_secondary(),
-                    text(fl!("acc-add-accounts")).style(text::secondary)
+                    (sidebar_placement == SidebarPlacement::Left)
+                        .then(|| icons::left_point().view_secondary()),
+                    text(fl!("acc-add-accounts")).style(text::secondary),
+                    (sidebar_placement == SidebarPlacement::Right)
+                        .then(|| icons::right_point().view_secondary())
                 ]
                 .spacing(PAIR_SPACING)
                 .align_y(Center),

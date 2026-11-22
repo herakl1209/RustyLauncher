@@ -10,6 +10,11 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+const ELY_CLIENT_ID: &str = match option_env!("ELY_CLIENT_ID") {
+    Some(id) => id,
+    None => "rustylauncher",
+};
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Account {
     pub username: String,
@@ -42,12 +47,10 @@ pub struct DeviceCode {
 const DEVICE_CODE_URL: &str = "https://account.ely.by/api/oauth2/v1/devicecode";
 
 pub async fn get_device_code(client: &reqwest::Client) -> Result<DeviceCode, Error> {
-    let ely_id = env!("ELY_CLIENT_ID");
-
     Ok(client
         .post(DEVICE_CODE_URL)
         .form(&[
-            ("client_id", ely_id),
+            ("client_id", ELY_CLIENT_ID),
             ("scope", "minecraft_server_session account_info"),
         ])
         .send()
@@ -69,8 +72,6 @@ enum TokenPollResponse {
 }
 
 pub async fn login(device_code: &str, client: &reqwest::Client) -> Result<Account, Error> {
-    let ely_id = env!("ELY_CLIENT_ID");
-
     let mut polling_interval = DEFAULT_TOKEN_POLL_INTERVAL;
 
     let access_token = loop {
@@ -79,7 +80,7 @@ pub async fn login(device_code: &str, client: &reqwest::Client) -> Result<Accoun
         let response: TokenPollResponse = client
             .post(TOKEN_URL)
             .form(&[
-                ("client_id", ely_id),
+                ("client_id", ELY_CLIENT_ID),
                 ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
                 ("device_code", device_code),
             ])

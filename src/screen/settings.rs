@@ -10,7 +10,7 @@ use crate::{
     LOGS_DIR, THEMES_DIR,
     action::Action,
     fl, icons, localize,
-    settings::{self, DownloadJava},
+    settings::{self, DownloadJava, SidebarPlacement},
     stylefns::{
         ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING, page_title,
         section_title, settings_row, settings_with_info, sidebar_button,
@@ -37,6 +37,7 @@ pub struct Settings {
 pub enum Message {
     Page(Page),
     SwitchTheme(Theme),
+    SwitchSidebarPlacement(SidebarPlacement),
     ScaleFactor(f32),
     ScaleFactorReleased,
     SwitchIcon(SillyIcon),
@@ -103,6 +104,9 @@ impl Settings {
 
                 return Action::instruction(Instruction::SwitchAppTheme);
             }
+            Message::SwitchSidebarPlacement(sidebar_placement) => {
+                settings.appearance.sidebar_placement = sidebar_placement
+            }
             Message::ScaleFactor(factor) => {
                 self.scale_factor = factor;
             }
@@ -156,7 +160,12 @@ impl Settings {
         scrollable(match &self.page {
             Page::General => self.view_general_page(settings, selected_locale).boxed(),
             Page::Appearance => self
-                .view_appearance_page(settings, selected_theme, selected_mono_font, fonts)
+                .view_appearance_page(
+                    &settings.appearance,
+                    selected_theme,
+                    selected_mono_font,
+                    fonts,
+                )
                 .boxed(),
             Page::About => self.view_about_page().boxed(),
         })
@@ -221,13 +230,35 @@ impl Settings {
 
     pub fn view_appearance_page<'a>(
         &'a self,
-        settings: &'a crate::Settings,
+        appearance: &'a settings::Appearance,
         selected_theme: &'a Theme,
         selected_mono_font: Font,
         fonts: &'a Option<combo_box::State<font::Family>>,
     ) -> impl Widget<Message> {
         column![
-            settings_row(fl!("settings-themes"), self.themers(selected_theme)),
+            settings_row(
+                fl!("settings-themes"),
+                row![
+                    self.themers(selected_theme),
+                    button(icons::folder().view())
+                        .on_press(Message::OpenThemesFolder)
+                        .style(button::text)
+                ]
+                .spacing(PAIR_SPACING)
+                .align_y(Center)
+            ),
+            settings_row(
+                fl!("settings-sidebar-placement"),
+                pick_list(
+                    Some(appearance.sidebar_placement),
+                    SidebarPlacement::ALL,
+                    |placement| match placement {
+                        SidebarPlacement::Left => fl!("left"),
+                        SidebarPlacement::Right => fl!("right"),
+                    }
+                )
+                .on_select(Message::SwitchSidebarPlacement)
+            ),
             settings_with_info(
                 settings_row(
                     fl!("settings-scale-factor"),
@@ -243,7 +274,7 @@ impl Settings {
                 settings_row(
                     fl!("settings-mascot"),
                     pick_list(
-                        settings.appearance.icon,
+                        appearance.icon,
                         pick_list::options![pick_list::deselect(fl!("nothing")), SillyIcon::ALL],
                         SillyIcon::to_string
                     )

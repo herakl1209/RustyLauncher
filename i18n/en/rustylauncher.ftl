@@ -32,6 +32,8 @@ path = Path
 name = Name
 checking = Checking...
 update = Update
+left = Left
+right = Right
 
 -mod = { $case ->
    *[nominative] mod
@@ -222,7 +224,7 @@ settings-about = About
 settings-themes = Themes
 settings-custom-themes = Custom themes
 
-settings-no-themes-found = No themes found :(
+settings-sidebar-placement = Sidebar placement
 
 settings-scale-factor = Scale factor
     .info = This determines the scale factor for all of the app windows.
@@ -276,11 +278,12 @@ dialog-error-themes-title = Failed to load theme
 dialog-error-account-store-title = Failed to load/save account data
 dialog-error-cache-title = Failed to load disk cache
 dialog-error-inst-settings-title = Failed to save { -profile } settings
+dialog-error-inst-metadata-title = Failed to save { -profile } metadata
+dialog-error-rinth-download-task-title = Failed to save { -profile } { -content-store } metadata
 dialog-error-inst-creation-title = Failed to create { -profile }
 dialog-error-account-title = Failed to login
 dialog-error-download-entries-title = Failed to prepare download
 dialog-error-launching-profile-title = Failed to launch profile
-dialog-error-delete-title = Failed to delete
 dialog-error-move-to-trash-title = Failed to move to trash
 
 try-save-settings = Failed to save settings, error: { $error }.
@@ -358,6 +361,10 @@ zip-error-unsupported-archive = Error while working with zip: unsupported archiv
 
 join-paths-error = Error while joining paths. This is a really rare error and shouldn't happen. Try reinstalling the profile. Error: { $error }.
 image-operation-error = Image operation error: { $error }.
+http-date-error = Http date parser error: { $error }.
+system-time-error = System Time Error!! { $error }.
+move-to-trash-error = Error while moving to trash: { $error }.
+tokio-join-error = Tokio join error: { $error }.
 
 no-file-picked-error = No file picked!
 
@@ -389,3 +396,5 @@ kill-profile-text = This will kill the { -profile } and may CORRUPT DATA, such a
 
 update-checker = Update checker
 update-checker-select-for-update = Select new versions for download
+
+moved-to-trash = Successfully moved to trash!

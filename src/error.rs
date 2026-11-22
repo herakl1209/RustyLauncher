@@ -75,12 +75,14 @@ pub enum Error {
     JoinPathsFailed(Arc<std::env::JoinPathsError>),
     #[error("{}", fl!("image-operation-error", error = .0.to_string()))]
     ImageOperationFailed(Arc<image::ImageError>),
-    #[error("http date error: {0}")]
+    #[error("{}", fl!("http-date-error", error = .0.to_string()))]
     HttpDateParseFailed(Arc<httpdate::Error>),
-    #[error("system time error: {0}")]
+    #[error("{}", fl!("system-time-error", error = .0.to_string()))]
     SystemTimeError(Arc<SystemTimeError>),
-    #[error("move to trash error: {0}")]
+    #[error("{}", fl!("move-to-trash-error", error = .0.to_string()))]
     FailedToMoveToTrash(Arc<trash::Error>),
+    #[error("{}", fl!("tokio-join-error", error = .0.to_string()))]
+    TokioJoinFailed(Arc<tokio::task::JoinError>),
     #[error("{0}")]
     Whatever(String), // for error messages that are so rare but could occur
 }
@@ -148,5 +150,11 @@ impl From<SystemTimeError> for Error {
 impl From<trash::Error> for Error {
     fn from(error: trash::Error) -> Self {
         Self::FailedToMoveToTrash(Arc::new(error))
+    }
+}
+
+impl From<tokio::task::JoinError> for Error {
+    fn from(error: tokio::task::JoinError) -> Self {
+        Self::TokioJoinFailed(Arc::new(error))
     }
 }

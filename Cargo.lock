@@ -2039,6 +2039,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "iced_split"
+version = "0.2.0-dev"
+source = "git+https://github.com/edwloef/iced_split?rev=a8b7da03a0396b356143c3b2ea8b61aeb3a06fc1#a8b7da03a0396b356143c3b2ea8b61aeb3a06fc1"
+dependencies = [
+ "iced_core",
+]
+
+[[package]]
 name = "iced_vello_cpu"
 version = "0.15.0-dev"
 source = "git+https://github.com/iced-rs/iced?rev=98bd48fe011efc0ec5819fee0fa7673a7169ff11#98bd48fe011efc0ec5819fee0fa7673a7169ff11"
@@ -4642,6 +4650,7 @@ dependencies = [
  "i18n-embed-fl",
  "iced",
  "iced_palace",
+ "iced_split",
  "icu",
  "image",
  "indexmap",
