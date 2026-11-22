@@ -394,15 +394,15 @@ pub enum Message {
     OAuthStep(OAuthStepMessage),
     RefreshAccounts,
     AccountRefreshed {
-        uuid: Uuid,
+        launcher_uuid: Uuid,
         result: Result<Account, Error>,
     },
     ReceivedSkinUrl {
-        uuid: Uuid,
+        launcher_uuid: Uuid,
         result: Result<String, Error>,
     },
     ReceivedSkin {
-        uuid: Uuid,
+        launcher_uuid: Uuid,
         hash: String,
         result: Result<CachedToDisk, Error>,
     },
@@ -1554,8 +1554,9 @@ impl App {
 
                         match result {
                             Ok(account) => {
-                                if self.account_data.accounts.iter().any(|(_, account)| {
-                                    account.uuid == account.uuid && account.method == account.method
+                                if self.account_data.accounts.iter().any(|(_, iter_account)| {
+                                    account.uuid == iter_account.uuid
+                                        && account.method == iter_account.method
                                 }) {
                                     return self.show_toast(toaster::danger(fl!(
                                         "auth-toast-already-exists",
@@ -1570,7 +1571,6 @@ impl App {
                                 }
 
                                 let username = account.username.clone();
-                                let uuid = account.uuid;
                                 let client = self.http_client.clone();
 
                                 self.account_data.accounts.insert(launcher_uuid, account);
@@ -1582,7 +1582,10 @@ impl App {
                                     ))),
                                     Task::perform(
                                         async move { accounts::get_skin_url(&username, &client).await },
-                                        move |result| Message::ReceivedSkinUrl { uuid, result },
+                                        move |result| Message::ReceivedSkinUrl {
+                                            launcher_uuid,
+                                            result,
+                                        },
                                     ),
                                 ]);
                             }
@@ -1608,20 +1611,28 @@ impl App {
                             return None;
                         };
 
-                        let uuid = launcher_uuid.clone();
+                        let launcher_uuid = launcher_uuid.clone();
                         let client = self.http_client.clone();
 
                         Some(Task::perform(
                             async move { accounts::get_account(token, &client).await },
-                            move |result| Message::AccountRefreshed { uuid, result },
+                            move |result| Message::AccountRefreshed {
+                                launcher_uuid,
+                                result,
+                            },
                         ))
                     },
                 ));
             }
-            Message::AccountRefreshed { uuid, result } => match result {
+            Message::AccountRefreshed {
+                launcher_uuid,
+                result,
+            } => match result {
                 Ok(account) => {
-                    let Some(entry) = self.account_data.accounts.get_mut(&uuid) else {
-                        log::warn!("failed to find account entry to refresh, uuid: {uuid}");
+                    let Some(entry) = self.account_data.accounts.get_mut(&launcher_uuid) else {
+                        log::warn!(
+                            "failed to find account entry to refresh, launcher_uuid: {launcher_uuid}"
+                        );
                         return Task::none();
                     };
 
@@ -1632,17 +1643,20 @@ impl App {
 
                     return Task::perform(
                         async move { accounts::get_skin_url(&username, &client).await },
-                        move |result| Message::ReceivedSkinUrl { uuid, result },
+                        move |result| Message::ReceivedSkinUrl {
+                            launcher_uuid,
+                            result,
+                        },
                     );
                 }
                 Err(error) => {
-                    log::error!(
-                        "failed to refresh Ely.by account, uuid: {uuid}, error: {:?}",
-                        error
-                    );
+                    log::error!("failed to refresh Ely.by account: {:?}", error);
                 }
             },
-            Message::ReceivedSkinUrl { uuid, result } => match result {
+            Message::ReceivedSkinUrl {
+                launcher_uuid,
+                result,
+            } => match result {
                 Ok(url) => {
                     let client = self.http_client.clone();
                     let hash = HttpCache::hash(&url);
@@ -1653,22 +1667,27 @@ impl App {
                             HttpCache::cache_to_disk(entry, &url, accounts::process_skin, &client)
                                 .await
                         },
-                        move |result| Message::ReceivedSkin { uuid, hash, result },
+                        move |result| Message::ReceivedSkin {
+                            launcher_uuid,
+                            hash,
+                            result,
+                        },
                     );
                 }
                 Err(error) => {
-                    log::error!(
-                        "failed to get Ely.by skin url for uuid: {uuid}, error: {:?}",
-                        error
-                    );
+                    log::error!("failed to get Ely.by skin url: {:?}", error);
                 }
             },
-            Message::ReceivedSkin { uuid, hash, result } => match result {
+            Message::ReceivedSkin {
+                launcher_uuid,
+                hash,
+                result,
+            } => match result {
                 Ok(cached_to_disk) => {
                     self.http_cache.0.insert(hash, cached_to_disk.new_entry);
 
                     self.cached_account_skins
-                        .insert(uuid, image::Handle::from_path(cached_to_disk.path));
+                        .insert(launcher_uuid, image::Handle::from_path(cached_to_disk.path));
                 }
                 Err(error) => {
                     log::error!("failed to grab skin: {:?}", error);

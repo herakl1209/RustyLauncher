@@ -1,3 +1,4 @@
+![Website](https://img.shields.io/website?url=https%3A%2F%2Frustylauncher.codeberg.page&style=for-the-badge&labelColor=black&color=white)
 ![Made with iced](https://img.shields.io/badge/0.15-white?style=for-the-badge&logo=iced&logoColor=black)
 ![License](https://img.shields.io/badge/GPLv3-white?style=for-the-badge&label=License&labelColor=black)
 

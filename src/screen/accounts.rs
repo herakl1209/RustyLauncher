@@ -4,7 +4,7 @@ use iced::{
     Center, Fill,
     Length::Fit,
     Widget,
-    widget::{button, center, column, container, image, popover, row, space, text},
+    widget::{button, center, column, container, image, popover, row, scrollable, space, text},
 };
 use sweeten::widget::drag::DragEvent;
 use uuid::Uuid;
@@ -16,8 +16,8 @@ use crate::{
     icons::{self, Icon},
     settings::SidebarPlacement,
     stylefns::{
-        ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAIR_SPACING, SECONDARY_TEXT_SIZE, TOOLTIP_GAP,
-        TOOLTIP_PADDING, sidebar_button,
+        ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAIR_SPACING, SCROLLABLE_SPACING,
+        SECONDARY_TEXT_SIZE, TOOLTIP_GAP, TOOLTIP_PADDING, sidebar_button,
     },
     themes::{SillyIcon, display_silly_icon},
 };
@@ -137,85 +137,91 @@ impl Accounts {
         };
 
         if !account_data.accounts.is_empty() {
-            sweeten::column(account_data.accounts.iter().map(|(uuid, account)| {
-                let is_primary = account_data
-                    .primary_account
-                    .is_some_and(|primary_uuid| primary_uuid == *uuid);
+            scrollable(
+                sweeten::column(account_data.accounts.iter().map(|(uuid, account)| {
+                    let is_primary = account_data
+                        .primary_account
+                        .is_some_and(|primary_uuid| primary_uuid == *uuid);
 
-                let is_popped = self.0.is_some_and(|open_uuid| open_uuid == *uuid);
+                    let is_popped = self.0.is_some_and(|open_uuid| open_uuid == *uuid);
 
-                container(
-                    row![
-                        if let Some(skin) = account_skins.get(&uuid) {
-                            image(skin)
-                                .width(NEW_HEAD_WIDTH)
-                                .height(NEW_HEAD_HEIGHT)
-                                .boxed()
-                        } else {
-                            icons::user().size(NEW_HEAD_WIDTH as f32).view().boxed()
-                        },
-                        column![
-                            text(&account.username),
-                            text(account.method.to_string())
-                                .size(SECONDARY_TEXT_SIZE)
-                                .style(text::secondary)
+                    container(
+                        row![
+                            if let Some(skin) = account_skins.get(&uuid) {
+                                image(skin)
+                                    .width(NEW_HEAD_WIDTH)
+                                    .height(NEW_HEAD_HEIGHT)
+                                    .boxed()
+                            } else {
+                                icons::user().size(NEW_HEAD_WIDTH as f32).view().boxed()
+                            },
+                            column![
+                                text(&account.username),
+                                text(account.method.to_string())
+                                    .size(SECONDARY_TEXT_SIZE)
+                                    .style(text::secondary)
+                            ]
+                            .width(Fill)
+                            .spacing(PAIR_SPACING),
+                            popover(
+                                button(icons::dots_vertical().view())
+                                    .on_press(if !is_popped {
+                                        Message::PopAccountMenu(*uuid)
+                                    } else {
+                                        Message::CloseAccountMenu
+                                    })
+                                    .style(button::text),
+                                is_popped.then(|| {
+                                    container(
+                                        scrollable(
+                                            column![
+                                                popover_btn(icons::star(), fl!("acc-make-primary"))
+                                                    .on_press(AccountAction::MakePrimary),
+                                                popover_btn(icons::image(), fl!("acc-view-skin"))
+                                                    .on_press_maybe(
+                                                        account_skins
+                                                            .contains_key(&uuid)
+                                                            .then_some(AccountAction::ViewSkin)
+                                                    ),
+                                                popover_btn(icons::delete(), fl!("delete"))
+                                                    .on_press(AccountAction::Delete),
+                                            ]
+                                            .spacing(ITEM_SPACING),
+                                        )
+                                        .spacing(SCROLLABLE_SPACING)
+                                        .map(Message::AccountAction),
+                                    )
+                                    .padding(TOOLTIP_PADDING)
+                                    .style(container::bordered_box)
+                                    .width(150)
+                                }),
+                            )
+                            .on_close(Message::CloseAccountMenu)
+                            .gap(TOOLTIP_GAP)
+                            .position(popover::Position::Bottom)
                         ]
-                        .width(Fill)
-                        .spacing(PAIR_SPACING),
-                        popover(
-                            button(icons::dots_vertical().view())
-                                .on_press(if !is_popped {
-                                    Message::PopAccountMenu(*uuid)
-                                } else {
-                                    Message::CloseAccountMenu
-                                })
-                                .style(button::text),
-                            is_popped.then(|| {
-                                container(
-                                    column![
-                                        popover_btn(icons::star(), fl!("acc-make-primary"))
-                                            .on_press(AccountAction::MakePrimary),
-                                        popover_btn(icons::image(), fl!("acc-view-skin"))
-                                            .on_press_maybe(
-                                                account_skins
-                                                    .contains_key(&account.uuid)
-                                                    .then_some(AccountAction::ViewSkin)
-                                            ),
-                                        popover_btn(icons::delete(), fl!("delete"))
-                                            .on_press(AccountAction::Delete),
-                                    ]
-                                    .spacing(ITEM_SPACING)
-                                    .map(Message::AccountAction),
-                                )
-                                .padding(TOOLTIP_PADDING)
-                                .style(container::bordered_box)
-                                .width(150)
-                            }),
-                        )
-                        .on_close(Message::CloseAccountMenu)
-                        .gap(TOOLTIP_GAP)
-                        .position(popover::Position::Bottom)
-                    ]
-                    .padding(ITEM_PADDING)
-                    .spacing(ITEM_SPACING)
-                    .align_y(Center),
-                )
-                .width(Fill)
-                .style({
-                    if is_primary {
-                        container::rounded_box
-                    } else {
-                        container::bordered_box
-                    }
-                })
-            }))
-            .spacing(ITEM_SPACING)
-            .padding(PAGE_PADDING)
-            .on_drag(Message::Reorder)
-            .style(|theme: &iced::Theme| sweeten::widget::column::Style {
-                scale: 1.1,
-                ..sweeten::widget::column::default(theme)
-            })
+                        .padding(ITEM_PADDING)
+                        .spacing(ITEM_SPACING)
+                        .align_y(Center),
+                    )
+                    .width(Fill)
+                    .style({
+                        if is_primary {
+                            container::rounded_box
+                        } else {
+                            container::bordered_box
+                        }
+                    })
+                }))
+                .spacing(ITEM_SPACING)
+                .padding(PAGE_PADDING)
+                .on_drag(Message::Reorder)
+                .style(|theme: &iced::Theme| sweeten::widget::column::Style {
+                    scale: 1.1,
+                    ..sweeten::widget::column::default(theme)
+                }),
+            )
+            .spacing(SCROLLABLE_SPACING)
             .boxed()
         } else {
             center(
