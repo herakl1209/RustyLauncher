@@ -95,8 +95,8 @@ inst-add-profiles = Добавить { -profile(case: "plural", form: "lowercase
 inst-settings-title = Настройки { -profile(case: "genetive") } для { $name } - { $version }
 inst-settings-back-title = Настройки { -profile(case: "genetive") }
 
+inst-settings-minecraft-version = Версия Minecraft: { $version }
 inst-settings-change-profile-name = Сменить имя { -profile(case: "genetive") }
-
 inst-settings-use-ely-patch = Скачивать и использовать патч { -skin-system }
     .info = Патч нужен для того, чтобы менять скины Mojang на скины { -skin-system }.
 inst-settings-use-ely-patch-with-ely-account = С аккаунтом { -skin-system }

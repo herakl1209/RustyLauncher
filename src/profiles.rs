@@ -9,6 +9,7 @@ use iced::{
     stream,
 };
 use indexmap::IndexMap;
+use notify::PathOp;
 use rustc_hash::FxBuildHasher;
 use serde::{Deserialize, Serialize};
 use slug::slugify;
@@ -567,7 +568,7 @@ pub type Cache = IndexMap<usize, Profile, FxBuildHasher>;
 
 pub fn watch_profile_content(minecraft_dir: PathBuf) -> impl Stream<Item = notify::Event> {
     stream::channel(2, async move |mut output| {
-        use notify::{Event, RecursiveMode, Watcher};
+        use notify::{Event, PathOp, RecursiveMode, Watcher};
 
         let (tx, mut rx) = mpsc::unbounded::<notify::Result<Event>>();
 
@@ -587,27 +588,20 @@ pub fn watch_profile_content(minecraft_dir: PathBuf) -> impl Stream<Item = notif
             minecraft_dir.join("shaderpacks"),
         );
 
-        let mut paths = watcher.paths_mut();
-
-        for path in [minecraft_dir, mod_dir, resourcepack_dir, shaderpack_dir].into_iter() {
-            if !path.exists() {
-                continue;
-            };
-
-            if let Err(e) = paths.add(&path, RecursiveMode::NonRecursive) {
-                log::error!(
-                    "failed to add watcher path, path: {}, error: {:?}",
-                    path.display(),
-                    e
-                );
-                return;
-            }
-        }
-
-        if let Err(e) = paths.commit() {
-            log::error!("failed to commit watcher paths: {:?}", e);
+        if let Err(e) = watcher.update_paths(
+            [minecraft_dir, mod_dir, resourcepack_dir, shaderpack_dir]
+                .iter()
+                .filter_map(|path| {
+                    if !path.exists() {
+                        return None;
+                    };
+                    Some(PathOp::watch_non_recursive(path))
+                })
+                .collect(),
+        ) {
+            log::error!("failed to update watcher paths: {:?}", e);
             return;
-        };
+        }
 
         while let Ok(Ok(event)) = rx.recv().await {
             // handle new folder creations

@@ -3097,12 +3097,11 @@ impl App {
                 let version = profile.metadata.version.clone();
                 let install = profile.metadata.install.clone();
 
-                let version_detail_url = self
+                let version_detail_data = self
                     .cached_vm
                     .maybe_get()
                     .and_then(|c| c.versions.iter().find(|v| *v.id == version))
-                    .cloned()
-                    .map(|v| v.url);
+                    .cloned();
 
                 let prefer_ely_patch = profile.settings.use_ely_patch == UseElyPatch::Always
                     || (profile.settings.use_ely_patch == UseElyPatch::WithElyAccount
@@ -3130,14 +3129,33 @@ impl App {
                         let version_detail_path =
                             VERSIONS_DIR.join(&version).join(format!("{version}.json"));
 
-                        let version_detail: VersionDetail = if version_detail_path.exists() {
+                        let redownload_version_detail = if version_detail_path.exists()
+                            && let Some(mojang::Version {
+                                sha1: expected_checksum,
+                                ..
+                            }) = version_detail_data.as_ref()
+                        {
+                            use sha1::{Digest, Sha1};
+
+                            let bytes = tokio::fs::read(&version_detail_path).await?;
+
+                            let digest = Sha1::digest(bytes);
+                            let checksum: String =
+                                digest.iter().map(|b| format!("{b:02x}")).collect();
+
+                            *expected_checksum != checksum
+                        } else {
+                            true
+                        };
+
+                        let version_detail: VersionDetail = if !redownload_version_detail {
                             let detail = tokio::fs::read_to_string(&version_detail_path).await?;
                             serde_json::from_str(&detail)?
                         } else {
-                            let version_detail_url = if let Some(version_detail_url) =
-                                version_detail_url
+                            let version_detail_url = if let Some(found_url) =
+                                version_detail_data.map(|data| data.url)
                             {
-                                version_detail_url
+                                found_url
                             } else {
                                 let version_manifest =
                                     mojang::get_version_manifest(&client).await?;

@@ -268,6 +268,11 @@ impl ProfileSettings {
 
     fn view_general_page<'a>(&'a self, profile: &'a Profile) -> impl Widget<Message> {
         column![
+            text(fl!(
+                "inst-settings-minecraft-version",
+                version = profile.metadata.version.as_str()
+            ))
+            .style(text::secondary),
             settings_row(
                 fl!("inst-settings-change-profile-name"),
                 button(text(fl!("change"))).on_press(Message::ChangeProfileName)

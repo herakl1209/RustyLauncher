@@ -90,6 +90,7 @@ inst-add-profiles = Add { -profile(case: "plural", form: "lowercase") }
 inst-settings-title = { -profile(form: "uppercase") } settings for { $name } - { $version }
 inst-settings-back-title = { -profile(form: "uppercase") } settings
 
+inst-settings-minecraft-version = Minecraft version: { $version }
 inst-settings-change-profile-name = Change { -profile } name
 inst-settings-use-ely-patch = Download and apply { -skin-system } patch
     .info = The patch is needed for replacing Mojang skins with { -skin-system } skins.
