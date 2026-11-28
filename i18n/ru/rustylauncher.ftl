@@ -181,10 +181,7 @@ modrinth-show-unsupported = Показывать несовместимые
 modrinth-show-open-source = Только опен-сурс
 modrinth-select-category-placeholder = Добавить категорию
 
-# raw key value instead of variable, because for different languages variables may just not be enough
-modrinth-version-pick-mod = Выберите версию { -mod(case: "genetive") } здесь...
-modrinth-version-pick-resourcepack = Выберите версию { -resourcepack(case: "genetive") } здесь...
-modrinth-version-pick-shader = Выберите версию { -shaderpack(case: "genetive") } здесь...
+modrinth-pick-version = Выбрать версию
 
 modrinth-version-add = Добавить в загрузки
 modrinth-version-remove = Убрать из загрузок
@@ -193,6 +190,11 @@ modrinth-in-queue = [в очереди]
 modrinth-installed = [установлено]
 modrinth-items-in-queue = { $number } вещей в загрузках
 modrinth-dont-ask-again = Не спрашивать снова
+
+modrinth-select-mod = Выберите { -mod }
+modrinth-select-resourcepack = Выберите { -resourcepack }
+modrinth-select-shader = Выберите { -shaderpack }
+modrinth-select-other = Выберите { $other }
 
 # Здесь используем обычные key=value, ведь атрибуты - статичные, а в коде мы делаем match...
 

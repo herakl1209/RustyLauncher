@@ -1,6 +1,7 @@
 use iced::widget;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha512};
+use strum::{IntoStaticStr, VariantArray};
 use tokio::{fs::File, io::AsyncReadExt};
 
 use crate::{
@@ -180,7 +181,8 @@ pub struct ModrinthSearchResult {
     pub total_hits: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, IntoStaticStr, VariantArray)]
+#[strum(serialize_all = "lowercase")]
 pub enum ModrinthSearchIndex {
     Relevance,
     Downloads,
@@ -189,34 +191,12 @@ pub enum ModrinthSearchIndex {
     Updated,
 }
 
-impl std::fmt::Display for ModrinthSearchIndex {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            ModrinthSearchIndex::Downloads => write!(f, "downloads"),
-            ModrinthSearchIndex::Relevance => write!(f, "relevance"),
-            ModrinthSearchIndex::Follows => write!(f, "follows"),
-            ModrinthSearchIndex::Newest => write!(f, "newest"),
-            ModrinthSearchIndex::Updated => write!(f, "updated"),
-        }
-    }
-}
-
-impl ModrinthSearchIndex {
-    pub const ALL: [ModrinthSearchIndex; 5] = [
-        ModrinthSearchIndex::Relevance,
-        ModrinthSearchIndex::Downloads,
-        ModrinthSearchIndex::Follows,
-        ModrinthSearchIndex::Newest,
-        ModrinthSearchIndex::Updated,
-    ];
-}
-
 #[derive(Serialize)]
 struct SearchQuery {
     offset: u32,
     limit: u8,
     query: Option<String>,
-    index: String,
+    index: &'static str,
     facets: String,
 }
 
@@ -266,7 +246,7 @@ pub async fn search(
         offset: config.offset,
         limit: config.limit,
         query: config.query,
-        index: config.index.to_string(),
+        index: config.index.into(),
         facets: serialized_facets,
     };
 

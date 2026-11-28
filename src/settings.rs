@@ -2,6 +2,7 @@ use crate::{DATA_DIR, error::Error, themes::SillyIcon};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use strum::VariantArray;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -18,7 +19,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             locale: None,
-            use_hardware_acceleration: false,
+            use_hardware_acceleration: true,
             window_size: WindowSize::default(),
             appearance: Appearance::default(),
             java: Java::default(),
@@ -67,15 +68,11 @@ impl Default for Appearance {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Copy)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Copy, VariantArray)]
 pub enum SidebarPlacement {
     #[default]
     Left,
     Right,
-}
-
-impl SidebarPlacement {
-    pub const ALL: &'static [Self] = &[Self::Left, Self::Right];
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -84,7 +81,7 @@ pub struct Java {
     pub download_java: DownloadJava,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, VariantArray)]
 pub enum DownloadJava {
     Always,
     #[default]
@@ -92,15 +89,12 @@ pub enum DownloadJava {
     Never,
 }
 
-impl DownloadJava {
-    pub const ALL: [DownloadJava; 3] = [Self::Always, Self::RequiredIsMissing, Self::Never];
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Modrinth {
     pub no_link_dialog: bool,
     pub show_amount: u8,
+    pub project_info_split: f32,
 }
 
 impl Default for Modrinth {
@@ -108,6 +102,7 @@ impl Default for Modrinth {
         Self {
             no_link_dialog: false,
             show_amount: 20,
+            project_info_split: 0.6,
         }
     }
 }

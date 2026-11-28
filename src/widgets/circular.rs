@@ -42,7 +42,7 @@ where
             bar_height: 4.0,
             style: <Theme as StyleSheet>::Style::default(),
             easing: &easing::STANDARD,
-            cycle_duration: Duration::from_millis(600),
+            cycle_duration: Duration::from_millis(900),
             rotation_duration: Duration::from_secs(2),
         }
     }
@@ -347,7 +347,7 @@ impl StyleSheet for iced::Theme {
     fn appearance(&self, _style: &Self::Style) -> Appearance {
         let palette = self.palette();
         Appearance {
-            track_color: palette.background.weak.color,
+            track_color: Color::TRANSPARENT,
             bar_color: palette.primary.base.color,
         }
     }

@@ -169,16 +169,12 @@ inst-launch-toast-nover = Failed to load version detail, error: { $error }.
 inst-launch-toast-autoselecting = Autoselecting Java { $major }...
 inst-launch-toast-internalerr = Failed to launch { -profile }. Internal error: { $error }.
 
-modrinth-search-type-title = Searching for...
 modrinth-category-title = Categories
 modrinth-show-unsupported = Show unsupported
 modrinth-show-open-source = Only open source
 modrinth-select-category-placeholder = Category to add
 
-# raw key value instead of variable, because for different languages variables may just not be enough
-modrinth-version-pick-mod = Pick { -mod } version here...
-modrinth-version-pick-resourcepack = Pick { -resourcepack } version here...
-modrinth-version-pick-shader = Pick { -shaderpack } version here...
+modrinth-pick-version = Pick version
 
 modrinth-version-add = Select for download
 modrinth-version-remove = Deselect from downloads
@@ -188,6 +184,11 @@ modrinth-installed = [installed]
 modrinth-items-in-queue = { $number } items for download
 
 modrinth-dont-ask-again = Don't ask again
+
+modrinth-select-mod = Select { -mod }
+modrinth-select-resourcepack = Select { -resourcepack }
+modrinth-select-shader = Select { -shaderpack }
+modrinth-select-other = Select { $other }
 
 # use raw keys here. attributes don't quite fit because of showing expressions right into the macro
 modrinth-show-unsupported-mod-tooltip = Show mods that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.

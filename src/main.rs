@@ -51,7 +51,7 @@ use crate::{
     settings::{DownloadJava, Settings, SidebarPlacement},
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
-        backdrop, modal_style, weakest_button, weakest_container,
+        backdrop, modal_style, split_sidebar_style, weakest_button, weakest_container,
     },
     toaster::Toast,
 };
@@ -59,7 +59,7 @@ use crate::{
 use fern::colors::{Color, ColoredLevelConfig};
 use iced::{
     Backend, Center, Fill, Font, PowerPreference, Size, Subscription, Task, Theme, Widget, backend,
-    border, clipboard,
+    clipboard,
     font::{self, Family},
     futures::{StreamExt, channel::oneshot},
     keyboard, padding, system, task, time,
@@ -770,6 +770,7 @@ impl App {
                         profile,
                         &mut self.http_cache,
                         &mut self.settings.modrinth.show_amount,
+                        &mut self.settings.modrinth.project_info_split,
                     )
                     .map_instruction(Instruction::Modrinth)
                     .map(Message::Modrinth);
@@ -2710,7 +2711,8 @@ impl App {
                             self.theme(self.main_window_id),
                             &inst.rinth_meta,
                             &self.cached_modrinth_categories,
-                            &self.settings.modrinth.show_amount,
+                            self.settings.modrinth.project_info_split,
+                            self.settings.appearance.sidebar_placement,
                             &self.compact_decimal_formatter,
                         )
                         .map(Message::Modrinth)
@@ -2748,7 +2750,15 @@ impl App {
                     .map(Message::ProfileSettings)
                     .boxed(),
             ),
-            Screen::Modrinth(_) => None, // modrinth doesn't have a sidebar
+            Screen::Modrinth(screen) => Some(
+                screen
+                    .sidebar(
+                        self.settings.modrinth.show_amount,
+                        &self.settings.appearance.icon,
+                    )
+                    .map(Message::Modrinth)
+                    .boxed(),
+            ), // modrinth doesn't have a sidebar
         }
         .map(|sidebar| {
             container(sidebar)
@@ -2845,20 +2855,6 @@ impl App {
         .padding(ITEM_PADDING)
         .width(Fill);
 
-        let split_style = |_: &Theme| iced_split::Style {
-            unfocused: iced_split::StyleSheet {
-                color: iced::Color::TRANSPARENT,
-                width: 1.0,
-                radius: border::radius(0.0),
-            },
-            focused: iced_split::StyleSheet {
-                color: iced::Color::TRANSPARENT,
-                width: 1.0,
-                radius: border::radius(0.0),
-            },
-            snap: false,
-        };
-
         let content = if let Some(sidebar) = screen_sidebar {
             match self.settings.appearance.sidebar_placement {
                 SidebarPlacement::Left => vertical_split(
@@ -2867,7 +2863,7 @@ impl App {
                     self.settings.appearance.sidebar_split,
                     Message::SidebarDrag,
                 )
-                .style(split_style)
+                .style(split_sidebar_style)
                 .boxed(),
                 SidebarPlacement::Right => vertical_split(
                     column![navbar, screen_view],
@@ -2875,7 +2871,7 @@ impl App {
                     1.0 - self.settings.appearance.sidebar_split,
                     |s| Message::SidebarDrag(1.0 - s),
                 )
-                .style(split_style)
+                .style(split_sidebar_style)
                 .boxed(),
             }
         } else {

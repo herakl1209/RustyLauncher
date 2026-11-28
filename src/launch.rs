@@ -365,7 +365,7 @@ impl LaunchArgs {
                 "${version_type}",
                 version_detail
                     .version_type
-                    .map(mojang::VersionType::as_str)
+                    .map(|version_type| <&'static str>::from(version_type))
                     .unwrap_or("release")
                     .into(),
             ),

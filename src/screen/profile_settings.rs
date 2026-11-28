@@ -19,6 +19,7 @@ use iced::{
     },
 };
 use iced_palace::widget::labeled_slider;
+use strum::VariantArray;
 use sweeten::{button, checkbox, widget::pick_list};
 
 #[derive(Debug, Clone)]
@@ -282,7 +283,7 @@ impl ProfileSettings {
                     fl!("inst-settings-use-ely-patch"),
                     pick_list(
                         Some(profile.settings.use_ely_patch),
-                        UseElyPatch::ALL,
+                        UseElyPatch::VARIANTS,
                         |option| match option {
                             UseElyPatch::Always => fl!("always"),
                             UseElyPatch::WithElyAccount =>

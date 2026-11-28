@@ -1,9 +1,7 @@
 use iced::{
     Background, Border, Center, Fill,
     Length::Shrink,
-    Theme, Widget, border, color,
-    font::Weight,
-    mouse,
+    Theme, Widget, border, color, mouse,
     theme::palette,
     widget::{column, container, mouse_area, rich_text, row, span, text},
 };
@@ -259,4 +257,20 @@ pub fn section_title<'a, Message>(title: impl text::IntoFragment<'a>) -> impl Wi
         .size(20)
         .wrapping(text::Wrapping::None)
         .ellipsis(text::Ellipsis::End)
+}
+
+pub fn split_sidebar_style(theme: &Theme) -> iced_split::Style {
+    iced_split::Style {
+        unfocused: iced_split::StyleSheet {
+            color: iced::Color::TRANSPARENT,
+            width: 1.0,
+            radius: border::radius(0.0),
+        },
+        focused: iced_split::StyleSheet {
+            color: theme.seed().primary,
+            width: 4.0,
+            radius: border::radius(1.0),
+        },
+        snap: false,
+    }
 }

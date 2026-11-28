@@ -4,6 +4,7 @@ use iced::{
         center_y, column, combo_box, container, iced, row, scrollable, slider, space, text, void,
     },
 };
+use strum::VariantArray;
 use sweeten::{button, checkbox, pick_list};
 
 use crate::{
@@ -204,7 +205,7 @@ impl Settings {
                 fl!("settings-automatic-java-download"),
                 pick_list(
                     Some(&settings.java.download_java),
-                    DownloadJava::ALL,
+                    DownloadJava::VARIANTS,
                     |option| match option {
                         DownloadJava::Always => fl!("always"),
                         DownloadJava::RequiredIsMissing =>
@@ -251,7 +252,7 @@ impl Settings {
                 fl!("settings-sidebar-placement"),
                 pick_list(
                     Some(appearance.sidebar_placement),
-                    SidebarPlacement::ALL,
+                    SidebarPlacement::VARIANTS,
                     |placement| match placement {
                         SidebarPlacement::Left => fl!("left"),
                         SidebarPlacement::Right => fl!("right"),
@@ -275,7 +276,10 @@ impl Settings {
                     fl!("settings-mascot"),
                     pick_list(
                         appearance.icon,
-                        pick_list::options![pick_list::deselect(fl!("nothing")), SillyIcon::ALL],
+                        pick_list::options![
+                            pick_list::deselect(fl!("nothing")),
+                            SillyIcon::VARIANTS
+                        ],
                         SillyIcon::to_string
                     )
                     .on_select(Message::SwitchIcon)

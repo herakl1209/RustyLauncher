@@ -9,7 +9,6 @@ use iced::{
     stream,
 };
 use indexmap::IndexMap;
-use notify::PathOp;
 use rustc_hash::FxBuildHasher;
 use serde::{Deserialize, Serialize};
 use slug::slugify;
@@ -18,36 +17,17 @@ use std::{
     fmt::Debug,
     path::{Path, PathBuf},
 };
+use strum::{Display, IntoStaticStr, VariantArray};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, IntoStaticStr, VariantArray, Display,
+)]
 pub enum Loader {
     Vanilla,
     Fabric,
     Quilt,
     NeoForge,
     Forge,
-}
-
-impl std::fmt::Display for Loader {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Loader::Vanilla => write!(f, "Vanilla"),
-            Loader::Fabric => write!(f, "Fabric"),
-            Loader::Quilt => write!(f, "Quilt"),
-            Loader::NeoForge => write!(f, "NeoForge"),
-            Loader::Forge => write!(f, "Forge"),
-        }
-    }
-}
-
-impl Loader {
-    pub const ALL: [Loader; 5] = [
-        Loader::Vanilla,
-        Loader::Fabric,
-        Loader::Quilt,
-        Loader::NeoForge,
-        Loader::Forge,
-    ];
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -196,16 +176,12 @@ impl Default for JavaSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default, Copy, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, Copy, PartialEq, VariantArray)]
 pub enum UseElyPatch {
     Always,
     #[default]
     WithElyAccount,
     Never,
-}
-
-impl UseElyPatch {
-    pub const ALL: [Self; 3] = [Self::Always, Self::WithElyAccount, Self::Never];
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

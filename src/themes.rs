@@ -8,6 +8,7 @@ use iced::{
     theme::palette::Seed,
     widget::{space, svg},
 };
+use strum::VariantArray;
 
 #[derive(Debug, Deserialize)]
 pub struct FileColor {
@@ -74,14 +75,10 @@ pub static BLOBCAT: LazyLock<svg::Handle> =
 pub static FERRIS: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../assets/mascot/ferris.svg")));
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, VariantArray)]
 pub enum SillyIcon {
     Ferris,
     Blobcat,
-}
-
-impl SillyIcon {
-    pub const ALL: [SillyIcon; 2] = [SillyIcon::Ferris, SillyIcon::Blobcat];
 }
 
 impl std::fmt::Display for SillyIcon {

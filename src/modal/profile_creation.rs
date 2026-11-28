@@ -22,6 +22,7 @@ use iced::{
     },
 };
 use rustc_hash::FxHashSet;
+use strum::VariantArray;
 use sweeten::widget::{button, checkbox, pick_list, radio};
 
 pub struct ProfileCreation {
@@ -325,7 +326,7 @@ impl ProfileCreation {
         loader_cache: &'a loaders::Cache,
         mono_font: Font,
     ) -> impl Widget<Message> {
-        let version_type_selectors = row(VersionType::ALL.iter().map(|version_type| {
+        let version_type_selectors = row(VersionType::VARIANTS.iter().map(|version_type| {
             tooltip(
                 checkbox(self.visible_version_types.contains(version_type))
                     .on_toggle(|toggle| Message::VersionTypeToggle(toggle, *version_type))
@@ -356,10 +357,14 @@ impl ProfileCreation {
         let selected_loader = self.install.loader();
 
         let loader_selector = if game_versions.maybe_get().is_some() {
-            radio(Some(selected_loader), Loader::ALL, Loader::to_string)
-                .on_select(Message::SwitchLoader)
-                .horizontal(true)
-                .boxed()
+            radio(
+                Some(selected_loader),
+                Loader::VARIANTS.iter().copied(),
+                Loader::to_string,
+            )
+            .on_select(Message::SwitchLoader)
+            .horizontal(true)
+            .boxed()
         } else {
             void().boxed()
         };

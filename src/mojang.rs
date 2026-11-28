@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use strum::{IntoStaticStr, VariantArray};
 
 use crate::{
     ASSETS_INDEX_DIR, ASSETS_OBJECTS_DIR, JAVA_DIR, LIBRARIES_DIR, VERSIONS_DIR,
@@ -22,32 +23,17 @@ pub enum ManifestLoaded {
 // VM here stands for Version Manifest
 // main version manifest...
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(
+    Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Default, VariantArray, IntoStaticStr,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum VersionType {
     #[default]
     Release,
     Snapshot,
     OldAlpha,
     OldBeta,
-}
-
-impl VersionType {
-    pub const ALL: [VersionType; 4] = [
-        VersionType::Release,
-        VersionType::Snapshot,
-        VersionType::OldAlpha,
-        VersionType::OldBeta,
-    ];
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            VersionType::Release => "release",
-            VersionType::Snapshot => "snapshot",
-            VersionType::OldAlpha => "old_alpha",
-            VersionType::OldBeta => "old_beta",
-        }
-    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
