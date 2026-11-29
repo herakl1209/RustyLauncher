@@ -15,16 +15,15 @@ use crate::{
     settings::SidebarPlacement,
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
-        SECONDARY_TEXT_SIZE, TOOLTIP_GAP, TOOLTIP_PADDING, page_title, settings_row,
+        SECONDARY_TEXT_SIZE, TOOLTIP_EXTRA_INFO_DELAY, TOOLTIP_GAP, TOOLTIP_PADDING, page_title,
         split_sidebar_style, weakest_button, weakest_container,
     },
-    themes::{SillyIcon, display_silly_icon},
     widgets::Linear,
 };
 use iced::{
     Center, ContentFit, Fill, Font,
     Length::{FillPortion, Fit},
-    Padding, Task, Theme, Widget, border, keyboard, mouse, task, time,
+    Padding, Task, Theme, Widget, border, keyboard, task, time,
     widget::{
         self, center, center_x, column, combo_box, container, hover, image, keyed_column, markdown,
         right, right_center, row, rule, scrollable, sensor, space, stack, svg, text, text_input,
@@ -36,7 +35,7 @@ use icu::experimental::compactdecimal::CompactDecimalFormatter;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::{HashMap, hash_map::Entry};
 use strum::VariantArray;
-use sweeten::{button, pick_list, toggler};
+use sweeten::{button, checkbox, pick_list};
 
 pub struct SelectedProject {
     pub id: String,
@@ -59,8 +58,7 @@ pub struct Modrinth {
     pub visible_projects: FxHashSet<usize>,
     pub index: ModrinthSearchIndex,
     pub profile_id: usize,
-    pub show_unsupported: bool,
-    pub open_source: bool,
+    pub unsupported: bool,
     pub search_handle: Option<task::Handle>,
     pub selected_project: Option<SelectedProject>,
     pub cached_projects: HashMap<String, Loadable<ModrinthProject>>,
@@ -102,8 +100,8 @@ pub enum Message {
     ProjectPoppedOut(usize),
     ShowAmount(u8),
     Index(ModrinthSearchIndex),
-    ShowUnsupported(bool),
-    ToggleOpenSource(bool),
+    ToggleUnsupported(bool),
+    ToggleNoAI(bool),
     UnsupportedDebounce(bool),
     ProjectLoaded {
         id: String,
@@ -153,6 +151,7 @@ impl Modrinth {
         profile_id: usize,
         project_type: ModrinthProjectType,
         show_amount: u8,
+        no_ai: bool,
         http_client: reqwest::Client,
     ) -> (Self, Task<Message>) {
         let mut state = Self {
@@ -171,8 +170,7 @@ impl Modrinth {
             visible_projects: FxHashSet::default(),
             index: ModrinthSearchIndex::Downloads,
             profile_id,
-            show_unsupported: false,
-            open_source: false,
+            unsupported: false,
             search_handle: None,
             selected_project: None,
             cached_projects: HashMap::new(),
@@ -181,12 +179,12 @@ impl Modrinth {
             queue: HashMap::new(),
         };
 
-        let search_task = state.search(profile, show_amount);
+        let search_task = state.search(profile, show_amount, no_ai);
 
         (state, search_task)
     }
 
-    fn search(&mut self, profile: &Profile, show_amount: u8) -> Task<Message> {
+    fn search(&mut self, profile: &Profile, show_amount: u8, no_ai: bool) -> Task<Message> {
         let query = self.search.clone();
         let client_clone = self.http_client.clone();
         let page = self.page;
@@ -195,11 +193,10 @@ impl Modrinth {
         let offset = (self.page - 1) as u32 * show_amount as u32;
         let categories = self.categories.clone();
 
-        let loader = profile.metadata.install.loader();
-        let version = profile.metadata.version.clone();
-        let show_unsupported = self.show_unsupported;
+        let version = (!self.unsupported).then(|| profile.metadata.version.clone());
+        let loader =
+            (project_type == ModrinthProjectType::Mod).then(|| profile.metadata.install.loader());
         let index = self.index;
-        let open_source = self.open_source;
 
         self.list = Loadable::Loading;
 
@@ -217,11 +214,11 @@ impl Modrinth {
                         offset,
                         limit: show_amount,
                         categories,
-                        loader: (project_type == ModrinthProjectType::Mod).then_some(loader),
+                        loader,
                         project_type: Some(project_type),
-                        version: (!show_unsupported).then_some(version),
+                        version,
                         index,
-                        open_source,
+                        no_ai,
                     },
                     &client_clone,
                 )
@@ -254,7 +251,7 @@ impl Modrinth {
 
         let loader = (self.project_type == ModrinthProjectType::Mod)
             .then_some(profile.metadata.install.loader());
-        let game_version = (!self.show_unsupported).then_some(profile.metadata.version.clone());
+        let game_version = (!self.unsupported).then_some(profile.metadata.version.clone());
 
         self.cached_project_versions
             .insert(id.clone(), Loadable::Loading);
@@ -274,6 +271,7 @@ impl Modrinth {
         profile: &Profile,
         http_cache: &mut HttpCache,
         show_amount: &mut u8,
+        no_ai: &mut bool,
         project_info_split: &mut f32,
     ) -> Action<Instruction, Message> {
         match msg {
@@ -300,7 +298,7 @@ impl Modrinth {
                     self.cached_markdown_bodies.clear();
                 };
 
-                return Action::task(self.search(profile, *show_amount));
+                return Action::task(self.search(profile, *show_amount, *no_ai));
             }
             Message::SelectCategory(category) => {
                 self.selected_category = Some(category);
@@ -339,7 +337,7 @@ impl Modrinth {
                 self.search_temperature = self.search_temperature.saturating_sub(1);
 
                 if self.search_temperature == 0 {
-                    return Action::task(self.search(profile, *show_amount));
+                    return Action::task(self.search(profile, *show_amount, *no_ai));
                 }
             }
             Message::FocusSearchInput => {
@@ -366,7 +364,7 @@ impl Modrinth {
 
                         if self.page > calculated_pages {
                             self.page = calculated_pages;
-                            return Action::task(self.search(profile, *show_amount));
+                            return Action::task(self.search(profile, *show_amount, *no_ai));
                         };
 
                         self.list = Loadable::Loaded(results.hits);
@@ -459,14 +457,14 @@ impl Modrinth {
                 self.page = 1;
                 *show_amount = amount;
 
-                return Action::task(self.search(profile, *show_amount));
+                return Action::task(self.search(profile, *show_amount, *no_ai));
             }
             Message::Index(index) => {
                 self.index = index;
-                return Action::task(self.search(profile, *show_amount));
+                return Action::task(self.search(profile, *show_amount, *no_ai));
             }
-            Message::ShowUnsupported(show) => {
-                self.show_unsupported = show;
+            Message::ToggleUnsupported(show) => {
+                self.unsupported = show;
 
                 return Action::task(Task::perform(
                     tokio::time::sleep(time::milliseconds(300)),
@@ -474,7 +472,7 @@ impl Modrinth {
                 ));
             }
             Message::UnsupportedDebounce(show) => {
-                if self.show_unsupported != show {
+                if self.unsupported != show {
                     return Action::none();
                 }
 
@@ -494,12 +492,12 @@ impl Modrinth {
                 self.cached_project_versions.clear();
 
                 return Action::task(Task::batch([
-                    self.search(profile, *show_amount),
+                    self.search(profile, *show_amount, *no_ai),
                     project_version_task,
                 ]));
             }
-            Message::ToggleOpenSource(t) => {
-                self.open_source = t;
+            Message::ToggleNoAI(t) => {
+                *no_ai = t;
 
                 self.search_temperature += 1;
 
@@ -626,7 +624,7 @@ impl Modrinth {
                         return Action::none();
                     };
 
-                    return Action::task(self.search(profile, *show_amount));
+                    return Action::task(self.search(profile, *show_amount, *no_ai));
                 }
                 Retry::Categories => {
                     return Action::instruction(Instruction::RetryCategories);
@@ -981,6 +979,8 @@ impl Modrinth {
         metadata: &'a profiles::ModrinthData,
         categories: &'a Loadable<Vec<ModrinthCategory>>,
         formatter: &'a Option<CompactDecimalFormatter>,
+        show_amount: u8,
+        no_ai: bool,
     ) -> impl Widget<Message> {
         let category_picker = match categories {
             Loadable::NotAsked | Loadable::Loading => text("...").style(text::secondary).boxed(),
@@ -1047,35 +1047,111 @@ impl Modrinth {
             }
         };
 
-        let picked_categories = row(self.categories.iter().enumerate().map(|(idx, category)| {
-            hover(
-                button(
+        let picked_categories = (!self.categories.is_empty()).then(|| {
+            scrollable(
+                row(self.categories.iter().enumerate().map(|(idx, category)| {
+                    hover(
+                        button(
+                            row![
+                                category.icon.clone().map(|icon| svg(icon)
+                                    .height(16)
+                                    .width(16)
+                                    .style(|theme: &iced::Theme, _: svg::Status| {
+                                        svg::Style {
+                                            color: Some(theme.seed().text),
+                                        }
+                                    })),
+                                text(&category.name).wrapping(text::Wrapping::None),
+                                space()
+                                    .height(icons::DEFAULT_SIZE)
+                                    .width(icons::DEFAULT_SIZE)
+                            ]
+                            .spacing(PAIR_SPACING)
+                            .align_y(Center),
+                        )
+                        .on_press(Message::RemoveCategory(idx))
+                        .style(weakest_button),
+                        right_center(icons::x().view()),
+                    )
+                }))
+                .spacing(ITEM_SPACING)
+                .wrap(),
+            )
+            .spacing(SCROLLABLE_SPACING)
+            .width(Fill)
+            .height(Fit.max(96))
+        });
+
+        let search_filters = row![
+            column![
+                text(fl!("per-page")),
+                pick_list(Some(show_amount), PAGE_OPTIONS, u8::to_string)
+                    .on_select(Message::ShowAmount)
+            ]
+            .spacing(PAIR_SPACING)
+            .align_x(Center),
+            column![
+                text(fl!("sort-by")),
+                pick_list(
+                    Some(self.index),
+                    ModrinthSearchIndex::VARIANTS,
+                    |index| match index {
+                        ModrinthSearchIndex::Downloads => fl!("modrinth-index-downloads"),
+                        ModrinthSearchIndex::Relevance => fl!("modrinth-index-relevance"),
+                        ModrinthSearchIndex::Newest => fl!("modrinth-index-newest"),
+                        ModrinthSearchIndex::Updated => fl!("modrinth-index-updated"),
+                        ModrinthSearchIndex::Follows => fl!("modrinth-index-follows"),
+                    }
+                )
+                .on_select(Message::Index)
+            ]
+            .spacing(PAIR_SPACING)
+            .align_x(Center),
+            column![
+                row![
+                    checkbox(no_ai)
+                        .on_toggle(Message::ToggleNoAI)
+                        .label(fl!("modrinth-no-ai")),
+                    icons::ai_off().view()
+                ]
+                .spacing(PAIR_SPACING)
+                .align_y(Center),
+                tooltip(
                     row![
-                        category
-                            .icon
-                            .clone()
-                            .map(|icon| svg(icon).height(16).width(16).style(
-                                |theme: &iced::Theme, _: svg::Status| {
-                                    svg::Style {
-                                        color: Some(theme.seed().text),
-                                    }
-                                }
-                            )),
-                        text(&category.name).wrapping(text::Wrapping::None),
-                        space()
-                            .height(icons::DEFAULT_SIZE)
-                            .width(icons::DEFAULT_SIZE)
+                        checkbox(self.unsupported)
+                            .on_toggle(Message::ToggleUnsupported)
+                            .label(match &self.project_type {
+                                ModrinthProjectType::Mod => fl!("modrinth-unsupported-mod"),
+                                ModrinthProjectType::Resourcepack =>
+                                    fl!("modrinth-unsupported-resourcepack"),
+                                ModrinthProjectType::Shader => fl!("modrinth-unsupported-shader"),
+                                ModrinthProjectType::Other(s) =>
+                                    fl!("modrinth-unsupported-other", other = s),
+                            })
+                            .wrapping(text::Wrapping::WordOrGlyph),
+                        icons::mod_x().view()
                     ]
                     .spacing(PAIR_SPACING)
                     .align_y(Center),
+                    container(text(match &self.project_type {
+                        ModrinthProjectType::Mod => fl!("modrinth-show-unsupported-mod-tooltip"),
+                        ModrinthProjectType::Resourcepack =>
+                            fl!("modrinth-show-unsupported-resource-tooltip"),
+                        ModrinthProjectType::Shader =>
+                            fl!("modrinth-show-unsupported-shader-tooltip"),
+                        ModrinthProjectType::Other(_) => fl!("watermelon"),
+                    }))
+                    .style(container::rounded_box)
+                    .padding(TOOLTIP_PADDING)
+                    .width(Fit.max(200)),
                 )
-                .on_press(Message::RemoveCategory(idx))
-                .style(weakest_button),
-                right_center(icons::x().view()),
-            )
-        }))
-        .spacing(ITEM_SPACING)
-        .wrap();
+                .gap(TOOLTIP_GAP)
+                .position(tooltip::Position::Right)
+                .delay(TOOLTIP_EXTRA_INFO_DELAY)
+            ]
+            .spacing(PAIR_SPACING)
+        ]
+        .spacing(ITEM_SPACING);
 
         let search_results = match &self.list {
             Loadable::NotAsked | Loadable::Loading => center(
@@ -1105,23 +1181,19 @@ impl Modrinth {
 
         let total_pages = self.total_pages.unwrap_or(0);
 
-        let search_filtering = column![center_x(
-            row![
-                icon_btn(icons::arrow_double_left())
-                    .on_press_maybe((self.page > 1).then_some(Page::First)),
-                icon_btn(icons::arrow_left())
-                    .on_press_maybe((self.page > 1).then_some(Page::Previous)),
-                text!("{} / {total_pages}", self.page),
-                icon_btn(icons::arrow_right())
-                    .on_press_maybe((self.page < total_pages).then_some(Page::Next)),
-                icon_btn(icons::arrow_double_right())
-                    .on_press_maybe((self.page < total_pages).then_some(Page::Last))
-            ]
-            .spacing(PAIR_SPACING)
-            .align_y(Center)
-            .map(Message::Page)
-        ),]
-        .spacing(ITEM_SPACING);
+        let search_paging = row![
+            icon_btn(icons::arrow_double_left())
+                .on_press_maybe((self.page > 1).then_some(Page::First)),
+            icon_btn(icons::arrow_left()).on_press_maybe((self.page > 1).then_some(Page::Previous)),
+            text!("{} / {total_pages}", self.page),
+            icon_btn(icons::arrow_right())
+                .on_press_maybe((self.page < total_pages).then_some(Page::Next)),
+            icon_btn(icons::arrow_double_right())
+                .on_press_maybe((self.page < total_pages).then_some(Page::Last))
+        ]
+        .spacing(PAIR_SPACING)
+        .align_y(Center)
+        .map(Message::Page);
 
         column![
             page_title("Modrinth"),
@@ -1142,8 +1214,9 @@ impl Modrinth {
             ],
             category_picker,
             picked_categories,
+            search_filters,
             search_results,
-            search_filtering,
+            center_x(search_paging),
             right(
                 row![
                     text(fl!("modrinth-items-in-queue", number = self.queue.len())),
@@ -1166,13 +1239,22 @@ impl Modrinth {
         theme: Theme,
         metadata: &'a profiles::ModrinthData,
         categories: &'a Loadable<Vec<ModrinthCategory>>,
+        show_amount: u8,
+        no_ai: bool,
         project_info_split: f32,
         sidebar_placement: SidebarPlacement,
         formatter: &'a Option<CompactDecimalFormatter>,
     ) -> impl Widget<Message> {
         match sidebar_placement {
             SidebarPlacement::Left => vertical_split(
-                self.main_content(mono_font, metadata, categories, formatter),
+                self.main_content(
+                    mono_font,
+                    metadata,
+                    categories,
+                    formatter,
+                    show_amount,
+                    no_ai,
+                ),
                 self.view_project(theme, mono_font, sidebar_placement),
                 project_info_split,
                 Message::ProjectInfoDrag,
@@ -1181,64 +1263,20 @@ impl Modrinth {
             .boxed(),
             SidebarPlacement::Right => vertical_split(
                 self.view_project(theme, mono_font, sidebar_placement),
-                self.main_content(mono_font, metadata, categories, formatter),
+                self.main_content(
+                    mono_font,
+                    metadata,
+                    categories,
+                    formatter,
+                    show_amount,
+                    no_ai,
+                ),
                 1.0 - project_info_split,
                 |s| Message::ProjectInfoDrag(1.0 - s),
             )
             .style(split_sidebar_style)
             .boxed(),
         }
-    }
-
-    pub fn sidebar(&self, show_amount: u8, icon: &Option<SillyIcon>) -> impl Widget<Message> {
-        column![
-            settings_row(
-                fl!("per-page"),
-                pick_list(Some(show_amount), PAGE_OPTIONS, u8::to_string)
-                    .on_select(Message::ShowAmount)
-            ),
-            settings_row(
-                fl!("sort-by"),
-                pick_list(
-                    Some(self.index),
-                    ModrinthSearchIndex::VARIANTS,
-                    |index| match index {
-                        ModrinthSearchIndex::Downloads => fl!("modrinth-index-downloads"),
-                        ModrinthSearchIndex::Relevance => fl!("modrinth-index-relevance"),
-                        ModrinthSearchIndex::Newest => fl!("modrinth-index-newest"),
-                        ModrinthSearchIndex::Updated => fl!("modrinth-index-updated"),
-                        ModrinthSearchIndex::Follows => fl!("modrinth-index-follows"),
-                    }
-                )
-                .on_select(Message::Index)
-            ),
-            toggler(self.open_source)
-                .on_toggle(Message::ToggleOpenSource)
-                .label(fl!("modrinth-show-open-source"))
-                .interaction(mouse::Interaction::Pointer),
-            tooltip(
-                toggler(self.show_unsupported)
-                    .on_toggle(Message::ShowUnsupported)
-                    .label(fl!("modrinth-show-unsupported"))
-                    .interaction(mouse::Interaction::Pointer),
-                container(text(match &self.project_type {
-                    ModrinthProjectType::Mod => fl!("modrinth-show-unsupported-mod-tooltip"),
-                    ModrinthProjectType::Resourcepack =>
-                        fl!("modrinth-show-unsupported-resource-tooltip"),
-                    ModrinthProjectType::Shader => fl!("modrinth-show-unsupported-shader-tooltip"),
-                    ModrinthProjectType::Other(s) => s.clone(),
-                }))
-                .style(container::rounded_box)
-                .padding(TOOLTIP_PADDING)
-                .width(Fit.max(200)),
-            )
-            .gap(TOOLTIP_GAP)
-            .position(tooltip::Position::Bottom),
-            space::vertical(),
-            display_silly_icon(icon)
-        ]
-        .spacing(ITEM_SPACING)
-        .align_x(Center)
     }
 }
 

@@ -3,6 +3,7 @@ use iced::{
     Length::Shrink,
     Theme, Widget, border, color, mouse,
     theme::palette,
+    time,
     widget::{column, container, mouse_area, rich_text, row, span, text},
 };
 use iced_palace::widget::capsule;
@@ -24,6 +25,7 @@ pub const SECONDARY_TEXT_SIZE: u32 = 12;
 
 pub const TOOLTIP_PADDING: u16 = 4;
 pub const TOOLTIP_GAP: u32 = 8;
+pub const TOOLTIP_EXTRA_INFO_DELAY: time::Duration = time::Duration::from_millis(300);
 
 pub fn weakest_container(t: &Theme) -> container::Style {
     let palette = t.palette();

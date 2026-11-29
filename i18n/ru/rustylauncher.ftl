@@ -175,10 +175,12 @@ inst-launch-toast-nover = Не удалось загрузить информа�
 inst-launch-toast-autoselecting = Выбираем Java { $major }...
 inst-launch-toast-internalerr = Не удалось запустить Профиль. Внутренняя ошибка: { $error }.
 
-modrinth-search-type-title = Ищем...
 modrinth-category-title = Категории
-modrinth-show-unsupported = Показывать несовместимые
-modrinth-show-open-source = Только опен-сурс
+modrinth-unsupported-mod = Неподдерживаемые { -mod(case: "plural") }
+modrinth-unsupported-resourcepack = Неподдерживаемые { -resourcepack(case: "plural") }
+modrinth-unsupported-shader = Неподдерживаемые { -shaderpack(case: "plural") }
+modrinth-unsupported-other = Неподдерживаемые { $other }
+modrinth-no-ai = Нету ИИ
 modrinth-select-category-placeholder = Добавить категорию
 
 modrinth-pick-version = Выбрать версию

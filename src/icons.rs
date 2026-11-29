@@ -82,3 +82,5 @@ icon!(copy_to_clipboard = 58119);
 icon!(dots_vertical = 57527);
 icon!(left_point = 58511);
 icon!(right_point = 58512);
+icon!(ai_off = 58848);
+icon!(mod_x = 57962);

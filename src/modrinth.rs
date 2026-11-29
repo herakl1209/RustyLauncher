@@ -209,8 +209,16 @@ pub struct SearchConfig {
     pub loader: Option<Loader>,
     pub version: Option<String>,
     pub index: ModrinthSearchIndex,
-    pub open_source: bool,
+    pub no_ai: bool,
 }
+
+const AI_DISCLOSURE_TYPES: [&'static str; 5] = [
+    "ai_content",
+    "ai_content_code",
+    "ai_content_assets",
+    "ai_content_text",
+    "ai_functionality",
+];
 
 pub async fn search(
     config: SearchConfig,
@@ -230,8 +238,10 @@ pub async fn search(
                 loader.to_string().to_lowercase()
             )]);
         };
-        if config.open_source {
-            f.push(vec![String::from("open_source:true")]);
+        if config.no_ai {
+            for disclosure_type in AI_DISCLOSURE_TYPES.into_iter() {
+                f.push(vec![format!("disclosure_types!={disclosure_type}")]);
+            }
         }
         config
             .categories

@@ -94,6 +94,7 @@ pub enum DownloadJava {
 pub struct Modrinth {
     pub no_link_dialog: bool,
     pub show_amount: u8,
+    pub no_ai: bool,
     pub project_info_split: f32,
 }
 
@@ -102,6 +103,7 @@ impl Default for Modrinth {
         Self {
             no_link_dialog: false,
             show_amount: 20,
+            no_ai: false,
             project_info_split: 0.6,
         }
     }

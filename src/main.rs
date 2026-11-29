@@ -463,7 +463,7 @@ impl App {
     fn new(settings: Result<Settings, Error>) -> (Self, Task<Message>) {
         let system_locale = localize::localize().language.as_str().to_owned();
 
-        let icu_locale = system_locale.parse::<icu::locale::Locale>().ok();
+        let mut icu_locale = system_locale.parse::<icu::locale::Locale>().ok();
 
         let mut modal_queue = ModalQueue::default();
 
@@ -481,6 +481,7 @@ impl App {
         };
 
         if let Some(locale) = settings.locale.as_ref() {
+            icu_locale = locale.parse::<icu::locale::Locale>().ok();
             localize::set_locale(locale);
         };
 
@@ -770,6 +771,7 @@ impl App {
                         profile,
                         &mut self.http_cache,
                         &mut self.settings.modrinth.show_amount,
+                        &mut self.settings.modrinth.no_ai,
                         &mut self.settings.modrinth.project_info_split,
                     )
                     .map_instruction(Instruction::Modrinth)
@@ -2150,6 +2152,7 @@ impl App {
                             profile_settings_screen.profile_id,
                             project_type,
                             self.settings.modrinth.show_amount,
+                            self.settings.modrinth.no_ai,
                             self.http_client.clone(),
                         );
 
@@ -2711,6 +2714,8 @@ impl App {
                             self.theme(self.main_window_id),
                             &inst.rinth_meta,
                             &self.cached_modrinth_categories,
+                            self.settings.modrinth.show_amount,
+                            self.settings.modrinth.no_ai,
                             self.settings.modrinth.project_info_split,
                             self.settings.appearance.sidebar_placement,
                             &self.compact_decimal_formatter,
@@ -2750,15 +2755,7 @@ impl App {
                     .map(Message::ProfileSettings)
                     .boxed(),
             ),
-            Screen::Modrinth(screen) => Some(
-                screen
-                    .sidebar(
-                        self.settings.modrinth.show_amount,
-                        &self.settings.appearance.icon,
-                    )
-                    .map(Message::Modrinth)
-                    .boxed(),
-            ), // modrinth doesn't have a sidebar
+            Screen::Modrinth(_) => None, // modrinth doesn't have a sidebar
         }
         .map(|sidebar| {
             container(sidebar)

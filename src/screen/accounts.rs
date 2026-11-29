@@ -173,32 +173,31 @@ impl Accounts {
                                     .style(button::text),
                                 is_popped.then(|| {
                                     container(
-                                        scrollable(
-                                            column![
-                                                popover_btn(icons::star(), fl!("acc-make-primary"))
-                                                    .on_press(AccountAction::MakePrimary),
-                                                popover_btn(icons::image(), fl!("acc-view-skin"))
-                                                    .on_press_maybe(
-                                                        account_skins
-                                                            .contains_key(&uuid)
-                                                            .then_some(AccountAction::ViewSkin)
-                                                    ),
-                                                popover_btn(icons::delete(), fl!("delete"))
-                                                    .on_press(AccountAction::Delete),
-                                            ]
-                                            .spacing(ITEM_SPACING),
-                                        )
-                                        .spacing(SCROLLABLE_SPACING)
+                                        column![
+                                            popover_btn(icons::star(), fl!("acc-make-primary"))
+                                                .on_press(AccountAction::MakePrimary),
+                                            popover_btn(icons::image(), fl!("acc-view-skin"))
+                                                .on_press_maybe(
+                                                    account_skins
+                                                        .contains_key(&uuid)
+                                                        .then_some(AccountAction::ViewSkin)
+                                                ),
+                                            popover_btn(icons::delete(), fl!("delete"))
+                                                .on_press(AccountAction::Delete),
+                                        ]
+                                        .spacing(ITEM_SPACING)
                                         .map(Message::AccountAction),
                                     )
                                     .padding(TOOLTIP_PADDING)
                                     .style(container::bordered_box)
                                     .width(150)
+                                    .height(240)
                                 }),
                             )
                             .on_close(Message::CloseAccountMenu)
                             .gap(TOOLTIP_GAP)
                             .position(popover::Position::Bottom)
+                            .snap_within_viewport(false)
                         ]
                         .padding(ITEM_PADDING)
                         .spacing(ITEM_SPACING)

@@ -170,8 +170,11 @@ inst-launch-toast-autoselecting = Autoselecting Java { $major }...
 inst-launch-toast-internalerr = Failed to launch { -profile }. Internal error: { $error }.
 
 modrinth-category-title = Categories
-modrinth-show-unsupported = Show unsupported
-modrinth-show-open-source = Only open source
+modrinth-unsupported-mod = Unsupported { -mod(case: "plural") }
+modrinth-unsupported-resourcepack = Unsupported { -resourcepack(case: "plural") }
+modrinth-unsupported-shader = Unsupported { -shaderpack(case: "plural") }
+modrinth-unsupported-other = Unsupported { $other }
+modrinth-no-ai = No AI
 modrinth-select-category-placeholder = Category to add
 
 modrinth-pick-version = Pick version
