@@ -1039,7 +1039,7 @@ impl App {
             }
             Message::ProfilesScanned(result) => match result {
                 Ok(mut list) => {
-                    list.sort_by_key(|_, i| i.metadata.index);
+                    list.sort_by_key(|_, profile| profile.metadata.index);
                     self.cached_profiles = Loadable::Loaded(list);
                 }
                 Err(e) => {
