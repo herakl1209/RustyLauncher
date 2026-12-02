@@ -144,6 +144,26 @@ impl ForgeVersionDetails {
                 let mut entries = Vec::new();
 
                 for lib in libraries.iter() {
+                    if let Library {
+                        downloads:
+                            Some(LibraryDownloads {
+                                artifact: Some(artifact),
+                                ..
+                            }),
+                        name,
+                        ..
+                    } = lib
+                    {
+                        entries.push(DownloadEntry::File {
+                            url: artifact.url.clone(),
+                            path: LIBRARIES_DIR.join(mojang::maven_to_path(name)),
+                            checksum: Some(Checksum::Sha1(artifact.sha1.clone())),
+                            #[cfg(unix)]
+                            executable: false,
+                        });
+                        continue;
+                    };
+
                     let path = mojang::maven_to_path(&lib.name);
                     let url = format!(
                         "{}{path}",
