@@ -213,12 +213,13 @@ http-cache-cleared = Successfully cleared on-disk cache!
 
 offline-acc-title = Offline account creation
 offline-acc-user-input = Username
+offline-acc-allow-non-latin-characters = Allow non-latin characters
 
 offline-acc-toast-success = Successfully created offline account!
 
-offline-acc-err-short = Username can't be shorter than 3 characters!
-offline-acc-err-empty = Username can't be empty!
-offline-acc-err-illegal-characters = Username can only contain latin characters, _ and 0..9!
+offline-acc-empty = Enter a username!
+offline-acc-short = Username can't be shorter than { $min } characters!
+offline-acc-non-latin-characters = Username can't contain non-latin characters!
 
 change-profile-name-title = Change { -profile } name
 change-profile-name-input = New name

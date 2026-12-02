@@ -184,7 +184,7 @@ impl Accounts {
                                     .padding(TOOLTIP_PADDING)
                                     .style(container::bordered_box)
                                     .width(150)
-                                    .height(240)
+                                    .height(Fit.max(240))
                                 }),
                             )
                             .on_close(Message::CloseAccountMenu)

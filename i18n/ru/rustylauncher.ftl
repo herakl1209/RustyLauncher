@@ -219,12 +219,13 @@ http-cache-cleared = Успешно очистили диск-кэш!
 
 offline-acc-title = Создание оффлайн аккаунта
 offline-acc-user-input = Ник
+offline-acc-allow-non-latin-characters = Разрешать нелатинские символы
 
 offline-acc-toast-success = Успешно создали оффлайн аккаунт!
 
-offline-acc-err-short = Ник не может быть короче 3-х символов!
-offline-acc-err-empty = Ник не может быть пустым!
-offline-acc-err-illegal-characters = Ник может содержать только латинские буквы, _ и 0..9!
+offline-acc-empty = Введите ник!
+offline-acc-short = Ник не может быть короче { $min } символов!
+offline-acc-non-latin-characters = Ник не может содержать нелатинские символы!
 
 change-profile-name-title = Сменить имя { -profile(case: "genetive") }
 change-profile-name-input = Новое имя
