@@ -23,7 +23,9 @@ use crate::{
 use iced::{
     Center, ContentFit, Fill, Font,
     Length::{FillPortion, Fit},
-    Padding, Task, Theme, Widget, border, keyboard, task, time,
+    Padding, Task, Theme, Widget, border,
+    keyboard::{self, Key, key},
+    task, time,
     widget::{
         self, center, center_x, column, combo_box, container, hover, image, keyed_column, markdown,
         right, right_center, row, rule, scrollable, sensor, space, stack, svg, text, text_input,
@@ -662,12 +664,16 @@ impl Modrinth {
         }
     }
 
-    pub fn keybinds(key: keyboard::Key, modifiers: keyboard::Modifiers) -> Option<Message> {
+    pub fn keybinds(
+        key: Key,
+        physical_key: key::Physical,
+        modifiers: keyboard::Modifiers,
+    ) -> Option<Message> {
         if key == keyboard::Key::Named(keyboard::key::Named::Escape) {
             return Some(Message::Close);
         };
 
-        if modifiers.control() && key == keyboard::Key::Character("f".into()) {
+        if modifiers.control() && key.to_latin(physical_key) == Some('f') {
             return Some(Message::FocusSearchInput);
         };
 

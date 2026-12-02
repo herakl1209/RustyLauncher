@@ -8,19 +8,25 @@ use crate::{
     profiles::{ArgumentKind, MINECRAFT_DIR, Profile, UseElyPatch},
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
-        section_title, settings_row, settings_with_info, sidebar_button,
+        TOOLTIP_GAP, TOOLTIP_PADDING, popover_btn, section_title, settings_row, settings_with_info,
+        sidebar_button,
     },
     themes::{SillyIcon, display_silly_icon},
 };
 use iced::{
-    Center, Fill, Font, Padding, Widget, keyboard,
+    Center, Fill, Font,
+    Length::Fit,
+    Padding, Widget,
+    keyboard::{self, Key, key},
     widget::{
-        column, container, right, row, rule, scrollable, space, stack, sticky, text, text_input,
+        self, column, container, popover, right, row, rule, scrollable, space, stack, sticky, text,
+        text_input,
     },
 };
 use iced_palace::widget::labeled_slider;
 use strum::VariantArray;
 use sweeten::{button, checkbox, widget::pick_list};
+use uuid::Uuid;
 
 #[derive(Debug, Clone)]
 pub enum Page {
@@ -30,7 +36,9 @@ pub enum Page {
     Content {
         content_type: ContentType,
         search: String,
-        selected: HashSet<usize>,
+        selected: HashSet<Uuid>,
+        search_input_id: widget::Id,
+        is_popped: bool,
     },
 }
 
@@ -73,8 +81,13 @@ pub enum SidebarPage {
 #[derive(Debug, Clone)]
 pub enum ContentMessage {
     Search(String),
-    SelectContent(usize),
-    DeselectContent(usize),
+    FocusSearchInput,
+    SelectContent(Uuid),
+    SelectAllContent,
+    DeselectAllContent,
+    DeselectContent(Uuid),
+    PopSelectionMenu,
+    CloseSelectionMenu,
     PointAtContent(PathBuf),
     CheckForUpdates,
     MoveToTrash,
@@ -127,6 +140,8 @@ impl ProfileSettings {
                         content_type,
                         search: String::new(),
                         selected: HashSet::new(),
+                        search_input_id: widget::Id::unique(),
+                        is_popped: false,
                     },
                 }
             }
@@ -164,6 +179,8 @@ impl ProfileSettings {
                     content_type,
                     search,
                     selected,
+                    search_input_id,
+                    is_popped,
                 } = &mut self.page
                 else {
                     return Action::none();
@@ -171,12 +188,29 @@ impl ProfileSettings {
 
                 match msg {
                     ContentMessage::Search(s) => *search = s,
-                    ContentMessage::SelectContent(idx) => {
-                        selected.insert(idx);
+                    ContentMessage::FocusSearchInput => {
+                        return Action::task(widget::operation::focus(search_input_id.clone()));
                     }
-                    ContentMessage::DeselectContent(idx) => {
-                        selected.remove(&idx);
+                    ContentMessage::SelectContent(uuid) => {
+                        selected.insert(uuid);
                     }
+                    ContentMessage::SelectAllContent => {
+                        *is_popped = false;
+
+                        for uuid in profile.content_cache.list(*content_type).keys() {
+                            selected.insert(*uuid);
+                        }
+                    }
+                    ContentMessage::DeselectAllContent => {
+                        *is_popped = false;
+
+                        selected.clear();
+                    }
+                    ContentMessage::DeselectContent(uuid) => {
+                        selected.remove(&uuid);
+                    }
+                    ContentMessage::PopSelectionMenu => *is_popped = true,
+                    ContentMessage::CloseSelectionMenu => *is_popped = false,
                     ContentMessage::PointAtContent(path) => {
                         let _ = opener::reveal(path);
                     }
@@ -187,11 +221,11 @@ impl ProfileSettings {
 
                         let update_paths: Vec<PathBuf> = selected
                             .drain()
-                            .flat_map(|idx| {
+                            .flat_map(|uuid| {
                                 profile
                                     .content_cache
                                     .list(*content_type)
-                                    .get(idx)
+                                    .get(&uuid)
                                     .map(|content| content.path.clone())
                             })
                             .collect();
@@ -208,11 +242,11 @@ impl ProfileSettings {
 
                         let paths: Vec<PathBuf> = selected
                             .drain()
-                            .flat_map(|idx| {
+                            .flat_map(|uuid| {
                                 profile
                                     .content_cache
                                     .list(*content_type)
-                                    .get(idx)
+                                    .get(&uuid)
                                     .map(|content| content.path.clone())
                             })
                             .collect();
@@ -234,10 +268,29 @@ impl ProfileSettings {
         fl!("title-instance-settings")
     }
 
-    pub fn keybinds(key: keyboard::Key) -> Option<Message> {
+    pub fn keybinds(
+        key: Key,
+        physical_key: key::Physical,
+        modifiers: keyboard::Modifiers,
+    ) -> Option<Message> {
         if key == keyboard::Key::Named(keyboard::key::Named::Escape) {
             return Some(Message::Close);
         };
+
+        if modifiers.command() {
+            match (key.to_latin(physical_key), modifiers.shift()) {
+                (Some('a'), false) => {
+                    return Some(Message::Content(ContentMessage::SelectAllContent));
+                }
+                (Some('a'), true) => {
+                    return Some(Message::Content(ContentMessage::DeselectAllContent));
+                }
+                (Some('f'), false) => {
+                    return Some(Message::Content(ContentMessage::FocusSearchInput));
+                }
+                _ => {}
+            }
+        }
 
         None
     }
@@ -258,8 +311,17 @@ impl ProfileSettings {
                 content_type,
                 search,
                 selected,
+                search_input_id,
+                is_popped,
             } => self
-                .view_content(profile, content_type, search, selected)
+                .view_content(
+                    profile,
+                    content_type,
+                    search,
+                    search_input_id.clone(),
+                    selected,
+                    *is_popped,
+                )
                 .map(Message::Content)
                 .boxed(),
         })
@@ -357,15 +419,16 @@ impl ProfileSettings {
         profile: &'a Profile,
         content_type: &'a ContentType,
         search: &'a str,
-        selected: &HashSet<usize>,
+        search_input_id: widget::Id,
+        selected: &HashSet<Uuid>,
+        is_popped: bool,
     ) -> impl Widget<ContentMessage> {
         let search_lowercase = search.to_lowercase();
 
-        let content_list: Vec<(usize, &Content)> = profile
+        let content_list: Vec<(&Uuid, &Content)> = profile
             .content_cache
             .list(*content_type)
             .iter()
-            .enumerate()
             .filter(|(_, content)| content.name.to_lowercase().contains(&search_lowercase))
             .collect();
 
@@ -379,6 +442,7 @@ impl ProfileSettings {
             stack![
                 text_input(fl!("search"), search)
                     .on_input(ContentMessage::Search)
+                    .id(search_input_id)
                     .padding(Padding {
                         right: 28.0,
                         ..text_input::DEFAULT_PADDING
@@ -401,7 +465,30 @@ impl ProfileSettings {
                                             .on_press(ContentMessage::CheckForUpdates),
                                         button(icons::delete().view())
                                             .on_press(ContentMessage::MoveToTrash)
-                                            .style(button::danger)
+                                            .style(button::danger),
+                                        popover(
+                                            button(icons::dots_vertical().view())
+                                                .on_press(ContentMessage::PopSelectionMenu)
+                                                .style(button::text),
+                                            is_popped.then(|| container(
+                                                column![
+                                                    popover_btn(None, fl!("select-all"))
+                                                        .on_press(ContentMessage::SelectAllContent),
+                                                    popover_btn(None, fl!("deselect-all"))
+                                                        .on_press(
+                                                            ContentMessage::DeselectAllContent
+                                                        )
+                                                ]
+                                                .spacing(ITEM_SPACING)
+                                            )
+                                            .padding(TOOLTIP_PADDING)
+                                            .style(container::bordered_box)
+                                            .width(150)
+                                            .height(Fit.max(100)))
+                                        )
+                                        .on_close(ContentMessage::CloseSelectionMenu)
+                                        .gap(TOOLTIP_GAP)
+                                        .position(popover::Position::Bottom)
                                     ]
                                     .spacing(PAIR_SPACING)
                                     .align_y(Center)
@@ -436,9 +523,9 @@ impl ProfileSettings {
                             .height(36),
                         )
                         .on_press(if !is_selected {
-                            ContentMessage::SelectContent(idx)
+                            ContentMessage::SelectContent(*idx)
                         } else {
-                            ContentMessage::DeselectContent(idx)
+                            ContentMessage::DeselectContent(*idx)
                         })
                         .style(if !is_selected {
                             button::text

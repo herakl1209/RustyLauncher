@@ -34,6 +34,8 @@ checking = Checking...
 update = Update
 left = Left
 right = Right
+select-all = Select all
+deselect-all = Deselect all
 
 -mod = { $case ->
    *[nominative] mod

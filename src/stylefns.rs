@@ -1,10 +1,10 @@
 use iced::{
     Background, Border, Center, Fill,
-    Length::Shrink,
+    Length::{Fit, Shrink},
     Theme, Widget, border, color, mouse,
     theme::palette,
     time,
-    widget::{column, container, mouse_area, rich_text, row, span, text},
+    widget::{column, container, mouse_area, rich_text, row, span, text, text::IntoFragment},
 };
 use iced_palace::widget::capsule;
 use sweeten::widget::{Button, button, progress_bar};
@@ -275,4 +275,26 @@ pub fn split_sidebar_style(theme: &Theme) -> iced_split::Style {
         },
         snap: false,
     }
+}
+
+pub fn popover_btn<'a, Message>(
+    icon: Option<Icon>,
+    txt: impl IntoFragment<'a>,
+) -> Button<'a, Message, impl Widget<Message>>
+where
+    Message: 'a + Clone,
+{
+    button(
+        row![
+            icon.map(Icon::view),
+            text(txt)
+                .wrapping(text::Wrapping::WordOrGlyph)
+                .ellipsis(text::Ellipsis::Middle),
+        ]
+        .spacing(PAIR_SPACING)
+        .align_y(Center),
+    )
+    .style(button::text)
+    .width(Fill)
+    .height(Fit.max(48))
 }

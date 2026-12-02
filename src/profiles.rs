@@ -18,6 +18,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use strum::{Display, IntoStaticStr, VariantArray};
+use uuid::Uuid;
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, IntoStaticStr, VariantArray, Display,
@@ -317,11 +318,13 @@ pub struct Profile {
     pub content_cache: ContentCache,
 }
 
+pub type ContentList = HashMap<Uuid, Content>;
+
 #[derive(Debug, Clone, Default)]
 pub struct ContentCache {
-    pub mods: Vec<Content>,
-    pub resourcepacks: Vec<Content>,
-    pub shaderpacks: Vec<Content>,
+    pub mods: ContentList,
+    pub resourcepacks: ContentList,
+    pub shaderpacks: ContentList,
 }
 
 impl ContentCache {
@@ -330,9 +333,7 @@ impl ContentCache {
 
         // load mods
         let mod_dir = minecraft_dir.join("mods");
-        let mods: Vec<Content> = if mod_dir.exists()
-            && mod_dir.is_dir()
-            && loader != Loader::Vanilla
+        let mods: ContentList = if mod_dir.exists() && mod_dir.is_dir() && loader != Loader::Vanilla
         {
             let entries = std::fs::read_dir(mod_dir)?;
 
@@ -355,14 +356,14 @@ impl ContentCache {
                     }
                 })
                 .flatten()
+                .map(|content| (Uuid::new_v4(), content))
                 .collect()
         } else {
-            Vec::new()
+            ContentList::new()
         };
 
         let resourcepack_dir = minecraft_dir.join("resourcepacks");
-        let resourcepacks: Vec<Content> = if resourcepack_dir.exists() && resourcepack_dir.is_dir()
-        {
+        let resourcepacks: ContentList = if resourcepack_dir.exists() && resourcepack_dir.is_dir() {
             let entries = std::fs::read_dir(resourcepack_dir)?;
 
             entries
@@ -371,7 +372,7 @@ impl ContentCache {
                         let path = entry.path();
 
                         match content_reader::scan_resourcepack(path) {
-                            Ok(resourcepack) => Some(resourcepack),
+                            Ok(resourcepack) => Some((Uuid::new_v4(), resourcepack)),
                             Err(e) => {
                                 log::error!(
                                     "content_reader failed to scan resourcepack, error: {:?}",
@@ -391,7 +392,7 @@ impl ContentCache {
                 })
                 .collect()
         } else {
-            Vec::new()
+            ContentList::new()
         };
 
         let shaderpack_dir = minecraft_dir.join("shaderpacks");
@@ -403,7 +404,7 @@ impl ContentCache {
                     Ok(entry) => {
                         let path = entry.path();
 
-                        Some(content_reader::scan_shaderpack(path))
+                        Some((Uuid::new_v4(), content_reader::scan_shaderpack(path)))
                     }
                     Err(e) => {
                         log::error!("failure while loading entry in shaderpacks folder: {:?}", e);
@@ -412,7 +413,7 @@ impl ContentCache {
                 })
                 .collect()
         } else {
-            Vec::new()
+            ContentList::new()
         };
 
         Ok(ContentCache {
@@ -422,7 +423,7 @@ impl ContentCache {
         })
     }
 
-    pub fn list(&self, content_type: ContentType) -> &Vec<Content> {
+    pub fn list(&self, content_type: ContentType) -> &ContentList {
         match content_type {
             ContentType::Mod => &self.mods,
             ContentType::Resourcepack => &self.resourcepacks,
@@ -430,7 +431,7 @@ impl ContentCache {
         }
     }
 
-    pub fn list_mut(&mut self, content_type: ContentType) -> &mut Vec<Content> {
+    pub fn list_mut(&mut self, content_type: ContentType) -> &mut ContentList {
         match content_type {
             ContentType::Mod => &mut self.mods,
             ContentType::Resourcepack => &mut self.resourcepacks,

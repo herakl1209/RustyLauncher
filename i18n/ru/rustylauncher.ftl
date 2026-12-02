@@ -33,6 +33,8 @@ checking = Проверка...
 update = Обновить
 left = Лево
 right = Право
+select-all = Выбрать всё
+deselect-all = Убрать выбор
 
 -mod = { $case ->
    *[nominative] мод

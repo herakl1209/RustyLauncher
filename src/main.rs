@@ -44,8 +44,8 @@ use crate::{
     modrinth::{ModrinthCategory, ModrinthProjectType, ModrinthVersion, ModrinthVersionType},
     mojang::{VersionDetail, VersionManifest},
     profiles::{
-        Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch, create_profile, find_profiles,
-        watch_profile_content,
+        ContentList, Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch, create_profile,
+        find_profiles, watch_profile_content,
     },
     screen::Screen,
     settings::{DownloadJava, Settings, SidebarPlacement},
@@ -249,7 +249,7 @@ pub struct App {
     http_client: reqwest::Client,
     cached_java_installations: Option<Vec<java::Install>>,
     cached_profiles: Loadable<profiles::Cache>,
-    cached_vm: Loadable<VersionManifest>,
+    cached_version_manifest: Loadable<VersionManifest>,
     cached_loaders: loaders::Cache,
     cached_modrinth_categories: Loadable<Vec<ModrinthCategory>>,
     account_data: AccountData,
@@ -555,7 +555,7 @@ impl App {
             http_cache,
             cached_java_installations: None,
             cached_profiles: Loadable::Loading,
-            cached_vm: Loadable::NotAsked,
+            cached_version_manifest: Loadable::NotAsked,
             cached_loaders: loaders::Cache::new(),
             cached_modrinth_categories: Loadable::NotAsked,
             cached_argument_presets: Loadable::NotAsked,
@@ -620,16 +620,25 @@ impl App {
             Subscription::none()
         } else if let Screen::Modrinth(_) = &self.screen {
             keyboard::listen().filter_map(|event| match event {
-                keyboard::Event::KeyPressed { key, modifiers, .. } => {
-                    screen::Modrinth::keybinds(key, modifiers).map(Message::Modrinth)
+                keyboard::Event::KeyPressed {
+                    key,
+                    physical_key,
+                    modifiers,
+                    ..
+                } => {
+                    screen::Modrinth::keybinds(key, physical_key, modifiers).map(Message::Modrinth)
                 }
                 _ => None,
             })
         } else if let Screen::ProfileSettings(_) = &self.screen {
             keyboard::listen().filter_map(|event| match event {
-                keyboard::Event::KeyPressed { key, .. } => {
-                    screen::ProfileSettings::keybinds(key).map(Message::ProfileSettings)
-                }
+                keyboard::Event::KeyPressed {
+                    key,
+                    physical_key,
+                    modifiers,
+                    ..
+                } => screen::ProfileSettings::keybinds(key, physical_key, modifiers)
+                    .map(Message::ProfileSettings),
                 _ => None,
             })
         } else {
@@ -1061,11 +1070,11 @@ impl App {
                             modal.version = Some(manifest.latest.release.clone());
                         };
 
-                        self.cached_vm = Loadable::Loaded(manifest);
+                        self.cached_version_manifest = Loadable::Loaded(manifest);
                     }
                     mojang::ManifestLoaded::Minecraft(Err(e)) => {
                         log::error!("failed to load mojang version manifest: {:?}", e);
-                        self.cached_vm = Loadable::Failed(e);
+                        self.cached_version_manifest = Loadable::Failed(e);
                     }
                     mojang::ManifestLoaded::Fabric(Ok(manifest)) => {
                         self.cached_loaders.fabric = Loadable::Loaded(manifest);
@@ -1724,7 +1733,7 @@ impl App {
                             ]
                             .into_iter()
                             {
-                                cache.retain(|content| content.path != path);
+                                cache.retain(|_, content| content.path != path);
                             }
 
                             if let Some(filename) =
@@ -1755,7 +1764,7 @@ impl App {
                             if content_cache
                                 .list(content_type)
                                 .iter()
-                                .any(|content| content.path == path)
+                                .any(|(_, content)| content.path == path)
                                 || self.scanning_content.contains(&path)
                             {
                                 return None;
@@ -1808,7 +1817,12 @@ impl App {
                             return Task::none();
                         };
 
-                        content_cache.list_mut(content_type).extend(content);
+                        content_cache.list_mut(content_type).extend(
+                            content
+                                .into_iter()
+                                .map(|content| (Uuid::new_v4(), content))
+                                .collect::<ContentList>(),
+                        );
                     }
                     Err(error) => {
                         log::error!("failed to scan profile content, error: {:?}", error);
@@ -2040,12 +2054,13 @@ impl App {
                 screen::profiles::Instruction::OpenProfileCreation => {
                     let mut modal = modal::ProfileCreation::new();
 
-                    let version_manifest_task = if let Some(vm) = self.cached_vm.maybe_get()
+                    let version_manifest_task = if let Some(vm) =
+                        self.cached_version_manifest.maybe_get()
                         && modal.version.is_none()
                     {
                         modal.version = Some(vm.latest.release.clone());
                         Task::none()
-                    } else if self.cached_vm.not_asked() {
+                    } else if self.cached_version_manifest.not_asked() {
                         let client = self.http_client.clone();
 
                         Task::perform(
@@ -2931,7 +2946,7 @@ impl App {
                         match active_modal {
                             Modal::ProfileCreation(modal) => modal
                                 .view(
-                                    &self.cached_vm,
+                                    &self.cached_version_manifest,
                                     &self.cached_loaders,
                                     self.monospace_font.clone(),
                                 )
@@ -3095,7 +3110,7 @@ impl App {
                 let install = profile.metadata.install.clone();
 
                 let version_detail_data = self
-                    .cached_vm
+                    .cached_version_manifest
                     .maybe_get()
                     .and_then(|c| c.versions.iter().find(|v| *v.id == version))
                     .cloned();

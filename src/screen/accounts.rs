@@ -17,7 +17,7 @@ use crate::{
     settings::SidebarPlacement,
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAIR_SPACING, SCROLLABLE_SPACING,
-        SECONDARY_TEXT_SIZE, TOOLTIP_GAP, TOOLTIP_PADDING, sidebar_button,
+        SECONDARY_TEXT_SIZE, TOOLTIP_GAP, TOOLTIP_PADDING, popover_btn, sidebar_button,
     },
     themes::{SillyIcon, display_silly_icon},
 };
@@ -120,22 +120,6 @@ impl Accounts {
         account_skins: &'a HashMap<Uuid, image::Handle>,
         sidebar_placement: SidebarPlacement,
     ) -> impl Widget<Message> {
-        let popover_btn = |icon: Icon, txt: String| {
-            button(
-                row![
-                    icon.view(),
-                    text(txt)
-                        .wrapping(text::Wrapping::WordOrGlyph)
-                        .ellipsis(text::Ellipsis::Middle)
-                ]
-                .spacing(PAIR_SPACING)
-                .align_y(Center),
-            )
-            .style(button::text)
-            .width(Fill)
-            .height(Fit.max(48))
-        };
-
         if !account_data.accounts.is_empty() {
             scrollable(
                 sweeten::column(account_data.accounts.iter().map(|(uuid, account)| {
@@ -174,15 +158,18 @@ impl Accounts {
                                 is_popped.then(|| {
                                     container(
                                         column![
-                                            popover_btn(icons::star(), fl!("acc-make-primary"))
-                                                .on_press(AccountAction::MakePrimary),
-                                            popover_btn(icons::image(), fl!("acc-view-skin"))
+                                            popover_btn(
+                                                Some(icons::star()),
+                                                fl!("acc-make-primary")
+                                            )
+                                            .on_press(AccountAction::MakePrimary),
+                                            popover_btn(Some(icons::image()), fl!("acc-view-skin"))
                                                 .on_press_maybe(
                                                     account_skins
                                                         .contains_key(&uuid)
                                                         .then_some(AccountAction::ViewSkin)
                                                 ),
-                                            popover_btn(icons::delete(), fl!("delete"))
+                                            popover_btn(Some(icons::delete()), fl!("delete"))
                                                 .on_press(AccountAction::Delete),
                                         ]
                                         .spacing(ITEM_SPACING)
