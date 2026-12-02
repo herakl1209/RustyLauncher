@@ -13,8 +13,8 @@ use crate::{
     fl, icons, localize,
     settings::{self, DownloadJava, SidebarPlacement},
     stylefns::{
-        ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING, page_title,
-        section_title, settings_row, settings_with_info, sidebar_button,
+        ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING, SMOL_PADDING,
+        page_title, section_title, settings_row, settings_with_info, sidebar_button,
     },
     themes::{SillyIcon, display_silly_icon},
     widgets::Linear,
@@ -329,21 +329,23 @@ impl Settings {
             move |theme| {
                 let seed = theme.seed();
                 pick_list::Content::Element(
-                    row![
-                        text(theme.to_string())
-                            .ellipsis(text::Ellipsis::Middle)
-                            .width(Fill),
-                        center_y(
+                    center_y(
+                        row![
+                            text(theme.to_string())
+                                .ellipsis(text::Ellipsis::Middle)
+                                .wrapping(text::Wrapping::Word)
+                                .width(Fill),
                             row([seed.primary, seed.success, seed.danger,]
                                 .into_iter()
                                 .map(swatch))
                             .spacing(ITEM_SPACING)
-                        )
-                    ]
-                    .spacing(PAIR_SPACING)
-                    .align_y(Center)
-                    .height(32)
-                    .width(160)
+                        ]
+                        .spacing(PAIR_SPACING)
+                        .padding(SMOL_PADDING)
+                        .align_y(Center),
+                    )
+                    .height(36)
+                    .width(200)
                     .boxed(),
                 )
             },

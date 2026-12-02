@@ -15,6 +15,7 @@ pub const PAIR_SPACING: u32 = 4;
 pub const ITEM_SPACING: u32 = 8;
 pub const PAGE_SPACING: u32 = 12;
 
+pub const SMOL_PADDING: u16 = 4;
 pub const ITEM_PADDING: u16 = 12;
 pub const PAGE_PADDING: u16 = 16;
 pub const DIALOG_PADDING: u16 = 24;
