@@ -459,6 +459,8 @@ enum Instruction {
     },
 }
 
+pub const SIDEBAR_MINIMUM_SPLIT: f32 = 0.3;
+
 impl App {
     fn new(settings: Result<Settings, Error>) -> (Self, Task<Message>) {
         let system_locale = localize::localize().language.as_str().to_owned();
@@ -1909,7 +1911,9 @@ impl App {
                     });
                 }
             },
-            Message::SidebarDrag(dragged) => self.settings.appearance.sidebar_split = dragged,
+            Message::SidebarDrag(dragged) => {
+                self.settings.appearance.sidebar_split = dragged.max(SIDEBAR_MINIMUM_SPLIT)
+            }
             Message::ProfileMetadataSaved(result) => {
                 if let Err(error) = result {
                     log::error!("failed to save profile metadata: {:?}", error);

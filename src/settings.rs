@@ -1,3 +1,5 @@
+use crate::SIDEBAR_MINIMUM_SPLIT;
+use crate::screen::modrinth::PROJECT_INFO_MINIMUM_SPLIT;
 use crate::{DATA_DIR, error::Error, themes::SillyIcon};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -60,7 +62,7 @@ impl Default for Appearance {
         Self {
             theme: Theme::default(),
             sidebar_placement: SidebarPlacement::default(),
-            sidebar_split: 0.2,
+            sidebar_split: SIDEBAR_MINIMUM_SPLIT,
             icon: None,
             monospace_font: None,
             scale_factor: 1.0,
@@ -104,7 +106,7 @@ impl Default for Modrinth {
             no_link_dialog: false,
             show_amount: 20,
             no_ai: false,
-            project_info_split: 0.6,
+            project_info_split: PROJECT_INFO_MINIMUM_SPLIT,
         }
     }
 }

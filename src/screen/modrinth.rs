@@ -145,6 +145,8 @@ pub enum Instruction {
     IconErrorToast(String),
 }
 
+pub const PROJECT_INFO_MINIMUM_SPLIT: f32 = 0.3;
+
 impl Modrinth {
     pub fn new(
         profile: &Profile,
@@ -643,7 +645,9 @@ impl Modrinth {
                     }
                 }
             },
-            Message::ProjectInfoDrag(split) => *project_info_split = split,
+            Message::ProjectInfoDrag(split) => {
+                *project_info_split = split.max(PROJECT_INFO_MINIMUM_SPLIT)
+            }
         };
 
         Action::none()
@@ -1256,8 +1260,8 @@ impl Modrinth {
                     no_ai,
                 ),
                 self.view_project(theme, mono_font, sidebar_placement),
-                project_info_split,
-                Message::ProjectInfoDrag,
+                1.0 - project_info_split,
+                |s| Message::ProjectInfoDrag(1.0 - s),
             )
             .style(split_sidebar_style)
             .boxed(),
@@ -1271,8 +1275,8 @@ impl Modrinth {
                     show_amount,
                     no_ai,
                 ),
-                1.0 - project_info_split,
-                |s| Message::ProjectInfoDrag(1.0 - s),
+                project_info_split,
+                Message::ProjectInfoDrag,
             )
             .style(split_sidebar_style)
             .boxed(),
