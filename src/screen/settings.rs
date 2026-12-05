@@ -5,7 +5,7 @@ use iced::{
     },
 };
 use strum::VariantArray;
-use sweeten::{button, checkbox, pick_list};
+use sweeten::{button, checkbox, pick_list, radio};
 
 use crate::{
     LOGS_DIR, THEMES_DIR,
@@ -201,20 +201,18 @@ impl Settings {
                 fl!("settings-clear-cache", "info")
             ),
             section_title("Java"),
-            settings_row(
-                fl!("settings-automatic-java-download"),
-                pick_list(
-                    Some(&settings.java.download_java),
-                    DownloadJava::VARIANTS,
-                    |option| match option {
-                        DownloadJava::Always => fl!("always"),
-                        DownloadJava::RequiredIsMissing =>
-                            fl!("settings-automatic-java-download-missing"),
-                        DownloadJava::Never => fl!("never"),
-                    }
-                )
-                .on_select(Message::SwitchJavaDownload)
-            ),
+            text(fl!("settings-automatic-java-download")),
+            radio(
+                Some(settings.java.download_java),
+                DownloadJava::VARIANTS.iter().copied(),
+                |download_java| match download_java {
+                    DownloadJava::Always => fl!("always"),
+                    DownloadJava::RequiredIsMissing =>
+                        fl!("settings-automatic-java-download-missing"),
+                    DownloadJava::Never => fl!("never"),
+                }
+            )
+            .on_select(Message::SwitchJavaDownload),
             section_title("Modrinth"),
             settings_with_info(
                 // i have to invert logic here as the prompt inside of the link dialog is different from this one
@@ -248,18 +246,17 @@ impl Settings {
                 .spacing(PAIR_SPACING)
                 .align_y(Center)
             ),
-            settings_row(
-                fl!("settings-sidebar-placement"),
-                pick_list(
-                    Some(appearance.sidebar_placement),
-                    SidebarPlacement::VARIANTS,
-                    |placement| match placement {
-                        SidebarPlacement::Left => fl!("left"),
-                        SidebarPlacement::Right => fl!("right"),
-                    }
-                )
-                .on_select(Message::SwitchSidebarPlacement)
-            ),
+            text(fl!("settings-sidebar-placement")),
+            radio(
+                Some(appearance.sidebar_placement),
+                SidebarPlacement::VARIANTS.iter().copied(),
+                |placement| match placement {
+                    SidebarPlacement::Left => fl!("left"),
+                    SidebarPlacement::Right => fl!("right"),
+                }
+            )
+            .on_select(Message::SwitchSidebarPlacement)
+            .horizontal(true),
             settings_with_info(
                 settings_row(
                     fl!("settings-scale-factor"),

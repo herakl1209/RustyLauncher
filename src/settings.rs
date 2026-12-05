@@ -70,7 +70,7 @@ impl Default for Appearance {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Copy, VariantArray)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq, Copy, VariantArray)]
 pub enum SidebarPlacement {
     #[default]
     Left,
@@ -83,7 +83,7 @@ pub struct Java {
     pub download_java: DownloadJava,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, VariantArray)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq, VariantArray)]
 pub enum DownloadJava {
     Always,
     #[default]

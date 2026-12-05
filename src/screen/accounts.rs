@@ -12,8 +12,7 @@ use uuid::Uuid;
 use crate::{
     accounts::{AccountData, NEW_HEAD_HEIGHT, NEW_HEAD_WIDTH},
     action::Action,
-    fl,
-    icons::{self, Icon},
+    fl, icons,
     settings::SidebarPlacement,
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAIR_SPACING, SCROLLABLE_SPACING,
@@ -157,28 +156,22 @@ impl Accounts {
                                     .style(button::text),
                                 is_popped.then(|| {
                                     container(
-                                        scrollable(
-                                            column![
-                                                popover_btn(
-                                                    Some(icons::star()),
-                                                    fl!("acc-make-primary")
-                                                )
-                                                .on_press(AccountAction::MakePrimary),
-                                                popover_btn(
-                                                    Some(icons::image()),
-                                                    fl!("acc-view-skin")
-                                                )
+                                        column![
+                                            popover_btn(
+                                                Some(icons::star()),
+                                                fl!("acc-make-primary")
+                                            )
+                                            .on_press(AccountAction::MakePrimary),
+                                            popover_btn(Some(icons::image()), fl!("acc-view-skin"))
                                                 .on_press_maybe(
                                                     account_skins
                                                         .contains_key(&uuid)
                                                         .then_some(AccountAction::ViewSkin)
                                                 ),
-                                                popover_btn(Some(icons::delete()), fl!("delete"))
-                                                    .on_press(AccountAction::Delete),
-                                            ]
-                                            .spacing(ITEM_SPACING),
-                                        )
-                                        .spacing(SCROLLABLE_SPACING)
+                                            popover_btn(Some(icons::delete()), fl!("delete"))
+                                                .on_press(AccountAction::Delete),
+                                        ]
+                                        .spacing(ITEM_SPACING)
                                         .map(Message::AccountAction),
                                     )
                                     .padding(TOOLTIP_PADDING)
@@ -213,6 +206,7 @@ impl Accounts {
                 }),
             )
             .spacing(SCROLLABLE_SPACING)
+            .height(Fill)
             .boxed()
         } else {
             center(

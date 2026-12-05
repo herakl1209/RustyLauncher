@@ -25,7 +25,10 @@ use iced::{
 };
 use iced_palace::widget::labeled_slider;
 use strum::VariantArray;
-use sweeten::{button, checkbox, widget::pick_list};
+use sweeten::{
+    button, checkbox,
+    widget::{pick_list, radio},
+};
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
@@ -341,12 +344,12 @@ impl ProfileSettings {
                 button(text(fl!("change"))).on_press(Message::ChangeProfileName)
             ),
             settings_with_info(
-                settings_row(
-                    fl!("inst-settings-use-ely-patch"),
-                    pick_list(
+                column![
+                    text(fl!("inst-settings-use-ely-patch")),
+                    radio(
                         Some(profile.settings.use_ely_patch),
-                        UseElyPatch::VARIANTS,
-                        |option| match option {
+                        UseElyPatch::VARIANTS.iter().copied(),
+                        |use_ely_patch| match use_ely_patch {
                             UseElyPatch::Always => fl!("always"),
                             UseElyPatch::WithElyAccount =>
                                 fl!("inst-settings-use-ely-patch-with-ely-account"),
@@ -354,7 +357,8 @@ impl ProfileSettings {
                         }
                     )
                     .on_select(Message::UseElyPatch)
-                ),
+                ]
+                .spacing(PAIR_SPACING),
                 fl!("inst-settings-use-ely-patch", "info")
             ),
         ]

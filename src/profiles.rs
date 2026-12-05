@@ -177,7 +177,7 @@ impl Default for JavaSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default, Copy, PartialEq, VariantArray)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, Copy, PartialEq, Eq, VariantArray)]
 pub enum UseElyPatch {
     Always,
     #[default]
