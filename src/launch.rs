@@ -10,6 +10,8 @@ use crate::{
     mojang::{self, MOJANG_AUTHLIB_NAME, find_authlib_version},
     profiles::{Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch},
 };
+use fs::File;
+use fs_err as fs;
 use iced::{
     Task,
     futures::{StreamExt, channel::oneshot, pin_mut, stream},
@@ -199,11 +201,11 @@ pub fn extract_natives(
         .collect();
 
     Task::future(async move {
-        tokio::fs::create_dir_all(&natives_path).await?;
+        fs_err::tokio::create_dir_all(&natives_path).await?;
 
         tokio::task::spawn_blocking(move || -> Result<(), Error> {
             for (jar_path, excludes) in libraries_to_extract.into_iter() {
-                let jar_file = BufReader::new(std::fs::File::open(jar_path)?);
+                let jar_file = BufReader::new(File::open(jar_path)?);
                 let mut archive = ZipArchive::new(jar_file)?;
 
                 for file_index in 0..archive.len() {
@@ -217,10 +219,10 @@ pub fn extract_natives(
                     let extracted_path = natives_path.join(&name);
 
                     if let Some(parent) = extracted_path.parent() {
-                        std::fs::create_dir_all(parent)?;
+                        fs::create_dir_all(parent)?;
                     };
 
-                    let mut extracted_file = std::fs::File::create(&extracted_path)?;
+                    let mut extracted_file = File::create(&extracted_path)?;
                     std::io::copy(&mut file, &mut extracted_file)?;
                 }
             }

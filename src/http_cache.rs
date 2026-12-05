@@ -1,5 +1,6 @@
 use crate::{CACHE_DIR, DATA_DIR, error::Error};
 use bytes::Bytes;
+use fs_err::tokio as fs;
 use httpdate::parse_http_date;
 use iced::task::{Sipper, sipper};
 use reqwest::{StatusCode, header};
@@ -10,7 +11,6 @@ use std::{
     path::PathBuf,
     time::{SystemTime, UNIX_EPOCH},
 };
-use tokio::fs;
 
 #[derive(Deserialize, Serialize, Default)]
 pub struct HttpCache(pub HashMap<String, HttpCacheEntry>);
@@ -45,24 +45,20 @@ fn find_max_age(cache_control: &str) -> Option<u64> {
 
 impl HttpCache {
     pub fn load() -> Result<Self, Error> {
-        use std::fs;
-
         if !Self::path().exists() {
             return Ok(Self::default());
         };
 
-        let http_cache = fs::read_to_string(Self::path())?;
+        let http_cache = fs_err::read_to_string(Self::path())?;
         let http_cache: Self = serde_json::from_str(&http_cache)?;
 
         Ok(http_cache)
     }
 
     pub fn save(&self) -> Result<(), Error> {
-        use std::fs;
-
         let http_cache = serde_json::to_string(&self)?;
 
-        fs::write(Self::path(), http_cache)?;
+        fs_err::write(Self::path(), http_cache)?;
 
         Ok(())
     }

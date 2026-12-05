@@ -4,6 +4,7 @@ use crate::{
     error::Error,
     modrinth::ModrinthVersion,
 };
+use fs_err as fs;
 use iced::{
     futures::{SinkExt, Stream, channel::mpsc},
     stream,
@@ -139,7 +140,7 @@ pub struct Metadata {
 
 impl Metadata {
     pub fn load(file_path: &Path) -> Result<Self, Error> {
-        let metadata = std::fs::read_to_string(file_path)?;
+        let metadata = fs::read_to_string(file_path)?;
         let metadata: Metadata = serde_json::from_str(&metadata)?;
 
         Ok(metadata)
@@ -148,7 +149,7 @@ impl Metadata {
     pub fn save(&self, file_path: &Path) -> Result<(), Error> {
         let metadata = serde_json::to_string(&self)?;
 
-        std::fs::write(file_path, metadata)?;
+        fs::write(file_path, metadata)?;
 
         Ok(())
     }
@@ -239,7 +240,7 @@ impl Settings {
     }
 
     pub fn load(file_path: &Path) -> Result<Self, Error> {
-        let settings = std::fs::read_to_string(file_path)?;
+        let settings = fs::read_to_string(file_path)?;
         let settings: Settings = toml::from_str(&settings)?;
 
         Ok(settings)
@@ -248,7 +249,7 @@ impl Settings {
     pub fn save(&self, file_path: &Path) -> Result<(), Error> {
         let encoded = toml::to_string_pretty(&self)?;
 
-        std::fs::write(file_path, encoded)?;
+        fs::write(file_path, encoded)?;
 
         Ok(())
     }
@@ -269,7 +270,7 @@ pub struct ModrinthData(pub HashMap<String, ModrinthItem>);
 
 impl ModrinthData {
     pub fn load(file_path: &Path) -> Result<Self, Error> {
-        let modrinth_data = std::fs::read_to_string(file_path)?;
+        let modrinth_data = fs::read_to_string(file_path)?;
         let modrinth_data: ModrinthData = serde_json::from_str(&modrinth_data)?;
 
         Ok(modrinth_data)
@@ -278,7 +279,7 @@ impl ModrinthData {
     pub fn save(&self, file_path: &Path) -> Result<(), Error> {
         let modrinth_data = serde_json::to_string(&self)?;
 
-        std::fs::write(file_path, modrinth_data)?;
+        fs::write(file_path, modrinth_data)?;
 
         Ok(())
     }
@@ -335,7 +336,7 @@ impl ContentCache {
         let mod_dir = minecraft_dir.join("mods");
         let mods: ContentList = if mod_dir.exists() && mod_dir.is_dir() && loader != Loader::Vanilla
         {
-            let entries = std::fs::read_dir(mod_dir)?;
+            let entries = fs::read_dir(mod_dir)?;
 
             entries
                 .flat_map(|data| match data {
@@ -364,7 +365,7 @@ impl ContentCache {
 
         let resourcepack_dir = minecraft_dir.join("resourcepacks");
         let resourcepacks: ContentList = if resourcepack_dir.exists() && resourcepack_dir.is_dir() {
-            let entries = std::fs::read_dir(resourcepack_dir)?;
+            let entries = fs::read_dir(resourcepack_dir)?;
 
             entries
                 .flat_map(|data| match data {
@@ -397,7 +398,7 @@ impl ContentCache {
 
         let shaderpack_dir = minecraft_dir.join("shaderpacks");
         let shaderpacks = if shaderpack_dir.exists() && shaderpack_dir.is_dir() {
-            let entries = std::fs::read_dir(shaderpack_dir)?;
+            let entries = fs::read_dir(shaderpack_dir)?;
 
             entries
                 .flat_map(|data| match data {
@@ -461,7 +462,7 @@ impl Profile {
 }
 
 pub fn find_profiles() -> Result<Cache, Error> {
-    let entries = std::fs::read_dir(&*PROFILES_DIR)?;
+    let entries = fs::read_dir(&**PROFILES_DIR)?;
 
     let mut next_id = 0;
 
@@ -516,7 +517,7 @@ pub fn create_profile(
         .find(|p| !p.exists())
         .unwrap();
 
-    std::fs::create_dir(&dir)?;
+    fs::create_dir(&dir)?;
 
     let metadata = Metadata {
         install,
@@ -530,7 +531,7 @@ pub fn create_profile(
     settings.save(&Settings::path(&dir))?;
     rinth_meta.save(&ModrinthData::path(&dir))?;
 
-    std::fs::create_dir(dir.join(MINECRAFT_DIR))?;
+    fs_err::create_dir(dir.join(MINECRAFT_DIR))?;
 
     Ok(Profile {
         metadata,

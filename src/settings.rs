@@ -2,7 +2,6 @@ use crate::SIDEBAR_MINIMUM_SPLIT;
 use crate::screen::modrinth::PROJECT_INFO_MINIMUM_SPLIT;
 use crate::{DATA_DIR, error::Error, themes::SillyIcon};
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::PathBuf;
 use strum::VariantArray;
 
@@ -208,7 +207,7 @@ impl Settings {
             return Ok(Self::default());
         };
 
-        let settings = fs::read_to_string(Self::path())?;
+        let settings = fs_err::read_to_string(Self::path())?;
         let settings: Self = toml::from_str(&settings)?;
 
         Ok(settings)
@@ -217,7 +216,7 @@ impl Settings {
     pub fn save(&self) -> Result<(), Error> {
         let settings = toml::to_string_pretty(&self)?;
 
-        fs::write(Self::path(), settings)?;
+        fs_err::write(Self::path(), settings)?;
 
         Ok(())
     }

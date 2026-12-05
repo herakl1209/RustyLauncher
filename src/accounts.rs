@@ -166,7 +166,7 @@ impl AccountData {
             return Ok(Self::default());
         };
 
-        let data = std::fs::read_to_string(&Self::path())?;
+        let data = fs_err::read_to_string(&Self::path())?;
         let data: Self = serde_json::from_str(&data)?;
 
         Ok(data)
@@ -175,7 +175,7 @@ impl AccountData {
     pub fn save(&self) -> Result<(), Error> {
         let encoded = serde_json::to_string(&self)?;
 
-        std::fs::write(Self::path(), encoded)?;
+        fs_err::write(Self::path(), encoded)?;
 
         Ok(())
     }

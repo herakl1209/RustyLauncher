@@ -1,4 +1,4 @@
-use std::fs::File;
+use fs_err::File;
 use std::path::PathBuf;
 use zip::ZipArchive;
 
@@ -146,7 +146,7 @@ pub fn scan_resourcepack(path: PathBuf) -> Result<Content, Error> {
             ));
         };
 
-        let file = std::fs::File::open(&path)?;
+        let file = File::open(&path)?;
         let archive = ZipArchive::new(file)?;
 
         archive

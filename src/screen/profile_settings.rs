@@ -18,6 +18,7 @@ use crate::{
     },
     themes::{SillyIcon, display_silly_icon},
 };
+use fs_err::File;
 use iced::{
     Center, ContentFit, Fill, Font,
     Length::Fit,
@@ -297,7 +298,7 @@ impl ProfileSettings {
                             return Action::task(Task::perform(
                                 async move {
                                     tokio::task::spawn_blocking(move || {
-                                        let file = BufReader::new(std::fs::File::open(path)?);
+                                        let file = BufReader::new(File::open(path)?);
                                         let mut archive = ZipArchive::new(file)?;
 
                                         let mut icon_file = archive.by_name(&icon_path)?;

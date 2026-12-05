@@ -66,6 +66,7 @@ httpdate = "1"
 bytes = "1"
 trash = "5"
 strum = { version = "0.28", features = ["derive"] }
+fs-err = { version = "3", features = ["tokio"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.56"

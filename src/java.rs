@@ -1,4 +1,5 @@
 use crate::{JAVA_DIR, error::Error};
+use fs_err as fs;
 use iced::time;
 use std::{
     collections::HashMap,
@@ -38,6 +39,8 @@ pub async fn scan_java_installation(home: PathBuf) -> Result<Install, Error> {
     #[cfg(target_os = "macos")]
     let home = home.join("jre.bundle").join("Contents").join("Home");
 
+    use fs_err::tokio as fs;
+
     let Some(bin) = [
         home.join("bin").join(BIN_FILE),
         home.join("jre").join("bin").join(BIN_FILE),
@@ -52,7 +55,7 @@ pub async fn scan_java_installation(home: PathBuf) -> Result<Install, Error> {
     let release_path = home.join("release");
 
     if release_path.exists() {
-        let release_str = tokio::fs::read_to_string(&release_path).await?;
+        let release_str = fs::read_to_string(&release_path).await?;
         let mut release_info: HashMap<String, String> = release_str
             .lines()
             .filter_map(|line| line.split_once('='))
@@ -122,7 +125,7 @@ fn scan_directory(dir: &Path) -> Vec<PathBuf> {
         return Vec::new();
     };
 
-    let entries = std::fs::read_dir(&dir);
+    let entries = fs::read_dir(&dir);
 
     match entries {
         Ok(entries) => entries

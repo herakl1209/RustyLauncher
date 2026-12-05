@@ -79,9 +79,9 @@ use sweeten::{button, widget::list};
 use uuid::Uuid;
 use which::which;
 
+use fs_err::tokio as fs;
 use std::{
     collections::HashMap,
-    fs::{self, OpenOptions},
     path::{Path, PathBuf},
     sync::{Arc, LazyLock},
     time::SystemTime,
@@ -175,7 +175,7 @@ pub const META_SERVER: &str = match option_env!("META_SERVER") {
 fn main() -> iced::Result {
     use owo_colors::OwoColorize;
 
-    let lock_file = OpenOptions::new()
+    let lock_file = fs_err::OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(false)
@@ -184,8 +184,10 @@ fn main() -> iced::Result {
 
     match lock_file.try_lock() {
         Ok(_) => {}
-        Err(fs::TryLockError::WouldBlock) => panic!("i am already running!!"),
-        Err(fs::TryLockError::Error(e)) => panic!("failed to acquire file lock to run: {:?}", e),
+        Err(std::fs::TryLockError::WouldBlock) => panic!("i am already running!!"),
+        Err(std::fs::TryLockError::Error(e)) => {
+            panic!("failed to acquire file lock to run: {:?}", e)
+        }
     };
 
     let colors = ColoredLevelConfig::new()
@@ -1281,7 +1283,7 @@ impl App {
                         Task::perform(
                             async move {
                                 for path in paths_for_deletion {
-                                    tokio::fs::remove_file(path).await?;
+                                    fs::remove_file(path).await?;
                                 }
 
                                 tokio::task::spawn_blocking(move || rinth_meta.save(&path))
@@ -1991,8 +1993,7 @@ impl App {
 
                             return Task::perform(
                                 async move {
-                                    let vanilla_detail =
-                                        tokio::fs::read_to_string(&vanilla_path).await?;
+                                    let vanilla_detail = fs::read_to_string(&vanilla_path).await?;
                                     let vanilla_detail: mojang::VersionDetail =
                                         serde_json::from_str(&vanilla_detail)?;
 
@@ -2023,7 +2024,7 @@ impl App {
                                         if vanilla_path != modded_path {
                                             // modding present
                                             let modded_detail =
-                                                tokio::fs::read_to_string(&modded_path).await?;
+                                                fs::read_to_string(&modded_path).await?;
                                             let modded_detail: mojang::VersionDetail =
                                                 serde_json::from_str(&modded_detail)?;
 
@@ -3149,7 +3150,7 @@ impl App {
                         {
                             use sha1::{Digest, Sha1};
 
-                            let bytes = tokio::fs::read(&version_detail_path).await?;
+                            let bytes = fs::read(&version_detail_path).await?;
 
                             let digest = Sha1::digest(bytes);
                             let checksum: String =
@@ -3161,7 +3162,7 @@ impl App {
                         };
 
                         let version_detail: VersionDetail = if !redownload_version_detail {
-                            let detail = tokio::fs::read_to_string(&version_detail_path).await?;
+                            let detail = fs::read_to_string(&version_detail_path).await?;
                             serde_json::from_str(&detail)?
                         } else {
                             let version_detail_url = if let Some(found_url) =
@@ -3186,10 +3187,10 @@ impl App {
                             let detail_str = serde_json::to_string(&detail)?;
 
                             if let Some(parent) = version_detail_path.parent() {
-                                tokio::fs::create_dir_all(parent).await?;
+                                fs::create_dir_all(parent).await?;
                             }
 
-                            tokio::fs::write(&version_detail_path, detail_str).await?;
+                            fs::write(&version_detail_path, detail_str).await?;
 
                             detail
                         };
@@ -3274,15 +3275,12 @@ impl App {
 
                                     let folder = VERSIONS_DIR.join(&prefix);
 
-                                    tokio::fs::create_dir_all(&folder).await?;
+                                    fs::create_dir_all(&folder).await?;
 
                                     let version_detail = serde_json::to_string(&version_detail)?;
 
-                                    tokio::fs::write(
-                                        folder.join(format!("{prefix}.json")),
-                                        version_detail,
-                                    )
-                                    .await?
+                                    fs::write(folder.join(format!("{prefix}.json")), version_detail)
+                                        .await?
                                 }
                                 Loader::Quilt => {
                                     let prefix = format!("quilt-loader-{loader_version}-{version}");
@@ -3300,11 +3298,11 @@ impl App {
 
                                     let folder = VERSIONS_DIR.join(&prefix);
 
-                                    tokio::fs::create_dir_all(&folder).await?;
+                                    fs::create_dir_all(&folder).await?;
 
                                     let version_detail = serde_json::to_string(&version_detail)?;
 
-                                    tokio::fs::write(
+                                    fs::write(
                                         folder.join(prefix).with_extension("json"),
                                         version_detail,
                                     )
@@ -3324,11 +3322,11 @@ impl App {
 
                                     let folder = VERSIONS_DIR.join(&prefix);
 
-                                    tokio::fs::create_dir_all(&folder).await?;
+                                    fs::create_dir_all(&folder).await?;
 
                                     let version_detail = serde_json::to_string(&version_detail)?;
 
-                                    tokio::fs::write(
+                                    fs::write(
                                         folder.join(format!("{prefix}.json")),
                                         version_detail,
                                     )
@@ -3348,11 +3346,11 @@ impl App {
 
                                     let folder = VERSIONS_DIR.join(&prefix);
 
-                                    tokio::fs::create_dir_all(&folder).await?;
+                                    fs::create_dir_all(&folder).await?;
 
                                     let version_detail = serde_json::to_string(&version_detail)?;
 
-                                    tokio::fs::write(
+                                    fs::write(
                                         folder.join(format!("{prefix}.json")),
                                         version_detail,
                                     )

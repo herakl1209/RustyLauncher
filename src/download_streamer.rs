@@ -1,7 +1,8 @@
+use fs::{File, OpenOptions};
+use fs_err::tokio as fs;
 use std::fmt::Debug;
 use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
-use tokio::fs::{self, File, OpenOptions};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, BufWriter};
 
 use iced::futures::{StreamExt, stream};

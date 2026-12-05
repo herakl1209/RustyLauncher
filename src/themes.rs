@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 use crate::{THEMES_DIR, error::Error};
 use serde::{Deserialize, Serialize};
 
+use fs_err as fs;
 use iced::{
     Color, Fill, Theme, Widget,
     theme::palette::Seed,
@@ -51,7 +52,7 @@ impl ThemeFile {
 pub fn load_custom_themes() -> Result<Vec<Theme>, Error> {
     let mut themes = Vec::new();
 
-    let entries = std::fs::read_dir(&*THEMES_DIR)?;
+    let entries = fs::read_dir(&**THEMES_DIR)?;
 
     for entry in entries.flatten() {
         let path = entry.path();
@@ -61,7 +62,7 @@ pub fn load_custom_themes() -> Result<Vec<Theme>, Error> {
             continue;
         }
 
-        let read = std::fs::read_to_string(&path)?;
+        let read = fs::read_to_string(&path)?;
         themes.push(toml::from_str::<ThemeFile>(&read)?.convert());
     }
 
