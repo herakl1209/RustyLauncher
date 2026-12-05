@@ -113,7 +113,7 @@ impl Logger {
             )
             .height(Fill)
             .width(Fill)
-            .style(container::dark)
+            .style(container::bordered_box)
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)

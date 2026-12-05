@@ -13,7 +13,7 @@ use iced::{
     Fill, Font,
     Length::Fit,
     Widget,
-    widget::{column, right, scrollable, text},
+    widget::{column, container, right, scrollable, text},
 };
 use sweeten::widget::{button, list, progress_bar};
 
@@ -73,13 +73,18 @@ pub fn view_errors(
     column![
         dialog_title(fl!("download-errors-title")),
         text(fl!("download-errors", number = errors.len())),
-        scrollable(list(errors, move |_, e| {
-            text!("{}: {}", e.target, e.error)
-                .font(mono_font)
-                .wrapping(text::Wrapping::WordOrGlyph)
-                .boxed()
-        }))
-        .spacing(SCROLLABLE_SPACING)
+        container(
+            scrollable(list(errors, move |_, e| {
+                text!("{}: {}", e.target, e.error)
+                    .font(mono_font)
+                    .wrapping(text::Wrapping::WordOrGlyph)
+                    .selectable(true)
+                    .boxed()
+            }))
+            .spacing(SCROLLABLE_SPACING)
+            .click_to_scroll(true)
+        )
+        .style(container::bordered_box)
         .height(150),
         right(
             button(text(fl!("close")))
