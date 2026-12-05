@@ -1,8 +1,13 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::{
+    collections::HashSet,
+    io::{BufReader, Read},
+    path::PathBuf,
+};
 
 use crate::{
     action::Action,
     content_reader::{Content, ContentType},
+    error::Error,
     fl, icons,
     modrinth::ModrinthProjectType,
     profiles::{ArgumentKind, MINECRAFT_DIR, Profile, UseElyPatch},
@@ -14,22 +19,21 @@ use crate::{
     themes::{SillyIcon, display_silly_icon},
 };
 use iced::{
-    Center, Fill, Font,
+    Center, ContentFit, Fill, Font,
     Length::Fit,
-    Padding, Widget,
+    Padding, Task, Widget,
     keyboard::{self, Key, key},
     widget::{
-        self, column, container, popover, right, row, rule, scrollable, space, stack, sticky, text,
-        text_input,
+        self, column, container, image, image::FilterMethod, keyed_column, popover, right, row,
+        rule, scrollable, sensor, space, stack, sticky, text, text_input,
     },
 };
 use iced_palace::widget::labeled_slider;
+use rustc_hash::{FxHashMap, FxHashSet};
 use strum::VariantArray;
-use sweeten::{
-    button, checkbox,
-    widget::{pick_list, radio},
-};
+use sweeten::{button, checkbox, radio};
 use uuid::Uuid;
+use zip::ZipArchive;
 
 #[derive(Debug, Clone)]
 pub enum Page {
@@ -42,6 +46,9 @@ pub enum Page {
         selected: HashSet<Uuid>,
         search_input_id: widget::Id,
         is_popped: bool,
+        icon_load_attempted: FxHashSet<Uuid>,
+        icons: FxHashMap<Uuid, image::Allocation>,
+        visible: FxHashSet<Uuid>,
     },
 }
 
@@ -89,6 +96,16 @@ pub enum ContentMessage {
     SelectAllContent,
     DeselectAllContent,
     DeselectContent(Uuid),
+    ContentPoppedIn(Uuid),
+    ContentPoppedOut(Uuid),
+    IconLoaded {
+        uuid: Uuid,
+        result: Result<Vec<u8>, Error>,
+    },
+    IconAllocated {
+        uuid: Uuid,
+        result: Result<image::Allocation, image::Error>,
+    },
     PopSelectionMenu,
     CloseSelectionMenu,
     PointAtContent(PathBuf),
@@ -139,13 +156,34 @@ impl ProfileSettings {
                     SidebarPage::General => Page::General,
                     SidebarPage::Java => Page::Java,
                     SidebarPage::LaunchOptions => Page::LaunchOptions,
-                    SidebarPage::Content(content_type) => Page::Content {
-                        content_type,
-                        search: String::new(),
-                        selected: HashSet::new(),
-                        search_input_id: widget::Id::unique(),
-                        is_popped: false,
-                    },
+                    SidebarPage::Content(content_type) => {
+                        let (icon_load_attempted, icons, visible) = if let Page::Content {
+                            icon_load_attempted,
+                            icons,
+                            visible,
+                            ..
+                        } = &mut self.page
+                        {
+                            (
+                                std::mem::take(icon_load_attempted),
+                                std::mem::take(icons),
+                                std::mem::take(visible),
+                            )
+                        } else {
+                            Default::default()
+                        };
+
+                        Page::Content {
+                            content_type,
+                            search: String::new(),
+                            selected: HashSet::new(),
+                            search_input_id: widget::Id::unique(),
+                            is_popped: false,
+                            icon_load_attempted,
+                            icons,
+                            visible,
+                        }
+                    }
                 }
             }
             Message::ChangeProfileName => {
@@ -184,6 +222,9 @@ impl ProfileSettings {
                     selected,
                     search_input_id,
                     is_popped,
+                    icon_load_attempted,
+                    icons,
+                    visible,
                 } = &mut self.page
                 else {
                     return Action::none();
@@ -212,6 +253,95 @@ impl ProfileSettings {
                     ContentMessage::DeselectContent(uuid) => {
                         selected.remove(&uuid);
                     }
+                    ContentMessage::ContentPoppedIn(uuid) => {
+                        visible.insert(uuid);
+
+                        if icon_load_attempted.contains(&uuid) {
+                            return Action::none();
+                        };
+
+                        let Some(Content {
+                            path,
+                            icon_path: Some(icon_path),
+                            ..
+                        }) = profile
+                            .content_cache
+                            .list(*content_type)
+                            .get(&uuid)
+                            .cloned()
+                        else {
+                            return Action::none();
+                        };
+
+                        icon_load_attempted.insert(uuid);
+
+                        if icon_path.is_empty() {
+                            return Action::none();
+                        }
+
+                        if path
+                            .extension()
+                            .is_none_or(|ext| ext != "jar" && ext != "zip")
+                        {
+                            return Action::task(
+                                image::allocate(image::Handle::from_path(icon_path)).map(
+                                    move |result| {
+                                        Message::Content(ContentMessage::IconAllocated {
+                                            uuid,
+                                            result,
+                                        })
+                                    },
+                                ),
+                            );
+                        } else {
+                            return Action::task(Task::perform(
+                                async move {
+                                    tokio::task::spawn_blocking(move || {
+                                        let file = BufReader::new(std::fs::File::open(path)?);
+                                        let mut archive = ZipArchive::new(file)?;
+
+                                        let mut icon_file = archive.by_name(&icon_path)?;
+                                        let mut buf = Vec::new();
+                                        icon_file.read_to_end(&mut buf)?;
+
+                                        Ok(buf)
+                                    })
+                                    .await?
+                                },
+                                move |result| {
+                                    Message::Content(ContentMessage::IconLoaded { uuid, result })
+                                },
+                            ));
+                        }
+                    }
+                    ContentMessage::ContentPoppedOut(uuid) => {
+                        visible.remove(&uuid);
+                    }
+                    ContentMessage::IconLoaded { uuid, result } => match result {
+                        Ok(bytes) => {
+                            return Action::task(
+                                image::allocate(image::Handle::from_bytes(bytes)).map(
+                                    move |result| {
+                                        Message::Content(ContentMessage::IconAllocated {
+                                            uuid,
+                                            result,
+                                        })
+                                    },
+                                ),
+                            );
+                        }
+                        Err(error) => {
+                            log::error!("failed to load icon from zip archive: {:?}", error);
+                        }
+                    },
+                    ContentMessage::IconAllocated { uuid, result } => match result {
+                        Ok(allocation) => {
+                            icons.insert(uuid, allocation);
+                        }
+                        Err(error) => {
+                            log::error!("failed to allocate icon: {:?}", error);
+                        }
+                    },
                     ContentMessage::PopSelectionMenu => *is_popped = true,
                     ContentMessage::CloseSelectionMenu => *is_popped = false,
                     ContentMessage::PointAtContent(path) => {
@@ -316,6 +446,9 @@ impl ProfileSettings {
                 selected,
                 search_input_id,
                 is_popped,
+                icons,
+                visible,
+                ..
             } => self
                 .view_content(
                     profile,
@@ -324,6 +457,8 @@ impl ProfileSettings {
                     search_input_id.clone(),
                     selected,
                     *is_popped,
+                    icons,
+                    visible,
                 )
                 .map(Message::Content)
                 .boxed(),
@@ -426,6 +561,8 @@ impl ProfileSettings {
         search_input_id: widget::Id,
         selected: &HashSet<Uuid>,
         is_popped: bool,
+        icons: &FxHashMap<Uuid, image::Allocation>,
+        visible: &FxHashSet<Uuid>,
     ) -> impl Widget<ContentMessage> {
         let search_lowercase = search.to_lowercase();
 
@@ -462,6 +599,7 @@ impl ProfileSettings {
                     sticky(
                         container(
                             row![
+                                icons::image().size(32.0).view(),
                                 text(fl!("name")).width(Fill),
                                 (!selected.is_empty()).then(|| {
                                     row![
@@ -494,51 +632,86 @@ impl ProfileSettings {
                                         .gap(TOOLTIP_GAP)
                                         .position(popover::Position::Bottom)
                                     ]
-                                    .spacing(PAIR_SPACING)
+                                    .spacing(ITEM_SPACING)
                                     .align_y(Center)
                                 })
                             ]
+                            .spacing(ITEM_SPACING)
                             .align_y(Center)
                         )
                         .padding(ITEM_PADDING)
+                        .style(container::bordered_box)
                     ),
-                    column(content_list.into_iter().flat_map(|(idx, content)| {
-                        let is_selected = selected.contains(&idx);
+                    keyed_column(content_list.into_iter().map(|(uuid, content)| {
+                        let is_selected = selected.contains(&uuid);
 
-                        let content_view = button(
-                            row![
-                                text(&content.name).width(Fill),
-                                button(icons::folder().view())
-                                    .on_press_with(|| ContentMessage::PointAtContent(
-                                        content.path.clone()
-                                    ))
-                                    .style(button::text),
-                                if !is_selected {
-                                    space()
-                                        .width(icons::DEFAULT_SIZE)
-                                        .height(icons::DEFAULT_SIZE)
-                                        .boxed()
+                        let content_view = if visible.contains(&uuid) {
+                            column![
+                                button(
+                                    row![
+                                        if content
+                                            .icon_path
+                                            .as_ref()
+                                            .is_none_or(|icon_path| icon_path.is_empty())
+                                        {
+                                            icons::image().size(32.0).view().boxed()
+                                        } else {
+                                            if let Some(allocation) = icons.get(&uuid) {
+                                                image(allocation.handle())
+                                                    .height(32)
+                                                    .width(32)
+                                                    .filter_method(FilterMethod::Nearest)
+                                                    .content_fit(ContentFit::Cover)
+                                                    .border_radius(6.0)
+                                                    .boxed()
+                                            } else {
+                                                icons::image().size(32.0).view_secondary().boxed()
+                                            }
+                                        },
+                                        text(&content.name).width(Fill),
+                                        button(icons::folder().view())
+                                            .on_press_with(|| ContentMessage::PointAtContent(
+                                                content.path.clone()
+                                            ))
+                                            .style(button::text),
+                                        if !is_selected {
+                                            space()
+                                                .width(icons::DEFAULT_SIZE)
+                                                .height(icons::DEFAULT_SIZE)
+                                                .boxed()
+                                        } else {
+                                            icons::check().view().boxed()
+                                        }
+                                    ]
+                                    .spacing(ITEM_SPACING)
+                                    .align_y(Center)
+                                    .height(36),
+                                )
+                                .on_press(if !is_selected {
+                                    ContentMessage::SelectContent(*uuid)
                                 } else {
-                                    icons::check().view().boxed()
-                                }
+                                    ContentMessage::DeselectContent(*uuid)
+                                })
+                                .style(if !is_selected {
+                                    button::text
+                                } else {
+                                    button::subtle
+                                })
+                                .padding(ITEM_PADDING),
+                                rule::horizontal(1)
                             ]
-                            .spacing(ITEM_SPACING)
-                            .align_y(Center)
-                            .height(36),
+                            .boxed()
+                        } else {
+                            space().width(Fill).height(36).boxed()
+                        };
+                        (
+                            *uuid,
+                            sensor(content_view)
+                                .on_show(move |_| ContentMessage::ContentPoppedIn(*uuid))
+                                .on_hide(ContentMessage::ContentPoppedOut(*uuid))
+                                .key(*uuid)
+                                .anticipate(32),
                         )
-                        .on_press(if !is_selected {
-                            ContentMessage::SelectContent(*idx)
-                        } else {
-                            ContentMessage::DeselectContent(*idx)
-                        })
-                        .style(if !is_selected {
-                            button::text
-                        } else {
-                            button::subtle
-                        })
-                        .padding(ITEM_PADDING);
-
-                        [content_view.boxed(), rule::horizontal(1).boxed()]
                     }))
                 ]
                 .spacing(ITEM_SPACING)

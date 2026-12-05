@@ -714,6 +714,7 @@ impl Modrinth {
                         .height(64.0)
                         .width(64.0)
                         .content_fit(ContentFit::ScaleDown)
+                        .border_radius(6.0)
                         .boxed(),
                     ProjectIcon::Svg(handle) => svg(handle.clone())
                         .height(64.0)

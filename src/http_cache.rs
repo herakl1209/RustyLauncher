@@ -1,4 +1,5 @@
 use crate::{CACHE_DIR, DATA_DIR, error::Error};
+use bytes::Bytes;
 use httpdate::parse_http_date;
 use iced::task::{Sipper, sipper};
 use reqwest::{StatusCode, header};
@@ -78,7 +79,7 @@ impl HttpCache {
     pub async fn cache_to_disk(
         original_entry: Option<HttpCacheEntry>,
         url: &str,
-        preprocess_fn: impl Fn(bytes::Bytes) -> Result<bytes::Bytes, Error>,
+        preprocess_fn: impl Fn(Bytes) -> Result<Bytes, Error>,
         client: &reqwest::Client,
     ) -> Result<CachedToDisk, Error> {
         let hash = Self::hash(url);

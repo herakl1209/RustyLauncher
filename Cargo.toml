@@ -16,7 +16,7 @@ iced = { version = "0.15.0-dev", features = [
   "sysinfo",
   "qr_code",
   "markdown",
-  "vello-cpu-multithreading"
+  "vello-cpu-multithreading",
 ]}
 
 sweeten = "0.15.0-dev"
@@ -71,10 +71,10 @@ strum = { version = "0.28", features = ["derive"] }
 winreg = "0.56"
 
 [patch.crates-io]
-iced = { git = "https://github.com/iced-rs/iced", rev = "98bd48fe011efc0ec5819fee0fa7673a7169ff11" }
-iced_core = { git = "https://github.com/iced-rs/iced", rev = "98bd48fe011efc0ec5819fee0fa7673a7169ff11" }
-iced_widget = { git = "https://github.com/iced-rs/iced", rev = "98bd48fe011efc0ec5819fee0fa7673a7169ff11" }
-iced_runtime = { git = "https://github.com/iced-rs/iced", rev = "98bd48fe011efc0ec5819fee0fa7673a7169ff11" }
+iced = { git = "https://github.com/iced-rs/iced", rev = "0abe8088240c463f4211010e4b1a9448e8b8e994" }
+iced_core = { git = "https://github.com/iced-rs/iced", rev = "0abe8088240c463f4211010e4b1a9448e8b8e994" }
+iced_widget = { git = "https://github.com/iced-rs/iced", rev = "0abe8088240c463f4211010e4b1a9448e8b8e994" }
+iced_runtime = { git = "https://github.com/iced-rs/iced", rev = "0abe8088240c463f4211010e4b1a9448e8b8e994" }
 
 sweeten = { git = "https://github.com/tsuza/sweeten", rev = "e4cc82746ab46d18de08cd2938f99456cedb5a5c" }
 iced_palace = { git = "https://github.com/herakl1209/iced_palace", rev = "f597d60cf0d43daf4377fb287918ff91297c7aa8" }

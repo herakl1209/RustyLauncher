@@ -57,7 +57,7 @@ pub struct VersionManifest {
     pub versions: Vec<Version>,
 }
 
-const VERSION_MANIFEST_URL: &str =
+pub const VERSION_MANIFEST_URL: &str =
     "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 
 pub async fn get_version_manifest(client: &reqwest::Client) -> Result<VersionManifest, Error> {
