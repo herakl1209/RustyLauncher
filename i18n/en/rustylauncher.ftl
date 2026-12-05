@@ -22,7 +22,7 @@ nothing = Nothing
 unknown = Unknown
 always = Always
 never = Never
-scroll-to-start = Scroll to start
+scroll-to-start = Scroll to top
 scroll-to-bottom = Scroll to bottom
 change = Change
 add = Add
@@ -46,12 +46,12 @@ deselect-all = Deselect all
     [screaming] MODS
 }
 -resourcepack = { $case ->
-   *[nominative] resourcepack
+   *[nominative] resource pack
     [plural] { $form ->
-        [uppercase] Resourcepacks
-       *[lowercase] resourcepacks
+        [uppercase] Resource packs
+       *[lowercase] resource packs
     }
-    [screaming] RESOURCEPACKS
+    [screaming] RESOURCE PACKS
 }
 -shaderpack = { $case ->
    *[nominative] shader
@@ -62,8 +62,8 @@ deselect-all = Deselect all
     [screaming] SHADERS
 }
 
-# compared to the russian language, here we also need uppercase nominative, since it goes like Profile settings and not Settings for Profile
--profile = {$case ->
+# compared to Russian, here we also need uppercase nominative, since it goes like Profile settings and not Settings for Profile
+-profile = { $case ->
    *[nominative] { $form ->
         [uppercase] Profile
        *[lowercase] profile
@@ -105,7 +105,7 @@ inst-settings-mem-min = Min
 inst-settings-mem-max = Max
 
 inst-settings-jvm-defaults = Load optimized defaults
-    .tooltip = When enabled, the most optimal Java settings are picked for performance.
+    .tooltip = When enabled, the launcher picks the best Java settings for performance.
 inst-settings-jvm-title = Java picker
 inst-settings-jvm-args-title = Custom Java arguments
 inst-settings-jvm-args-presets = Java argument presets...
@@ -128,18 +128,19 @@ inst-settings-launch-options-wrapper-args-title = Custom wrapper arguments
 inst-settings-launch-options-wrapper-args-presets = Wrapper argument presets...
 inst-settings-launch-options-game-args-title = Custom game arguments
 inst-settings-launch-options-game-args-presets = Game argument presets...
-inst-settings-launch-options-real-time-logging = Real time logging
+inst-settings-launch-options-real-time-logging = Real-time logging
 
 inst-move-to-trash-title = Move { -profile } to trash
-inst-move-to-trash-warning = This will the { -profile } to trash (worlds & their achievements, saved servers and other data). Are you sure?
+inst-move-to-trash-warning = This will move the { -profile } to trash (worlds & their achievements, saved servers and other data). Are you sure?
 
 inst-moved-to-trash = Successfully moved { -profile } to trash!
 
 inst-creation-title = { -profile(form: "uppercase") } creation
 inst-creation-manager = { -profile(form: "uppercase") } manager
+inst-creation-name = { -profile(form: "uppercase") } name
 inst-creation-name-input = { -profile(form: "uppercase") } name ({ $version })
 inst-creation-name-input-fallback = { -profile(form: "uppercase") } name
-inst-creation-pick-modloader-version = Pick modloader version here...
+inst-creation-pick-modloader-version = Pick modloader version...
 inst-creation-modloader-unsupported = There are no available { $modloader } versions for { $version }.
 inst-creation-version-not-selected = Select a game version to create!
 inst-creation-modloader-version-not-selected = Select a modloader version or switch to Vanilla to create!
@@ -161,13 +162,13 @@ version-type-alpha = Alpha
 modloader-desc-vanilla = The default Minecraft.
 modloader-desc-fabric = The most popular option for modern versions. Lightweight, used by many optimization { -mod(case: "plural") }.
 modloader-desc-quilt = Fork of Fabric with additional features.
-modloader-desc-neoforge = The modern alternative to Forge. Aims to be backwards-compatible with Forge but not guaranteed.
+modloader-desc-neoforge = The modern alternative to Forge. Aims to be backwards-compatible with Forge, but this is not guaranteed.
 modloader-desc-forge = The oldest modloader with the largest version coverage and { -mod } catalog.
 
 inst-launch-toast-noacc = No account selected!
 inst-launch-toast-noselectedacc = Select an account to use!
 inst-launch-toast-nojvm = No Java compatible with this version found :(
-inst-launch-toast-nover = Failed to load version detail, error: { $error }.
+inst-launch-toast-nover = Failed to load version details, error: { $error }.
 inst-launch-toast-autoselecting = Autoselecting Java { $major }...
 inst-launch-toast-internalerr = Failed to launch { -profile }. Internal error: { $error }.
 
@@ -186,7 +187,7 @@ modrinth-version-remove = Deselect from downloads
 
 modrinth-in-queue = [selected for download]
 modrinth-installed = [installed]
-modrinth-items-in-queue = { $number } items for download
+modrinth-items-in-queue = { $number } selected for download
 
 modrinth-dont-ask-again = Don't ask again
 
@@ -197,8 +198,8 @@ modrinth-select-other = Select { $other }
 
 # use raw keys here. attributes don't quite fit because of showing expressions right into the macro
 modrinth-show-unsupported-mod-tooltip = Show mods that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.
-modrinth-show-unsupported-resource-tooltip = Show resourcepacks that are incompatible with your Minecraft version. This may cause the game textures to glitch.
-modrinth-show-unsupported-shader-tooltip = Show shaderpacks that are incompatible with your Minecraft version. This usually has little to no effect.
+modrinth-show-unsupported-resource-tooltip = Show resource packs that are incompatible with your Minecraft version. This may cause the game textures to glitch.
+modrinth-show-unsupported-shader-tooltip = Show shaders that are incompatible with your Minecraft version. This usually has little to no effect.
 
 modrinth-index-downloads = Downloads
 modrinth-index-relevance = Relevance
@@ -213,13 +214,13 @@ http-cache-cleared = Successfully cleared on-disk cache!
 
 offline-acc-title = Offline account creation
 offline-acc-user-input = Username
-offline-acc-allow-non-latin-characters = Allow non-latin characters
+offline-acc-allow-non-latin-characters = Allow non-Latin characters
 
 offline-acc-toast-success = Successfully created offline account!
 
 offline-acc-empty = Enter a username!
 offline-acc-short = Username can't be shorter than { $min } characters!
-offline-acc-non-latin-characters = Username can't contain non-latin characters!
+offline-acc-non-latin-characters = Username can't contain non-Latin characters!
 
 change-profile-name-title = Change { -profile } name
 change-profile-name-input = New name
@@ -238,13 +239,13 @@ settings-scale-factor = Scale factor
     .info = This determines the scale factor for all of the app windows.
 
 settings-mascot = Mascot
-    .info = This is the icon that will be displayed in the bottom of the sidebar.
+    .info = This is the icon that will be displayed at the bottom of the sidebar.
     .placeholder = Choose your favourite icon...
 
 settings-language = Language
 
 settings-hardware-acceleration = Hardware acceleration
-    .info = Use the GPU for a smoother launcher experience. Requires restart!
+    .info = Use the GPU for a smoother launcher experience. Requires a restart!
 
 settings-automatic-java-download = Automatically download Java
 
@@ -277,9 +278,9 @@ acc-add-accounts = Add accounts
 acc-make-primary = Make primary
 acc-view-skin = View skin
 
-auth-toast-success = Successfully signed in with { $user }!
+auth-toast-success = Successfully signed in as { $user }!
 auth-toast-already-exists = Account { $user } is already added!
-auth-toast-cancel = Sign in cancelled.
+auth-toast-cancel = Sign-in cancelled.
 
 dialog-error-settings-title = Failed to load settings
 dialog-error-themes-title = Failed to load theme
@@ -289,9 +290,9 @@ dialog-error-inst-settings-title = Failed to save { -profile } settings
 dialog-error-inst-metadata-title = Failed to save { -profile } metadata
 dialog-error-rinth-download-task-title = Failed to save { -profile } { -content-store } metadata
 dialog-error-inst-creation-title = Failed to create { -profile }
-dialog-error-account-title = Failed to login
+dialog-error-account-title = Failed to log in
 dialog-error-download-entries-title = Failed to prepare download
-dialog-error-launching-profile-title = Failed to launch profile
+dialog-error-launching-profile-title = Failed to launch { -profile }
 dialog-error-move-to-trash-title = Failed to move to trash
 
 try-save-settings = Failed to save settings, error: { $error }.
@@ -323,17 +324,20 @@ preparing-for-download-ely-patch = Preparing to download { -skin-system } patche
 preparing-for-download-authlib-injector = Preparing to download authlib-injector...
 preparing-for-download-modrinth = Preparing to download from { -content-store }...
 
+log-window-title = Logs for { $instance }
+log-window-title-stopped = Logs for { $instance } (Exited)
+
 mc-mod = { $number ->
     [one] { -mod }
-   *[other] { -mod(case: "plural", form: "uppercase") } 
+   *[other] { -mod(case: "plural") }
 }
 mc-resourcepack = { $number ->
     [one] { -resourcepack }
-   *[other] { -resourcepack(case: "plural", form: "uppercase") } 
+   *[other] { -resourcepack(case: "plural") }
 }
 mc-shader = { $number ->
     [one] { -shaderpack }
-   *[other] { -shaderpack(case: "plural", form: "uppercase") } 
+   *[other] { -shaderpack(case: "plural") }
 }
 
 open-link = Opened link, check your browser!
@@ -342,20 +346,20 @@ clipboard-copied = Copied to clipboard!
 link-open-warn = You are about to open the link { $link }. Are you sure?
 link-open-title = Open link
 
-reqwest-error-generic = An unknown network error has occured: { $error }.
-reqwest-error-status = Network error: server has returned error status ({ $status }). Try again later.
+reqwest-error-generic = An unknown network error has occurred: { $error }.
+reqwest-error-status = Network error: the server returned an error status ({ $status }). Try again later.
 reqwest-error-timeout = Network error: request timed out. Check your internet connection.
 reqwest-error-connection = Network error: connection error. Check your internet connection. Error: { $error }.
-reqwest-error-body = Network error: failure while reading request body. Check your internet connection. Error: { $error }.
-reqwest-error-decode = Network error: failure while decoding request. Error: { $error }.
+reqwest-error-body = Network error: failure while reading the response body. Check your internet connection. Error: { $error }.
+reqwest-error-decode = Network error: failure while decoding the response. Error: { $error }.
 
-io-error-generic = An unknown I/O error has occured: { $error }.
+io-error-generic = An unknown I/O error has occurred: { $error }.
 io-error-not-found = Error: file not found.
 io-error-already-exists = Error: file already exists.
 io-error-not-dir = Error: file is not a directory.
-io-error-storage-full = Error: your device is out of storage space. Free some disk space.
+io-error-storage-full = Error: your device is out of storage space. Free up some disk space.
 io-error-invalid-filename = Error: invalid filename. Try using a different name.
-io-error-unexpected-eof = Error: I/O operation got unexpected EOF.
+io-error-unexpected-eof = Error: I/O operation got an unexpected EOF.
 io-error-oom = Error: out of memory.
 
 # these errors are mostly for technical users, so why bother much with giving them their 50 variants?
@@ -363,14 +367,14 @@ json-error = Error while parsing JSON: { $error }.
 toml-de-error = Error while parsing TOML: { $error }.
 toml-ser-error = Error while serializing TOML: { $error }.
 
-zip-error-generic = An unknown zip error has occured: { $error }.
+zip-error-generic = An unknown zip error has occurred: { $error }.
 zip-error-invalid-archive = Error while working with zip: invalid archive. Additional info: { $info }.
 zip-error-unsupported-archive = Error while working with zip: unsupported archive. Additional info: { $info }.
 
-join-paths-error = Error while joining paths. This is a really rare error and shouldn't happen. Try reinstalling the profile. Error: { $error }.
+join-paths-error = Error while joining paths. This is a really rare error and shouldn't happen. Try reinstalling the { -profile }. Error: { $error }.
 image-operation-error = Image operation error: { $error }.
-http-date-error = Http date parser error: { $error }.
-system-time-error = System Time Error!! { $error }.
+http-date-error = HTTP date parser error: { $error }.
+system-time-error = System time error: { $error }.
 move-to-trash-error = Error while moving to trash: { $error }.
 tokio-join-error = Tokio join error: { $error }.
 
@@ -390,7 +394,7 @@ minecraft-logs-uploaded = Minecraft logs uploaded
 minecraft-logs-uploaded-link = Click here to go to the mclo.gs link
 minecraft-logs-upload = Upload to mclo.gs
 
-account-sign-in = Account sign in
+account-sign-in = Account sign-in
 
 argument-presets-title-wrapper = Wrapper argument presets
 argument-presets-title-game = Game argument presets
@@ -400,7 +404,7 @@ no-argument-presets = No argument presets found!
 skin-viewer = Skin viewer
 
 kill-profile = Kill { -profile }
-kill-profile-text = This will kill the { -profile } and may CORRUPT DATA, such as world saves. Only use this if the { -profile} is FROZEN!
+kill-profile-text = This will kill the { -profile } and may CORRUPT DATA, such as world saves. Only use this if the { -profile } is FROZEN!
 
 update-checker = Update checker
 update-checker-select-for-update = Select new versions for download
