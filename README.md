@@ -1,10 +1,13 @@
 <div align="center">
 
-![Made with iced](https://img.shields.io/badge/0.15-white?style=for-the-badge&logo=iced&logoColor=black)
-[![Discord](https://img.shields.io/discord/1578719618745507960)](https://discord.gg/RAYzpd2pa4)
-![License](https://img.shields.io/badge/GPLv3-white?style=for-the-badge&label=License&labelColor=black)
+# RustyLauncher
+
+![Made with iced](https://iced.rs/badge.svg)
+[![Discord](https://img.shields.io/discord/157871961874550796)](https://discord.gg/RAYzpd2pa4)
 
 ![RustyLauncher](./assets/animation.gif)
+
+</div>
 
 RustyLauncher is an **Ely.by**-based **Minecraft launcher** focused on being convenient and fast.
 
@@ -46,4 +49,3 @@ a = 1.0
 Then place your TOML file into the launcher's themes folder (can be found by clicking folder icon near the theme picker inside of the launcher) and place it inside. Restart the launcher and the theme will appear in the picker.
 
 Theme not showing up? Make sure it ends with the .toml extension, and all 6 colors are present, alongside the name.
-</div>
