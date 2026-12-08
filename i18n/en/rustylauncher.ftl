@@ -46,10 +46,10 @@ deselect-all = Deselect all
     [screaming] MODS
 }
 -resourcepack = { $case ->
-   *[nominative] resource pack
+   *[nominative] resourcepack
     [plural] { $form ->
-        [uppercase] Resource packs
-       *[lowercase] resource packs
+        [uppercase] Resourcepacks
+       *[lowercase] resourcepacks
     }
     [screaming] RESOURCE PACKS
 }
@@ -198,7 +198,7 @@ modrinth-select-other = Select { $other }
 
 # use raw keys here. attributes don't quite fit because of showing expressions right into the macro
 modrinth-show-unsupported-mod-tooltip = Show mods that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.
-modrinth-show-unsupported-resource-tooltip = Show resource packs that are incompatible with your Minecraft version. This may cause the game textures to glitch.
+modrinth-show-unsupported-resource-tooltip = Show resourcepacks that are incompatible with your Minecraft version. This may cause the game textures to glitch.
 modrinth-show-unsupported-shader-tooltip = Show shaders that are incompatible with your Minecraft version. This usually has little to no effect.
 
 modrinth-index-downloads = Downloads
