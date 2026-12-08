@@ -313,9 +313,9 @@ downloading-minecraft = Скачивание Minecraft...
 downloading-ely-patch = Скачивание патчей { -skin-system }...
 downloading-authlib-injector = Скачивание authlib-injector...
 downloading-java = Скачивание Java...
-downloading-mod-modrinth = Скачивание { -mod(case: "plural") } с { -content-store }...
-downloading-resourcepack-modrinth = Скачивание { -resourcepack(case: "plural") } с { -content-store }...
-downloading-shaderpack-modrinth = Скачивание { -shaderpack(case: "plural") } с { -content-store }...
+downloading-mod-modrinth = Скачивание { -mod(case: "genitive-plural") } с { -content-store }...
+downloading-resourcepack-modrinth = Скачивание { -resourcepack(case: "genitive-plural") } с { -content-store }...
+downloading-shaderpack-modrinth = Скачивание { -shaderpack(case: "genitive-plural") } с { -content-store }...
 
 download-files-left = { $files_downloaded } / { $files_total } файлов скачано
 
@@ -341,18 +341,15 @@ log-window-title-stopped = Логи для { $instance } (завершено)
 
 mc-mod = { $number ->
     [one] { -mod }
-    [few] { -mod(case: "genitive") }
-   *[many] { -mod(case: "genitive-plural") }
+   *[other] { -mod(case: "plural", form: "uppercase") }
 }
 mc-resourcepack = { $number ->
     [one] { -resourcepack }
-    [few] { -resourcepack(case: "genitive") }
-   *[many] { -resourcepack(case: "genitive-plural") }
+   *[other] { -resourcepack(case: "plural", form: "uppercase") }
 }
 mc-shader = { $number ->
     [one] { -shaderpack }
-    [few] { -shaderpack(case: "genitive") }
-   *[many] { -shaderpack(case: "genitive-plural") }
+   *[other] { -shaderpack(case: "plural", form: "uppercase") }
 }
 
 open-link = Ссылка открыта, проверьте браузер!

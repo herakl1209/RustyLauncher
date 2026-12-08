@@ -51,7 +51,7 @@ deselect-all = Deselect all
         [uppercase] Resourcepacks
        *[lowercase] resourcepacks
     }
-    [screaming] RESOURCE PACKS
+    [screaming] RESOURCEPACKS
 }
 -shaderpack = { $case ->
    *[nominative] shader
@@ -197,9 +197,9 @@ modrinth-select-shader = Select { -shaderpack }
 modrinth-select-other = Select { $other }
 
 # use raw keys here. attributes don't quite fit because of showing expressions right into the macro
-modrinth-show-unsupported-mod-tooltip = Show mods that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.
-modrinth-show-unsupported-resource-tooltip = Show resourcepacks that are incompatible with your Minecraft version. This may cause the game textures to glitch.
-modrinth-show-unsupported-shader-tooltip = Show shaders that are incompatible with your Minecraft version. This usually has little to no effect.
+modrinth-show-unsupported-mod-tooltip = Show { -mod(case: "plural") } that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.
+modrinth-show-unsupported-resource-tooltip = Show { -resourcepack(case: "plural") } that are incompatible with your Minecraft version. This may cause the game textures to glitch.
+modrinth-show-unsupported-shader-tooltip = Show { -shaderpack(case: "plural") } that are incompatible with your Minecraft version. This usually has little to no effect.
 
 modrinth-index-downloads = Downloads
 modrinth-index-relevance = Relevance
@@ -329,15 +329,15 @@ log-window-title-stopped = Logs for { $instance } (Exited)
 
 mc-mod = { $number ->
     [one] { -mod }
-   *[other] { -mod(case: "plural") }
+   *[other] { -mod(case: "plural", form: "uppercase") }
 }
 mc-resourcepack = { $number ->
     [one] { -resourcepack }
-   *[other] { -resourcepack(case: "plural") }
+   *[other] { -resourcepack(case: "plural", form: "uppercase") }
 }
 mc-shader = { $number ->
     [one] { -shaderpack }
-   *[other] { -shaderpack(case: "plural") }
+   *[other] { -shaderpack(case: "plural", form: "uppercase") }
 }
 
 open-link = Opened link, check your browser!
