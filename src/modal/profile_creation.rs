@@ -83,12 +83,17 @@ impl ProfileCreation {
                 self.visible_versions.remove(&idx);
             }
             Message::SwitchVersion(version) => {
-                if let Some(recommended_loader_version) =
-                    loader_cache.recommended_loader_version(&self.install.loader(), &version)
-                    && let LoaderInstall::Pending { loader_version, .. } = &mut self.install
-                {
-                    *loader_version = Some(recommended_loader_version);
-                };
+                let loader = self.install.loader();
+
+                if let LoaderInstall::Pending { loader_version, .. } = &mut self.install {
+                    if let Some(recommended_loader_version) =
+                        loader_cache.recommended_loader_version(&loader, &version)
+                    {
+                        *loader_version = Some(recommended_loader_version);
+                    } else {
+                        *loader_version = None;
+                    }
+                }
 
                 self.version = Some(version);
             }
