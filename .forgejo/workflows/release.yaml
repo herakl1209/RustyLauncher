@@ -7,7 +7,7 @@ on:
   env:
     APP: rustylauncher
     VERSION: ${{ github.ref_name }}
-    CARGO_BUILD_JOBS: 4
+    CARGO_BUILD_JOBS: "4"
 
   jobs:
     release:
