@@ -26,7 +26,7 @@ jobs:
         run: |
           mkdir -p dist
           cargo build --release
-          tar czf dist/$APP-$VERSION-linux-x86_64.tar.gz -C /target/release $APP
+          tar czf dist/$APP-$VERSION-linux-x86_64.tar.gz -C target/release $APP
 
       - name: build-windows
         run: |
@@ -36,10 +36,10 @@ jobs:
           zip -j dist/$APP-$VERSION-windows-x86_64.zip target/x86_64-pc-windows-msvc/release/$APP.exe
 
       - name: publish
-        uses: actions/forgejo-releases@v2
+        uses: actions/forgejo-release@v2
         with:
           direction: upload
           url: https://codeberg.org
-          release-dir: /dist
+          release-dir: dist
           token: ${{ secrets.RELEASE_TOKEN }}
            
