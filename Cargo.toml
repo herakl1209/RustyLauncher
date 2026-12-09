@@ -77,7 +77,7 @@ iced_core = { git = "https://github.com/iced-rs/iced", rev = "0abe8088240c463f42
 iced_widget = { git = "https://github.com/iced-rs/iced", rev = "0abe8088240c463f4211010e4b1a9448e8b8e994" }
 iced_runtime = { git = "https://github.com/iced-rs/iced", rev = "0abe8088240c463f4211010e4b1a9448e8b8e994" }
 
-sweeten = { git = "https://github.com/tsuza/sweeten", rev = "e4cc82746ab46d18de08cd2938f99456cedb5a5c" }
+sweeten = { git = "https://github.com/airstrike/sweeten", rev = "f2e552925db61ea2e281d98ca4a7dd1e95cb3db1" }
 iced_palace = { git = "https://github.com/herakl1209/iced_palace", rev = "f597d60cf0d43daf4377fb287918ff91297c7aa8" }
 iced_split = { git = "https://github.com/edwloef/iced_split", rev = "a8b7da03a0396b356143c3b2ea8b61aeb3a06fc1" }
 
