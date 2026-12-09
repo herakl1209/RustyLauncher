@@ -20,6 +20,7 @@ jobs:
           apt-get update
           apt-get install -y rustup
           rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc
+          rustup component add llvm-tools
           rustup default stable
 
       - name: build-linux
@@ -30,7 +31,7 @@ jobs:
 
       - name: build-windows
         run: |
-          apt-get install -y zip clang lld llvm
+          apt-get install -y zip
           cargo install --locked cargo-xwin
           cargo xwin build --release --target x86_64-pc-windows-msvc
           zip -j dist/$APP-$VERSION-windows-x86_64.zip target/x86_64-pc-windows-msvc/release/$APP.exe
