@@ -31,7 +31,7 @@ jobs:
 
       - name: build-windows
         run: |
-          apt-get install -y zip
+          apt-get install -y clang
           cargo install --locked cargo-xwin
           cargo xwin build --release --target x86_64-pc-windows-msvc
           zip -j dist/$APP-$VERSION-windows-x86_64.zip target/x86_64-pc-windows-msvc/release/$APP.exe
