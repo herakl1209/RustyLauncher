@@ -11,7 +11,7 @@ steps:
     pull: true
     commands:
       - apt-get update
-      - apt-get install -y clang zip llvm nsam
+      - apt-get install -y clang zip llvm nasm
       - mkdir -p dist
       - cargo build --release
       - tar czf dist/$APP-$VERSION-linux-x86_64.tar.gz -C target/release $APP
