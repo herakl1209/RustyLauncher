@@ -10,11 +10,11 @@ steps:
       CARGO_BUILD_JOBS: "4"
     pull: true
     commands:
+      - apt-get update
+      - apt-get install -y clang zip llvm nsam
       - mkdir -p dist
       - cargo build --release
       - tar czf dist/$APP-$VERSION-linux-x86_64.tar.gz -C target/release $APP
-      - apt-get update
-      - apt-get install -y clang zip
       - cargo install --locked cargo-xwin
       - rustup target add x86_64-pc-windows-msvc
       - cargo xwin build --release --target x86_64-pc-windows-msvc
