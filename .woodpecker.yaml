@@ -1,0 +1,29 @@
+when:
+  - event: tag
+
+steps:
+  - name: build
+    image: rust:latest
+    environment:
+      APP: rustylauncher
+      VERSION: ${CI_COMMIT_TAG}
+      CARGO_BUILD_JOBS: "4"
+    pull: true
+    commands:
+      - mkdir -p dist
+      - cargo build --release
+      - tar czf dist/$APP-$VERSION-linux-x86_64.tar.gz -C target/release $APP
+      - apt-get update
+      - apt-get install -y clang zip
+      - cargo install --locked cargo-xwin
+      - rustup target add x86_64-pc-windows-msvc
+      - cargo xwin build --release --target x86_64-pc-windows-msvc
+      - zip -j dist/$APP-$VERSION-windows-x86_64.zip target/x86_64-pc-windows-msvc/release/$APP.exe
+
+  - name: release
+    image: woodpeckerci/plugin-release
+    settings:
+      files:
+        - dist/*
+      api_key:
+        from_secret: release_token
