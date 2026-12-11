@@ -547,7 +547,7 @@ impl Modrinth {
             }
             Message::ProjectLoaded { id, data } => match data {
                 Ok(project) => {
-                    if !self.cached_markdown_bodies.contains_key(&id) {
+                    if !project.body.is_empty() && !self.cached_markdown_bodies.contains_key(&id) {
                         let parsed = markdown::parse(&project.body).collect();
 
                         self.cached_markdown_bodies.insert(id.clone(), parsed);
@@ -929,9 +929,10 @@ impl Modrinth {
                             .spacing(PAIR_SPACING)
                             .align_y(Center),
                             rule::horizontal(1),
-                            self.cached_markdown_bodies
-                                .get(&state.id)
-                                .map(|markdown_items| scrollable(
+                            if let Some(markdown_items) = self.cached_markdown_bodies.get(&state.id)
+                                && !markdown_items.is_empty()
+                            {
+                                scrollable(
                                     markdown::view(
                                         markdown_items,
                                         markdown::Settings {
@@ -940,13 +941,22 @@ impl Modrinth {
                                             font: GEIST_FONT,
                                             ..markdown::Settings::default()
                                         },
-                                        theme
+                                        theme,
                                     )
-                                    .map(Message::OpenLink)
+                                    .map(Message::OpenLink),
                                 )
                                 .spacing(SCROLLABLE_SPACING)
                                 .width(Fill)
-                                .height(Fill)),
+                                .height(Fill)
+                                .boxed()
+                            } else {
+                                text(fl!("modrinth-no-description-provided"))
+                                    .width(Fill)
+                                    .height(Fill)
+                                    .center()
+                                    .style(text::secondary)
+                                    .boxed()
+                            },
                             rule::horizontal(1),
                             self.view_project_version_picker(&state, mono_font)
                         ]

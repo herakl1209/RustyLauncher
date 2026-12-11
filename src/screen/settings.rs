@@ -300,7 +300,7 @@ impl Settings {
                     }
                 ),
                 fl!("settings-monospace-font", "info")
-            )
+            ),
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)

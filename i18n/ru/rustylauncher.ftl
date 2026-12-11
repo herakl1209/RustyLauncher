@@ -206,6 +206,8 @@ modrinth-select-resourcepack = Выберите { -resourcepack }
 modrinth-select-shader = Выберите { -shaderpack }
 modrinth-select-other = Выберите { $other }
 
+modrinth-no-description-provided = Описание отсутствует
+
 # Здесь используем обычные key=value: атрибуты статичны, а в коде мы делаем match...
 
 modrinth-show-unsupported-mod-tooltip = Показывает { -mod(case: "plural") }, несовместимые с вашей версией Minecraft. Из-за этого мод может работать некорректно или вызывать вылеты.

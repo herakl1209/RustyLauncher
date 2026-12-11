@@ -196,6 +196,8 @@ modrinth-select-resourcepack = Select { -resourcepack }
 modrinth-select-shader = Select { -shaderpack }
 modrinth-select-other = Select { $other }
 
+modrinth-no-description-provided = No description provided
+
 # use raw keys here. attributes don't quite fit because of showing expressions right into the macro
 modrinth-show-unsupported-mod-tooltip = Show { -mod(case: "plural") } that are incompatible with your Minecraft version. This may cause the mod to break or crash the game.
 modrinth-show-unsupported-resource-tooltip = Show { -resourcepack(case: "plural") } that are incompatible with your Minecraft version. This may cause the game textures to glitch.
