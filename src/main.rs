@@ -81,7 +81,7 @@ use which::which;
 
 use fs_err::tokio as fs;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{Arc, LazyLock},
     time::SystemTime,
@@ -277,6 +277,7 @@ pub struct App {
     scanning_content: FxHashSet<PathBuf>,
     compact_decimal_formatter: Option<CompactDecimalFormatter>,
     update_check_handle: Option<task::Handle>,
+    profiles_deleting: HashSet<usize>,
 }
 
 pub struct Download {
@@ -585,6 +586,7 @@ impl App {
                 CompactDecimalFormatter::try_new_short(icu_locale.into(), Default::default()).ok()
             }),
             update_check_handle: None,
+            profiles_deleting: HashSet::new(),
         };
 
         let account_refresh_tasks = this.update(Message::RefreshAccounts);
@@ -667,11 +669,15 @@ impl App {
 
         let profile_content_subscriptions: Subscription<Message> =
             if let Some(profiles) = self.cached_profiles.maybe_get() {
-                Subscription::batch(profiles.iter().map(|(profile_id, profile)| {
+                Subscription::batch(profiles.iter().filter_map(|(profile_id, profile)| {
+                    if self.profiles_deleting.contains(profile_id) {
+                        return None;
+                    };
+
                     let minecraft_dir = profile.path.join(MINECRAFT_DIR);
                     let profile_id = *profile_id;
 
-                    Subscription::run_with(
+                    Some(Subscription::run_with(
                         (profile_id, minecraft_dir),
                         |(profile_id, minecraft_dir)| {
                             let profile_id = profile_id.clone();
@@ -683,7 +689,7 @@ impl App {
                                 }
                             })
                         },
-                    )
+                    ))
                 }))
             } else {
                 Subscription::none()
@@ -745,26 +751,30 @@ impl App {
                     });
                 }
             }
-            Message::MovedProfileToTrash { id, result } => match result {
-                Ok(_) => {
-                    if let Some(cache) = self.cached_profiles.maybe_get_mut() {
-                        cache.shift_remove(&id);
+            Message::MovedProfileToTrash { id, result } => {
+                self.profiles_deleting.remove(&id);
 
-                        for (i, (_, profile)) in cache.iter_mut().enumerate() {
-                            profile.metadata.index = i;
-                            // data will be saved on app drop
+                match result {
+                    Ok(_) => {
+                        if let Some(cache) = self.cached_profiles.maybe_get_mut() {
+                            cache.shift_remove(&id);
+
+                            for (i, (_, profile)) in cache.iter_mut().enumerate() {
+                                profile.metadata.index = i;
+                                // data will be saved on app drop
+                            }
+
+                            return self.show_toast(toaster::success(fl!("inst-moved-to-trash")));
                         }
-
-                        return self.show_toast(toaster::success(fl!("inst-moved-to-trash")));
+                    }
+                    Err(error) => {
+                        self.queue_modal(Modal::Error {
+                            title: ErrorTitle::MoveToTrash,
+                            error,
+                        });
                     }
                 }
-                Err(error) => {
-                    self.queue_modal(Modal::Error {
-                        title: ErrorTitle::MoveToTrash,
-                        error,
-                    });
-                }
-            },
+            }
             Message::Modrinth(modrinth_message) => {
                 let Screen::Modrinth(screen) = &mut self.screen else {
                     return Task::none();
@@ -2504,6 +2514,8 @@ impl App {
                             self.cached_profiles.maybe_get().and_then(|c| c.get(&id))
                     {
                         let path = path.clone();
+
+                        self.profiles_deleting.insert(id);
 
                         return Task::perform(
                             async move {
