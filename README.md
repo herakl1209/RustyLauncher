@@ -12,21 +12,25 @@
 RustyLauncher is an **Ely.by**-based **Minecraft launcher** focused on being convenient and fast.
 
 ## Core features
-- Profiles
+- Profiles<br>
   <small>Every profile has it's own Minecraft folder, so two profiles never conflict</small>
-- Built-in modloader support
+- Built-in modloader support<br>
   <small>Fabric, NeoForge, Quilt and Forge are supported out of the box, and can easily be installed</small>
-- Integration with Modrinth
+- Integration with Modrinth<br>
   <small>Download mods & packs from Modrinth directly in the launcher, including a built-in updater</small>
-- Theming
+- Theming<br>
   <small>Make custom themes, switch monospace fonts</small>
-- Official Ely.by patches
+- Official Ely.by patches<br>
   <small>Official Ely.by patches allow you to see Ely.by skins everywhere</small>
-- Hardware acceleration
+- Hardware acceleration<br>
   <small>Hardware accelerated GUI with a software rendering fallback, so the launcher works on a potato</small>
 
 ## Installation
-No prebuilt binaries yet! Compile using the latest stable Rust toolchain (get it from [rustup](https://rustup.rs)) and install:
+- On Windows: Download and extract the zip from the [releases page](https://codeberg.org/RustyLauncher/RustyLauncher/releases)
+- On Linux: Download and extract the tarball from the [releases page](https://codeberg.org/RustyLauncher/RustyLauncher/releases)
+
+Or build from source:
+Get the latest stable Rust toolchain (from [rustup](https://rustup.rs)) and install:
 ```bash
 cargo install --locked --git https://codeberg.org/RustyLauncher/RustyLauncher rustylauncher
 ```
