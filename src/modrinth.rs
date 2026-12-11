@@ -324,7 +324,7 @@ pub struct UpdateQuery {
     algorithm: String,
     loaders: Vec<String>,
     game_versions: Vec<String>,
-    version_types: Vec<ModrinthVersionType>,
+    version_types: &'static [ModrinthVersionType],
 }
 
 const UPDATE_CHECK_URL: &str = "https://api.modrinth.com/v2/version_files/update";
@@ -333,7 +333,7 @@ pub async fn check_for_updates(
     paths: Vec<PathBuf>,
     game_version: String,
     loader: Option<Loader>,
-    version_types: Vec<ModrinthVersionType>,
+    unstable_releases: bool,
     client: &reqwest::Client,
 ) -> Result<Vec<ModrinthVersion>, Error> {
     let mut hashes: Vec<String> = Vec::new();
@@ -362,7 +362,15 @@ pub async fn check_for_updates(
             .map(|loader| vec![loader.to_string().to_lowercase()])
             .unwrap_or_else(|| Vec::new()),
         game_versions: vec![game_version],
-        version_types,
+        version_types: if unstable_releases {
+            &[
+                ModrinthVersionType::Release,
+                ModrinthVersionType::Alpha,
+                ModrinthVersionType::Beta,
+            ]
+        } else {
+            &[ModrinthVersionType::Release]
+        },
     };
 
     let updated_versions: Vec<ModrinthVersion> = client

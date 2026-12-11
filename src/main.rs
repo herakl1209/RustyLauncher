@@ -2250,6 +2250,7 @@ impl App {
                         let loader = (project_type == ModrinthProjectType::Mod)
                             .then_some(profile.metadata.install.loader());
                         let client = self.http_client.clone();
+                        let unstable_releases = self.settings.modrinth.unstable_update_releases;
 
                         let (task, handle) = Task::abortable(Task::perform(
                             async move {
@@ -2257,7 +2258,7 @@ impl App {
                                     paths,
                                     version,
                                     loader,
-                                    vec![ModrinthVersionType::Release],
+                                    unstable_releases,
                                     &client,
                                 )
                                 .await

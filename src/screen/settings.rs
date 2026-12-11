@@ -47,6 +47,7 @@ pub enum Message {
     ToggleHardwareAcceleration(bool),
     SwitchJavaDownload(settings::DownloadJava),
     LinkDialogToggle(bool),
+    ToggleUnstableUpdateReleases(bool),
     ChangeMonospaceFont(font::Family),
     OpenLogFolder,
     OpenThemesFolder,
@@ -125,6 +126,9 @@ impl Settings {
                 settings.use_hardware_acceleration = t;
             }
             Message::LinkDialogToggle(t) => settings.modrinth.no_link_dialog = t,
+            Message::ToggleUnstableUpdateReleases(t) => {
+                settings.modrinth.unstable_update_releases = t
+            }
             Message::SwitchJavaDownload(download_java) => {
                 settings.java.download_java = download_java
             }
@@ -222,6 +226,12 @@ impl Settings {
                     .label(fl!("settings-link-dialog"),),
                 fl!("settings-link-dialog", "info")
             ),
+            settings_with_info(
+                checkbox(settings.modrinth.unstable_update_releases)
+                    .on_toggle(Message::ToggleUnstableUpdateReleases)
+                    .label(fl!("settings-unstable-update-releases")),
+                fl!("settings-unstable-update-releases", "info")
+            )
         ]
         .spacing(PAGE_SPACING)
         .padding(PAGE_PADDING)

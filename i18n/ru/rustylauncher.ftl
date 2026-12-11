@@ -267,6 +267,9 @@ settings-automatic-java-download-missing = Требуемая Java отсутс�
 settings-link-dialog = Подтверждать открытие внешних ссылок
     .info = Действует только для браузера { -content-store }.
 
+settings-unstable-update-releases = Разрешать обновления на нестабильные версии
+    .info = Включает Альфа и Бета версии в проверке на обновления.
+
 settings-monospace-font = Моноширинный шрифт
     .info = Этот шрифт будет использоваться для отображения логов и ошибок лаунчера.
 settings-monospace-font-picker = Выберите моноширинный шрифт...

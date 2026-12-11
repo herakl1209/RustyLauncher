@@ -256,6 +256,9 @@ settings-automatic-java-download-missing = Required Java is missing
 settings-link-dialog = Ask before opening external links
     .info = This applies only to the { -content-store } browser.
 
+settings-unstable-update-releases = Allow updating to unstable releases
+    .info = This enables Alpha and Beta versions for the update checker.
+
 settings-monospace-font = Monospace font
     .info = This font will be used for displaying logs and launcher errors.
 settings-monospace-font-picker = Pick a monospace font...
