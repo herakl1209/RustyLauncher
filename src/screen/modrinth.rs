@@ -302,6 +302,8 @@ impl Modrinth {
                     self.cached_markdown_bodies.clear();
                 };
 
+                self.icon_load_attempted.clear();
+
                 return Action::task(self.search(profile, *show_amount, *no_ai));
             }
             Message::SelectCategory(category) => {

@@ -53,7 +53,7 @@ impl ChangeProfileName {
                         .on_press(Message::Cancel)
                         .style(weak_button),
                     button(text(fl!("change")))
-                        .on_press(Message::Change)
+                        .on_press_maybe((!self.new_name.is_empty()).then_some(Message::Change))
                         .style(button::success),
                 ]
                 .spacing(PAIR_SPACING)
