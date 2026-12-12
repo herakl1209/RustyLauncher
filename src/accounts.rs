@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use crate::fl;
 use crate::{DATA_DIR, Error};
 use bytes::Bytes;
+use iced::task::{Straw, sipper};
 use iced::widget::qr_code;
 use image::{DynamicImage, ImageFormat, imageops};
 use indexmap::IndexMap;
@@ -46,20 +47,6 @@ pub struct DeviceCode {
 
 const DEVICE_CODE_URL: &str = "https://account.ely.by/api/oauth2/v1/devicecode";
 
-pub async fn get_device_code(client: &reqwest::Client) -> Result<DeviceCode, Error> {
-    Ok(client
-        .post(DEVICE_CODE_URL)
-        .form(&[
-            ("client_id", ELY_CLIENT_ID),
-            ("scope", "minecraft_server_session account_info"),
-        ])
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?)
-}
-
 const DEFAULT_TOKEN_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
 
 const TOKEN_URL: &str = "https://account.ely.by/api/oauth2/v1/token";
@@ -71,42 +58,61 @@ enum TokenPollResponse {
     Failure { error: String, message: String },
 }
 
-pub async fn login(device_code: &str, client: &reqwest::Client) -> Result<Account, Error> {
-    let mut polling_interval = DEFAULT_TOKEN_POLL_INTERVAL;
-
-    let access_token = loop {
-        tokio::time::sleep(polling_interval).await;
-
-        let response: TokenPollResponse = client
-            .post(TOKEN_URL)
+pub fn oauth_step(client: reqwest::Client) -> impl Straw<String, String, Error> {
+    sipper(async move |mut output| {
+        let device_code: DeviceCode = client
+            .post(DEVICE_CODE_URL)
             .form(&[
                 ("client_id", ELY_CLIENT_ID),
-                ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
-                ("device_code", device_code),
+                ("scope", "minecraft_server_session account_info"),
             ])
             .send()
             .await?
+            .error_for_status()?
             .json()
             .await?;
 
-        match response {
-            TokenPollResponse::Success { access_token } => break access_token,
-            TokenPollResponse::Failure { error, message } => match error.as_str() {
-                "authorization_pending" => {}
-                "slow_down" => {
-                    polling_interval = polling_interval.saturating_add(DEFAULT_TOKEN_POLL_INTERVAL)
-                }
-                _ => {
-                    log::error!("failed to poll for msa token. error: {error}, message: {message}");
-                    return Err(Error::Whatever(format!(
-                        "msa token polling error: {error}, message: {message}"
-                    )));
-                }
-            },
-        }
-    };
+        output.send(device_code.user_code.clone()).await;
 
-    Ok(get_account(access_token, &client).await?)
+        let mut polling_interval = DEFAULT_TOKEN_POLL_INTERVAL;
+
+        let access_token = loop {
+            tokio::time::sleep(polling_interval).await;
+
+            let response: TokenPollResponse = client
+                .post(TOKEN_URL)
+                .form(&[
+                    ("client_id", ELY_CLIENT_ID),
+                    ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                    ("device_code", &device_code.device_code),
+                ])
+                .send()
+                .await?
+                .json()
+                .await?;
+
+            match response {
+                TokenPollResponse::Success { access_token } => break access_token,
+                TokenPollResponse::Failure { error, message } => match error.as_str() {
+                    "authorization_pending" => {}
+                    "slow_down" => {
+                        polling_interval =
+                            polling_interval.saturating_add(DEFAULT_TOKEN_POLL_INTERVAL)
+                    }
+                    _ => {
+                        log::error!(
+                            "failed to acquire access_token. error: {error}, message: {message}."
+                        );
+                        return Err(Error::Whatever(format!(
+                            "failed to acquire access token. error: {error}, message: {message}"
+                        )));
+                    }
+                },
+            }
+        };
+
+        Ok(access_token)
+    })
 }
 
 const ACCOUNT_URL: &str = "https://account.ely.by/api/account/v1/info";
@@ -198,7 +204,8 @@ impl AccountData {
 
 #[derive(Debug, Clone)]
 pub enum OAuthStepMessage {
-    DeviceCodeReceived(Result<DeviceCode, Error>),
+    UserCodeReceived(String),
+    AccessTokenReceived(Result<String, Error>),
     AccountReceived(Result<Account, Error>),
 }
 

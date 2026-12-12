@@ -41,7 +41,7 @@ use crate::{
         forge_neoforge::{self, ForgeVersionDetails},
     },
     modal::{Modal, ModalQueue, error::ErrorTitle},
-    modrinth::{ModrinthCategory, ModrinthProjectType, ModrinthVersion, ModrinthVersionType},
+    modrinth::{ModrinthCategory, ModrinthProjectType, ModrinthVersion},
     mojang::{VersionDetail, VersionManifest},
     profiles::{
         ContentList, Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch, create_profile,
@@ -1532,45 +1532,33 @@ impl App {
             }
             Message::OAuthStep(oauth_step_message) => {
                 match oauth_step_message {
-                    OAuthStepMessage::DeviceCodeReceived(result) => {
-                        self.oauth_handle = None;
-
-                        match result {
-                            Ok(device_code) => {
-                                if let Some(Modal::OAuth(oauth_state)) = self.modal.as_mut() {
-                                    *oauth_state = modal::OAuth::Loaded {
-                                        user_code: device_code.user_code.clone(),
-                                        link: accounts::DEVICE_CODE_USER_URL.to_string(),
-                                        qr_data: accounts::generate_qr_code_data(),
-                                    }
-                                };
-
-                                let client = self.http_client.clone();
-                                let device_code = device_code.device_code;
-
-                                let (task, handle) = Task::abortable(Task::perform(
-                                    async move { accounts::login(&device_code, &client).await },
-                                    |r| Message::OAuthStep(OAuthStepMessage::AccountReceived(r)),
-                                ));
-
-                                self.oauth_handle = Some(handle);
-
-                                return task;
-                            }
-                            Err(error) => {
-                                log::error!("failed to get Ely.by device code: {:?}", error);
-
-                                if matches!(self.modal, Some(Modal::OAuth(_))) {
-                                    self.modal = None;
-                                };
-
-                                self.queue_modal(Modal::Error {
-                                    title: ErrorTitle::AccountAuth,
-                                    error,
-                                });
+                    OAuthStepMessage::UserCodeReceived(user_code) => {
+                        if let Some(Modal::OAuth(oauth_state)) = self.modal.as_mut() {
+                            *oauth_state = modal::OAuth::Loaded {
+                                user_code,
+                                link: accounts::DEVICE_CODE_USER_URL.to_string(),
+                                qr_data: accounts::generate_qr_code_data(),
                             }
                         }
                     }
+                    OAuthStepMessage::AccessTokenReceived(result) => match result {
+                        Ok(access_token) => {
+                            let client = self.http_client.clone();
+
+                            return Task::perform(
+                                async move { accounts::get_account(access_token, &client).await },
+                                |r| Message::OAuthStep(OAuthStepMessage::AccountReceived(r)),
+                            );
+                        }
+                        Err(error) => {
+                            log::error!("failed to get access token: {:?}", error);
+
+                            self.queue_modal(Modal::Error {
+                                title: ErrorTitle::AccountAuth,
+                                error,
+                            });
+                        }
+                    },
                     OAuthStepMessage::AccountReceived(result) => {
                         if matches!(self.modal, Some(Modal::OAuth(_))) {
                             self.modal = None;
@@ -1616,10 +1604,7 @@ impl App {
                                 ]);
                             }
                             Err(error) => {
-                                log::error!(
-                                    "failed to exchange device code to Ely.by account: {:?}",
-                                    error
-                                );
+                                log::error!("failed to get account: {:?}", error);
 
                                 self.queue_modal(Modal::Error {
                                     title: ErrorTitle::AccountAuth,
@@ -2137,10 +2122,14 @@ impl App {
 
                     let client = self.http_client.clone();
 
-                    let (task, handle) = Task::abortable(Task::perform(
-                        async move { accounts::get_device_code(&client).await },
-                        |r| Message::OAuthStep(OAuthStepMessage::DeviceCodeReceived(r)),
-                    ));
+                    let (task, handle) = Task::abortable(
+                        Task::sip(
+                            accounts::oauth_step(client),
+                            OAuthStepMessage::UserCodeReceived,
+                            OAuthStepMessage::AccessTokenReceived,
+                        )
+                        .map(Message::OAuthStep),
+                    );
 
                     self.oauth_handle = Some(handle);
 
