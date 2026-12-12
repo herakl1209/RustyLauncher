@@ -1589,6 +1589,8 @@ impl App {
 
                                 self.account_data.accounts.insert(launcher_uuid, account);
 
+                                let account_data = self.account_data.clone();
+
                                 return Task::batch([
                                     self.show_toast(toaster::success(fl!(
                                         "auth-toast-success",
@@ -1600,6 +1602,17 @@ impl App {
                                             launcher_uuid,
                                             result,
                                         },
+                                    ),
+                                    Task::perform(
+                                        async move {
+                                            tokio::task::spawn_blocking(move || {
+                                                account_data.save()
+                                            })
+                                            .await??;
+
+                                            Ok(())
+                                        },
+                                        Message::AccountDataSaved,
                                     ),
                                 ]);
                             }
