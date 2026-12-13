@@ -310,7 +310,7 @@ pub fn merge_version_detail(vanilla: VersionDetail, modded: VersionDetail) -> Ve
         }
     } else {
         None
-    };),
+    };
 
     let minecraft_arguments = if arguments.is_none() {
         if let Some(legacy_modded_arguments) = modded.minecraft_arguments
