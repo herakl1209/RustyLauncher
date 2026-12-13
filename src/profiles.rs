@@ -30,6 +30,7 @@ pub enum Loader {
     Quilt,
     NeoForge,
     Forge,
+    Ornithe,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -48,6 +49,9 @@ pub enum LoaderInstall {
     NeoForge {
         version: String,
     },
+    Ornithe {
+        version: String,
+    },
     Pending {
         loader: Loader,
         loader_version: Option<String>,
@@ -62,6 +66,7 @@ impl LoaderInstall {
             Self::Quilt { version } => Some(format!("quilt-loader-{version}-{mc_version}")),
             Self::Forge { version } => Some(format!("{mc_version}-forge-{version}")),
             Self::NeoForge { version } => Some(format!("neoforge-{version}")),
+            Self::Ornithe { version } => Some(format!("ornithe-loader-{version}-{mc_version}")),
             Self::Pending { .. } => None,
         }
     }
@@ -71,7 +76,8 @@ impl LoaderInstall {
             Self::Forge { version }
             | Self::Quilt { version }
             | Self::Fabric { version }
-            | Self::NeoForge { version } => Some(version),
+            | Self::NeoForge { version }
+            | Self::Ornithe { version } => Some(version),
             Self::Pending { loader_version, .. } => loader_version.as_ref().map(|v| v.as_str()),
             _ => None,
         }
@@ -85,6 +91,7 @@ impl LoaderInstall {
             Self::Quilt { .. } => Loader::Quilt,
             Self::Forge { .. } => Loader::Forge,
             Self::NeoForge { .. } => Loader::NeoForge,
+            Self::Ornithe { .. } => Loader::Ornithe,
         }
     }
 
@@ -120,6 +127,12 @@ impl LoaderInstall {
 
                 loader_version: Some(loader_version),
             } => LoaderInstall::Forge {
+                version: loader_version,
+            },
+            Self::Pending {
+                loader: Loader::Ornithe,
+                loader_version: Some(loader_version),
+            } => LoaderInstall::Ornithe {
                 version: loader_version,
             },
             Self::Pending {

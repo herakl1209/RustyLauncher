@@ -18,6 +18,7 @@ pub enum ManifestLoaded {
     Quilt(Result<FabricCache, Error>),
     NeoForge(Result<ForgeCache, Error>),
     Forge(Result<ForgeCache, Error>),
+    Ornithe(Result<FabricCache, Error>),
 }
 
 // VM here stands for Version Manifest
@@ -200,6 +201,7 @@ pub struct Library {
     pub natives: Option<HashMap<String, String>>,
     pub extract: Option<ExtractRules>,
     pub rules: Option<Vec<Rule>>,
+    pub sha1: Option<String>,
 }
 
 // logging
@@ -244,72 +246,100 @@ pub struct VersionDetail {
     pub version_type: Option<VersionType>,
 }
 
-impl VersionDetail {
-    // merge a forge/neoforge version manifest onto vanilla
-    // fair warning, i dont really understand how this works
-    pub fn merge_with_base(mut self, base: VersionDetail) -> VersionDetail {
-        // deduplicate by group:artifact so loader libs take priority over vanilla
-        let existing: std::collections::HashSet<String> = self
-            .libraries
-            .iter()
-            .filter_map(|lib| {
-                let mut parts = lib.name.splitn(3, ':');
-                Some(format!("{}:{}", parts.next()?, parts.next()?))
+pub const SUPERSEDES: &[(&'static str, &'static str)] =
+    &[("org.ow2.asm:asm-all", "org.ow2.asm:asm")];
+
+pub fn merge_version_detail(vanilla: VersionDetail, modded: VersionDetail) -> VersionDetail {
+    let modded_library_overrides: Vec<String> = modded
+        .libraries
+        .iter()
+        .map(|lib| library_key(&lib.name))
+        .collect();
+    let vanilla_libraries: Vec<Library> = vanilla
+        .libraries
+        .into_iter()
+        .filter(|lib| {
+            let key = library_key(&lib.name);
+            !modded_library_overrides.contains(&library_key(&lib.name))
+                && !SUPERSEDES
+                    .into_iter()
+                    .find(|(old, _)| *old == key)
+                    .is_some_and(|(_, new)| modded_library_overrides.contains(&new.to_string()))
+        })
+        .collect();
+
+    let arguments = if let Some(modded_arguments) = modded.arguments {
+        if let Some(legacy_arguments) = &vanilla.minecraft_arguments {
+            let legacy_arguments: Vec<Argument> = legacy_arguments
+                .split_whitespace()
+                .map(|s| Argument::Plain(s.to_string()))
+                .collect();
+
+            Some(Arguments {
+                game: legacy_arguments
+                    .into_iter()
+                    .chain(modded_arguments.game)
+                    .collect(),
+                jvm: [
+                    "-Djava.library.path=${natives_directory}",
+                    "-cp",
+                    "${classpath}",
+                ]
+                .into_iter()
+                .map(|arg| Argument::Plain(arg.to_owned()))
+                .chain(modded_arguments.jvm)
+                .collect(),
+                ..modded_arguments
             })
-            .collect();
-        self.libraries
-            .extend(base.libraries.into_iter().filter(|lib| {
-                let ga = lib
-                    .name
-                    .splitn(3, ':')
-                    .take(2)
-                    .collect::<Vec<_>>()
-                    .join(":");
-                // always include base natives — legacy forge lists lwjgl without
-                // download classifiers, which shadows vanilla's native entries
-                lib.natives.is_some() || !existing.contains(&ga)
-            }));
-
-        if let Some(base_args) = base.arguments {
-            if let Some(ref mut forge_args) = self.arguments {
-                for arg in base_args.game.into_iter() {
-                    if !forge_args.game.contains(&arg) {
-                        forge_args.game.push(arg)
-                    }
-                }
-
-                for arg in base_args.jvm.into_iter() {
-                    if !forge_args.jvm.contains(&arg) {
-                        forge_args.jvm.push(arg)
-                    }
-                }
-            } else {
-                self.arguments = Some(base_args);
-            }
+        } else if let Some(arguments) = vanilla.arguments {
+            Some(Arguments {
+                jvm: arguments
+                    .jvm
+                    .into_iter()
+                    .chain(modded_arguments.jvm)
+                    .collect(),
+                game: arguments
+                    .game
+                    .into_iter()
+                    .chain(modded_arguments.game)
+                    .collect(),
+                default_user_jvm: arguments.default_user_jvm,
+            })
+        } else {
+            None
         }
+    } else {
+        None
+    };),
 
-        if let Some(string_arguments) = self.minecraft_arguments.as_mut() {
-            *string_arguments = base
-                .minecraft_arguments
-                .map_or(string_arguments.clone(), |minecraft_args| {
-                    format!("{string_arguments} {minecraft_args}")
-                })
+    let minecraft_arguments = if arguments.is_none() {
+        if let Some(legacy_modded_arguments) = modded.minecraft_arguments
+            && let Some(legacy_arguments) = vanilla.minecraft_arguments
+        {
+            Some(format!("{legacy_arguments} {legacy_modded_arguments}"))
+        } else {
+            None
         }
+    } else {
+        None
+    };
 
-        self.asset_index = self.asset_index.or(base.asset_index);
-        self.assets = self.assets.or(base.assets);
-        self.downloads = self.downloads.or(base.downloads);
-        self.java_version = self.java_version.or(base.java_version);
-
-        // fix logging (where forge/1.20.1 neoforge hijacks it)
-        self.logging = match self.logging {
-            Some(Logging { client: None }) => base.logging,
-            Some(stuff) => Some(stuff),
-            None => base.logging,
-        };
-        self.main_class = self.main_class.or(base.main_class);
-
-        self
+    VersionDetail {
+        libraries: vanilla_libraries
+            .into_iter()
+            .chain(modded.libraries)
+            .collect(),
+        arguments,
+        minecraft_arguments,
+        asset_index: vanilla.asset_index,
+        assets: vanilla.assets,
+        downloads: vanilla.downloads,
+        id: vanilla.id,
+        inherits_from: modded.inherits_from,
+        java_version: modded.java_version.or(vanilla.java_version),
+        logging: modded.logging.or(vanilla.logging),
+        main_class: modded.main_class.or(vanilla.main_class),
+        version_type: vanilla.version_type,
     }
 }
 
@@ -350,6 +380,16 @@ pub fn maven_to_path(name: &str) -> String {
         // pray
         name.replace(':', "/").replace('.', "/")
     }
+}
+
+fn library_key(coord: &str) -> String {
+    coord
+        .split(':')
+        .enumerate()
+        .filter(|&(i, _)| i != 2)
+        .map(|(_, part)| part)
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 const ASSET_OBJECT_BASE_URL: &str = "https://resources.download.minecraft.net";

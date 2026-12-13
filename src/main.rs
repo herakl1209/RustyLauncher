@@ -37,7 +37,7 @@ use crate::{
     launch::{LaunchArgs, NATIVES_DIR},
     loadable::Loadable,
     loaders::{
-        fabric_quilt::{self, FabricCache, FabricVersionDetails},
+        fabric_quilt::{self, FabricCache},
         forge_neoforge::{self, ForgeVersionDetails},
     },
     modal::{Modal, ModalQueue, error::ErrorTitle},
@@ -1116,6 +1116,13 @@ impl App {
                         log::error!("failed to load forge version manifest: {:?}", e);
                         self.cached_loaders.forge = Loadable::Failed(e);
                     }
+                    mojang::ManifestLoaded::Ornithe(Ok(manifest)) => {
+                        self.cached_loaders.ornithe = Loadable::Loaded(manifest);
+                    }
+                    mojang::ManifestLoaded::Ornithe(Err(e)) => {
+                        log::error!("failed to load ornithe version manifest: {:?}", e);
+                        self.cached_loaders.ornithe = Loadable::Failed(e);
+                    }
                 };
 
                 // set loader version upon loading
@@ -2036,7 +2043,10 @@ impl App {
                                             let modded_detail: mojang::VersionDetail =
                                                 serde_json::from_str(&modded_detail)?;
 
-                                            modded_detail.merge_with_base(vanilla_detail)
+                                            mojang::merge_version_detail(
+                                                vanilla_detail,
+                                                modded_detail,
+                                            )
                                         } else {
                                             vanilla_detail
                                         },
@@ -2406,6 +2416,17 @@ impl App {
                                     .await
                             },
                             mojang::ManifestLoaded::Forge,
+                        ),
+                        Loader::Ornithe => Task::perform(
+                            async move {
+                                FabricCache::get(
+                                    fabric_quilt::ORNITHE_META,
+                                    fabric_quilt::ORNITHE_VERSION_LIST,
+                                    &client,
+                                )
+                                .await
+                            },
+                            mojang::ManifestLoaded::Ornithe,
                         ),
                         Loader::Vanilla => Task::none(),
                     }
@@ -3237,23 +3258,24 @@ impl App {
                         {
                             async fn fabric_process(
                                 meta: &'static str,
-                                maven: &'static str,
+                                additional_libraries: Option<&'static str>,
                                 version: &str,
                                 loader_version: String,
                                 client: &reqwest::Client,
                             ) -> Result<(Vec<DownloadEntry>, VersionDetail), Error>
                             {
-                                let details = FabricVersionDetails::get(
+                                let version_detail = fabric_quilt::get_version_detail(
+                                    meta,
+                                    additional_libraries,
                                     &version,
                                     &loader_version,
-                                    meta,
                                     &client,
                                 )
                                 .await?;
 
                                 Ok((
-                                    details.get_entries(maven, &client).await?,
-                                    details.get_version_detail(),
+                                    fabric_quilt::get_download_entries(&version_detail),
+                                    version_detail,
                                 ))
                             }
 
@@ -3279,7 +3301,7 @@ impl App {
 
                                     let (new_entries, version_detail) = fabric_process(
                                         fabric_quilt::FABRIC_META,
-                                        fabric_quilt::FABRIC_MAVEN,
+                                        None,
                                         &version,
                                         loader_version,
                                         &client,
@@ -3302,7 +3324,7 @@ impl App {
 
                                     let (new_entries, version_detail) = fabric_process(
                                         fabric_quilt::QUILT_META,
-                                        fabric_quilt::QUILT_MAVEN,
+                                        None,
                                         &version,
                                         loader_version,
                                         &client,
@@ -3318,7 +3340,7 @@ impl App {
                                     let version_detail = serde_json::to_string(&version_detail)?;
 
                                     fs::write(
-                                        folder.join(prefix).with_extension("json"),
+                                        folder.join(format!("{prefix}.json")),
                                         version_detail,
                                     )
                                     .await?;
@@ -3353,6 +3375,33 @@ impl App {
                                     let (new_entries, version_detail) = forge_process(
                                         forge_neoforge::FORGE_META,
                                         &loader_version,
+                                        &client,
+                                    )
+                                    .await?;
+
+                                    entries.extend(new_entries);
+
+                                    let folder = VERSIONS_DIR.join(&prefix);
+
+                                    fs::create_dir_all(&folder).await?;
+
+                                    let version_detail = serde_json::to_string(&version_detail)?;
+
+                                    fs::write(
+                                        folder.join(format!("{prefix}.json")),
+                                        version_detail,
+                                    )
+                                    .await?;
+                                }
+                                Loader::Ornithe => {
+                                    let prefix =
+                                        format!("ornithe-loader-{loader_version}-{version}");
+
+                                    let (new_entries, version_detail) = fabric_process(
+                                        fabric_quilt::ORNITHE_META,
+                                        Some(fabric_quilt::ORNITHE_ADDITIONAL_LIBRARIES),
+                                        &version,
+                                        loader_version,
                                         &client,
                                     )
                                     .await?;

@@ -313,6 +313,7 @@ impl ProfileCreation {
                     Loader::Quilt => fl!("modloader-desc-quilt"),
                     Loader::NeoForge => fl!("modloader-desc-neoforge"),
                     Loader::Forge => fl!("modloader-desc-forge"),
+                    Loader::Ornithe => fl!("modloader-desc-ornithe"),
                     Loader::Vanilla => unreachable!(),
                 })
                 .size(SECONDARY_TEXT_SIZE)
@@ -368,7 +369,6 @@ impl ProfileCreation {
                 Loader::to_string,
             )
             .on_select(Message::SwitchLoader)
-            .horizontal(true)
             .boxed()
         } else {
             void().boxed()
@@ -390,8 +390,13 @@ impl ProfileCreation {
             .on_input(Message::Name),
             version_type_selectors,
             text_input(fl!("search"), &self.search).on_input(Message::Search),
-            self.game_version_view(game_versions, mono_font),
-            loader_selector,
+            row![
+                self.game_version_view(game_versions, mono_font),
+                loader_selector,
+            ]
+            .height(180)
+            .align_y(Center)
+            .spacing(ITEM_SPACING),
             self.modloader_version_view(loader_cache, mono_font),
             right(
                 row![

@@ -164,6 +164,7 @@ modloader-desc-fabric = The most popular option for modern versions. Lightweight
 modloader-desc-quilt = Fork of Fabric with additional features.
 modloader-desc-neoforge = The modern alternative to Forge. Aims to be backwards-compatible with Forge, but this is not guaranteed.
 modloader-desc-forge = The oldest modloader with the largest version coverage and { -mod } catalog.
+modloader-desc-ornithe = A port of Fabric for versions below 1.14.4.
 
 inst-launch-toast-noacc = No account selected!
 inst-launch-toast-noselectedacc = Select an account to use!

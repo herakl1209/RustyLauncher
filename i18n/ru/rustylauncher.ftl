@@ -174,6 +174,7 @@ modloader-desc-fabric = Самый популярный вариант для н
 modloader-desc-quilt = Форк Fabric с дополнительными возможностями.
 modloader-desc-neoforge = Современная альтернатива Forge. Стремится к обратной совместимости с Forge, но она не гарантируется.
 modloader-desc-forge = Самый старый загрузчик { -mod(case: "genitive-plural") } с самым широким охватом версий и самым большим каталогом { -mod(case: "genitive-plural") }.
+modloader-desc-ornithe = Порт Fabric на версии ниже 1.14.4.
 
 inst-launch-toast-noacc = Не выбран аккаунт!
 inst-launch-toast-noselectedacc = Выберите аккаунт!

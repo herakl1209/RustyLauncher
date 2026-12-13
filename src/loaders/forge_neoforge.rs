@@ -218,6 +218,7 @@ impl ForgeVersionDetails {
                         natives: None,
                         extract: None,
                         rules: None,
+                        sha1: None,
                     })
                     .collect();
 
@@ -251,6 +252,7 @@ impl ForgeVersionDetails {
                         natives: None,
                         extract: None,
                         rules: None,
+                        sha1: None,
                     })
                     .collect();
                 let arguments: String = tweakers
