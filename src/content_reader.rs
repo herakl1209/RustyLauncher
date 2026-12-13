@@ -162,15 +162,21 @@ pub fn scan_resourcepack(path: PathBuf) -> Result<Content, Error> {
     })
 }
 
-pub fn scan_shaderpack(path: PathBuf) -> Content {
+pub fn scan_shaderpack(path: PathBuf) -> Result<Content, Error> {
+    if path.extension().is_some_and(|ext| ext != "zip") {
+        return Err(Error::Whatever(
+            "shaderpack's extension isn't zip and it isn't a folder".into(),
+        ));
+    };
+
     let name = path
         .file_stem()
         .map_or_else(|| path.to_string_lossy(), |s| s.to_string_lossy())
         .to_string();
 
-    Content {
+    Ok(Content {
         name,
         path,
         icon_path: None,
-    }
+    })
 }

@@ -418,7 +418,16 @@ impl ContentCache {
                     Ok(entry) => {
                         let path = entry.path();
 
-                        Some((Uuid::new_v4(), content_reader::scan_shaderpack(path)))
+                        match content_reader::scan_shaderpack(path) {
+                            Ok(shaderpack) => Some((Uuid::new_v4(), shaderpack)),
+                            Err(e) => {
+                                log::error!(
+                                    "content_reader failed to scan shaderpack, error: {:?}",
+                                    e
+                                );
+                                None
+                            }
+                        }
                     }
                     Err(e) => {
                         log::error!("failure while loading entry in shaderpacks folder: {:?}", e);

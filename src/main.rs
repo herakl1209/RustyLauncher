@@ -1799,7 +1799,7 @@ impl App {
                                             content_reader::scan_resourcepack(path).map(|c| vec![c])
                                         }
                                         ContentType::Shaderpack => {
-                                            Ok(vec![content_reader::scan_shaderpack(path)])
+                                            content_reader::scan_shaderpack(path).map(|c| vec![c])
                                         }
                                     })
                                     .await?
