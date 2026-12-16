@@ -15,7 +15,7 @@ RustyLauncher is an **Ely.by**-based **Minecraft launcher** focused on being con
 - Profiles<br>
   <small>Every profile has it's own Minecraft folder, so two profiles never conflict</small>
 - Built-in modloader support<br>
-  <small>Fabric, NeoForge, Quilt and Forge are supported out of the box, and can easily be installed</small>
+  <small>Fabric, NeoForge, Quilt, Forge and Ornithe are supported out of the box, and can easily be installed</small>
 - Integration with Modrinth<br>
   <small>Download mods & packs from Modrinth directly in the launcher, including a built-in updater</small>
 - Theming<br>
