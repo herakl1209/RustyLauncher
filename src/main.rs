@@ -424,7 +424,7 @@ pub enum Message {
         bin: String,
         exists: bool,
     },
-    ReceivedPatchedAuthlibVersions(Result<Vec<String>, Error>),
+    ReceivedPatchedAuthlibVersions(Result<(Vec<String>, CachedToDisk), Error>),
     EvictedHttpCacheEntry(String),
     EvictedAllHttpCacheEntries,
     DismissToast(widget::Id),
@@ -592,6 +592,9 @@ impl App {
         let account_refresh_tasks = this.update(Message::RefreshAccounts);
         let client = this.http_client.clone();
 
+        let ely_patch_hash = HttpCache::hash(ely_patch::PATCH_BASE_URL);
+        let original_ely_patch_entry = this.http_cache.0.get(&ely_patch_hash).cloned();
+
         (
             this,
             Task::chain(
@@ -603,7 +606,23 @@ impl App {
                     ),
                     Task::perform(java::scan_directories(), Message::JavaInstallationsScanned),
                     Task::perform(
-                        async move { ely_patch::get_patched_versions(&client).await },
+                        async move {
+                            let cached_to_disk = HttpCache::cache_to_disk(
+                                original_ely_patch_entry,
+                                ely_patch::PATCH_BASE_URL,
+                                |bytes| Ok(bytes),
+                                &client,
+                            )
+                            .await?;
+
+                            let patched_versions = fs::read_to_string(&cached_to_disk.path).await?;
+                            let patched_versions: ely_patch::PatchedVersionList =
+                                serde_json::from_str(&patched_versions)?;
+                            let patched_versions =
+                                ely_patch::get_patched_versions(patched_versions);
+
+                            Ok((patched_versions, cached_to_disk))
+                        },
                         Message::ReceivedPatchedAuthlibVersions,
                     ),
                     font::list().map(Message::FontsLoaded),
@@ -1882,7 +1901,13 @@ impl App {
                 }
             }
             Message::ReceivedPatchedAuthlibVersions(result) => match result {
-                Ok(versions) => self.patched_authlib_versions = Some(versions),
+                Ok((versions, cached_to_disk)) => {
+                    let hash = HttpCache::hash(ely_patch::PATCH_BASE_URL);
+
+                    self.http_cache.0.insert(hash, cached_to_disk.new_entry);
+
+                    self.patched_authlib_versions = Some(versions);
+                }
                 Err(error) => {
                     log::error!("failed to load patched authlib versions: {:?}", error);
                 }

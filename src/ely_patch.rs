@@ -7,29 +7,37 @@ use crate::{
 use serde::Deserialize;
 
 #[derive(Deserialize)]
-struct PatchedVersionList {
+pub struct PatchedVersionList {
     versions: Vec<PatchVersion>,
 }
 
 #[derive(Deserialize)]
-struct PatchVersion {
+pub struct PatchVersion {
     version: String,
 }
 
-const PATCH_BASE_URL: &str = "https://elyprismlauncher.github.io/meta/v1/by.ely.authlib";
+pub const PATCH_BASE_URL: &str = "https://elyprismlauncher.github.io/meta/v1/by.ely.authlib";
 
-pub async fn get_patched_versions(client: &reqwest::Client) -> Result<Vec<String>, Error> {
-    Ok(client
-        .get(PATCH_BASE_URL)
-        .send()
-        .await?
-        .error_for_status()?
-        .json::<PatchedVersionList>()
-        .await?
+// pub async fn get_patched_versions(client: &reqwest::Client) -> Result<Vec<String>, Error> {
+//     Ok(client
+//         .get(PATCH_BASE_URL)
+//         .send()
+//         .await?
+//         .error_for_status()?
+//         .json::<PatchedVersionList>()
+//         .await?
+//         .versions
+//         .into_iter()
+//         .map(|version| version.version)
+//         .collect())
+// }
+
+pub fn get_patched_versions(version_list: PatchedVersionList) -> Vec<String> {
+    version_list
         .versions
         .into_iter()
         .map(|version| version.version)
-        .collect())
+        .collect()
 }
 
 #[derive(Deserialize)]
