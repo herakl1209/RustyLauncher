@@ -14,10 +14,15 @@ use crate::{
     settings::{self, DownloadJava, SidebarPlacement},
     stylefns::{
         ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING, SMOL_PADDING,
-        page_title, section_title, settings_row, settings_with_info, sidebar_button,
+        link_button, page_title, section_title, settings_row, settings_with_info, sidebar_button,
     },
     themes::{SillyIcon, display_silly_icon},
     widgets::Linear,
+};
+
+const WEBSITE: &'static str = match option_env!("WEBSITE") {
+    Some(website) => website,
+    None => "https://rustylauncher.codeberg.page",
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +54,7 @@ pub enum Message {
     LinkDialogToggle(bool),
     ToggleUnstableUpdateReleases(bool),
     ChangeMonospaceFont(font::Family),
+    OpenWebsite,
     OpenLogFolder,
     OpenThemesFolder,
     ClearHttpCache,
@@ -138,6 +144,9 @@ impl Settings {
 
                     return Action::instruction(Instruction::SwitchMonospaceFont);
                 }
+            }
+            Message::OpenWebsite => {
+                let _ = opener::open_browser(WEBSITE);
             }
             Message::OpenLogFolder => {
                 let _ = opener::open(&**LOGS_DIR);
@@ -372,6 +381,7 @@ impl Settings {
                 "settings-about-made-by",
                 authors = env!("CARGO_PKG_AUTHORS")
             )),
+            link_button(fl!("website"), Message::OpenWebsite),
             iced(12.0),
             button(text(fl!("settings-about-open-logs-folder"))).on_press(Message::OpenLogFolder),
         ]
