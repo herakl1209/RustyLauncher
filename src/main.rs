@@ -2311,6 +2311,8 @@ impl App {
                     }
                     screen::modrinth::Instruction::RetryCategories => {
                         if self.cached_modrinth_categories.error().is_some() {
+                            self.cached_modrinth_categories = Loadable::Loading;
+
                             let client = self.http_client.clone();
 
                             return Task::perform(
@@ -2370,12 +2372,16 @@ impl App {
                     return task;
                 }
                 modal::Instruction::RetryMinecraftVersions => {
-                    let client = self.http_client.clone();
+                    if self.cached_version_manifest.error().is_some() {
+                        self.cached_version_manifest = Loadable::Loading;
 
-                    return Task::perform(
-                        async move { mojang::get_version_manifest(&client).await },
-                        |r| Message::ManifestLoaded(mojang::ManifestLoaded::Minecraft(r)),
-                    );
+                        let client = self.http_client.clone();
+
+                        return Task::perform(
+                            async move { mojang::get_version_manifest(&client).await },
+                            |r| Message::ManifestLoaded(mojang::ManifestLoaded::Minecraft(r)),
+                        );
+                    }
                 }
                 modal::Instruction::LoadVersionCache(loader) => {
                     let client = self.http_client.clone();
