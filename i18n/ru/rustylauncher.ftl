@@ -294,6 +294,7 @@ acc-add = Добавить аккаунт { $provider }
 acc-add-accounts = Добавить аккаунты
 
 acc-make-primary = Сделать основным
+acc-change-skin = Сменить скин
 acc-view-skin = Посмотреть скин
 
 auth-toast-success = Вход выполнен: { $user }!

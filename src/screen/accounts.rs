@@ -10,7 +10,7 @@ use sweeten::widget::drag::DragEvent;
 use uuid::Uuid;
 
 use crate::{
-    accounts::{AccountData, NEW_HEAD_HEIGHT, NEW_HEAD_WIDTH},
+    accounts::{AccountData, NEW_HEAD_HEIGHT, NEW_HEAD_WIDTH, SigninMethod},
     action::Action,
     fl, icons,
     settings::SidebarPlacement,
@@ -37,6 +37,7 @@ pub enum Message {
 pub enum AccountAction {
     MakePrimary,
     ViewSkin,
+    ChangeSkin,
     Delete,
 }
 
@@ -45,6 +46,8 @@ pub enum Instruction {
     SigninWithEly,
     ViewSkin(Uuid),
 }
+
+const ELY_SKIN_URL: &str = "https://ely.by/skins";
 
 impl Accounts {
     pub fn new() -> Self {
@@ -74,6 +77,15 @@ impl Accounts {
                     }
                     AccountAction::ViewSkin => {
                         return Action::instruction(Instruction::ViewSkin(uuid));
+                    }
+                    AccountAction::ChangeSkin => {
+                        if account_data
+                            .accounts
+                            .get(&uuid)
+                            .is_some_and(|account| account.method == SigninMethod::Ely)
+                        {
+                            let _ = opener::open_browser(ELY_SKIN_URL);
+                        }
                     }
                     AccountAction::Delete => {
                         if let Some(primary_uuid) = account_data.primary_account.as_ref()
@@ -162,6 +174,14 @@ impl Accounts {
                                                 fl!("acc-make-primary")
                                             )
                                             .on_press(AccountAction::MakePrimary),
+                                            popover_btn(
+                                                Some(icons::image()),
+                                                fl!("acc-change-skin")
+                                            )
+                                            .on_press_maybe(
+                                                (account.method == SigninMethod::Ely)
+                                                    .then_some(AccountAction::ChangeSkin)
+                                            ),
                                             popover_btn(Some(icons::image()), fl!("acc-view-skin"))
                                                 .on_press_maybe(
                                                     account_skins

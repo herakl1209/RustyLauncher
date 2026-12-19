@@ -283,6 +283,7 @@ acc-add = Add { $provider } account
 acc-add-accounts = Add accounts
 
 acc-make-primary = Make primary
+acc-change-skin = Change skin
 acc-view-skin = View skin
 
 auth-toast-success = Successfully signed in as { $user }!
