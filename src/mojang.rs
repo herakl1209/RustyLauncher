@@ -5,7 +5,7 @@ use strum::{IntoStaticStr, VariantArray};
 use crate::{
     ASSETS_INDEX_DIR, ASSETS_OBJECTS_DIR, JAVA_DIR, LIBRARIES_DIR, VERSIONS_DIR,
     download_streamer::{Checksum, DownloadEntry},
-    ely_patch,
+    ely_patch::{self, PatchedVersion},
     error::Error,
     launch::matches_rules,
     loaders::{fabric_quilt::FabricCache, forge_neoforge::ForgeCache},
@@ -399,7 +399,7 @@ pub async fn get_minecraft_entries(
     version_detail: VersionDetail,
     client: &reqwest::Client,
     prefer_ely_patch: bool,
-    patched_authlib_versions: &Option<Vec<String>>,
+    patched_authlib_versions: &Option<Vec<PatchedVersion>>,
 ) -> Result<Vec<DownloadEntry>, Error> {
     let VersionDetail {
         libraries,
@@ -497,11 +497,12 @@ pub async fn get_minecraft_entries(
     let authlib_entry = if prefer_ely_patch {
         Some(
             if let Some(version) = authlib_version
+                && let Some(patched_authlib_versions) = patched_authlib_versions
                 && patched_authlib_versions
-                    .as_ref()
-                    .is_some_and(|patched_versions| patched_versions.contains(&version))
+                    .iter()
+                    .any(|patch| patch.version == version)
             {
-                ely_patch::get_entry_for_authlib(&version, &client).await?
+                ely_patch::get_entry_for_authlib(&version, patched_authlib_versions)?
             } else {
                 ely_patch::get_authlib_injector_entry(&client).await?
             },

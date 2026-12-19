@@ -1,80 +1,38 @@
 use crate::{
-    LIBRARIES_DIR,
+    LIBRARIES_DIR, META_SERVER,
     download_streamer::{Checksum, DownloadEntry},
     error::Error,
-    mojang::{Library, LibraryDownloads, maven_to_path},
+    mojang::maven_to_path,
 };
+use const_format::formatcp;
 use serde::Deserialize;
 
-#[derive(Deserialize)]
-pub struct PatchedVersionList {
-    versions: Vec<PatchVersion>,
+#[derive(Debug, Clone, Deserialize)]
+pub struct PatchedVersion {
+    pub version: String,
+    pub url: String,
+    pub sha512: String,
 }
 
-#[derive(Deserialize)]
-pub struct PatchVersion {
-    version: String,
-}
+pub const PATCH_URL: &str = formatcp!("{META_SERVER}/by.ely.authlib.json");
 
-pub const PATCH_BASE_URL: &str = "https://elyprismlauncher.github.io/meta/v1/by.ely.authlib";
-
-// pub async fn get_patched_versions(client: &reqwest::Client) -> Result<Vec<String>, Error> {
-//     Ok(client
-//         .get(PATCH_BASE_URL)
-//         .send()
-//         .await?
-//         .error_for_status()?
-//         .json::<PatchedVersionList>()
-//         .await?
-//         .versions
-//         .into_iter()
-//         .map(|version| version.version)
-//         .collect())
-// }
-
-pub fn get_patched_versions(version_list: PatchedVersionList) -> Vec<String> {
-    version_list
-        .versions
-        .into_iter()
-        .map(|version| version.version)
-        .collect()
-}
-
-#[derive(Deserialize)]
-struct Patch {
-    libraries: Vec<Library>,
-}
-
-pub async fn get_entry_for_authlib(
+pub fn get_entry_for_authlib(
     authlib_version: &str,
-    client: &reqwest::Client,
+    patched_versions: &[PatchedVersion],
 ) -> Result<DownloadEntry, Error> {
-    let patch: Patch = client
-        .get(format!("{PATCH_BASE_URL}/{authlib_version}.json"))
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
-
-    let Some(Library {
-        downloads:
-            Some(LibraryDownloads {
-                artifact: Some(artifact),
-                ..
-            }),
-        ..
-    }) = patch.libraries.into_iter().next()
+    let Some(patch) = patched_versions
+        .iter()
+        .find(|patch| patch.version == authlib_version)
     else {
         return Err(Error::Whatever(format!(
-            "Ely.by patch for {authlib_version} doesn't have/has an invalid library"
+            "no ely.by patch for {authlib_version} found"
         )));
     };
 
     Ok(DownloadEntry::File {
-        url: artifact.url,
+        url: patch.url.clone(),
         path: LIBRARIES_DIR.join(ely_authlib_path(authlib_version)),
-        checksum: Some(Checksum::Sha1(artifact.sha1)),
+        checksum: Some(Checksum::Sha512(patch.sha512.clone())),
         #[cfg(unix)]
         executable: false,
     })

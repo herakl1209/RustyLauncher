@@ -258,7 +258,7 @@ pub struct App {
     cached_account_skins: HashMap<Uuid, image::Handle>,
     cached_argument_presets: Loadable<Vec<ArgumentPreset>>,
     cached_path_binaries: FxHashSet<String>,
-    patched_authlib_versions: Option<Vec<String>>,
+    patched_authlib_versions: Option<Vec<ely_patch::PatchedVersion>>,
     toaster: Vec<(widget::Id, Toast)>,
     locale: String,
     theme: Theme,
@@ -424,7 +424,7 @@ pub enum Message {
         bin: String,
         exists: bool,
     },
-    ReceivedPatchedAuthlibVersions(Result<(Vec<String>, CachedToDisk), Error>),
+    ReceivedPatchedAuthlibVersions(Result<(Vec<ely_patch::PatchedVersion>, CachedToDisk), Error>),
     EvictedHttpCacheEntry(String),
     EvictedAllHttpCacheEntries,
     DismissToast(widget::Id),
@@ -592,7 +592,7 @@ impl App {
         let account_refresh_tasks = this.update(Message::RefreshAccounts);
         let client = this.http_client.clone();
 
-        let ely_patch_hash = HttpCache::hash(ely_patch::PATCH_BASE_URL);
+        let ely_patch_hash = HttpCache::hash(ely_patch::PATCH_URL);
         let original_ely_patch_entry = this.http_cache.0.get(&ely_patch_hash).cloned();
 
         (
@@ -609,17 +609,15 @@ impl App {
                         async move {
                             let cached_to_disk = HttpCache::cache_to_disk(
                                 original_ely_patch_entry,
-                                ely_patch::PATCH_BASE_URL,
+                                ely_patch::PATCH_URL,
                                 |bytes| Ok(bytes),
                                 &client,
                             )
                             .await?;
 
                             let patched_versions = fs::read_to_string(&cached_to_disk.path).await?;
-                            let patched_versions: ely_patch::PatchedVersionList =
+                            let patched_versions: Vec<ely_patch::PatchedVersion> =
                                 serde_json::from_str(&patched_versions)?;
-                            let patched_versions =
-                                ely_patch::get_patched_versions(patched_versions);
 
                             Ok((patched_versions, cached_to_disk))
                         },
@@ -1902,7 +1900,7 @@ impl App {
             }
             Message::ReceivedPatchedAuthlibVersions(result) => match result {
                 Ok((versions, cached_to_disk)) => {
-                    let hash = HttpCache::hash(ely_patch::PATCH_BASE_URL);
+                    let hash = HttpCache::hash(ely_patch::PATCH_URL);
 
                     self.http_cache.0.insert(hash, cached_to_disk.new_entry);
 
@@ -2042,7 +2040,9 @@ impl App {
                                             mojang::find_authlib_version(&vanilla_detail.libraries)
                                             && patched_authlib_versions.is_some_and(
                                                 |patched_versions| {
-                                                    patched_versions.contains(&version)
+                                                    patched_versions
+                                                        .iter()
+                                                        .any(|patch| patch.version == version)
                                                 },
                                             )
                                             && !LIBRARIES_DIR
@@ -3520,16 +3520,18 @@ impl App {
                 })
             }
             DownloadRequest::AuthlibPatch(version) => {
-                let client = self.http_client.clone();
                 let version = version.clone();
 
-                Task::perform(
-                    async move { ely_patch::get_entry_for_authlib(&version, &client).await },
-                    move |result: Result<DownloadEntry, Error>| Message::DownloadEntriesReceived {
-                        id,
-                        result: Box::new(result.map(|r| vec![r])),
-                    },
-                )
+                let Some(patched_authlib_versions) = &self.patched_authlib_versions else {
+                    return Task::none();
+                };
+
+                let result = ely_patch::get_entry_for_authlib(&version, patched_authlib_versions);
+
+                Task::done(Message::DownloadEntriesReceived {
+                    id,
+                    result: Box::new(result.map(|entry| vec![entry])),
+                })
             }
             DownloadRequest::AuthlibInjector => {
                 let client = self.http_client.clone();
