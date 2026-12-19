@@ -1,3 +1,12 @@
+## 0.3.0
+* Cache Ely.by patches to waste less network bandwidth
+* Use RustyLauncher's own meta server for Ely.by patches
+* Fix text files being read as shaderpacks
+* Add website link to settings about page
+* Add Discord link to settings about page
+* Fix Modrinth categories & profile creation not showing loading states after retrying
+* Codebase cleanup
+
 ## 0.2.0
 * Added the Ornithe modloader, a Fabric port to versions below 1.14.4
 * Fixed some bugs
