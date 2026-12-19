@@ -3,7 +3,7 @@
 # RustyLauncher
 
 ![Made with iced](https://iced.rs/badge.svg)
-[![Discord](https://img.shields.io/discord/1578719618745507960)](https://discord.gg/RAYzpd2pa4)
+[![Discord](https://img.shields.io/discord/1578719618745507960)](https://rustylauncher.codeberg.page/discord)
 
 ![RustyLauncher](./assets/animation.gif)
 
