@@ -1,3 +1,4 @@
+use const_format::formatcp;
 use iced::{
     Background, Center, Fill, Font, Theme, Widget, border, font,
     widget::{
@@ -23,6 +24,11 @@ use crate::{
 const WEBSITE: &'static str = match option_env!("WEBSITE") {
     Some(website) => website,
     None => "https://rustylauncher.codeberg.page",
+};
+
+const DISCORD_LINK: &'static str = match option_env!("DISCORD") {
+    Some(discord) => discord,
+    None => formatcp!("{WEBSITE}/discord"),
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -54,6 +60,7 @@ pub enum Message {
     LinkDialogToggle(bool),
     ToggleUnstableUpdateReleases(bool),
     ChangeMonospaceFont(font::Family),
+    OpenDiscord,
     OpenWebsite,
     OpenLogFolder,
     OpenThemesFolder,
@@ -147,6 +154,9 @@ impl Settings {
             }
             Message::OpenWebsite => {
                 let _ = opener::open_browser(WEBSITE);
+            }
+            Message::OpenDiscord => {
+                let _ = opener::open_browser(DISCORD_LINK);
             }
             Message::OpenLogFolder => {
                 let _ = opener::open(&**LOGS_DIR);
@@ -381,6 +391,7 @@ impl Settings {
                 "settings-about-made-by",
                 authors = env!("CARGO_PKG_AUTHORS")
             )),
+            link_button("Discord".into(), Message::OpenDiscord),
             link_button(fl!("website"), Message::OpenWebsite),
             iced(12.0),
             button(text(fl!("settings-about-open-logs-folder"))).on_press(Message::OpenLogFolder),
