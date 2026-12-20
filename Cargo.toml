@@ -13,7 +13,6 @@ iced = { version = "0.15.0-dev", features = [
   "image",
   "tokio",
   "sipper",
-  "sysinfo",
   "qr_code",
   "markdown",
   "vello-cpu-multithreading",
@@ -68,6 +67,7 @@ trash = "5"
 strum = { version = "0.28", features = ["derive"] }
 fs-err = { version = "3", features = ["tokio"] }
 const_format = "0.2"
+sysinfo = "0.40"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.56"

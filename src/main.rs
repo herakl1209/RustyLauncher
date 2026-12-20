@@ -62,7 +62,7 @@ use iced::{
     clipboard,
     font::{self, Family},
     futures::{StreamExt, channel::oneshot},
-    keyboard, padding, system, task, time,
+    keyboard, padding, task, time,
     widget::{
         self, center, column, combo_box, container, image, opaque,
         operation::{focus_next, focus_previous},
@@ -76,6 +76,7 @@ use icu::experimental::compactdecimal::CompactDecimalFormatter;
 use rustc_hash::FxHashSet;
 use sweeten::{button, widget::list};
 
+use sysinfo::System;
 use uuid::Uuid;
 use which::which;
 
@@ -272,7 +273,7 @@ pub struct App {
     minecraft_loggers: HashMap<window::Id, minecraft_logger::Logger>,
     fonts: Option<combo_box::State<Family>>,
     monospace_font: Font,
-    memory_available: Option<u32>,
+    system: Option<System>,
     oauth_handle: Option<task::Handle>,
     scanning_content: FxHashSet<PathBuf>,
     compact_decimal_formatter: Option<CompactDecimalFormatter>,
@@ -389,7 +390,6 @@ pub enum Message {
     Modrinth(screen::modrinth::Message),
     ModrinthCategories(Result<Vec<ModrinthCategory>, Error>),
     FontsLoaded(Result<Vec<Family>, font::Error>),
-    SystemInformationLoaded(system::Information),
     Modal(modal::Message),
     FocusNext,
     FocusPrevious,
@@ -546,6 +546,12 @@ impl App {
             .as_ref()
             .map_or(GEIST_MONO_FONT, |f| Font::with_family(f.as_str()));
 
+        let mut system = System::new().ok();
+
+        if let Some(system) = system.as_mut() {
+            system.refresh_memory()
+        };
+
         let mut this = Self {
             screen: Screen::Profiles,
             modal: modal_queue.next(),
@@ -579,7 +585,7 @@ impl App {
             minecraft_loggers: HashMap::new(),
             fonts: None,
             monospace_font,
-            memory_available: None,
+            system,
             oauth_handle: None,
             scanning_content: FxHashSet::default(),
             compact_decimal_formatter: icu_locale.and_then(|icu_locale| {
@@ -624,7 +630,6 @@ impl App {
                         Message::ReceivedPatchedAuthlibVersions,
                     ),
                     font::list().map(Message::FontsLoaded),
-                    system::information().map(Message::SystemInformationLoaded),
                     account_refresh_tasks,
                 ]),
             ),
@@ -901,9 +906,6 @@ impl App {
                     log::error!("failed to load system fonts: {:?}", e);
                 }
             },
-            Message::SystemInformationLoaded(information) => {
-                self.memory_available = Some((information.memory_total / (1024 * 1024)) as u32); // convert from bytes to megabytes
-            }
             Message::ProfileVersionDetailRead { id, result } => match result {
                 Ok(version_detail_read) => match version_detail_read {
                     VersionDetailRead::Continue(version_detail) => {
@@ -2782,7 +2784,13 @@ impl App {
                     .and_then(|c| c.get(&screen.profile_id))
                 {
                     screen
-                        .view(inst, self.monospace_font.clone(), self.memory_available)
+                        .view(
+                            inst,
+                            self.monospace_font.clone(),
+                            self.system
+                                .as_ref()
+                                .map(|system| system.total_memory() / (1024 * 1024)),
+                        )
                         .map(Message::ProfileSettings)
                         .boxed()
                 } else {

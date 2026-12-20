@@ -173,9 +173,10 @@ impl Metadata {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct JavaSettings {
-    pub min_mb: u32,
-    pub max_mb: u32,
+    pub min_mib: u64,
+    pub max_mib: u64,
     pub optimized_defaults: bool,
     pub custom_args: String,
 }
@@ -183,8 +184,8 @@ pub struct JavaSettings {
 impl Default for JavaSettings {
     fn default() -> Self {
         Self {
-            min_mb: 4096,
-            max_mb: 4096,
+            min_mib: 4096,
+            max_mib: 4096,
             optimized_defaults: true,
             custom_args: String::new(),
         }

@@ -482,8 +482,8 @@ impl LaunchArgs {
         };
 
         jvm_args.extend([
-            format!("-Xms{}M", profile.settings.java.min_mb),
-            format!("-Xmx{}M", profile.settings.java.max_mb),
+            format!("-Xms{}M", profile.settings.java.min_mib),
+            format!("-Xmx{}M", profile.settings.java.max_mib),
         ]);
 
         // Add more to the JVM args according to user settings and the version detail

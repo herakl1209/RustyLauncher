@@ -68,7 +68,7 @@ pub enum Message {
     ChangeProfileName,
     UseElyPatch(UseElyPatch),
     // java
-    MemChange { size: u32, variant: MemVariant },
+    MemChange { size: u64, variant: MemVariant },
     ToggleOptimizedDefaults(bool),
     CustomJavaArgs(String),
     OpenJavaPicker,
@@ -197,12 +197,12 @@ impl ProfileSettings {
             Message::Close => return Action::instruction(Instruction::Close),
             Message::MemChange { size, variant } => match variant {
                 MemVariant::Min => {
-                    profile.settings.java.min_mb = size;
-                    profile.settings.java.max_mb = profile.settings.java.max_mb.max(size);
+                    profile.settings.java.min_mib = size;
+                    profile.settings.java.max_mib = profile.settings.java.min_mib.max(size);
                 }
                 MemVariant::Max => {
-                    profile.settings.java.max_mb = size;
-                    profile.settings.java.min_mb = profile.settings.java.min_mb.min(size);
+                    profile.settings.java.max_mib = size;
+                    profile.settings.java.min_mib = profile.settings.java.min_mib.min(size);
                 }
             },
             Message::ToggleOptimizedDefaults(t) => profile.settings.java.optimized_defaults = t,
@@ -433,7 +433,7 @@ impl ProfileSettings {
         &'a self,
         profile: &'a Profile,
         mono_font: Font,
-        memory_available: Option<u32>,
+        memory_available: Option<u64>,
     ) -> impl Widget<Message> {
         scrollable(match &self.page {
             Page::General => self.view_general_page(profile).boxed(),
@@ -505,32 +505,32 @@ impl ProfileSettings {
     fn view_java_page<'a>(
         &'a self,
         profile: &'a Profile,
-        memory_available: Option<u32>,
+        system_memory: Option<u64>,
         mono_font: Font,
     ) -> impl Widget<Message> {
-        let memory_fixed = memory_available.unwrap_or(MEMORY_SLIDER_MAX_PRESET);
+        let system_memory = system_memory.unwrap_or(MEMORY_SLIDER_MAX_PRESET);
 
         column![
             section_title(fl!("inst-settings-mem-title")),
             labeled_slider(
                 fl!("inst-settings-mem-min"),
-                (MEMORY_SLIDER_MIN..=memory_fixed, MEMORY_SLIDER_STEP),
-                profile.settings.java.min_mb,
+                (MEMORY_SLIDER_MIN..=system_memory, MEMORY_SLIDER_STEP),
+                profile.settings.java.min_mib,
                 |size| Message::MemChange {
                     size,
                     variant: MemVariant::Min
                 },
-                |size| format!("{size} MB")
+                |size| format!("{size} MiB")
             ),
             labeled_slider(
                 fl!("inst-settings-mem-max"),
-                (MEMORY_SLIDER_MIN..=memory_fixed, MEMORY_SLIDER_STEP),
-                profile.settings.java.max_mb,
+                (MEMORY_SLIDER_MIN..=system_memory, MEMORY_SLIDER_STEP),
+                profile.settings.java.max_mib,
                 |size| Message::MemChange {
                     size,
                     variant: MemVariant::Max
                 },
-                |size| format!("{size} MB")
+                |size| format!("{size} MiB")
             ),
             settings_row(
                 fl!("inst-settings-jvm-title"),
@@ -829,6 +829,6 @@ impl ProfileSettings {
     }
 }
 
-pub const MEMORY_SLIDER_MIN: u32 = 1024;
-pub const MEMORY_SLIDER_STEP: u32 = 512;
-pub const MEMORY_SLIDER_MAX_PRESET: u32 = 32768;
+pub const MEMORY_SLIDER_MIN: u64 = 1024;
+pub const MEMORY_SLIDER_STEP: u64 = 512;
+pub const MEMORY_SLIDER_MAX_PRESET: u64 = 32768;
