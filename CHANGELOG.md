@@ -1,3 +1,8 @@
+## 0.3.1
+* Cool new Windows installer, so you don't have to manually place the exe somewhere!
+* Fix MB displays when it's actually MiB
+* Internal codebase changes
+
 ## 0.3.0
 * Cache Ely.by patches to waste less network bandwidth
 * Use RustyLauncher's own meta server for Ely.by patches
