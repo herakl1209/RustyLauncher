@@ -11,14 +11,15 @@ steps:
     pull: true
     commands:
       - apt-get update
-      - apt-get install -y clang zip llvm nasm
+      - apt-get install -y clang zip llvm nasm nsis
       - mkdir -p dist
       - cargo build --release
       - tar czf dist/$APP-$VERSION-linux-x86_64.tar.gz -C target/release $APP
       - cargo install --locked cargo-xwin
       - rustup target add x86_64-pc-windows-msvc
       - cargo xwin build --release --target x86_64-pc-windows-msvc
-      - zip -j dist/$APP-$VERSION-windows-x86_64.zip target/x86_64-pc-windows-msvc/release/$APP.exe
+      - makensis -DVERSION=$VERSION installer.nsi
+      - zip -j dist/$APP-$VERSION-windows-portable-x86_64.zip target/x86_64-pc-windows-msvc/release/$APP.exe
 
   - name: release
     image: woodpeckerci/plugin-release

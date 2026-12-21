@@ -11,7 +11,7 @@ Unicode true
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
 
 Name "${APPNAME}"
-OutFile "${APPNAME}-${VERSION}-msvc-setup.exe"
+OutFile "dist/${APPNAME}-${VERSION}-windows-msvc-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APPNAME}"
 InstallDirRegKey HKCU "Software\${APPNAME}" "InstallDir"
 RequestExecutionLevel user
