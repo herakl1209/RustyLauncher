@@ -1184,20 +1184,31 @@ impl Modrinth {
             )
             .boxed(),
             Loadable::Failed(error) => self.view_error(error, mono_font, Retry::Search).boxed(),
-            Loadable::Loaded(search_results) => scrollable(
-                keyed_column(search_results.iter().enumerate().map(|(idx, project)| {
-                    let installed = metadata.0.contains_key(&project.project_id);
+            Loadable::Loaded(search_results) => {
+                if !search_results.is_empty() {
+                    scrollable(
+                        keyed_column(search_results.iter().enumerate().map(|(idx, project)| {
+                            let installed = metadata.0.contains_key(&project.project_id);
 
-                    (
-                        idx,
-                        self.view_project_card(idx, project, installed, formatter),
+                            (
+                                idx,
+                                self.view_project_card(idx, project, installed, formatter),
+                            )
+                        }))
+                        .spacing(ITEM_SPACING),
                     )
-                }))
-                .spacing(ITEM_SPACING),
-            )
-            .spacing(SCROLLABLE_SPACING)
-            .height(Fill)
-            .boxed(),
+                    .spacing(SCROLLABLE_SPACING)
+                    .height(Fill)
+                    .boxed()
+                } else {
+                    text("...")
+                        .style(text::secondary)
+                        .width(Fill)
+                        .height(Fill)
+                        .center()
+                        .boxed()
+                }
+            }
         };
 
         let icon_btn = |icon: Icon| button(icon.view()).style(button::text);
