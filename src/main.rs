@@ -274,7 +274,7 @@ pub struct App {
     fonts: Option<combo_box::State<Family>>,
     monospace_font: Font,
     system: Option<System>,
-    oauth_handle: Option<task::Handle>,
+    oauth_handle: Option<(task::Handle, oneshot::Sender<()>)>,
     scanning_content: FxHashSet<PathBuf>,
     compact_decimal_formatter: Option<CompactDecimalFormatter>,
     update_check_handle: Option<task::Handle>,
@@ -1480,15 +1480,12 @@ impl App {
                     }
                     modal::Message::OAuth(oauth_message) => match oauth_message {
                         modal::oauth::Message::Open => {
-                            let Modal::OAuth(modal::OAuth::Loaded { link, .. }) = modal else {
+                            let Modal::OAuth(modal::OAuth::Loaded(link)) = modal else {
                                 return Task::none();
                             };
 
                             let _ = opener::open_browser(link);
                             Action::none()
-                        }
-                        modal::oauth::Message::Copy => {
-                            Action::instruction(modal::Instruction::CopyOAuthCode)
                         }
                         modal::oauth::Message::Cancel => {
                             Action::instruction(modal::Instruction::Close)
@@ -1558,13 +1555,9 @@ impl App {
             }
             Message::OAuthStep(oauth_step_message) => {
                 match oauth_step_message {
-                    OAuthStepMessage::UserCodeReceived(user_code) => {
+                    OAuthStepMessage::LinkReceived(link) => {
                         if let Some(Modal::OAuth(oauth_state)) = self.modal.as_mut() {
-                            *oauth_state = modal::OAuth::Loaded {
-                                user_code,
-                                link: accounts::DEVICE_CODE_USER_URL.to_string(),
-                                qr_data: accounts::generate_qr_code_data(),
-                            }
+                            *oauth_state = modal::OAuth::Loaded(link);
                         }
                     }
                     OAuthStepMessage::AccessTokenReceived(result) => match result {
@@ -1583,6 +1576,10 @@ impl App {
                                 title: ErrorTitle::AccountAuth,
                                 error,
                             });
+
+                            if matches!(self.modal, Some(Modal::OAuth(_))) {
+                                self.modal = self.modal_queue.next();
+                            };
                         }
                     },
                     OAuthStepMessage::AccountReceived(result) => {
@@ -2172,16 +2169,18 @@ impl App {
 
                     let client = self.http_client.clone();
 
+                    let (tx, rx) = oneshot::channel();
+
                     let (task, handle) = Task::abortable(
                         Task::sip(
-                            accounts::oauth_step(client),
-                            OAuthStepMessage::UserCodeReceived,
+                            accounts::oauth_step(client, rx),
+                            OAuthStepMessage::LinkReceived,
                             OAuthStepMessage::AccessTokenReceived,
                         )
                         .map(Message::OAuthStep),
                     );
 
-                    self.oauth_handle = Some(handle);
+                    self.oauth_handle = Some((handle, tx));
 
                     return task;
                 }
@@ -2374,7 +2373,7 @@ impl App {
 
                         self.show_toast(toaster::primary(fl!("download-cancel")))
                     } else if matches!(&self.modal, Some(Modal::OAuth(_)))
-                        && let Some(handle) = self.oauth_handle.take()
+                        && let Some((handle, _)) = self.oauth_handle.take()
                     {
                         handle.abort();
 
@@ -2535,15 +2534,6 @@ impl App {
                     };
 
                     return clipboard::write(link.clone()).discard();
-                }
-                modal::Instruction::CopyOAuthCode => {
-                    let Some(Modal::OAuth(modal::OAuth::Loaded { user_code, .. })) =
-                        self.modal.as_ref()
-                    else {
-                        return Task::none();
-                    };
-
-                    return clipboard::write(user_code.clone()).discard();
                 }
                 modal::Instruction::RefreshJavaInstallations => {
                     self.cached_java_installations = None;
@@ -3135,7 +3125,7 @@ impl App {
                                     .and_then(|c| c.get(&update_check.profile_id))
                                 {
                                     update_check
-                                        .view(rinth_meta, self.monospace_font.clone())
+                                        .view(&rinth_meta, self.monospace_font.clone())
                                         .map(modal::Message::UpdateCheck)
                                         .boxed()
                                 } else {

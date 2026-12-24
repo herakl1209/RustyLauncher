@@ -1,57 +1,39 @@
 use crate::{
-    fl, icons,
+    fl,
     stylefns::{
-        DIALOG_PADDING, ITEM_SPACING, PAGE_SPACING, PAIR_SPACING, dialog_title, link_button,
-        section_title, weak_button,
+        DIALOG_PADDING, ITEM_SPACING, PAGE_SPACING, dialog_title, link_button, weak_button,
     },
+    widgets::Circular,
 };
 use iced::{
     Center,
     Length::Fit,
     Widget,
-    widget::{center_x, column, qr_code, right, row, text},
+    widget::{center_x, column, right, row, space, text},
 };
 use sweeten::button;
 
 pub enum OAuth {
-    Loaded {
-        user_code: String,
-        link: String,
-        qr_data: Option<qr_code::Data>,
-    },
+    Loaded(String),
     Loading,
 }
 
 #[derive(Debug, Clone)]
 pub enum Message {
     Open,
-    Copy,
     Cancel,
 }
 
 impl OAuth {
     pub fn view(&self) -> impl Widget<Message> {
         let content = match self {
-            OAuth::Loading => text(fl!("loading")).boxed(),
-            OAuth::Loaded {
-                user_code,
-                link,
-                qr_data,
-            } => center_x(
-                column![
-                    qr_data.as_ref().map(|data| qr_code(data)),
-                    link_button(link.clone(), Message::Open),
-                    row![
-                        section_title(user_code),
-                        button(icons::copy_to_clipboard().view())
-                            .on_press(Message::Copy)
-                            .style(button::text)
-                    ]
-                    .spacing(PAIR_SPACING)
-                    .align_y(Center)
-                ]
-                .spacing(ITEM_SPACING)
-                .align_x(Center),
+            OAuth::Loading => {
+                row![text(fl!("loading")), space::horizontal(), Circular::new()].boxed()
+            }
+            OAuth::Loaded(_) => center_x(
+                column![link_button(fl!("link-open-title"), Message::Open),]
+                    .spacing(ITEM_SPACING)
+                    .align_x(Center),
             )
             .boxed(),
         };

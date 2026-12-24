@@ -1,14 +1,23 @@
+use std::collections::HashMap;
 use std::io::Cursor;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use crate::fl;
 use crate::{DATA_DIR, Error};
 use bytes::Bytes;
+use iced::futures::channel::oneshot;
 use iced::task::{Straw, sipper};
-use iced::widget::qr_code;
 use image::{DynamicImage, ImageFormat, imageops};
 use indexmap::IndexMap;
+use oauth2::basic::BasicClient;
+use oauth2::{
+    AuthUrl, AuthorizationCode, ClientId, CsrfToken, PkceCodeChallenge, RedirectUrl, Scope,
+    TokenUrl,
+};
+use reqwest::Url;
 use serde::{Deserialize, Serialize};
+use tiny_http::{Header, Response, Server, StatusCode};
 use uuid::Uuid;
 
 const ELY_CLIENT_ID: &str = match option_env!("ELY_CLIENT_ID") {
@@ -39,79 +48,116 @@ impl std::fmt::Display for SigninMethod {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct DeviceCode {
-    pub user_code: String,
-    pub device_code: String,
-}
-
-const DEVICE_CODE_URL: &str = "https://account.ely.by/api/oauth2/v1/devicecode";
-
-const DEFAULT_TOKEN_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
-
+const AUTH_URL: &str = "https://account.ely.by/oauth2/v1";
 const TOKEN_URL: &str = "https://account.ely.by/api/oauth2/v1/token";
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum TokenPollResponse {
-    Success { access_token: String },
-    Failure { error: String, message: String },
-}
+const AUTH_TIMEOUT: Duration = Duration::from_mins(5);
 
-pub fn oauth_step(client: reqwest::Client) -> impl Straw<String, String, Error> {
+const SUCCESS_REDIRECT_URL: &str = match option_env!("AUTH_SUCCESS_REDIRECT_URL") {
+    Some(success_redirect_url) => success_redirect_url,
+    None => "https://rustylauncher.codeberg.page/oauth/success.html",
+};
+
+const FAIL_REDIRECT_URL: &str = match option_env!("AUTH_FAIL_REDIRECT_URL") {
+    Some(fail_redirect_url) => fail_redirect_url,
+    None => "https://rustylauncher.codeberg.page/oauth/fail.html",
+};
+
+pub fn oauth_step(
+    client: reqwest::Client,
+    mut cancel: oneshot::Receiver<()>,
+) -> impl Straw<String, String, Error> {
     sipper(async move |mut output| {
-        let device_code: DeviceCode = client
-            .post(DEVICE_CODE_URL)
-            .form(&[
-                ("client_id", ELY_CLIENT_ID),
-                ("scope", "minecraft_server_session account_info"),
-            ])
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
+        use oauth2::TokenResponse;
 
-        output.send(device_code.user_code.clone()).await;
-
-        let mut polling_interval = DEFAULT_TOKEN_POLL_INTERVAL;
-
-        let access_token = loop {
-            tokio::time::sleep(polling_interval).await;
-
-            let response: TokenPollResponse = client
-                .post(TOKEN_URL)
-                .form(&[
-                    ("client_id", ELY_CLIENT_ID),
-                    ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
-                    ("device_code", &device_code.device_code),
-                ])
-                .send()
-                .await?
-                .json()
-                .await?;
-
-            match response {
-                TokenPollResponse::Success { access_token } => break access_token,
-                TokenPollResponse::Failure { error, message } => match error.as_str() {
-                    "authorization_pending" => {}
-                    "slow_down" => {
-                        polling_interval =
-                            polling_interval.saturating_add(DEFAULT_TOKEN_POLL_INTERVAL)
-                    }
-                    _ => {
-                        log::error!(
-                            "failed to acquire access_token. error: {error}, message: {message}."
-                        );
-                        return Err(Error::Whatever(format!(
-                            "failed to acquire access token. error: {error}, message: {message}"
-                        )));
-                    }
-                },
-            }
+        let device_code_listener =
+            Server::http("127.0.0.1:0").map_err(|e| Error::Whatever(e.to_string()))?;
+        let Some(device_code_ip) = device_code_listener.server_addr().to_ip() else {
+            return Err(Error::Whatever(
+                "failed to get device code listener port".into(),
+            ));
         };
 
-        Ok(access_token)
+        let device_code_redirect = format!("http://{device_code_ip}/callback");
+
+        let oauth_client = BasicClient::new(ClientId::new(ELY_CLIENT_ID.into()))
+            .set_auth_uri(AuthUrl::new(AUTH_URL.into())?)
+            .set_token_uri(TokenUrl::new(TOKEN_URL.into())?)
+            .set_redirect_uri(RedirectUrl::new(device_code_redirect)?);
+
+        let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
+
+        let (auth_url, csrf) = oauth_client
+            .authorize_url(CsrfToken::new_random)
+            .add_scope(Scope::new("minecraft_server_session account_info".into()))
+            .set_pkce_challenge(challenge)
+            .url();
+
+        output.send(auth_url.to_string()).await;
+
+        let code = tokio::task::spawn_blocking(move || -> Result<String, Error> {
+            while cancel.try_recv().is_ok() {
+                let Some(request) = device_code_listener.recv_timeout(AUTH_TIMEOUT)? else {
+                    continue;
+                };
+
+                let url = Url::parse("http://127.0.0.1")?.join(request.url())?;
+
+                let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
+
+                let failed_response = |request: tiny_http::Request| -> Result<(), std::io::Error> {
+                    request.respond(
+                        Response::empty(StatusCode::from(302)).with_header(
+                            Header::from_bytes("Location", FAIL_REDIRECT_URL)
+                                .expect("failed to create header for oauth fail"),
+                        ),
+                    )
+                };
+
+                if params
+                    .get("state")
+                    .is_none_or(|state| state != csrf.secret())
+                {
+                    failed_response(request)?;
+
+                    return Err(Error::Whatever("callback's state doesn't match".into()));
+                }
+
+                if let Some(error) = params.get("error") {
+                    failed_response(request)?;
+
+                    return Err(Error::Whatever(format!("oauth failed with error: {error}")));
+                }
+
+                let Some(code) = params.get("code").cloned() else {
+                    failed_response(request)?;
+
+                    return Err(Error::Whatever("callback returned no code".into()));
+                };
+
+                request.respond(
+                    Response::empty(StatusCode::from(302)).with_header(
+                        Header::from_bytes("Location", SUCCESS_REDIRECT_URL)
+                            .expect("failed to create header for oauth success"),
+                    ),
+                )?;
+
+                return Ok(code);
+            }
+
+            Err(Error::Whatever("cancelled".into()))
+        })
+        .await??;
+
+        let oauth_http_client = oauth2_reqwest::ReqwestClient::from(client);
+
+        let token = oauth_client
+            .exchange_code(AuthorizationCode::new(code))
+            .set_pkce_verifier(verifier)
+            .request_async(&oauth_http_client)
+            .await?;
+
+        Ok(token.access_token().secret().clone())
     })
 }
 
@@ -139,12 +185,6 @@ pub async fn get_account(access_token: String, client: &reqwest::Client) -> Resu
         method: SigninMethod::Ely,
         access_token: Some(access_token),
     })
-}
-
-pub const DEVICE_CODE_USER_URL: &str = "https://account.ely.by/code";
-
-pub fn generate_qr_code_data() -> Option<qr_code::Data> {
-    qr_code::Data::new(DEVICE_CODE_USER_URL).ok()
 }
 
 pub fn create_offline_account(username: String) -> Account {
@@ -204,7 +244,7 @@ impl AccountData {
 
 #[derive(Debug, Clone)]
 pub enum OAuthStepMessage {
-    UserCodeReceived(String),
+    LinkReceived(String),
     AccessTokenReceived(Result<String, Error>),
     AccountReceived(Result<Account, Error>),
 }

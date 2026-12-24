@@ -83,6 +83,17 @@ pub enum Error {
     FailedToMoveToTrash(Arc<trash::Error>),
     #[error("{}", fl!("tokio-join-error", error = .0.to_string()))]
     TokioJoinFailed(Arc<tokio::task::JoinError>),
+    #[error("url parse error: {}", .0.to_string())]
+    UrlParseFailed(Arc<oauth2::url::ParseError>),
+    #[error("token request failed: {}", .0.to_string())]
+    TokenRequestFailed(
+        Arc<
+            oauth2::RequestTokenError<
+                oauth2::HttpClientError<reqwest::Error>,
+                oauth2::basic::BasicErrorResponse,
+            >,
+        >,
+    ),
     #[error("{0}")]
     Whatever(String), // for error messages that are so rare but could occur
 }
@@ -156,5 +167,29 @@ impl From<trash::Error> for Error {
 impl From<tokio::task::JoinError> for Error {
     fn from(error: tokio::task::JoinError) -> Self {
         Self::TokioJoinFailed(Arc::new(error))
+    }
+}
+
+impl From<oauth2::url::ParseError> for Error {
+    fn from(error: oauth2::url::ParseError) -> Self {
+        Self::UrlParseFailed(Arc::new(error))
+    }
+}
+
+impl
+    From<
+        oauth2::RequestTokenError<
+            oauth2::HttpClientError<reqwest::Error>,
+            oauth2::basic::BasicErrorResponse,
+        >,
+    > for Error
+{
+    fn from(
+        error: oauth2::RequestTokenError<
+            oauth2::HttpClientError<reqwest::Error>,
+            oauth2::basic::BasicErrorResponse,
+        >,
+    ) -> Self {
+        Self::TokenRequestFailed(Arc::new(error))
     }
 }

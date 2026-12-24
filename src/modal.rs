@@ -86,7 +86,6 @@ pub enum Instruction {
     AddArguments(String),
     ChangeProfileName,
     CopyLogLink,
-    CopyOAuthCode,
     RefreshJavaInstallations,
     KillProfile,
     MoveProfileToTrash,
