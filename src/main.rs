@@ -30,7 +30,7 @@ use crate::{
     argument_presets::ArgumentPreset,
     content_reader::{Content, ContentType},
     download_streamer::{DownloadEntry, DownloadProgress, DownloadRequest, download_entries},
-    ely_patch::{authlib_injector_path, ely_authlib_path},
+    ely_patch::{AuthlibInjector, authlib_injector_path, ely_authlib_path},
     error::Error,
     http_cache::{CachedToDisk, HttpCache},
     icons::LUCIDE_BYTES,
@@ -260,6 +260,7 @@ pub struct App {
     cached_argument_presets: Loadable<Vec<ArgumentPreset>>,
     cached_path_binaries: FxHashSet<String>,
     patched_authlib_versions: Option<Vec<ely_patch::PatchedVersion>>,
+    authlib_injector: Option<AuthlibInjector>,
     toaster: Vec<(widget::Id, Toast)>,
     locale: String,
     theme: Theme,
@@ -425,6 +426,7 @@ pub enum Message {
         exists: bool,
     },
     ReceivedPatchedAuthlibVersions(Result<(Vec<ely_patch::PatchedVersion>, CachedToDisk), Error>),
+    ReceivedAuthlibInjector(Result<(AuthlibInjector, CachedToDisk), Error>),
     EvictedHttpCacheEntry(String),
     EvictedAllHttpCacheEntries,
     DismissToast(widget::Id),
@@ -570,6 +572,7 @@ impl App {
             cached_argument_presets: Loadable::NotAsked,
             cached_path_binaries: FxHashSet::default(),
             patched_authlib_versions: None,
+            authlib_injector: None,
             account_data,
             cached_account_skins: HashMap::new(),
             toaster: Vec::new(),
@@ -596,10 +599,14 @@ impl App {
         };
 
         let account_refresh_tasks = this.update(Message::RefreshAccounts);
-        let client = this.http_client.clone();
+        let (ely_client, authlib_client) = (this.http_client.clone(), this.http_client.clone());
 
         let ely_patch_hash = HttpCache::hash(ely_patch::PATCH_URL);
         let original_ely_patch_entry = this.http_cache.0.get(&ely_patch_hash).cloned();
+
+        let authlib_injector_hash = HttpCache::hash(ely_patch::AUTHLIB_INJECTOR_URL);
+        let original_authlib_injector_entry =
+            this.http_cache.0.get(&authlib_injector_hash).cloned();
 
         (
             this,
@@ -617,7 +624,7 @@ impl App {
                                 original_ely_patch_entry,
                                 ely_patch::PATCH_URL,
                                 |bytes| Ok(bytes),
-                                &client,
+                                &ely_client,
                             )
                             .await?;
 
@@ -628,6 +635,24 @@ impl App {
                             Ok((patched_versions, cached_to_disk))
                         },
                         Message::ReceivedPatchedAuthlibVersions,
+                    ),
+                    Task::perform(
+                        async move {
+                            let cached_to_disk = HttpCache::cache_to_disk(
+                                original_authlib_injector_entry,
+                                ely_patch::AUTHLIB_INJECTOR_URL,
+                                |bytes| Ok(bytes),
+                                &authlib_client,
+                            )
+                            .await?;
+
+                            let authlib_injector = fs::read_to_string(&cached_to_disk.path).await?;
+                            let authlib_injector: AuthlibInjector =
+                                serde_json::from_str(&authlib_injector)?;
+
+                            Ok((authlib_injector, cached_to_disk))
+                        },
+                        Message::ReceivedAuthlibInjector,
                     ),
                     font::list().map(Message::FontsLoaded),
                     account_refresh_tasks,
@@ -1003,6 +1028,7 @@ impl App {
                     profile,
                     java_bin.clone(),
                     java_version.major_version,
+                    self.authlib_injector.clone(),
                 ) {
                     Ok(launch_args) => launch_args,
                     Err(error) => {
@@ -1907,6 +1933,18 @@ impl App {
                 }
                 Err(error) => {
                     log::error!("failed to load patched authlib versions: {:?}", error);
+                }
+            },
+            Message::ReceivedAuthlibInjector(result) => match result {
+                Ok((authlib_injector, cached_to_disk)) => {
+                    let hash = HttpCache::hash(ely_patch::AUTHLIB_INJECTOR_URL);
+
+                    self.http_cache.0.insert(hash, cached_to_disk.new_entry);
+
+                    self.authlib_injector = Some(authlib_injector);
+                }
+                Err(error) => {
+                    log::error!("failed to load authlib-injector: {:?}", error);
                 }
             },
             Message::EvictedHttpCacheEntry(hash) => {
@@ -3200,6 +3238,7 @@ impl App {
                                 .collect::<Vec<u16>>()
                         });
                 let patched_authlib_versions = self.patched_authlib_versions.clone();
+                let authlib_injector = self.authlib_injector.clone();
 
                 Task::perform(
                     async move {
@@ -3275,6 +3314,7 @@ impl App {
                             &client,
                             prefer_ely_patch,
                             &patched_authlib_versions,
+                            &authlib_injector,
                         )
                         .await?;
 
@@ -3532,15 +3572,16 @@ impl App {
                 })
             }
             DownloadRequest::AuthlibInjector => {
-                let client = self.http_client.clone();
+                let Some(authlib_injector) = &self.authlib_injector else {
+                    return Task::none();
+                };
 
-                Task::perform(
-                    async move { ely_patch::get_authlib_injector_entry(&client).await },
-                    move |result: Result<DownloadEntry, Error>| Message::DownloadEntriesReceived {
-                        id,
-                        result: Box::new(result.map(|r| vec![r])),
-                    },
-                )
+                Task::done(Message::DownloadEntriesReceived {
+                    id,
+                    result: Box::new(Ok(vec![ely_patch::get_authlib_injector_entry(
+                        authlib_injector,
+                    )])),
+                })
             }
         });
 

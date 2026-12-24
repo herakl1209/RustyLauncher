@@ -5,7 +5,7 @@ use zip::ZipArchive;
 use crate::{
     ASSETS_DIR, LIBRARIES_DIR, VERSIONS_DIR,
     accounts::{Account, SigninMethod},
-    ely_patch::{AUTHLIB_INJECTOR_SERVER, authlib_injector_path, ely_authlib_path},
+    ely_patch::{AuthlibInjector, authlib_injector_path, ely_authlib_path},
     error::Error,
     mojang::{self, MOJANG_AUTHLIB_NAME, find_authlib_version},
     profiles::{Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch},
@@ -255,6 +255,7 @@ impl LaunchArgs {
         profile: &Profile,
         java_bin: PathBuf,
         java_major: u16,
+        authlib_injector: Option<AuthlibInjector>,
     ) -> Result<Self, Error> {
         let mojang::VersionDetail {
             arguments,
@@ -278,7 +279,10 @@ impl LaunchArgs {
         #[derive(PartialEq)]
         enum SkinPatchMethod {
             AuthlibPatch,
-            AuthlibInjector,
+            AuthlibInjector {
+                arguments: Vec<String>,
+                server: String,
+            },
             Skip,
         }
 
@@ -291,8 +295,12 @@ impl LaunchArgs {
         {
             if LIBRARIES_DIR.join(ely_authlib_path(&version)).exists() {
                 SkinPatchMethod::AuthlibPatch
-            } else if LIBRARIES_DIR.join(authlib_injector_path()).exists() {
-                SkinPatchMethod::AuthlibInjector
+            } else if let Some(AuthlibInjector {
+                arguments, server, ..
+            }) = authlib_injector
+                && LIBRARIES_DIR.join(authlib_injector_path()).exists()
+            {
+                SkinPatchMethod::AuthlibInjector { arguments, server }
             } else {
                 return Err(Error::Whatever("authlib patch and authlib injector don't exist as files, with Ely.by patch being preferred. this shouldn't happen".into()));
             }
@@ -470,12 +478,13 @@ impl LaunchArgs {
                 ])
             };
 
-            if skin_patch_method == SkinPatchMethod::AuthlibInjector {
+            if let SkinPatchMethod::AuthlibInjector { arguments, server } = skin_patch_method {
                 log::info!("using authlib-injector fallback!");
                 jvm_args.push(format!(
-                    "-javaagent:{}={AUTHLIB_INJECTOR_SERVER}",
+                    "-javaagent:{}={server}",
                     LIBRARIES_DIR.join(authlib_injector_path()).display()
                 ));
+                jvm_args.extend(arguments);
             }
 
             (vanilla_args, jvm_args, default_user_jvm)

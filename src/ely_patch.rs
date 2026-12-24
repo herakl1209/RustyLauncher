@@ -42,36 +42,24 @@ pub fn ely_authlib_path(version: &str) -> String {
     maven_to_path(&format!("by.ely:authlib:{version}"))
 }
 
-#[derive(Deserialize)]
-pub struct AuthlibInjectorLatest {
-    pub download_url: String,
-    pub checksums: AuthlibInjectorChecksums,
-}
-
-#[derive(Deserialize)]
-pub struct AuthlibInjectorChecksums {
+#[derive(Debug, Clone, Deserialize)]
+pub struct AuthlibInjector {
+    pub url: String,
     pub sha256: String,
+    pub arguments: Vec<String>,
+    pub server: String,
 }
 
-const AUTHLIB_INJECTOR_LATEST_URL: &str = "https://authlib-injector.yushi.moe/artifact/latest.json";
-pub const AUTHLIB_INJECTOR_SERVER: &str = "https://account.ely.by/api/authlib-injector";
+pub const AUTHLIB_INJECTOR_URL: &str = formatcp!("{META_SERVER}/moe.yushi.authlib-injector.json");
 
-pub async fn get_authlib_injector_entry(client: &reqwest::Client) -> Result<DownloadEntry, Error> {
-    let latest: AuthlibInjectorLatest = client
-        .get(AUTHLIB_INJECTOR_LATEST_URL)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
-
-    Ok(DownloadEntry::File {
-        url: latest.download_url.clone(),
+pub fn get_authlib_injector_entry(authlib_injector: &AuthlibInjector) -> DownloadEntry {
+    DownloadEntry::File {
+        url: authlib_injector.url.clone(),
         path: LIBRARIES_DIR.join(authlib_injector_path()),
-        checksum: Some(Checksum::Sha256(latest.checksums.sha256.clone())),
+        checksum: Some(Checksum::Sha256(authlib_injector.sha256.clone())),
         #[cfg(unix)]
         executable: false,
-    })
+    }
 }
 
 pub fn authlib_injector_path() -> String {
