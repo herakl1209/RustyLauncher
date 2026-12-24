@@ -85,7 +85,8 @@ pub fn view_errors(
             .click_to_scroll(true)
         )
         .style(container::bordered_box)
-        .height(150),
+        .height(150)
+        .width(Fill),
         right(
             button(text(fl!("close")))
                 .on_press(Message::Close)
@@ -94,7 +95,7 @@ pub fn view_errors(
     ]
     .spacing(PAGE_SPACING)
     .padding(DIALOG_PADDING)
-    .width(600)
+    .width(500)
     .height(Fit.max(450))
 }
 

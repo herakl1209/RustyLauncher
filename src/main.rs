@@ -1246,7 +1246,13 @@ impl App {
                     return Task::none();
                 };
 
-                let toast_task = if matches!(&self.modal, Some(Modal::Downloading)) {
+                if matches!(&self.modal, Some(Modal::Downloading)) {
+                    self.modal = self.modal_queue.next();
+                }
+
+                let toast_task = if matches!(&self.modal, Some(Modal::Downloading))
+                    && download.progress.failed.is_empty()
+                {
                     self.modal = self.modal_queue.next();
 
                     self.show_toast(toaster::success(fl!("download-toast-success")))
