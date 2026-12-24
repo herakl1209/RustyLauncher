@@ -279,7 +279,7 @@ pub fn split_sidebar_style(theme: &Theme) -> iced_split::Style {
 }
 
 pub fn popover_btn<'a, Message>(
-    icon: Option<Icon>,
+    icon: Option<impl Widget<Message> + 'a>,
     txt: impl IntoFragment<'a>,
 ) -> Button<'a, Message, impl Widget<Message>>
 where
@@ -287,7 +287,7 @@ where
 {
     button(
         row![
-            icon.map(Icon::view),
+            icon,
             text(txt)
                 .wrapping(text::Wrapping::WordOrGlyph)
                 .ellipsis(text::Ellipsis::Middle),

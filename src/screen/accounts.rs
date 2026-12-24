@@ -170,26 +170,32 @@ impl Accounts {
                                     container(
                                         column![
                                             popover_btn(
-                                                Some(icons::star()),
+                                                Some(icons::star().view()),
                                                 fl!("acc-make-primary")
                                             )
                                             .on_press(AccountAction::MakePrimary),
                                             popover_btn(
-                                                Some(icons::image()),
+                                                Some(icons::image().view()),
                                                 fl!("acc-change-skin")
                                             )
                                             .on_press_maybe(
                                                 (account.method == SigninMethod::Ely)
                                                     .then_some(AccountAction::ChangeSkin)
                                             ),
-                                            popover_btn(Some(icons::image()), fl!("acc-view-skin"))
-                                                .on_press_maybe(
-                                                    account_skins
-                                                        .contains_key(&uuid)
-                                                        .then_some(AccountAction::ViewSkin)
-                                                ),
-                                            popover_btn(Some(icons::delete()), fl!("delete"))
-                                                .on_press(AccountAction::Delete),
+                                            popover_btn(
+                                                Some(icons::image().view()),
+                                                fl!("acc-view-skin")
+                                            )
+                                            .on_press_maybe(
+                                                account_skins
+                                                    .contains_key(&uuid)
+                                                    .then_some(AccountAction::ViewSkin)
+                                            ),
+                                            popover_btn(
+                                                Some(icons::delete().view()),
+                                                fl!("delete")
+                                            )
+                                            .on_press(AccountAction::Delete),
                                         ]
                                         .spacing(ITEM_SPACING)
                                         .map(Message::AccountAction),

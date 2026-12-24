@@ -25,8 +25,8 @@ use iced::{
     Padding, Task, Widget,
     keyboard::{self, Key, key},
     widget::{
-        self, column, container, image, image::FilterMethod, keyed_column, popover, right, row,
-        rule, scrollable, sensor, space, stack, sticky, text, text_input,
+        self, Void, column, container, image, image::FilterMethod, keyed_column, popover, right,
+        row, rule, scrollable, sensor, space, stack, sticky, text, text_input,
     },
 };
 use iced_palace::widget::labeled_slider;
@@ -615,9 +615,9 @@ impl ProfileSettings {
                                                 .style(button::text),
                                             is_popped.then(|| container(
                                                 column![
-                                                    popover_btn(None, fl!("select-all"))
+                                                    popover_btn(None::<Void>, fl!("select-all"))
                                                         .on_press(ContentMessage::SelectAllContent),
-                                                    popover_btn(None, fl!("deselect-all"))
+                                                    popover_btn(None::<Void>, fl!("deselect-all"))
                                                         .on_press(
                                                             ContentMessage::DeselectAllContent
                                                         )

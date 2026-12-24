@@ -51,22 +51,24 @@ use crate::{
     settings::{DownloadJava, Settings, SidebarPlacement},
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
-        backdrop, modal_style, split_sidebar_style, weakest_button, weakest_container,
+        TOOLTIP_GAP, TOOLTIP_PADDING, backdrop, modal_style, popover_btn, split_sidebar_style,
+        weakest_button, weakest_container,
     },
     toaster::Toast,
 };
 
 use fern::colors::{Color, ColoredLevelConfig};
 use iced::{
-    Backend, Center, Fill, Font, PowerPreference, Size, Subscription, Task, Theme, Widget, backend,
-    clipboard,
+    Backend, Center, Fill, Font,
+    Length::Fit,
+    PowerPreference, Size, Subscription, Task, Theme, Widget, backend, clipboard,
     font::{self, Family},
     futures::{StreamExt, channel::oneshot},
     keyboard, padding, task, time,
     widget::{
         self, center, column, combo_box, container, image, opaque,
         operation::{focus_next, focus_previous},
-        right, row, scrollable, space, stack, text, void,
+        popover, right, row, rule, scrollable, space, stack, text, void,
     },
     window,
 };
@@ -280,6 +282,7 @@ pub struct App {
     compact_decimal_formatter: Option<CompactDecimalFormatter>,
     update_check_handle: Option<task::Handle>,
     profiles_deleting: HashSet<usize>,
+    account_menu_popped: bool,
 }
 
 pub struct Download {
@@ -345,6 +348,9 @@ impl Drop for App {
 #[derive(Debug, Clone)]
 pub enum Message {
     NavbarScreen(NavbarScreen),
+    PopAccountMenu,
+    CloseAccountMenu,
+    SelectedAccount(Uuid),
     ProfileSettings(screen::profile_settings::Message),
     ProfileSettingsSaved(Result<(), Error>),
     MovedProfileToTrash {
@@ -596,6 +602,7 @@ impl App {
             }),
             update_check_handle: None,
             profiles_deleting: HashSet::new(),
+            account_menu_popped: false,
         };
 
         let account_refresh_tasks = this.update(Message::RefreshAccounts);
@@ -764,8 +771,21 @@ impl App {
                         self.custom_themes.clone(),
                     ));
                 }
-                NavbarScreen::Accounts => self.screen = Screen::Accounts(screen::Accounts::new()),
+                NavbarScreen::Accounts => {
+                    self.account_menu_popped = false;
+                    self.screen = Screen::Accounts(screen::Accounts::new())
+                }
             },
+            Message::PopAccountMenu => {
+                self.account_menu_popped = true;
+            }
+            Message::CloseAccountMenu => {
+                self.account_menu_popped = false;
+            }
+            Message::SelectedAccount(uuid) => {
+                self.account_menu_popped = false;
+                self.account_data.primary_account = Some(uuid)
+            }
             Message::ProfileSettings(profile_settings_message) => {
                 let Screen::ProfileSettings(screen) = &mut self.screen else {
                     return Task::none();
@@ -2967,12 +2987,50 @@ impl App {
                         matches!(self.screen, Screen::Settings { .. })
                     ),
                     space::horizontal(),
-                    nav_btn(
-                        accounts_icon,
-                        accounts_text,
-                        Message::NavbarScreen(NavbarScreen::Accounts),
-                        matches!(self.screen, Screen::Accounts(_))
+                    popover(
+                        nav_btn(
+                            accounts_icon,
+                            accounts_text,
+                            Message::PopAccountMenu,
+                            self.account_menu_popped || matches!(self.screen, Screen::Accounts(_))
+                        ),
+                        self.account_menu_popped.then(|| {
+                            container(
+                                column![
+                                    scrollable(column(self.account_data.accounts.iter().map(
+                                        |(uuid, account)| {
+                                            popover_btn(
+                                                Some(
+                                                    if let Some(skin) =
+                                                        self.cached_account_skins.get(&uuid)
+                                                    {
+                                                        image(skin).height(32).width(32).boxed()
+                                                    } else {
+                                                        icons::user().size(32.0).view().boxed()
+                                                    },
+                                                ),
+                                                &account.username,
+                                            )
+                                            .on_press(Message::SelectedAccount(*uuid))
+                                            .height(32)
+                                        }
+                                    )))
+                                    .height(Fit.max(96)),
+                                    rule::horizontal(1),
+                                    popover_btn(Some(icons::user().view()), fl!("navbar-accounts"))
+                                        .on_press(Message::NavbarScreen(NavbarScreen::Accounts))
+                                ]
+                                .spacing(PAIR_SPACING),
+                            )
+                            .padding(TOOLTIP_PADDING)
+                            .style(container::bordered_box)
+                            .width(200)
+                            .height(Fit.max(250))
+                        })
                     )
+                    .on_close(Message::CloseAccountMenu)
+                    .gap(TOOLTIP_GAP)
+                    .position(popover::Position::Bottom)
                 ]
                 .spacing(PAGE_SPACING)
                 .boxed()
