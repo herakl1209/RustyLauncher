@@ -1270,9 +1270,7 @@ impl App {
                     self.modal = self.modal_queue.next();
                 }
 
-                let toast_task = if matches!(&self.modal, Some(Modal::Downloading))
-                    && download.progress.failed.is_empty()
-                {
+                let toast_task = if download.progress.failed.is_empty() {
                     self.modal = self.modal_queue.next();
 
                     self.show_toast(toaster::success(fl!("download-toast-success")))
@@ -2991,7 +2989,13 @@ impl App {
                         nav_btn(
                             accounts_icon,
                             accounts_text,
-                            Message::PopAccountMenu,
+                            if self.account_data.accounts.len() <= 1
+                                || matches!(self.screen, Screen::Accounts(_))
+                            {
+                                Message::NavbarScreen(NavbarScreen::Accounts)
+                            } else {
+                                Message::PopAccountMenu
+                            },
                             self.account_menu_popped || matches!(self.screen, Screen::Accounts(_))
                         ),
                         self.account_menu_popped.then(|| {
@@ -3012,7 +3016,7 @@ impl App {
                                                 &account.username,
                                             )
                                             .on_press(Message::SelectedAccount(*uuid))
-                                            .height(32)
+                                            .height(48)
                                         }
                                     )))
                                     .height(Fit.max(96)),
