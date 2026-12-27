@@ -268,7 +268,7 @@ pub fn merge_version_detail(vanilla: VersionDetail, modded: VersionDetail) -> Ve
         })
         .collect();
 
-    let arguments = if let Some(modded_arguments) = modded.arguments {
+    let mut arguments = if let Some(modded_arguments) = modded.arguments {
         if let Some(legacy_arguments) = &vanilla.minecraft_arguments {
             let legacy_arguments: Vec<Argument> = legacy_arguments
                 .split_whitespace()
@@ -280,15 +280,11 @@ pub fn merge_version_detail(vanilla: VersionDetail, modded: VersionDetail) -> Ve
                     .into_iter()
                     .chain(modded_arguments.game)
                     .collect(),
-                jvm: [
-                    "-Djava.library.path=${natives_directory}",
-                    "-cp",
-                    "${classpath}",
-                ]
-                .into_iter()
-                .map(|arg| Argument::Plain(arg.to_owned()))
-                .chain(modded_arguments.jvm)
-                .collect(),
+                jvm: ["-Djava.library.path=${natives_directory}"]
+                    .into_iter()
+                    .map(|arg| Argument::Plain(arg.to_owned()))
+                    .chain(modded_arguments.jvm)
+                    .collect(),
                 ..modded_arguments
             })
         } else if let Some(arguments) = vanilla.arguments {

@@ -179,6 +179,7 @@ pub struct JavaSettings {
     pub max_mib: u64,
     pub optimized_defaults: bool,
     pub custom_args: String,
+    pub home: Option<PathBuf>,
 }
 
 impl Default for JavaSettings {
@@ -188,6 +189,7 @@ impl Default for JavaSettings {
             max_mib: 4096,
             optimized_defaults: true,
             custom_args: String::new(),
+            home: None,
         }
     }
 }
@@ -200,6 +202,26 @@ pub enum UseElyPatch {
     Never,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Sandbox {
+    pub enabled: bool,
+    pub allow_network: bool,
+    pub read_only_paths: Vec<PathBuf>,
+    pub read_write_paths: Vec<PathBuf>,
+}
+
+impl Default for Sandbox {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            allow_network: true,
+            read_only_paths: Vec::new(),
+            read_write_paths: Vec::new(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Settings {
@@ -207,9 +229,9 @@ pub struct Settings {
     pub logging_enabled: bool,
     pub use_ely_patch: UseElyPatch,
     pub java: JavaSettings,
-    pub java_bin: Option<PathBuf>,
     pub custom_game_args: String,
     pub custom_wrapper_args: String,
+    pub sandbox: Sandbox,
 }
 
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -233,9 +255,9 @@ impl Settings {
             logging_enabled: false,
             use_ely_patch: UseElyPatch::default(),
             java: JavaSettings::default(),
-            java_bin: None,
             custom_game_args: String::new(),
             custom_wrapper_args: String::new(),
+            sandbox: Sandbox::default(),
         }
     }
 

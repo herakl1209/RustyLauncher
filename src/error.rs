@@ -94,6 +94,8 @@ pub enum Error {
             >,
         >,
     ),
+    #[error("untyped error: {}", .0.to_string())]
+    Anyhow(Arc<anyhow::Error>),
     #[error("{0}")]
     Whatever(String), // for error messages that are so rare but could occur
 }
@@ -191,5 +193,11 @@ impl
         >,
     ) -> Self {
         Self::TokenRequestFailed(Arc::new(error))
+    }
+}
+
+impl From<anyhow::Error> for Error {
+    fn from(error: anyhow::Error) -> Self {
+        Self::Anyhow(Arc::new(error))
     }
 }

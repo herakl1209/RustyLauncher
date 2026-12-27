@@ -134,6 +134,15 @@ inst-settings-add-resourcepacks = Добавить { -resourcepack(case: "plural
 inst-settings-add-shaderpacks = Добавить { -shaderpack(case: "plural") }...
 inst-settings-check-for-updates = Проверить наличие обновлений
 
+inst-settings-sandbox = Песочница
+inst-settings-sandbox-enable = Включить песочницу
+    .info = Песочница помогает защитить ваш компьютер от вредоносных модов, ограничивая доступ игры.
+inst-settings-sandbox-allow-network = Разрешить доступ к сети
+inst-settings-sandbox-read-only-paths = Пути только для чтения
+    .info = Дополнительные пути которые игра может читать в песочнице.
+inst-settings-sandbox-read-write-paths = Пути для чтения и записи
+    .info = Дополнительные пути которые игра может читать и записывать в песочнице.
+
 inst-settings-launch-options-title = Параметры запуска
 inst-settings-launch-options-wrapper-args-title = Пользовательские аргументы обёртки
 inst-settings-launch-options-wrapper-args-presets = Пресеты аргументов обёртки...

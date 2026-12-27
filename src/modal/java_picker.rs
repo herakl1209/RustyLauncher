@@ -45,17 +45,17 @@ impl JavaPicker {
     pub fn update(
         &mut self,
         msg: Message,
-        selected_java_bin: &mut Option<PathBuf>,
+        selected_java_home: &mut Option<PathBuf>,
     ) -> Action<Instruction, Message> {
         match msg {
-            Message::Pick(java_bin) => {
-                if selected_java_bin
+            Message::Pick(java_home) => {
+                if selected_java_home
                     .as_ref()
-                    .is_some_and(|selected| *selected == java_bin)
+                    .is_some_and(|selected| *selected == java_home)
                 {
-                    *selected_java_bin = None;
+                    *selected_java_home = None;
                 } else {
-                    *selected_java_bin = Some(java_bin);
+                    *selected_java_home = Some(java_home);
                 }
             }
             Message::OpenHomeFolder(java_home) => {
@@ -71,7 +71,7 @@ impl JavaPicker {
     pub fn view<'a>(
         &'a self,
         javas: Option<&'a [java::Install]>,
-        selected_java_bin: Option<&'a PathBuf>,
+        selected_java_home: Option<&'a PathBuf>,
     ) -> impl Widget<Message> {
         column![
             dialog_title(fl!("inst-settings-jvm-dialog-title")),
@@ -114,7 +114,8 @@ impl JavaPicker {
 
                     if !installs.is_empty() {
                         scrollable(column(installs.into_iter().flat_map(|install| {
-                            let selected = selected_java_bin.is_some_and(|bin| bin == &install.bin);
+                            let selected =
+                                selected_java_home.is_some_and(|home| home == &install.home);
 
                             let view = row![
                                 text(&install.version).width(96.0),
@@ -143,7 +144,7 @@ impl JavaPicker {
 
                             [
                                 button(view)
-                                    .on_press_with(|| Message::Pick(install.bin.clone()))
+                                    .on_press_with(|| Message::Pick(install.home.clone()))
                                     .style(if selected {
                                         button::subtle
                                     } else {

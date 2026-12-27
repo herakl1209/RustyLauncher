@@ -1,24 +1,36 @@
+use modrinth_sandbox::{
+    SandboxArg, SandboxEnv, SandboxStdio,
+    minecraft::{MinecraftCommand, setup_minecraft_command},
+};
 use regex::Regex;
-use tokio_util::codec::{BytesCodec, FramedRead};
+use tokio_util::{
+    codec::{BytesCodec, FramedRead},
+    io::SyncIoBridge,
+};
+use which::which;
 use zip::ZipArchive;
 
 use crate::{
-    ASSETS_DIR, LIBRARIES_DIR, VERSIONS_DIR,
+    ASSETS_DIR, LIBRARIES_DIR, SANDBOX_HOME_DIR, VERSIONS_DIR,
     accounts::{Account, SigninMethod},
     ely_patch::{AuthlibInjector, authlib_injector_path, ely_authlib_path},
     error::Error,
     mojang::{self, MOJANG_AUTHLIB_NAME, find_authlib_version},
-    profiles::{Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch},
+    profiles::{Loader, LoaderInstall, MINECRAFT_DIR, Profile, Sandbox, UseElyPatch},
 };
 use fs::File;
 use fs_err as fs;
 use iced::{
     Task,
     futures::{StreamExt, channel::oneshot, pin_mut, stream},
-    task::{Sipper, sipper},
+    task::{Sipper, Straw, sipper},
 };
-use std::{borrow::Cow, io::BufReader, path::PathBuf, process::Stdio, sync::LazyLock};
-use tokio::process::{ChildStderr, ChildStdout};
+use std::{
+    borrow::Cow,
+    io::{BufReader, PipeReader},
+    path::PathBuf,
+    sync::LazyLock,
+};
 
 static OS_INFO: LazyLock<os_info::Info> = LazyLock::new(os_info::get);
 
@@ -137,7 +149,12 @@ fn collect_arguments(args: &[mojang::Argument]) -> Vec<String> {
             }
             _ => vec![],
         })
-        .filter(|a| !(a.starts_with("-Xms") || a.starts_with("-Xmx"))) // filter out appended args
+        .filter(|a| {
+            !(a.starts_with("-Xms")
+                || a.starts_with("-Xmx")
+                || a.starts_with("-cp")
+                || a == "${classpath}")
+        }) // filter out appended args
         .collect()
 }
 
@@ -238,11 +255,13 @@ pub fn extract_natives(
 pub struct LaunchArgs {
     pub game_args: Vec<String>,
     pub jvm_args: Vec<String>,
+    pub classpath: Vec<PathBuf>,
     pub wrapper_args: Vec<String>,
     pub main_class: String,
     pub game_path: PathBuf,
-    pub java_bin: PathBuf,
+    pub java_home: PathBuf,
     pub logging_enabled: bool,
+    pub sandbox: Sandbox,
 }
 
 const FORGE_WRAPPER_MAIN_CLASS: &str = "io.github.zekerzhayard.forgewrapper.installer.Main";
@@ -253,7 +272,7 @@ impl LaunchArgs {
         version_detail: mojang::VersionDetail,
         chosen_account: &Account,
         profile: &Profile,
-        java_bin: PathBuf,
+        java_home: PathBuf,
         java_major: u16,
         authlib_injector: Option<AuthlibInjector>,
     ) -> Result<Self, Error> {
@@ -351,12 +370,7 @@ impl LaunchArgs {
 
         let natives_path = game_path.join(NATIVES_DIR);
 
-        let Ok(constructed_classpath) = std::env::join_paths(classpath)?.into_string() else {
-            return Err(Error::Whatever("failed to turn classpath joined paths into string. this is a really spooky error and shouldn't happen".into()));
-        };
-
         let mut replacement_vars: Vec<(&str, Cow<'_, str>)> = vec![
-            ("${classpath}", Cow::Borrowed(&constructed_classpath)),
             (
                 "${auth_player_name}",
                 Cow::Borrowed(&chosen_account.username),
@@ -428,11 +442,7 @@ impl LaunchArgs {
                         .split_whitespace()
                         .map(|arg| replace_placeholders(&replacement_vars, arg))
                         .collect(),
-                    vec![
-                        format!("-Djava.library.path={}", natives_path.display()),
-                        String::from("-cp"),
-                        constructed_classpath.clone(),
-                    ],
+                    vec![format!("-Djava.library.path={}", natives_path.display())],
                     None,
                 )
             } else {
@@ -534,65 +544,100 @@ impl LaunchArgs {
         };
 
         Ok(Self {
+            classpath,
             game_args,
             jvm_args,
             main_class,
             game_path,
-            java_bin,
+            java_home,
             wrapper_args,
             logging_enabled: profile.settings.logging_enabled,
+            sandbox: profile.settings.sandbox.clone(),
         })
     }
 
-    fn build_launch_command(self) -> tokio::process::Command {
+    fn build_launch_command(self) -> MinecraftCommand {
         let Self {
-            java_bin,
+            java_home,
             game_args,
             jvm_args,
-            wrapper_args,
             main_class,
             game_path,
+            classpath,
+            sandbox,
             ..
         } = self;
 
-        let mut wrapped_java_command = if let Some(primary_wrapper) = wrapper_args.first() {
-            let mut command = tokio::process::Command::new(primary_wrapper);
-            command.args(wrapper_args.into_iter().skip(1));
-            command.arg(java_bin);
-            command
-        } else {
-            tokio::process::Command::new(java_bin)
-        };
+        let mut read_only_paths = vec![LIBRARIES_DIR.to_path_buf()];
+        read_only_paths.extend(sandbox.read_only_paths);
 
-        wrapped_java_command
-            .current_dir(game_path)
-            .args(jvm_args)
-            .arg(main_class)
-            .args(game_args);
-        wrapped_java_command
+        let mut mc = MinecraftCommand::default();
+        mc.jre_path = java_home;
+        mc.jvm_args = jvm_args
+            .into_iter()
+            .map(|arg| SandboxArg::from(arg))
+            .collect();
+        mc.classpath = classpath;
+        mc.main_class = main_class.into();
+        mc.main_class_args = game_args
+            .into_iter()
+            .map(|arg| SandboxArg::from(arg))
+            .collect();
+        mc.natives_path = game_path.join(NATIVES_DIR);
+        mc.assets_path = ASSETS_DIR.to_path_buf();
+        mc.instance_path = game_path;
+        mc.persistent_dir = sandbox.enabled.then(|| SANDBOX_HOME_DIR.to_path_buf());
+        mc.read_only_paths = read_only_paths;
+        mc.read_write_paths = sandbox.read_write_paths;
+        mc.allow_network = sandbox.allow_network;
+
+        mc
     }
 
-    pub fn launch(
-        self,
-        receiver: oneshot::Receiver<()>,
-    ) -> Result<impl Sipper<(), Message>, Error> {
+    pub fn launch(self, receiver: oneshot::Receiver<()>) -> impl Straw<(), Message, Error> {
         let logging_enabled = self.logging_enabled;
+        let sandboxing_enabled = self.sandbox.enabled;
+        let wrapper_args = self.wrapper_args.clone();
         let mut command = self.build_launch_command();
 
         if !logging_enabled {
-            command.stdout(Stdio::null());
-            command.stderr(Stdio::null());
+            command.stdout = SandboxStdio::Null;
+            command.stderr = SandboxStdio::Null;
         } else {
-            command.stdout(Stdio::piped());
-            command.stderr(Stdio::piped());
+            command.stdout = SandboxStdio::Pipe;
+            command.stderr = SandboxStdio::Pipe;
         };
 
-        let mut child = command.spawn()?;
+        sipper(async move |output| {
+            let mut command = setup_minecraft_command(command).await?;
 
-        let stdout = child.stdout.take();
-        let stderr = child.stderr.take();
+            let sandbox_env = if sandboxing_enabled {
+                SandboxEnv::new().await?
+            } else {
+                let mut wrapper_args = wrapper_args.into_iter();
 
-        Ok(sipper(async move |output| {
+                if let Some(wrapper) = wrapper_args.next()
+                    && let Ok(path) = which(&wrapper)
+                {
+                    let java = std::mem::replace(&mut command.executable, path);
+                    let mut args: Vec<SandboxArg> = wrapper_args
+                        .into_iter()
+                        .map(|arg| SandboxArg::from(arg))
+                        .collect();
+                    args.push(java.into());
+                    args.append(&mut command.args);
+
+                    command.args = args;
+                }
+
+                SandboxEnv::noop()
+            };
+
+            let mut child = sandbox_env.spawn(command).await?;
+
+            let stdout = child.stdout.take();
+            let stderr = child.stderr.take();
+
             tokio::select! {
                 _ = async {
                     if logging_enabled && let Some(stdout) = stdout && let Some(stderr) = stderr {
@@ -627,8 +672,10 @@ impl LaunchArgs {
                         }
                     }
                 }
-            }
-        }))
+            };
+
+            Ok(())
+        })
     }
 }
 
@@ -637,8 +684,18 @@ pub enum Message {
     Log(String),
 }
 
-fn log_stream(stdout: ChildStdout, stderr: ChildStderr) -> impl Sipper<(), Message> {
+fn log_stream(stdout: PipeReader, stderr: PipeReader) -> impl Sipper<(), Message> {
     sipper(async move |mut output| {
+        let async_pipe_reader = |mut pipe: PipeReader| {
+            let (reader, writer) = tokio::io::duplex(64 * 1024);
+            let mut writer = SyncIoBridge::new(writer);
+            std::thread::spawn(move || std::io::copy(&mut pipe, &mut writer));
+            reader
+        };
+
+        let stdout = async_pipe_reader(stdout);
+        let stderr = async_pipe_reader(stderr);
+
         let stdout_stream = FramedRead::new(stdout, BytesCodec::new()).filter_map(|l| async move {
             match l {
                 Ok(bytes) => {

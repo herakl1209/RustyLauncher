@@ -124,6 +124,15 @@ inst-settings-add-resourcepacks = Add { -resourcepack(case: "plural") }...
 inst-settings-add-shaderpacks = Add { -shaderpack(case: "plural") }...
 inst-settings-check-for-updates = Check for updates
 
+inst-settings-sandbox = Sandbox
+inst-settings-sandbox-enable = Enable sandbox
+    .info = Sandboxing helps keep your computer safer from malicious mods by restricting access to what the game can access.
+inst-settings-sandbox-allow-network = Allow network
+inst-settings-sandbox-read-only-paths = Read-only paths
+    .info = Additional paths that you allow the game to read while sandboxed.
+inst-settings-sandbox-read-write-paths = Read-write paths
+    .info = Additional paths that you allow the game to read & write to while sandboxed.
+
 inst-settings-launch-options-title = Launch options
 inst-settings-launch-options-wrapper-args-title = Custom wrapper arguments
 inst-settings-launch-options-wrapper-args-presets = Wrapper argument presets...

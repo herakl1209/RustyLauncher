@@ -13,8 +13,8 @@ use crate::{
     profiles::{ArgumentKind, MINECRAFT_DIR, Profile, UseElyPatch},
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
-        TOOLTIP_GAP, TOOLTIP_PADDING, popover_btn, section_title, settings_row, settings_with_info,
-        sidebar_button,
+        SECONDARY_TEXT_SIZE, TOOLTIP_GAP, TOOLTIP_PADDING, popover_btn, section_title,
+        settings_row, settings_with_info, sidebar_button, weakest_button,
     },
     themes::{SillyIcon, display_silly_icon},
 };
@@ -25,11 +25,12 @@ use iced::{
     Padding, Task, Widget,
     keyboard::{self, Key, key},
     widget::{
-        self, Void, column, container, image, image::FilterMethod, keyed_column, popover, right,
-        row, rule, scrollable, sensor, space, stack, sticky, text, text_input,
+        self, Void, column, container, hover, image, image::FilterMethod, keyed_column, popover,
+        right, right_center, row, rule, scrollable, sensor, space, stack, sticky, text, text_input,
     },
 };
 use iced_palace::widget::labeled_slider;
+use rfd::{AsyncFileDialog, FileHandle};
 use rustc_hash::{FxHashMap, FxHashSet};
 use strum::VariantArray;
 use sweeten::{button, checkbox, radio};
@@ -40,6 +41,7 @@ use zip::ZipArchive;
 pub enum Page {
     General,
     Java,
+    Sandbox,
     LaunchOptions,
     Content {
         content_type: ContentType,
@@ -68,10 +70,25 @@ pub enum Message {
     ChangeProfileName,
     UseElyPatch(UseElyPatch),
     // java
-    MemChange { size: u64, variant: MemVariant },
+    MemChange {
+        size: u64,
+        variant: MemVariant,
+    },
     ToggleOptimizedDefaults(bool),
     CustomJavaArgs(String),
     OpenJavaPicker,
+    // sandbox
+    ToggleSandbox(bool),
+    ToggleNetwork(bool),
+    BrowsePaths(PathKind),
+    PickedPaths {
+        kind: PathKind,
+        handles: Option<Vec<FileHandle>>,
+    },
+    RemovePath {
+        idx: usize,
+        kind: PathKind,
+    },
     // launch options
     CustomGameArgs(String),
     CustomWrapperArgs(String),
@@ -85,6 +102,7 @@ pub enum Message {
 pub enum SidebarPage {
     General,
     Java,
+    Sandbox,
     LaunchOptions,
     Content(ContentType),
 }
@@ -113,6 +131,12 @@ pub enum ContentMessage {
     CheckForUpdates,
     MoveToTrash,
     OpenModrinth,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum PathKind {
+    ReadOnly,
+    ReadWrite,
 }
 
 pub struct ProfileSettings {
@@ -156,6 +180,7 @@ impl ProfileSettings {
                 self.page = match sidebar_page {
                     SidebarPage::General => Page::General,
                     SidebarPage::Java => Page::Java,
+                    SidebarPage::Sandbox => Page::Sandbox,
                     SidebarPage::LaunchOptions => Page::LaunchOptions,
                     SidebarPage::Content(content_type) => {
                         let (icon_load_attempted, icons, visible) = if let Page::Content {
@@ -209,6 +234,43 @@ impl ProfileSettings {
             Message::CustomJavaArgs(args) => profile.settings.java.custom_args = args,
             Message::OpenJavaPicker => {
                 return Action::instruction(Instruction::OpenJavaPicker);
+            }
+            Message::ToggleSandbox(t) => profile.settings.sandbox.enabled = t,
+            Message::ToggleNetwork(t) => profile.settings.sandbox.allow_network = t,
+            Message::BrowsePaths(path_kind) => {
+                return Action::task(Task::perform(
+                    async {
+                        AsyncFileDialog::new()
+                            .set_show_hidden_files(true)
+                            .pick_folders()
+                            .await
+                    },
+                    move |handles| Message::PickedPaths {
+                        kind: path_kind,
+                        handles,
+                    },
+                ));
+            }
+            Message::PickedPaths { kind, handles } => {
+                let Some(handles) = handles else {
+                    return Action::none();
+                };
+
+                let paths: Vec<PathBuf> = handles
+                    .into_iter()
+                    .map(|handle| handle.path().to_path_buf())
+                    .collect();
+
+                match kind {
+                    PathKind::ReadOnly => profile.settings.sandbox.read_only_paths.extend(paths),
+                    PathKind::ReadWrite => profile.settings.sandbox.read_write_paths.extend(paths),
+                }
+            }
+            Message::RemovePath { idx, kind } => {
+                match kind {
+                    PathKind::ReadOnly => profile.settings.sandbox.read_only_paths.remove(idx),
+                    PathKind::ReadWrite => profile.settings.sandbox.read_write_paths.remove(idx),
+                };
             }
             Message::CustomGameArgs(args) => profile.settings.custom_game_args = args,
             Message::CustomWrapperArgs(args) => profile.settings.custom_wrapper_args = args,
@@ -440,6 +502,7 @@ impl ProfileSettings {
             Page::Java => self
                 .view_java_page(profile, memory_available, mono_font)
                 .boxed(),
+            Page::Sandbox => self.view_sandbox_page(profile).boxed(),
             Page::LaunchOptions => self.view_launch_options_page(profile, mono_font).boxed(),
             Page::Content {
                 content_type,
@@ -730,6 +793,100 @@ impl ProfileSettings {
         .padding(PAGE_PADDING)
     }
 
+    fn view_sandbox_page(&self, profile: &Profile) -> impl Widget<Message> {
+        fn path_view(kind: PathKind, paths: &[PathBuf]) -> impl Widget<Message> {
+            row(paths.iter().enumerate().map(|(idx, path)| {
+                hover(
+                    button(
+                        row![
+                            path.to_str().map(|path| text(path)),
+                            space()
+                                .height(icons::DEFAULT_SIZE)
+                                .width(icons::DEFAULT_SIZE)
+                        ]
+                        .spacing(PAIR_SPACING)
+                        .align_y(Center),
+                    )
+                    .on_press(Message::RemovePath { idx, kind })
+                    .style(weakest_button),
+                    right_center(icons::x().view()),
+                )
+            }))
+            .spacing(ITEM_SPACING)
+            .wrap()
+        }
+
+        column![
+            settings_with_info(
+                checkbox(profile.settings.sandbox.enabled)
+                    .on_toggle(Message::ToggleSandbox)
+                    .label(fl!("inst-settings-sandbox-enable")),
+                fl!("inst-settings-sandbox-enable", "info")
+            ),
+            checkbox(profile.settings.sandbox.allow_network)
+                .on_toggle_maybe(
+                    profile
+                        .settings
+                        .sandbox
+                        .enabled
+                        .then_some(Message::ToggleNetwork)
+                )
+                .label(fl!("inst-settings-sandbox-allow-network")),
+            row![
+                section_title(fl!("inst-settings-sandbox-read-only-paths")),
+                button(icons::browse().view())
+                    .on_press_maybe(
+                        profile
+                            .settings
+                            .sandbox
+                            .enabled
+                            .then_some(Message::BrowsePaths(PathKind::ReadOnly))
+                    )
+                    .style(button::text)
+            ]
+            .spacing(PAIR_SPACING),
+            text(fl!("inst-settings-sandbox-read-only-paths", "info"))
+                .size(SECONDARY_TEXT_SIZE)
+                .style(text::secondary),
+            if !profile.settings.sandbox.read_only_paths.is_empty() {
+                path_view(
+                    PathKind::ReadOnly,
+                    &profile.settings.sandbox.read_only_paths,
+                )
+                .boxed()
+            } else {
+                text("...").style(text::secondary).boxed()
+            },
+            row![
+                section_title(fl!("inst-settings-sandbox-read-write-paths")),
+                button(icons::browse().view())
+                    .on_press_maybe(
+                        profile
+                            .settings
+                            .sandbox
+                            .enabled
+                            .then_some(Message::BrowsePaths(PathKind::ReadWrite))
+                    )
+                    .style(button::text)
+            ]
+            .spacing(PAIR_SPACING),
+            text(fl!("inst-settings-sandbox-read-write-paths", "info"))
+                .size(SECONDARY_TEXT_SIZE)
+                .style(text::secondary),
+            if !profile.settings.sandbox.read_write_paths.is_empty() {
+                path_view(
+                    PathKind::ReadWrite,
+                    &profile.settings.sandbox.read_write_paths,
+                )
+                .boxed()
+            } else {
+                text("...").style(text::secondary).boxed()
+            }
+        ]
+        .spacing(PAGE_SPACING)
+        .padding(PAGE_PADDING)
+    }
+
     fn view_launch_options_page<'a>(
         &'a self,
         profile: &'a Profile,
@@ -770,6 +927,12 @@ impl ProfileSettings {
             .on_press(Message::SidebarPage(SidebarPage::General)),
             sidebar_button(icons::coffee(), "Java", matches!(self.page, Page::Java))
                 .on_press(Message::SidebarPage(SidebarPage::Java)),
+            sidebar_button(
+                icons::cube(),
+                fl!("inst-settings-sandbox"),
+                matches!(self.page, Page::Sandbox)
+            )
+            .on_press(Message::SidebarPage(SidebarPage::Sandbox)),
             sidebar_button(
                 icons::play(),
                 fl!("inst-settings-launch-options-title"),

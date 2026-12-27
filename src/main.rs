@@ -156,6 +156,12 @@ pub static CACHE_DIR: LazyLock<Arc<Path>> = LazyLock::new(|| {
     cache_dir
 });
 
+pub static SANDBOX_HOME_DIR: LazyLock<Arc<Path>> = LazyLock::new(|| {
+    let sandbox_home_dir = DATA_DIR.join("sandbox-home").into();
+    _ = std::fs::create_dir(&sandbox_home_dir);
+    sandbox_home_dir
+});
+
 pub static GEIST_BYTES: &[u8] = include_bytes!("../assets/fonts/Geist.ttf");
 pub static GEIST_FONT: Font = Font {
     family: font::Family::Name("Geist"),
@@ -370,7 +376,10 @@ pub enum Message {
         version_detail: mojang::VersionDetail,
         result: Result<(), Error>,
     },
-    ProfileExited(usize),
+    ProfileExited {
+        id: usize,
+        result: Result<(), Error>,
+    },
     AnimationTick,
     ProfilesScanned(Result<profiles::Cache, Error>),
     JavaInstallationsScanned(Vec<java::Install>),
@@ -1016,8 +1025,8 @@ impl App {
                             major_version: 8,
                         });
 
-                let Some(java_bin) = (match profile.settings.java_bin.clone() {
-                    Some(set_bin) => Some(set_bin),
+                let Some(java_home) = (match profile.settings.java.home.clone() {
+                    Some(set_home) => Some(set_home),
                     None => self
                         .cached_java_installations
                         .as_ref()
@@ -1025,7 +1034,7 @@ impl App {
                             c.iter()
                                 .find(|install| install.major == java_version.major_version)
                         })
-                        .map(|install| install.bin.clone()),
+                        .map(|install| install.home.clone()),
                 }) else {
                     if matches!(
                         self.settings.java.download_java,
@@ -1046,7 +1055,7 @@ impl App {
                     version_detail,
                     primary_account,
                     profile,
-                    java_bin.clone(),
+                    java_home.clone(),
                     java_version.major_version,
                     self.authlib_injector.clone(),
                 ) {
@@ -1064,22 +1073,7 @@ impl App {
 
                 let (tx, rx) = oneshot::channel();
 
-                let sipper = match launch_args.launch(rx) {
-                    Ok(sipper) => sipper,
-                    Err(error) => {
-                        log::error!(
-                            "failed to launch profile: {:?}, logging enabled: {:?}",
-                            error,
-                            profile.settings.logging_enabled
-                        );
-                        self.queue_modal(Modal::Error {
-                            title: ErrorTitle::LaunchingProfile,
-                            error,
-                        });
-
-                        return Task::none();
-                    }
-                };
+                let sipper = launch_args.launch(rx);
 
                 let launch_task = if profile.settings.logging_enabled {
                     let (logger, window_open_task, window_id) = minecraft_logger::Logger::new(id);
@@ -1096,7 +1090,7 @@ impl App {
                                     message: minecraft_logger::Message::LogReceived(log),
                                 },
                             },
-                            move |_| Message::ProfileExited(id),
+                            move |result| Message::ProfileExited { id, result },
                         ),
                     )
                 } else {
@@ -1107,7 +1101,7 @@ impl App {
                                 unreachable!("launched in non-logging mode")
                             }
                         },
-                        move |_| Message::ProfileExited(id),
+                        move |result| Message::ProfileExited { id, result },
                     )
                 };
 
@@ -1115,8 +1109,20 @@ impl App {
 
                 return launch_task;
             }
-            Message::ProfileExited(id) => {
+            Message::ProfileExited { id, result } => {
                 self.running_profiles.remove(&id);
+
+                if let Err(error) = result {
+                    log::error!(
+                        "something went wrong while spawning/listening to profile: {:?}",
+                        error
+                    );
+
+                    self.queue_modal(Modal::Error {
+                        title: ErrorTitle::LaunchingProfile,
+                        error,
+                    });
+                }
             }
             Message::AnimationTick => {}
             Message::DismissToast(id) => {
@@ -1484,7 +1490,7 @@ impl App {
                                 .and_then(|c| c.get_mut(&java_picker_modal.profile_id))
                         {
                             java_picker_modal
-                                .update(java_picker_message, &mut profile.settings.java_bin)
+                                .update(java_picker_message, &mut profile.settings.java.home)
                                 .map(modal::Message::JavaPicker)
                         } else {
                             Action::none()
@@ -3140,7 +3146,7 @@ impl App {
                                     modal
                                         .view(
                                             self.cached_java_installations.as_deref(),
-                                            profile.settings.java_bin.as_ref(),
+                                            profile.settings.java.home.as_ref(),
                                         )
                                         .map(modal::Message::JavaPicker)
                                         .boxed()
@@ -3197,14 +3203,15 @@ impl App {
                                         self.cached_profiles
                                             .maybe_get()
                                             .and_then(|c| {
-                                                let bin = c
+                                                let home = c
                                                     .get(&argument_presets.profile_id)?
                                                     .settings
-                                                    .java_bin
+                                                    .java
+                                                    .home
                                                     .clone()?;
                                                 java_installations
                                                     .iter()
-                                                    .find(|installation| installation.bin == bin)
+                                                    .find(|installation| installation.home == home)
                                             })
                                             .map(|installation| installation.major)
                                     } else {
@@ -3295,7 +3302,7 @@ impl App {
                     == settings::DownloadJava::Always
                     || (self.settings.java.download_java
                         == settings::DownloadJava::RequiredIsMissing
-                        && profile.settings.java_bin.is_none());
+                        && profile.settings.java.home.is_none());
                 let available_java_installs =
                     self.cached_java_installations
                         .as_ref()
