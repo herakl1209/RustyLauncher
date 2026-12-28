@@ -26,6 +26,7 @@ RustyLauncher is an **Ely.by**-based **Minecraft launcher** focused on being con
   <small>Hardware accelerated GUI with a software rendering fallback, so the launcher works on a potato</small>
 
 ## Installation
+- Crossplatform: Go to our [website](https://rustylauncher.codeberg.page) and click Download
 - On Windows: Download and extract the zip from the [releases page](https://codeberg.org/RustyLauncher/RustyLauncher/releases)
 - On Linux: Download and extract the tarball from the [releases page](https://codeberg.org/RustyLauncher/RustyLauncher/releases)
 
