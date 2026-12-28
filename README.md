@@ -30,7 +30,7 @@ RustyLauncher is an **Ely.by**-based **Minecraft launcher** focused on being con
 - On Windows: Download and extract the zip from the [releases page](https://codeberg.org/RustyLauncher/RustyLauncher/releases)
 - On Linux: Download and extract the tarball from the [releases page](https://codeberg.org/RustyLauncher/RustyLauncher/releases)
 
-Or build from source:
+Or build from source: 
 On Linux, some additional dependencies are required. To install them on Debian/Ubuntu based distros:
 ```bash
 sudo apt install libseccomp-dev libseccomp2 openjdk-21-jdk-headless build-essential bubblewrap xdg-dbus-proxy
