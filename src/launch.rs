@@ -282,6 +282,7 @@ impl LaunchArgs {
             libraries,
             asset_index,
             main_class: set_main_class,
+            tweakers,
             ..
         } = version_detail;
 
@@ -418,35 +419,56 @@ impl LaunchArgs {
             Vec<String>,
             Option<Vec<String>>,
         ) = {
-            let (vanilla_args, mut jvm_args, default_user_jvm) = if let Some(arguments) = arguments
-            {
-                (
-                    collect_arguments(&arguments.game)
-                        .iter()
-                        .map(|arg| replace_placeholders(&replacement_vars, arg))
-                        .collect(),
-                    collect_arguments(&arguments.jvm)
-                        .iter()
-                        .map(|arg| replace_placeholders(&replacement_vars, arg))
-                        .collect(),
-                    arguments.default_user_jvm.map(|args| {
-                        collect_arguments(&args)
-                            .iter()
-                            .map(|arg| replace_placeholders(&replacement_vars, arg))
-                            .collect()
-                    }),
-                )
-            } else if let Some(string_arguments) = minecraft_arguments {
-                (
+            let (mut vanilla_args, mut jvm_args, mut default_user_jvm) =
+                (Vec::new(), Vec::new(), None);
+
+            // tweakers, will be removed in a future release (or kept for backwards compatibility)
+            if let Some(tweakers) = tweakers {
+                vanilla_args.extend(
+                    tweakers
+                        .into_iter()
+                        .flat_map(|tweaker| ["--tweakClass".to_string(), tweaker]),
+                );
+            };
+
+            if let Some(string_arguments) = minecraft_arguments {
+                vanilla_args.extend(
                     string_arguments
                         .split_whitespace()
-                        .map(|arg| replace_placeholders(&replacement_vars, arg))
-                        .collect(),
-                    vec![format!("-Djava.library.path={}", natives_path.display())],
-                    None,
-                )
-            } else {
-                return Err(Error::Whatever("version detail doesn't have arguments nor minecraftArguments. this definitely shouldn't happen".into()));
+                        .map(|arg| replace_placeholders(&replacement_vars, arg)),
+                );
+            };
+
+            if let Some(arguments) = arguments {
+                if vanilla_args.is_empty() {
+                    // no string arguments appended
+
+                    vanilla_args.extend(
+                        collect_arguments(&arguments.game)
+                            .iter()
+                            .map(|arg| replace_placeholders(&replacement_vars, arg)),
+                    )
+                };
+
+                jvm_args.extend(
+                    collect_arguments(&arguments.jvm)
+                        .iter()
+                        .map(|arg| replace_placeholders(&replacement_vars, arg)),
+                );
+
+                if let Some(default_user_jvm_args) = &arguments.default_user_jvm {
+                    default_user_jvm = Some(
+                        collect_arguments(default_user_jvm_args)
+                            .iter()
+                            .map(|arg| replace_placeholders(&replacement_vars, arg))
+                            .collect(),
+                    )
+                };
+            };
+
+            // push default args
+            if jvm_args.is_empty() {
+                jvm_args.push(format!("-Djava.library.path={}", natives_path.display()));
             };
 
             if main_class == FORGE_WRAPPER_MAIN_CLASS

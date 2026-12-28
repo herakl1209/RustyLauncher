@@ -222,19 +222,10 @@ impl ForgeVersionDetails {
                     })
                     .collect();
 
-                let arguments: Vec<Argument> = minecraft_arguments
-                    .split_whitespace()
-                    .map(|s| Argument::Plain(s.to_owned()))
-                    .collect();
-
                 VersionDetail {
                     main_class: Some(main_class.clone()),
                     libraries,
-                    arguments: Some(Arguments {
-                        game: arguments,
-                        jvm: Vec::new(),
-                        default_user_jvm: None,
-                    }),
+                    minecraft_arguments: Some(minecraft_arguments.clone()),
                     ..Default::default()
                 }
             }
@@ -255,16 +246,11 @@ impl ForgeVersionDetails {
                         sha1: None,
                     })
                     .collect();
-                let arguments: String = tweakers
-                    .iter()
-                    .map(|tweaker| format!("--tweakClass {tweaker}"))
-                    .collect::<Vec<String>>()
-                    .join(" ");
 
                 VersionDetail {
                     main_class: Some(main_class.clone()),
                     libraries,
-                    minecraft_arguments: Some(arguments),
+                    tweakers: Some(tweakers.clone()),
                     ..Default::default()
                 }
             }

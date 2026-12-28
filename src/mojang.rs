@@ -242,6 +242,7 @@ pub struct VersionDetail {
     pub libraries: Vec<Library>,
     pub logging: Option<Logging>,
     pub main_class: Option<String>,
+    pub tweakers: Option<Vec<String>>, // temp value
     #[serde(rename = "type")]
     pub version_type: Option<VersionType>,
 }
@@ -268,7 +269,7 @@ pub fn merge_version_detail(vanilla: VersionDetail, modded: VersionDetail) -> Ve
         })
         .collect();
 
-    let mut arguments = if let Some(modded_arguments) = modded.arguments {
+    let arguments = if let Some(modded_arguments) = modded.arguments {
         if let Some(legacy_arguments) = &vanilla.minecraft_arguments {
             let legacy_arguments: Vec<Argument> = legacy_arguments
                 .split_whitespace()
@@ -308,17 +309,7 @@ pub fn merge_version_detail(vanilla: VersionDetail, modded: VersionDetail) -> Ve
         None
     };
 
-    let minecraft_arguments = if arguments.is_none() {
-        if let Some(legacy_modded_arguments) = modded.minecraft_arguments
-            && let Some(legacy_arguments) = vanilla.minecraft_arguments
-        {
-            Some(format!("{legacy_arguments} {legacy_modded_arguments}"))
-        } else {
-            None
-        }
-    } else {
-        None
-    };
+    let minecraft_arguments = modded.minecraft_arguments.or(vanilla.minecraft_arguments); // never merge these, modded replacements include vanilla args
 
     VersionDetail {
         libraries: vanilla_libraries
@@ -336,6 +327,7 @@ pub fn merge_version_detail(vanilla: VersionDetail, modded: VersionDetail) -> Ve
         logging: modded.logging.or(vanilla.logging),
         main_class: modded.main_class.or(vanilla.main_class),
         version_type: vanilla.version_type,
+        tweakers: modded.tweakers, // modded-only feature
     }
 }
 
