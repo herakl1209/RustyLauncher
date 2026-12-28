@@ -11,7 +11,7 @@ steps:
     pull: true
     commands:
       - apt-get update
-      - apt-get install -y clang zip llvm nasm nsis
+      - apt-get install -y clang zip llvm nasm nsis libseccomp-dev openjdk-21-jdk-headless build-essential
       - mkdir -p dist
       - cargo build --release
       - tar czf dist/$APP-$VERSION-linux-x86_64.tar.gz -C target/release $APP
