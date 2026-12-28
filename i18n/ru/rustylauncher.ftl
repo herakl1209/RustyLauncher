@@ -134,6 +134,8 @@ inst-settings-add-resourcepacks = Добавить { -resourcepack(case: "plural
 inst-settings-add-shaderpacks = Добавить { -shaderpack(case: "plural") }...
 inst-settings-check-for-updates = Проверить наличие обновлений
 
+inst-settings-mods-unavailable = { -mod(case: "plural", form: "uppercase") } не доступны в Vanilla.
+
 inst-settings-sandbox = Песочница
 inst-settings-sandbox-enable = Включить песочницу
     .info = Песочница помогает защитить ваш компьютер от вредоносных модов, ограничивая доступ игры.

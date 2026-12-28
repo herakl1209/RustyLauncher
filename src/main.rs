@@ -2902,12 +2902,26 @@ impl App {
                     .map(Message::Accounts)
                     .boxed(),
             ),
-            Screen::ProfileSettings(screen) => Some(
-                screen
-                    .sidebar(&self.settings.appearance.icon)
-                    .map(Message::ProfileSettings)
-                    .boxed(),
-            ),
+            Screen::ProfileSettings(screen) => {
+                if let Some(profile) = self
+                    .cached_profiles
+                    .maybe_get()
+                    .and_then(|c| c.get(&screen.profile_id))
+                {
+                    Some(
+                        screen
+                            .sidebar(
+                                profile,
+                                self.settings.appearance.sidebar_placement,
+                                &self.settings.appearance.icon,
+                            )
+                            .map(Message::ProfileSettings)
+                            .boxed(),
+                    )
+                } else {
+                    None
+                }
+            }
             Screen::Modrinth(_) => None, // modrinth doesn't have a sidebar
         }
         .map(|sidebar| {

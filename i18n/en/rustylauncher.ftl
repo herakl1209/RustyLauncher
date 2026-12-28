@@ -122,7 +122,9 @@ inst-settings-jvm-dialog-version = Version
 inst-settings-add-mods = Add { -mod(case: "plural") }...
 inst-settings-add-resourcepacks = Add { -resourcepack(case: "plural") }...
 inst-settings-add-shaderpacks = Add { -shaderpack(case: "plural") }...
-inst-settings-check-for-updates = Check for updates
+inst-settings-check-for-updates = Check for updates 
+
+inst-settings-mods-unavailable = Mods aren't available in Vanilla.
 
 inst-settings-sandbox = Sandbox
 inst-settings-sandbox-enable = Enable sandbox

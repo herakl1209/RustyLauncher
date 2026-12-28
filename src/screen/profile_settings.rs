@@ -10,7 +10,8 @@ use crate::{
     error::Error,
     fl, icons,
     modrinth::ModrinthProjectType,
-    profiles::{ArgumentKind, MINECRAFT_DIR, Profile, UseElyPatch},
+    profiles::{ArgumentKind, Loader, MINECRAFT_DIR, Profile, UseElyPatch},
+    settings::SidebarPlacement,
     stylefns::{
         ITEM_PADDING, ITEM_SPACING, PAGE_PADDING, PAGE_SPACING, PAIR_SPACING, SCROLLABLE_SPACING,
         SECONDARY_TEXT_SIZE, TOOLTIP_GAP, TOOLTIP_PADDING, popover_btn, section_title,
@@ -27,6 +28,7 @@ use iced::{
     widget::{
         self, Void, column, container, hover, image, image::FilterMethod, keyed_column, popover,
         right, right_center, row, rule, scrollable, sensor, space, stack, sticky, text, text_input,
+        tooltip,
     },
 };
 use iced_palace::widget::labeled_slider;
@@ -917,7 +919,14 @@ impl ProfileSettings {
         .padding(PAGE_PADDING)
     }
 
-    pub fn sidebar(&self, icon: &Option<SillyIcon>) -> impl Widget<Message> {
+    pub fn sidebar(
+        &self,
+        profile: &Profile,
+        sidebar_placement: SidebarPlacement,
+        icon: &Option<SillyIcon>,
+    ) -> impl Widget<Message> {
+        let mods_available = profile.metadata.install.loader() != Loader::Vanilla;
+
         column![
             sidebar_button(
                 icons::settings(),
@@ -939,20 +948,31 @@ impl ProfileSettings {
                 matches!(self.page, Page::LaunchOptions)
             )
             .on_press(Message::SidebarPage(SidebarPage::LaunchOptions)),
-            sidebar_button(
-                icons::mods(),
-                fl!("mc-mod", number = 2),
-                matches!(
-                    self.page,
-                    Page::Content {
-                        content_type: ContentType::Mod,
-                        ..
-                    }
+            tooltip(
+                sidebar_button(
+                    icons::mods(),
+                    fl!("mc-mod", number = 2),
+                    matches!(
+                        self.page,
+                        Page::Content {
+                            content_type: ContentType::Mod,
+                            ..
+                        }
+                    )
                 )
+                .on_press_maybe(mods_available.then_some(Message::SidebarPage(
+                    SidebarPage::Content(ContentType::Mod,)
+                ))),
+                (!mods_available).then(|| container(text(fl!("inst-settings-mods-unavailable")))
+                    .width(Fit.max(200))
+                    .padding(TOOLTIP_PADDING)
+                    .style(container::rounded_box))
             )
-            .on_press(Message::SidebarPage(
-                SidebarPage::Content(ContentType::Mod,)
-            )),
+            .position(match sidebar_placement {
+                SidebarPlacement::Left => tooltip::Position::Right,
+                SidebarPlacement::Right => tooltip::Position::Left,
+            })
+            .gap(TOOLTIP_GAP),
             sidebar_button(
                 icons::resourcepacks(),
                 fl!("mc-resourcepack", number = 2),
