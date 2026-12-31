@@ -38,7 +38,7 @@ use crate::{
     loadable::Loadable,
     loaders::{
         fabric_quilt::{self, FabricCache},
-        forge_neoforge::{self, ForgeVersionDetails},
+        forge_neoforge,
     },
     modal::{Modal, ModalQueue, error::ErrorTitle},
     modrinth::{ModrinthCategory, ModrinthProjectType, ModrinthVersion},
@@ -3443,12 +3443,16 @@ impl App {
                                 client: &reqwest::Client,
                             ) -> Result<(Vec<DownloadEntry>, VersionDetail), Error>
                             {
-                                let details =
-                                    ForgeVersionDetails::get(loader_version, meta, &client).await?;
+                                let version_detail = forge_neoforge::get_version_detail(
+                                    meta,
+                                    loader_version,
+                                    client,
+                                )
+                                .await?;
 
                                 Ok((
-                                    details.get_entries(&client).await?,
-                                    details.get_version_detail(),
+                                    forge_neoforge::get_download_entries(&version_detail),
+                                    version_detail,
                                 ))
                             }
 

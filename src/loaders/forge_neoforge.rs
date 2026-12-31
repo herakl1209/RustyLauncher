@@ -1,261 +1,103 @@
 use crate::{
-    LIBRARIES_DIR,
+    LIBRARIES_DIR, META_SERVER,
     download_streamer::{Checksum, DownloadEntry},
     error::Error,
-    mojang::{self, Argument, Arguments, Library, LibraryDownloads, VersionDetail},
+    mojang::{self, VersionDetail},
 };
+use const_format::formatcp;
 use serde::Deserialize;
-use std::collections::{HashMap, hash_map};
+use std::collections::HashMap;
 
-#[derive(Deserialize)]
-struct Metadata {
-    versions: Vec<Version>,
-}
-
-#[derive(Deserialize)]
-struct Version {
-    version: String,
-    requires: Vec<VersionRequirements>,
-    recommended: bool,
-}
-
-#[derive(Deserialize)]
-struct VersionRequirements {
-    equals: String,
-    uid: String,
-}
-
-pub const FORGE_META: &str = "https://elyprismlauncher.github.io/meta/v1/net.minecraftforge";
-pub const NEOFORGE_META: &str = "https://elyprismlauncher.github.io/meta/v1/net.neoforged";
-
-const MINECRAFT_UID: &str = "net.minecraft";
+pub const FORGE_META: &str = formatcp!("{META_SERVER}/net.minecraftforge.forge");
+pub const NEOFORGE_META: &str = formatcp!("{META_SERVER}/net.neoforged.neoforge");
 
 pub type ForgeCache = HashMap<String, Vec<String>>;
 
+#[derive(Deserialize)]
+struct Version {
+    normalized: String,
+}
+
 // use regular fn here, as ForgeCache is just a type, not a struct
 pub async fn get_versions(meta: &str, client: &reqwest::Client) -> Result<ForgeCache, Error> {
-    let metadata: Metadata = client
-        .get(meta)
+    Ok(client
+        .get(format!("{meta}.json"))
         .send()
         .await?
         .error_for_status()?
-        .json()
-        .await?;
-
-    let mut cache: ForgeCache = HashMap::new();
-
-    for version in metadata.versions.into_iter() {
-        let Some(minecraft_version) = version
-            .requires
-            .iter()
-            .find(|r| r.uid == MINECRAFT_UID)
-            .map(|r| r.equals.clone())
-        else {
-            log::warn!(
-                "failed to find minecraft vesrion for forge/neoforge version: {}",
-                version.version
-            );
-            continue;
-        };
-
-        match cache.entry(minecraft_version) {
-            hash_map::Entry::Occupied(mut e) => {
-                let list = e.get_mut();
-
-                if version.recommended {
-                    list.insert(0, version.version);
-                } else {
-                    list.push(version.version);
-                }
-            }
-            hash_map::Entry::Vacant(e) => {
-                e.insert(vec![version.version]);
-            }
-        }
-    }
-
-    Ok(cache)
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-#[serde(rename_all_fields = "camelCase")]
-pub enum ForgeVersionDetails {
-    ProcessorBased {
-        libraries: Vec<Library>,
-        maven_files: Vec<Library>,
-        minecraft_arguments: String,
-        main_class: String,
-    },
-    TweakClassBased {
-        libraries: Vec<Library>,
-        #[serde(rename = "+tweakers")]
-        tweakers: Vec<String>,
-        main_class: String,
-    },
+        .json::<HashMap<String, Vec<Version>>>()
+        .await?
+        .into_iter()
+        .map(|(minecraft_version, versions)| {
+            (
+                minecraft_version,
+                versions.into_iter().map(|v| v.normalized).collect(),
+            )
+        })
+        .collect())
 }
 
 const MINECRAFT_LIBRARIES_DEFAULT_URL: &str = "https://libraries.minecraft.net/";
 
-impl ForgeVersionDetails {
-    pub async fn get(version: &str, meta: &str, client: &reqwest::Client) -> Result<Self, Error> {
-        Ok(client
-            .get(format!("{meta}/{version}.json"))
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?)
-    }
+pub async fn get_version_detail(
+    meta: &str,
+    version: &str,
+    client: &reqwest::Client,
+) -> Result<VersionDetail, Error> {
+    Ok(client
+        .get(format!("{meta}/{version}.json"))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?)
+}
 
-    pub async fn get_entries(&self, client: &reqwest::Client) -> Result<Vec<DownloadEntry>, Error> {
-        match self {
-            ForgeVersionDetails::ProcessorBased {
-                libraries,
-                maven_files,
-                ..
-            } => Ok(libraries
-                .iter()
-                .chain(maven_files)
-                .filter_map(|lib| {
-                    let Library {
-                        downloads:
-                            Some(LibraryDownloads {
-                                artifact: Some(artifact),
-                                ..
-                            }),
-                        name,
-                        ..
-                    } = lib
-                    else {
-                        return None;
-                    };
+pub fn get_download_entries(version_detail: &VersionDetail) -> Vec<DownloadEntry> {
+    version_detail
+        .libraries
+        .iter()
+        .chain(version_detail.installer_libraries.iter().flatten())
+        .chain([version_detail.installer.as_ref()].into_iter().flatten())
+        .filter_map(|lib| {
+            let path = mojang::maven_to_path(&lib.name);
 
-                    Some(DownloadEntry::File {
-                        url: artifact.url.clone(),
-                        path: LIBRARIES_DIR.join(mojang::maven_to_path(name)),
-                        checksum: Some(Checksum::Sha1(artifact.sha1.clone())),
-                        #[cfg(unix)]
-                        executable: false,
-                    })
+            if let Some(artifact) = lib
+                .downloads
+                .as_ref()
+                .and_then(|downloads| downloads.artifact.as_ref())
+            {
+                if artifact.url.is_empty() {
+                    return None;
+                };
+
+                let path = artifact.path.clone().unwrap_or(path);
+
+                Some(DownloadEntry::File {
+                    url: artifact.url.clone(),
+                    path: LIBRARIES_DIR.join(path),
+                    checksum: Some(Checksum::Sha1(artifact.sha1.clone())),
+                    #[cfg(unix)]
+                    executable: false,
                 })
-                .collect()),
-            ForgeVersionDetails::TweakClassBased { libraries, .. } => {
-                let mut entries = Vec::new();
+            } else {
+                let url = format!(
+                    "{}{path}",
+                    lib.url
+                        .as_deref()
+                        .unwrap_or(MINECRAFT_LIBRARIES_DEFAULT_URL)
+                );
 
-                for lib in libraries.iter() {
-                    if let Library {
-                        downloads:
-                            Some(LibraryDownloads {
-                                artifact: Some(artifact),
-                                ..
-                            }),
-                        name,
-                        ..
-                    } = lib
-                    {
-                        entries.push(DownloadEntry::File {
-                            url: artifact.url.clone(),
-                            path: LIBRARIES_DIR.join(mojang::maven_to_path(name)),
-                            checksum: Some(Checksum::Sha1(artifact.sha1.clone())),
-                            #[cfg(unix)]
-                            executable: false,
-                        });
-                        continue;
-                    };
-
-                    let path = mojang::maven_to_path(&lib.name);
-                    let url = format!(
-                        "{}{path}",
-                        lib.url
-                            .as_ref()
-                            .map_or(MINECRAFT_LIBRARIES_DEFAULT_URL, |s| s.as_str())
-                    );
-                    let checksum_request = client.get(format!("{url}.sha1")).send().await?;
-
-                    let checksum = if checksum_request.status() != reqwest::StatusCode::NOT_FOUND {
-                        Some(
-                            checksum_request
-                                .error_for_status()?
-                                .text()
-                                .await?
-                                .trim_end()
-                                .to_string(),
-                        )
-                    } else {
-                        None
-                    };
-
-                    entries.push(DownloadEntry::File {
-                        url,
-                        path: LIBRARIES_DIR.join(path),
-                        checksum: checksum.map(Checksum::Sha1),
-                        #[cfg(unix)]
-                        executable: false,
-                    });
-                }
-
-                Ok(entries)
+                Some(DownloadEntry::File {
+                    url,
+                    path: LIBRARIES_DIR.join(path),
+                    checksum: None,
+                    #[cfg(unix)]
+                    executable: false,
+                })
             }
-        }
-    }
-
-    pub fn get_version_detail(&self) -> VersionDetail {
-        match self {
-            // maven files are skipped here because they are purely installer libraries
-            ForgeVersionDetails::ProcessorBased {
-                libraries,
-                minecraft_arguments,
-                main_class,
-                ..
-            } => {
-                let libraries = libraries
-                    .iter()
-                    .map(|lib| Library {
-                        name: lib.name.clone(),
-                        downloads: None,
-                        url: None,
-                        natives: None,
-                        extract: None,
-                        rules: None,
-                        sha1: None,
-                    })
-                    .collect();
-
-                VersionDetail {
-                    main_class: Some(main_class.clone()),
-                    libraries,
-                    minecraft_arguments: Some(minecraft_arguments.clone()),
-                    ..Default::default()
-                }
-            }
-            ForgeVersionDetails::TweakClassBased {
-                libraries,
-                tweakers,
-                main_class,
-            } => {
-                let libraries = libraries
-                    .iter()
-                    .map(|lib| Library {
-                        name: lib.name.clone(),
-                        downloads: None,
-                        url: None,
-                        natives: None,
-                        extract: None,
-                        rules: None,
-                        sha1: None,
-                    })
-                    .collect();
-
-                VersionDetail {
-                    main_class: Some(main_class.clone()),
-                    libraries,
-                    tweakers: Some(tweakers.clone()),
-                    ..Default::default()
-                }
-            }
-        }
-    }
+        })
+        .collect()
 }
 
 #[derive(Deserialize)]

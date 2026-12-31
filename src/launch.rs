@@ -16,7 +16,7 @@ use crate::{
     ely_patch::{AuthlibInjector, authlib_injector_path, ely_authlib_path},
     error::Error,
     mojang::{self, MOJANG_AUTHLIB_NAME, find_authlib_version},
-    profiles::{Loader, LoaderInstall, MINECRAFT_DIR, Profile, Sandbox, UseElyPatch},
+    profiles::{Loader, MINECRAFT_DIR, Profile, Sandbox, UseElyPatch},
 };
 use fs::File;
 use fs_err as fs;
@@ -264,7 +264,6 @@ pub struct LaunchArgs {
     pub sandbox: Sandbox,
 }
 
-const FORGE_WRAPPER_MAIN_CLASS: &str = "io.github.zekerzhayard.forgewrapper.installer.Main";
 pub const NATIVES_DIR: &str = "natives";
 
 impl LaunchArgs {
@@ -282,7 +281,7 @@ impl LaunchArgs {
             libraries,
             asset_index,
             main_class: set_main_class,
-            tweakers,
+            installer,
             ..
         } = version_detail;
 
@@ -293,6 +292,8 @@ impl LaunchArgs {
         let client_classpath = VERSIONS_DIR
             .join(&profile.metadata.version)
             .join(format!("{}.jar", &profile.metadata.version));
+
+        let client_path_str = client_classpath.to_string_lossy().into_owned();
 
         let mut classpath: Vec<PathBuf> = vec![client_classpath];
 
@@ -351,7 +352,13 @@ impl LaunchArgs {
                         LIBRARIES_DIR.join(mojang::maven_to_path(&lib.name))
                     };
 
-                    if !path.exists() {
+                    if !path.exists()
+                        && !lib
+                            .downloads
+                            .as_ref()
+                            .and_then(|downloads| downloads.artifact.as_ref())
+                            .is_some_and(|artifact| artifact.url.is_empty())
+                    {
                         return Err(Error::Whatever(format!(
                             "REQUIRED library doesn't exist. name: {}, path: {}",
                             lib.name,
@@ -406,7 +413,17 @@ impl LaunchArgs {
             replacement_vars.extend([
                 ("${library_directory}", LIBRARIES_DIR.to_string_lossy()),
                 ("${classpath_separator}", classpath_separator.into()),
+                ("${client}", client_path_str.into()),
             ]);
+
+            if let Some(installer) = installer {
+                let path = LIBRARIES_DIR
+                    .join(mojang::maven_to_path(&installer.name))
+                    .to_string_lossy()
+                    .into_owned();
+
+                replacement_vars.push(("${installer}", path.into()));
+            }
         };
 
         let main_class = set_main_class
@@ -421,15 +438,6 @@ impl LaunchArgs {
         ) = {
             let (mut vanilla_args, mut jvm_args, mut default_user_jvm) =
                 (Vec::new(), Vec::new(), None);
-
-            // tweakers, will be removed in a future release (or kept for backwards compatibility)
-            if let Some(tweakers) = tweakers {
-                vanilla_args.extend(
-                    tweakers
-                        .into_iter()
-                        .flat_map(|tweaker| ["--tweakClass".to_string(), tweaker]),
-                );
-            };
 
             if let Some(string_arguments) = minecraft_arguments {
                 vanilla_args.extend(
@@ -469,45 +477,6 @@ impl LaunchArgs {
             // push default args
             if jvm_args.is_empty() {
                 jvm_args.push(format!("-Djava.library.path={}", natives_path.display()));
-            };
-
-            if main_class == FORGE_WRAPPER_MAIN_CLASS
-                && let Some(prefix) = (match &profile.metadata.install {
-                    LoaderInstall::NeoForge { version } => {
-                        let standard_path = mojang::maven_to_path(&format!(
-                            "net.neoforged:neoforge:{version}:installer"
-                        ));
-
-                        Some(if !LIBRARIES_DIR.join(&standard_path).exists() {
-                            mojang::maven_to_path(&format!(
-                                "net.neoforged:forge:{}-{version}:installer",
-                                &profile.metadata.version
-                            ))
-                        } else {
-                            standard_path
-                        })
-                    }
-                    LoaderInstall::Forge { version } => Some(mojang::maven_to_path(&format!(
-                        "net.minecraftforge:forge:{}-{version}:installer",
-                        &profile.metadata.version
-                    ))),
-                    _ => None,
-                })
-            {
-                jvm_args.extend([
-                    format!("-Dforgewrapper.librariesDir={}", LIBRARIES_DIR.display()),
-                    format!(
-                        "-Dforgewrapper.installer={}",
-                        LIBRARIES_DIR.join(prefix).display()
-                    ),
-                    format!(
-                        "-Dforgewrapper.minecraft={}",
-                        VERSIONS_DIR
-                            .join(&profile.metadata.version)
-                            .join(format!("{}.jar", &profile.metadata.version))
-                            .display()
-                    ),
-                ])
             };
 
             if let SkinPatchMethod::AuthlibInjector { arguments, server } = skin_patch_method {

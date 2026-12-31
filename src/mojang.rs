@@ -230,19 +230,18 @@ pub struct Logging {
 #[serde(rename_all = "camelCase")]
 pub struct VersionDetail {
     pub arguments: Option<Arguments>,
-    #[serde(rename = "minecraftArguments")]
     pub minecraft_arguments: Option<String>,
     pub asset_index: Option<AssetIndexArtifact>,
     pub assets: Option<String>,
     pub downloads: Option<VersionDownloads>,
-    pub id: String,
-    #[serde(rename = "inheritsFrom")]
+    pub id: Option<String>,
     pub inherits_from: Option<String>,
     pub java_version: Option<JavaVersion>,
     pub libraries: Vec<Library>,
     pub logging: Option<Logging>,
     pub main_class: Option<String>,
-    pub tweakers: Option<Vec<String>>, // temp value
+    pub installer_libraries: Option<Vec<Library>>,
+    pub installer: Option<Library>,
     #[serde(rename = "type")]
     pub version_type: Option<VersionType>,
 }
@@ -321,13 +320,15 @@ pub fn merge_version_detail(vanilla: VersionDetail, modded: VersionDetail) -> Ve
         asset_index: vanilla.asset_index,
         assets: vanilla.assets,
         downloads: vanilla.downloads,
-        id: vanilla.id,
+        id: modded.id.or(vanilla.id),
         inherits_from: modded.inherits_from,
         java_version: modded.java_version.or(vanilla.java_version),
         logging: modded.logging.or(vanilla.logging),
         main_class: modded.main_class.or(vanilla.main_class),
         version_type: vanilla.version_type,
-        tweakers: modded.tweakers, // modded-only feature
+        // modded-only features
+        installer_libraries: modded.installer_libraries,
+        installer: modded.installer,
     }
 }
 
@@ -397,7 +398,7 @@ pub async fn get_minecraft_entries(
                 client: client_artifact,
                 ..
             }),
-        id,
+        id: Some(id),
         asset_index: Some(asset_index_artifact),
         ..
     } = version_detail
