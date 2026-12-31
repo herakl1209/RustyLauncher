@@ -2149,6 +2149,10 @@ impl App {
                                 },
                             );
                         }
+                        screen::profiles::Event::Redownload => {
+                            return self
+                                .start_download(DownloadRequest::Profile(hover_instruction.id));
+                        }
                         screen::profiles::Event::Settings => {
                             self.screen = Screen::ProfileSettings(screen::ProfileSettings::new(
                                 hover_instruction.id,

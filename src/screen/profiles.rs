@@ -25,6 +25,7 @@ use sweeten::{button, fit_text, widget::drag::DragEvent};
 #[derive(Debug, Clone)]
 pub enum HoverAction {
     Play,
+    Redownload,
     Settings,
     Delete,
     Kill,
@@ -41,6 +42,7 @@ pub enum Message {
 #[derive(Debug, Clone)]
 pub enum Event {
     Play,
+    Redownload,
     Settings,
     Delete,
     Kill,
@@ -86,6 +88,12 @@ pub fn update(
                 return Action::instruction(Instruction::Hover(HoverInstruction {
                     id,
                     event: Event::Play,
+                }));
+            }
+            HoverAction::Redownload => {
+                return Action::instruction(Instruction::Hover(HoverInstruction {
+                    id,
+                    event: Event::Redownload,
                 }));
             }
             HoverAction::Settings => {
@@ -140,89 +148,92 @@ pub fn view<'a>(
                 scrollable(
                     sweeten::widget::row(profiles.iter().map(|(id, profile)| {
                         let running = running_profiles.contains_key(&id);
+                        let is_installed =
+                            !matches!(profile.metadata.install, LoaderInstall::Pending { .. });
 
                         capsule(move |hovered: bool| {
-                            let card = container(if hovered {
-                                column![
-                                    text(&profile.settings.display_name)
-                                        .wrapping(text::Wrapping::None)
-                                        .ellipsis(text::Ellipsis::End),
-                                    row![
-                                        button(icons::settings().view())
-                                            .on_press(capsule::Event::Message(
-                                                HoverAction::Settings
-                                            ))
-                                            .width(Fill)
-                                            .style(button_with_radius(
-                                                button::primary,
-                                                border::left(4)
-                                            )),
-                                        button(
-                                            if matches!(
-                                                profile.metadata.install,
-                                                LoaderInstall::Pending { .. }
-                                            ) {
-                                                icons::download()
-                                            } else if running {
-                                                icons::pause()
-                                            } else {
-                                                icons::play()
-                                            }
-                                            .view()
-                                        )
-                                        .on_press(capsule::Event::Message(if !running {
-                                            HoverAction::Play
-                                        } else {
-                                            HoverAction::Kill
-                                        }))
-                                        .width(Fill)
-                                        .style(
-                                            button_with_radius(
-                                                if !running {
-                                                    button::success
+                            let card =
+                                container(if hovered {
+                                    column![
+                                        text(&profile.settings.display_name)
+                                            .wrapping(text::Wrapping::None)
+                                            .ellipsis(text::Ellipsis::End),
+                                        row![
+                                            button(icons::settings().view())
+                                                .on_press(capsule::Event::Message(
+                                                    HoverAction::Settings
+                                                ))
+                                                .width(Fill)
+                                                .style(button_with_radius(
+                                                    button::primary,
+                                                    border::left(4)
+                                                )),
+                                            mouse_area(
+                                                button(
+                                                    if !is_installed {
+                                                        icons::download()
+                                                    } else if running {
+                                                        icons::pause()
+                                                    } else {
+                                                        icons::play()
+                                                    }
+                                                    .view()
+                                                )
+                                                .on_press(capsule::Event::Message(if !running {
+                                                    HoverAction::Play
                                                 } else {
-                                                    button::danger
-                                                },
-                                                border::radius(1)
+                                                    HoverAction::Kill
+                                                }))
+                                                .width(Fill)
+                                                .style(button_with_radius(
+                                                    if !running {
+                                                        button::success
+                                                    } else {
+                                                        button::danger
+                                                    },
+                                                    border::radius(1)
+                                                ))
                                             )
-                                        ),
-                                        button(icons::delete().view())
-                                            .on_press_maybe((!running).then_some(
-                                                capsule::Event::Message(HoverAction::Delete)
-                                            ))
-                                            .width(Fill)
-                                            .style(button_with_radius(
-                                                button::danger,
-                                                border::right(4)
-                                            ))
+                                            .on_middle_press(capsule::Event::Message(
+                                                HoverAction::Redownload
+                                            )),
+                                            button(icons::delete().view())
+                                                .on_press_maybe((!running).then_some(
+                                                    capsule::Event::Message(HoverAction::Delete)
+                                                ))
+                                                .width(Fill)
+                                                .style(button_with_radius(
+                                                    button::danger,
+                                                    border::right(4)
+                                                ))
+                                        ]
+                                        .spacing(PAIR_SPACING)
                                     ]
-                                    .spacing(PAIR_SPACING)
-                                ]
-                                .height(Fill)
-                                .align_x(Center)
-                                .spacing(PAIR_SPACING)
-                                .boxed()
-                            } else {
-                                fit_text(&profile.settings.display_name)
-                                    .wrapping(text::Wrapping::WordOrGlyph)
-                                    .min_size(14)
-                                    .max_size(24)
                                     .height(Fill)
-                                    .width(Fill)
-                                    .align_y(Center)
                                     .align_x(Center)
+                                    .spacing(PAIR_SPACING)
                                     .boxed()
-                            })
-                            .width(160)
-                            .height(100)
-                            .padding(ITEM_PADDING)
-                            .align_x(Center)
-                            .align_y(Center)
-                            .style(if hovered {
-                                container::rounded_box
-                            } else {
-                                container::bordered_box
-                            });
+                                } else {
+                                    fit_text(&profile.settings.display_name)
+                                        .wrapping(text::Wrapping::WordOrGlyph)
+                                        .min_size(14)
+                                        .max_size(24)
+                                        .height(Fill)
+                                        .width(Fill)
+                                        .align_y(Center)
+                                        .align_x(Center)
+                                        .boxed()
+                                })
+                                .width(160)
+                                .height(100)
+                                .padding(ITEM_PADDING)
+                                .align_x(Center)
+                                .align_y(Center)
+                                .style(if hovered {
+                                    container::rounded_box
+                                } else {
+                                    container::bordered_box
+                                });
 
                             mouse_area(card)
                                 .on_enter(capsule::Event::Set(true))
