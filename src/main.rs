@@ -932,7 +932,7 @@ impl App {
                         return Task::none();
                     };
 
-                    let next_id = profiles.len() + 1;
+                    let next_id = profiles.keys().max().map_or(0, |id| id + 1);
                     profiles.insert(next_id, profile);
 
                     return self.show_toast(toaster::success(fl!("inst-creation-toast-success")));
