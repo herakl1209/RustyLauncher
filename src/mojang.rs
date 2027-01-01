@@ -571,20 +571,21 @@ pub fn find_authlib_version(libraries: &[Library]) -> Option<String> {
     None
 }
 
-#[derive(Deserialize)]
-struct JavaRuntime {
+#[derive(Deserialize, Debug, Clone)]
+pub struct JavaRuntime {
     manifest: JavaRuntimeDownload,
+    pub version: JavaRuntimeVersion,
 }
 
 #[derive(Deserialize)]
-struct JavaRuntimeManifest {
-    files: HashMap<String, JavaRuntimeFile>,
+pub struct JavaRuntimeManifest {
+    pub files: HashMap<String, JavaRuntimeFile>,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "type")]
 #[serde(rename_all = "lowercase")]
-enum JavaRuntimeFile {
+pub enum JavaRuntimeFile {
     File {
         downloads: JavaRuntimeDownloads,
         executable: bool,
@@ -595,20 +596,38 @@ enum JavaRuntimeFile {
     },
 }
 
-#[derive(Deserialize)]
-struct JavaRuntimeDownloads {
-    raw: JavaRuntimeDownload,
+#[derive(Deserialize, Debug, Clone)]
+pub struct JavaRuntimeDownloads {
+    pub raw: JavaRuntimeDownload,
 }
 
-#[derive(Deserialize)]
-struct JavaRuntimeDownload {
-    sha1: String,
-    url: String,
+#[derive(Deserialize, Debug, Clone)]
+pub struct JavaRuntimeDownload {
+    pub sha1: String,
+    pub url: String,
 }
 
-type JavaProducts = HashMap<String, HashMap<String, Vec<JavaRuntime>>>;
+#[derive(Deserialize, Debug, Clone)]
+pub struct JavaRuntimeVersion {
+    pub name: String,
+}
 
-const JAVA_PRODUCT_URL: &str = "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
+pub type JavaProducts = HashMap<String, HashMap<String, Vec<JavaRuntime>>>;
+
+pub const JAVA_PRODUCT_URL: &str = "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
+
+pub const JAVA_RUNTIME: Option<&'static str> = match (
+    std::env::consts::OS.as_bytes(),
+    std::env::consts::ARCH.as_bytes(),
+) {
+    (b"linux", b"x86_64") => Some("linux"),
+    (b"linux", b"x86") => Some("linux-i386"),
+    (b"macos", b"x86_64") => Some("mac-os"),
+    (b"macos", b"aarch64") => Some("mac-os-arm64"),
+    (b"windows", b"x86_64") => Some("windows-x64"),
+    (b"windows", b"x86") => Some("windows-x86"),
+    _ => None,
+};
 
 pub async fn get_java_entry(
     component: String,
@@ -622,16 +641,7 @@ pub async fn get_java_entry(
         .json()
         .await?;
 
-    let Some(compatible_runtimes) = (match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("linux", "x86_64") => "linux".into(),
-        ("linux", "x86") => "linux-i386".into(),
-        ("macos", "x86_64") => "mac-os".into(),
-        ("macos", "aarch64") => "mac-os-arm64".into(),
-        ("windows", "x86_64") => "windows-x64".into(),
-        ("windows", "x86") => "windows-x86".into(),
-        _ => None,
-    })
-    .and_then(|platform| products.get(platform)) else {
+    let Some(compatible_runtimes) = JAVA_RUNTIME.and_then(|platform| products.get(platform)) else {
         return Err(Error::Whatever(
             "no known mojang platform found for your system.".into(),
         ));

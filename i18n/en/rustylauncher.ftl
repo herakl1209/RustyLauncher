@@ -37,6 +37,7 @@ right = Right
 select-all = Select all
 deselect-all = Deselect all
 website = Website
+version = Version
 
 -mod = { $case ->
    *[nominative] mod
@@ -117,7 +118,7 @@ inst-cache-update-fail = Failed to update { -profile } { $name }, error: { $erro
 inst-settings-jvm-dialog-btn = Java picker...
 inst-settings-jvm-dialog-input-placeholder = Search by version...
 inst-settings-jvm-dialog-title = Java picker
-inst-settings-jvm-dialog-version = Version
+inst-settings-jvm-dialog-no-java-downloads-available = No Mojang Java downloads found for your platform!
 
 inst-settings-add-mods = Add { -mod(case: "plural") }...
 inst-settings-add-resourcepacks = Add { -resourcepack(case: "plural") }...

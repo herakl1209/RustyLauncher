@@ -87,6 +87,8 @@ pub enum Instruction {
     ChangeProfileName,
     CopyLogLink,
     RefreshJavaInstallations,
+    RefreshJavaProducts,
+    DownloadJavaComponent(String),
     KillProfile,
     MoveProfileToTrash,
     UpdateContent,

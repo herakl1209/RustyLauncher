@@ -37,6 +37,7 @@ right = Справа
 select-all = Выбрать всё
 deselect-all = Снять выделение
 website = Веб-сайт
+version = Версия
 
 -mod = { $case ->
    *[nominative] мод
@@ -127,7 +128,7 @@ inst-cache-update-fail = Не удалось обновить { -profile } { $na
 inst-settings-jvm-dialog-btn = Выбор Java...
 inst-settings-jvm-dialog-input-placeholder = Поиск по версии...
 inst-settings-jvm-dialog-title = Выбор Java
-inst-settings-jvm-dialog-version = Версия
+inst-settings-jvm-dialog-no-java-downloads-available = Не найдена Java от Mojang для вашей платформы!
 
 inst-settings-add-mods = Добавить { -mod(case: "plural") }...
 inst-settings-add-resourcepacks = Добавить { -resourcepack(case: "plural") }...

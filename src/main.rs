@@ -42,7 +42,7 @@ use crate::{
     },
     modal::{Modal, ModalQueue, error::ErrorTitle},
     modrinth::{ModrinthCategory, ModrinthProjectType, ModrinthVersion},
-    mojang::{VersionDetail, VersionManifest},
+    mojang::{JAVA_PRODUCT_URL, JavaProducts, VersionDetail, VersionManifest},
     profiles::{
         ContentList, Loader, LoaderInstall, MINECRAFT_DIR, Profile, UseElyPatch, create_profile,
         find_profiles, watch_profile_content,
@@ -263,6 +263,7 @@ pub struct App {
     http_cache: HttpCache,
     http_client: reqwest::Client,
     cached_java_installations: Option<Vec<java::Install>>,
+    cached_java_products: Loadable<JavaProducts>,
     cached_profiles: Loadable<profiles::Cache>,
     cached_version_manifest: Loadable<VersionManifest>,
     cached_loaders: loaders::Cache,
@@ -387,6 +388,7 @@ pub enum Message {
     AnimationTick,
     ProfilesScanned(Result<profiles::Cache, Error>),
     JavaInstallationsScanned(Vec<java::Install>),
+    ReceivedJavaProducts(Result<(JavaProducts, CachedToDisk), Error>),
     ManifestLoaded(mojang::ManifestLoaded),
     DownloadEntriesReceived {
         id: usize,
@@ -584,6 +586,7 @@ impl App {
                 .unwrap(),
             http_cache,
             cached_java_installations: None,
+            cached_java_products: Loadable::Loading,
             cached_profiles: Loadable::Loading,
             cached_version_manifest: Loadable::NotAsked,
             cached_loaders: loaders::Cache::new(),
@@ -627,6 +630,8 @@ impl App {
         let authlib_injector_hash = HttpCache::hash(ely_patch::AUTHLIB_INJECTOR_URL);
         let original_authlib_injector_entry =
             this.http_cache.0.get(&authlib_injector_hash).cloned();
+
+        let fetch_java_products_task = this.fetch_java_products();
 
         (
             this,
@@ -674,10 +679,36 @@ impl App {
                         },
                         Message::ReceivedAuthlibInjector,
                     ),
+                    fetch_java_products_task,
                     font::list().map(Message::FontsLoaded),
                     account_refresh_tasks,
                 ]),
             ),
+        )
+    }
+
+    fn fetch_java_products(&self) -> Task<Message> {
+        let client = self.http_client.clone();
+
+        let hash = HttpCache::hash(JAVA_PRODUCT_URL);
+        let original_entry = self.http_cache.0.get(&hash).cloned();
+
+        Task::perform(
+            async move {
+                let cached_to_disk = HttpCache::cache_to_disk(
+                    original_entry,
+                    JAVA_PRODUCT_URL,
+                    |bytes| Ok(bytes),
+                    &client,
+                )
+                .await?;
+
+                let java_products = fs::read_to_string(&cached_to_disk.path).await?;
+                let java_products: JavaProducts = serde_json::from_str(&java_products)?;
+
+                Ok((java_products, cached_to_disk))
+            },
+            Message::ReceivedJavaProducts,
         )
     }
 
@@ -1148,6 +1179,20 @@ impl App {
             Message::JavaInstallationsScanned(installations) => {
                 self.cached_java_installations = Some(installations)
             }
+            Message::ReceivedJavaProducts(result) => match result {
+                Ok((java_products, cached_to_disk)) => {
+                    let hash = HttpCache::hash(JAVA_PRODUCT_URL);
+
+                    self.http_cache.0.insert(hash, cached_to_disk.new_entry);
+
+                    self.cached_java_products = Loadable::Loaded(java_products);
+                }
+                Err(e) => {
+                    log::error!("failed to load java products: {:?}", e);
+
+                    self.cached_java_products = Loadable::Failed(e);
+                }
+            },
             Message::ManifestLoaded(manifest_result) => {
                 match manifest_result {
                     mojang::ManifestLoaded::Minecraft(Ok(manifest)) => {
@@ -2619,6 +2664,17 @@ impl App {
                         Message::JavaInstallationsScanned,
                     );
                 }
+                modal::Instruction::DownloadJavaComponent(component) => {
+                    if matches!(self.modal, Some(Modal::JavaPicker(_))) {
+                        self.modal = self.modal_queue.next();
+                    };
+
+                    return self.start_download(DownloadRequest::Java(component));
+                }
+                modal::Instruction::RefreshJavaProducts => {
+                    self.cached_java_products = Loadable::Loading;
+                    return self.fetch_java_products();
+                }
                 modal::Instruction::KillProfile => {
                     if let Some(Modal::KillProfile(id)) = self.modal.take()
                         && let Some(sender) = self.running_profiles.remove(&id)
@@ -3168,7 +3224,9 @@ impl App {
                                     modal
                                         .view(
                                             self.cached_java_installations.as_deref(),
+                                            &self.cached_java_products,
                                             profile.settings.java.home.as_ref(),
+                                            self.monospace_font.clone(),
                                         )
                                         .map(modal::Message::JavaPicker)
                                         .boxed()
