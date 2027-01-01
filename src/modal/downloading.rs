@@ -79,6 +79,7 @@ pub fn view_errors(
                     .font(mono_font)
                     .wrapping(text::Wrapping::WordOrGlyph)
                     .selectable(true)
+                    .width(Fill)
                     .boxed()
             }))
             .spacing(SCROLLABLE_SPACING)

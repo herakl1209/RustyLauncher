@@ -199,6 +199,10 @@ fn main() -> iced::Result {
         }
     };
 
+    if modrinth_sandbox::helper::run_default().is_ok_and(|b| b == true) {
+        std::process::exit(0);
+    }
+
     let colors = ColoredLevelConfig::new()
         .error(Color::BrightRed)
         .warn(Color::Yellow)

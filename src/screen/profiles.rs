@@ -248,6 +248,7 @@ pub fn view<'a>(
                         scale: 1.1,
                         ..sweeten::widget::row::default(theme)
                     })
+                    .width(Fill)
                     .wrap(),
                 )
                 .spacing(SCROLLABLE_SPACING)
