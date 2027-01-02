@@ -98,3 +98,25 @@ opt-level = 3
 opt-level = 3
 lto = "thin"
 panic = "abort"
+
+[package.metadata.deb]
+maintainer = "herakl"
+copyright = "2027, herakl"
+license-file = ["LICENSE", "0"]
+extended-description = """\
+The launcher aims to be fast and convenient, and has many features: \n
+- Profiles, instead of the traditional shared .minecraft folder \n
+- Built-in modloader support (Fabric, NeoForge, Forge, Ornithe, Quilt) \n
+- Integration with Modrinth \n
+- Theming \n
+- Ely.by patches, allowing you to see Ely.by skins everywhere \n
+- Hardware acceleration with a software rendering fallback \n
+- mascots :)"""
+depends = "$auto, xdg-dbus-proxy, bubblewrap"
+section = "games"
+priority = "optional"
+assets = [
+  ["target/release/rustylauncher", "usr/bin/", "755"],
+  ["README.md", "usr/share/doc/rustylauncher/README", "644"],
+  ["assets/rustylauncher.desktop", "usr/share/applications/", "644"]
+]
