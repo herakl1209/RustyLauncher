@@ -629,17 +629,22 @@ pub const JAVA_RUNTIME: Option<&'static str> = match (
     _ => None,
 };
 
-pub async fn get_java_entry(
+pub async fn get_java_entries(
     component: String,
+    java_products: Option<JavaProducts>,
     client: &reqwest::Client,
 ) -> Result<Vec<DownloadEntry>, Error> {
-    let products: JavaProducts = client
-        .get(JAVA_PRODUCT_URL)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let products = if let Some(java_products) = java_products {
+        java_products
+    } else {
+        client
+            .get(JAVA_PRODUCT_URL)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?
+    };
 
     let Some(compatible_runtimes) = JAVA_RUNTIME.and_then(|platform| products.get(platform)) else {
         return Err(Error::Whatever(

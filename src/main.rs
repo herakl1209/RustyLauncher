@@ -200,8 +200,8 @@ fn main() -> iced::Result {
     };
 
     if modrinth_sandbox::helper::run_default().is_ok_and(|b| b == true) {
-        std::process::exit(0);
-    }
+        return Ok(());
+    };
 
     let colors = ColoredLevelConfig::new()
         .error(Color::BrightRed)
@@ -1081,6 +1081,12 @@ impl App {
                     return self.show_toast(toaster::danger(fl!("inst-launch-toast-nojvm")));
                 };
 
+                if !java_home.exists()
+                    && self.settings.java.download_java == settings::DownloadJava::RequiredIsMissing
+                {
+                    return self.start_download(DownloadRequest::Java(java_version.component));
+                };
+
                 let Some(primary_account) = self.account_data.primary_account() else {
                     return self
                         .show_toast(toaster::danger(fl!("inst-launch-toast-noselectedacc")));
@@ -1689,7 +1695,7 @@ impl App {
                     },
                     OAuthStepMessage::AccountReceived(result) => {
                         if matches!(self.modal, Some(Modal::OAuth(_))) {
-                            self.modal = None;
+                            self.modal = self.modal_queue.next();
                         }
 
                         self.oauth_handle = None;
@@ -2607,20 +2613,27 @@ impl App {
                     );
                 }
                 modal::Instruction::ChangeProfileName => {
-                    if let Some(Modal::ChangeProfileName(modal::ChangeProfileName {
-                        new_name,
-                        profile_id,
-                    })) = self.modal.take()
-                        && let Some(display_name) = self
-                            .cached_profiles
-                            .maybe_get_mut()
-                            .and_then(|c| c.get_mut(&profile_id))
-                            .map(|profile| &mut profile.settings.display_name)
-                    {
-                        *display_name = new_name;
+                    let toast_task =
+                        if let Some(Modal::ChangeProfileName(modal::ChangeProfileName {
+                            new_name,
+                            profile_id,
+                        })) = self.modal.take()
+                            && let Some(display_name) = self
+                                .cached_profiles
+                                .maybe_get_mut()
+                                .and_then(|c| c.get_mut(&profile_id))
+                                .map(|profile| &mut profile.settings.display_name)
+                        {
+                            *display_name = new_name;
 
-                        return self.show_toast(toaster::success(fl!("change-profile-name-toast")));
-                    }
+                            self.show_toast(toaster::success(fl!("change-profile-name-toast")))
+                        } else {
+                            Task::none()
+                        };
+
+                    self.modal = self.modal_queue.next();
+
+                    return toast_task;
                 }
                 modal::Instruction::AddArguments(new_arguments) => {
                     if let Some(Modal::ArgumentPresets(modal::ArgumentPresets {
@@ -2635,6 +2648,8 @@ impl App {
                     {
                         profile.settings.add_arguments(kind, new_arguments);
                     }
+
+                    self.modal = self.modal_queue.next();
                 }
                 modal::Instruction::CreateOfflineAccount(account) => {
                     self.modal = self.modal_queue.next();
@@ -2686,9 +2701,11 @@ impl App {
                             );
                         };
                     }
+
+                    self.modal = self.modal_queue.next();
                 }
                 modal::Instruction::MoveProfileToTrash => {
-                    if let Some(Modal::MoveProfileToTrash(id)) = self.modal.take()
+                    let task = if let Some(Modal::MoveProfileToTrash(id)) = self.modal.take()
                         && let Some(Profile { path, .. }) =
                             self.cached_profiles.maybe_get().and_then(|c| c.get(&id))
                     {
@@ -2696,41 +2713,51 @@ impl App {
 
                         self.profiles_deleting.insert(id);
 
-                        return Task::perform(
+                        Task::perform(
                             async move {
                                 tokio::task::spawn_blocking(move || trash::delete(path)).await??;
                                 Ok(())
                             },
                             move |result| Message::MovedProfileToTrash { id, result },
-                        );
-                    }
+                        )
+                    } else {
+                        Task::none()
+                    };
+
+                    self.modal = self.modal_queue.next();
+
+                    return task;
                 }
                 modal::Instruction::UpdateContent => {
-                    let Some(Modal::UpdateCheck(modal::UpdateCheck {
+                    let task = if let Some(Modal::UpdateCheck(modal::UpdateCheck {
                         profile_id,
                         project_type,
                         check_state: modal::update_check::CheckState::Ready { selected, versions },
                     })) = self.modal.take()
-                    else {
-                        return Task::none();
+                    {
+                        if selected.is_empty() {
+                            return Task::none();
+                        };
+
+                        let selected_versions: Vec<ModrinthVersion> = versions
+                            .into_iter()
+                            .enumerate()
+                            .filter(|(idx, _)| selected.contains(&idx))
+                            .map(|(_, version)| version)
+                            .collect();
+
+                        self.start_download(DownloadRequest::Modrinth {
+                            profile_id,
+                            project_type,
+                            versions: selected_versions,
+                        })
+                    } else {
+                        Task::none()
                     };
 
-                    if selected.is_empty() {
-                        return Task::none();
-                    };
+                    self.modal = self.modal_queue.next();
 
-                    let selected_versions: Vec<ModrinthVersion> = versions
-                        .into_iter()
-                        .enumerate()
-                        .filter(|(idx, _)| selected.contains(&idx))
-                        .map(|(_, version)| version)
-                        .collect();
-
-                    return self.start_download(DownloadRequest::Modrinth {
-                        profile_id,
-                        project_type,
-                        versions: selected_versions,
-                    });
+                    return task;
                 }
             },
             Instruction::MinecraftLogger {
@@ -3392,6 +3419,7 @@ impl App {
                                 .map(|install| install.major)
                                 .collect::<Vec<u16>>()
                         });
+                let java_products = self.cached_java_products.maybe_get().cloned();
                 let patched_authlib_versions = self.patched_authlib_versions.clone();
                 let authlib_injector = self.authlib_injector.clone();
 
@@ -3657,8 +3685,12 @@ impl App {
                                 !installs.contains(&java_version.major_version)
                             })
                         {
-                            let java_entries =
-                                mojang::get_java_entry(java_version.component, &client).await?;
+                            let java_entries = mojang::get_java_entries(
+                                java_version.component,
+                                java_products,
+                                &client,
+                            )
+                            .await?;
 
                             entries.extend(java_entries);
                         };
@@ -3675,9 +3707,10 @@ impl App {
             }
             DownloadRequest::Java(component) => {
                 let component = component.clone();
+                let products = self.cached_java_products.maybe_get().cloned();
 
                 Task::perform(
-                    async move { Ok(mojang::get_java_entry(component, &client).await?) },
+                    async move { Ok(mojang::get_java_entries(component, products, &client).await?) },
                     move |result: Result<Vec<DownloadEntry>, Error>| {
                         Message::DownloadEntriesReceived {
                             id,
