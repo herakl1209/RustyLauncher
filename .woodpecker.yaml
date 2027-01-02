@@ -15,6 +15,9 @@ steps:
       - mkdir -p dist
       - cargo build --release
       - tar czf dist/$APP-$VERSION-linux-x86_64.tar.gz -C target/release $APP
+      - cargo install --locked cargo-deb
+      - cargo deb --target=x86_64-unknown-linux-gnu
+      - mv target/debian/"$APP"*.deb dist/$APP-$VERSION-amd64.deb
       - cargo install --locked cargo-xwin
       - rustup target add x86_64-pc-windows-msvc
       - cargo xwin build --release --target x86_64-pc-windows-msvc
